@@ -91,6 +91,11 @@ Member/public tournament and bracket read handlers live in
 kept in `tournaments.ts` as registrations. The room bracket query still exposes only
 published stage data and strips internal identity status from participant rows.
 
+Format save, stage preview, manual group assignment, and stage apply live in
+`tournament_stage_management_handlers.ts`. Their validators live in
+`tournament_stage_management_args.ts`; preview fingerprints, stale revision checks,
+stage locks, match creation, and audit writes remain unchanged.
+
 Round Robin advancement preview/confirmation and stage publication live in
 `tournament_stage_handlers.ts`, with validators in `tournament_stage_args.ts`. Their
 public registrations remain `tournaments.previewAdvancement`,

@@ -35,25 +35,34 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
   describe("Defect 2 — Hybrid Stage 2 can generate before Stage 1 completes", () => {
-    const server = read("convex/tournaments.ts");
+    const stageManagement = read("convex/tournament_stage_management_handlers.ts");
 
     it("applyStage verifies previous stage is completed for order > 1", () => {
-      expect(server).toContain("previous");
-      expect(server).toContain("completed");
+      const handler = stageManagement.slice(
+        stageManagement.indexOf("export async function applyStageHandler"),
+      );
+      expect(handler).toContain("computePreview");
+      expect(stageManagement).toContain("previous.status !== \"completed\"");
     });
 
     it("computePreview rejects non-first stage without source dependency", () => {
-      const previewFn = server.slice(
-        server.indexOf("async function computePreview"),
-        server.indexOf("async function", server.indexOf("async function computePreview") + 1),
+      const previewFn = stageManagement.slice(
+        stageManagement.indexOf("async function computePreview"),
+        stageManagement.indexOf(
+          "export async function saveFormatHandler",
+          stageManagement.indexOf("async function computePreview") + 1,
+        ),
       );
       expect(previewFn).toContain("stage.order > 1");
     });
 
     it("computePreview checks previous stage completion", () => {
-      const previewFn = server.slice(
-        server.indexOf("async function computePreview"),
-        server.indexOf("async function", server.indexOf("async function computePreview") + 1),
+      const previewFn = stageManagement.slice(
+        stageManagement.indexOf("async function computePreview"),
+        stageManagement.indexOf(
+          "export async function saveFormatHandler",
+          stageManagement.indexOf("async function computePreview") + 1,
+        ),
       );
       expect(previewFn).toContain("previous.status !== \"completed\"");
     });
@@ -80,12 +89,15 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
   describe("Defect 4 — Stage 2 creates wrong participant count", () => {
-    const server = read("convex/tournaments.ts");
+    const stageManagement = read("convex/tournament_stage_management_handlers.ts");
 
     it("computePreview validates previous stage completion", () => {
-      const previewFn = server.slice(
-        server.indexOf("async function computePreview"),
-        server.indexOf("async function", server.indexOf("async function computePreview") + 1),
+      const previewFn = stageManagement.slice(
+        stageManagement.indexOf("async function computePreview"),
+        stageManagement.indexOf(
+          "export async function saveFormatHandler",
+          stageManagement.indexOf("async function computePreview") + 1,
+        ),
       );
       expect(previewFn).toContain("stage.order");
       expect(previewFn).toContain("previous");
@@ -175,7 +187,8 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
     });
 
     it("repairStage writes audit log", () => {
-      expect(server).toContain("audit");
+      const repair = server.slice(server.indexOf("export const repairStage = mutation"));
+      expect(repair).toContain("writeAudit(ctx");
     });
   });
 

@@ -181,6 +181,7 @@ describe("repository architecture contract", () => {
 
   it("preserves Tournament public entrypoints while splitting core rules into bounded owners", () => {
     const apiSource = readFileSync(join(root, "convex/tournaments.ts"), "utf8");
+    expect(apiSource.split("\n").length).toBeLessThanOrEqual(700);
     const registered = [...apiSource.matchAll(/^export const (\w+) = (?:query|mutation)\(/gm)].map(
       ([, name]) => name,
     );
@@ -342,6 +343,17 @@ describe("repository architecture contract", () => {
     for (const path of [
       "convex/tournament_public_query_args.ts",
       "convex/tournament_public_query_handlers.ts",
+    ]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(700);
+      expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
+    }
+  });
+
+  it("keeps Tournament stage planning and application behind bounded owners", () => {
+    for (const path of [
+      "convex/tournament_stage_management_args.ts",
+      "convex/tournament_stage_management_handlers.ts",
     ]) {
       const source = readFileSync(join(root, path), "utf8");
       expect(source.split("\n").length, path).toBeLessThanOrEqual(700);

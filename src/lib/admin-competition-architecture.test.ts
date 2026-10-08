@@ -41,19 +41,23 @@ describe("admin competition architecture", () => {
     };
     const sharedCapability =
       /await requireAdminAnyCapability\(\s*ctx,\s*(?:args\.)?adminToken,\s*\[\s*"tournament_management",\s*"bracket_match",?\s*\]\s*\)/;
-    for (const name of ["previewStage", "applyStage"]) {
-      expect(registration("tournaments", name), `tournaments.${name}`).toMatch(sharedCapability);
-    }
-    expect(registration("brackets", "resetBracket"), "brackets.resetBracket").toMatch(
-      sharedCapability,
-    );
-
     const handlerBody = (source: string, name: string) => {
       const start = source.indexOf(`export async function ${name}`);
       const end = source.indexOf("\nexport async function", start + 1);
       expect(start, name).toBeGreaterThanOrEqual(0);
       return source.slice(start, end > start ? end : undefined);
     };
+    const stageManagement = readFileSync(
+      "convex/tournament_stage_management_handlers.ts",
+      "utf8",
+    );
+    for (const name of ["previewStageHandler", "applyStageHandler"]) {
+      expect(handlerBody(stageManagement, name), name).toMatch(sharedCapability);
+    }
+    expect(registration("brackets", "resetBracket"), "brackets.resetBracket").toMatch(
+      sharedCapability,
+    );
+
     const adminQueries = readFileSync("convex/tournament_admin_query_handlers.ts", "utf8");
     for (const name of ["listAdminTournamentsHandler", "getAdminTournamentHandler"]) {
       expect(handlerBody(adminQueries, name), name).toMatch(sharedCapability);

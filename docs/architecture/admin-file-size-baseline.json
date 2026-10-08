@@ -1,6 +1,5 @@
 {
   "files": [
-    { "path": "convex/tournaments.ts", "maxLines": 3734, "targetLines": 700, "responsibility": "Public tournament API facade plus lifecycle, participant, team, stage, match, recovery and audit orchestration; preserve api.tournaments.* while extracting domain owners.", "status": "UNFINISHED" },
     { "path": "src/routes/room.$roomCode.tsx", "maxLines": 2783, "targetLines": 250, "responsibility": "Room member route currently owns public room, RSVP, registration, tournament and profile UI; extract tournament participation without broad room changes.", "status": "UNFINISHED" },
     { "path": "convex/hermesOps.ts", "maxLines": 2078, "targetLines": 700, "responsibility": "Hermes operational API and state orchestration; preserve public functions and runtime isolation during decomposition.", "status": "UNFINISHED" },
     { "path": "convex/players.ts", "maxLines": 1761, "targetLines": 700, "responsibility": "Room player registration, eligibility, identity and mutation API; preserve existing public paths during extraction.", "status": "UNFINISHED" },
