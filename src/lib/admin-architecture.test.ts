@@ -14,7 +14,7 @@ const shellFiles = [
 const adminShell = readFileSync("src/features/admin/shared/shell/AdminShell.tsx", "utf8");
 const capabilityGate = readFileSync("src/features/admin/shared/shell/AdminCapabilityGate.tsx", "utf8");
 const dashboardStatsBackend = readFileSync("convex/communityStats.ts", "utf8");
-const dashboardSummaryBackend = readFileSync("convex/tournaments.ts", "utf8");
+const dashboardSummaryBackend = readFileSync("convex/tournament_admin_query_handlers.ts", "utf8");
 const adminAuthBackend = readFileSync("convex/admin_auth.ts", "utf8");
 
 function findSpacedCopies(directory: string): string[] {
@@ -400,8 +400,8 @@ describe("admin shell architecture", () => {
     expect(capabilityGate).toContain("hasAdminCapability(access, capability)");
     expect(adminAuthBackend).toContain('import { ADMIN_CAPABILITIES } from "../src/lib/admin-capabilities"');
     const summary = dashboardSummaryBackend.slice(
-      dashboardSummaryBackend.indexOf("export const dashboardSummary"),
-      dashboardSummaryBackend.indexOf("export const roomOptions"),
+      dashboardSummaryBackend.indexOf("export async function dashboardSummaryHandler"),
+      dashboardSummaryBackend.indexOf("export async function roomOptionsHandler"),
     );
     const stats = dashboardStatsBackend.slice(
       dashboardStatsBackend.indexOf("export const getAdminDashboardStats"),

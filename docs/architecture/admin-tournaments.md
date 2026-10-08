@@ -79,6 +79,18 @@ Tournament state transitions and stage start readiness live in
 `tournament_lifecycle_handlers.ts` and `tournament_lifecycle_helpers.ts`; the canonical
 registrations remain `tournaments.transition` and `tournaments.startStage`.
 
+The list, dashboard summary, room options, and full admin detail queries live in
+`tournament_admin_query_handlers.ts` with shared validators in
+`tournament_admin_query_args.ts`. Their capability guards and result projections remain
+unchanged. `getAdmin` reads tournament participants/stages/matches through tournament
+indexes, room players through room ID/code indexes, team-generation rows by room, and
+the latest 100 room audit rows before filtering to this tournament and returning 30.
+
+Member/public tournament and bracket read handlers live in
+`tournament_public_query_handlers.ts`; their public query names and privacy filters are
+kept in `tournaments.ts` as registrations. The room bracket query still exposes only
+published stage data and strips internal identity status from participant rows.
+
 Round Robin advancement preview/confirmation and stage publication live in
 `tournament_stage_handlers.ts`, with validators in `tournament_stage_args.ts`. Their
 public registrations remain `tournaments.previewAdvancement`,

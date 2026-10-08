@@ -13,8 +13,7 @@ import { createHandler, syncParticipantsHandler } from "./tournament_registratio
 import { generateTeamsArgs } from "./tournament_team_generation_args";
 import { generateTeamsHandler } from "./tournament_team_generation_handler";
 
-import { parseParticipantMode, parsePreset } from "./tournament_api_validation";
-import { activeRoomTeamName, safeTournamentRosterMember } from "./tournament_team_helpers";
+import { parsePreset } from "./tournament_api_validation";
 
 import {
   correctMatchResultArgs,
@@ -39,30 +38,20 @@ import {
 } from "./tournament_stage_handlers";
 
 import {
-  buildBracketData,
-  computeStageStandings,
-  publicProjection,
-} from "./tournament_public_projection";
-import {
   canonicalActor,
   coreParticipant,
   getTournament,
   listParticipants,
-  listRoomPlayers,
   listStageMatches,
   listStages,
   parseConfig,
-  registrationProjection,
   rowToPlan,
   stageParticipantRows,
   writeAudit,
   type DbCtx,
 } from "./tournament_api_db";
-import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin, requireAdminCapability, requireAdminAnyCapability } from "./admin_auth";
-import { requireVerifiedMemberWhenAuthenticated } from "./authz";
-import { tournamentParticipantIdentityKey } from "./tournamentParticipantIdentity";
 import { deletePermanentArgs, previewPermanentDeleteArgs } from "./tournament_delete_args";
 import {
   deletePermanentHandler,
@@ -83,16 +72,10 @@ import {
   repairParticipantIdentitiesHandler,
 } from "./tournament_identity_admin_handlers";
 import {
-  FORMAT_PRESETS,
-  PARTICIPANT_MODES,
   buildStagePreview,
   createPresetStages,
   decideStageApply,
-  resolveMatchScoreCapability,
-  projectTeamParticipantRows,
-  resolveRoomTournamentEntrants,
   stablePreviewToken,
-  suggestParticipantMode,
   validateParticipantSources,
   validateStagePlan,
   groupLabel,
@@ -104,7 +87,25 @@ import {
   type TournamentStagePlan,
 } from "./tournament_management_core";
 import { resolveBalancedGroupSizes } from "./round_robin_grouped";
-import { resolveTournamentTeamIdentity } from "./tournamentTeamIdentity";
+import { adminQueryArgs, adminTournamentQueryArgs } from "./tournament_admin_query_args";
+import {
+  dashboardSummaryHandler,
+  getAdminTournamentHandler,
+  listAdminTournamentsHandler,
+  roomOptionsHandler,
+} from "./tournament_admin_query_handlers";
+import {
+  getPublicArgs,
+  getPublishedBracketArgs,
+  getPublishedBracketForRoomArgs,
+  listTournamentBracketsForRoomArgs,
+} from "./tournament_public_query_args";
+import {
+  getPublicTournamentHandler,
+  getPublishedBracketForRoomHandler,
+  getPublishedBracketHandler,
+  listTournamentBracketsForRoomHandler,
+} from "./tournament_public_query_handlers";
 
 function safeBuildPreview(stage: any, participants: any[]) {
   try {
@@ -146,312 +147,23 @@ async function computePreview(ctx: DbCtx, tournament: any, stage: any) {
 }
 
 export const list = query({
-  args: { adminToken: v.string() },
-  handler: async (ctx, args) => {
-    await requireAdminAnyCapability(ctx, args.adminToken, [
-      "tournament_management",
-      "bracket_match",
-    ]);
-    const tournaments = await ctx.db.query("tournaments").collect();
-    const rows = await Promise.all(
-      tournaments.map(async (tournament) => {
-        const room = await ctx.db.get(tournament.roomId);
-        const participants = await listParticipants(ctx, tournament._id);
-        const stages = await listStages(ctx, tournament._id);
-        return {
-          ...tournament,
-          registration: room ? registrationProjection(room) : null,
-          room: room
-            ? {
-                roomCode: room.roomCode,
-                title: room.title,
-                status: room.status,
-                matchAt: room.matchAt,
-                matchTime: room.matchTime,
-                registrationDeadlineAt: room.registrationDeadlineAt,
-                registration: registrationProjection(room),
-              }
-            : null,
-          participantCount: participants.filter(
-            (participant: any) => participant.status === "selected",
-          ).length,
-          currentStage:
-            stages.find((stage: any) => stage._id === tournament.activeStageId) ?? stages[0],
-        };
-      }),
-    );
-    return rows.sort((a, b) => b.updatedAt - a.updatedAt);
-  },
+  args: adminQueryArgs,
+  handler: listAdminTournamentsHandler,
 });
 
 export const dashboardSummary = query({
-  args: { adminToken: v.string() },
-  handler: async (ctx, args) => {
-    await requireAdminCapability(ctx, args.adminToken, "dashboard");
-    const rooms = await ctx.db.query("rooms").collect();
-    const tournaments = await ctx.db.query("tournaments").collect();
-    const participants = await ctx.db.query("tournamentParticipants").collect();
-    return {
-      activeRooms: rooms.filter((room) => room.status === "Open" || room.status === "Closed")
-        .length,
-      registrationOpen: rooms.filter((room) => registrationProjection(room).state === "open")
-        .length,
-      upcomingTournaments: tournaments.filter((tournament) => {
-        const room = rooms.find((candidate) => candidate._id === tournament.roomId);
-        const eventTime = room?.matchAt ? new Date(room.matchAt).getTime() : Number.NaN;
-        return (
-          !["archived", "completed"].includes(tournament.status) &&
-          (Number.isNaN(eventTime) || eventTime > Date.now())
-        );
-      }).length,
-      participantCount: participants.filter((participant: any) => participant.status === "selected")
-        .length,
-      needsAttention: tournaments.filter((tournament) => tournament.status === "draft").length,
-    };
-  },
+  args: adminQueryArgs,
+  handler: dashboardSummaryHandler,
 });
 
 export const roomOptions = query({
-  args: { adminToken: v.string() },
-  handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
-    const rooms = await ctx.db.query("rooms").collect();
-    const players = await ctx.db.query("players").collect();
-    const brackets = await ctx.db.query("brackets").collect();
-    return rooms
-      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
-      .map((room) => {
-        const roomPlayers = players.filter(
-          (player) => player.roomId === room._id || player.roomCode === room.roomCode,
-        );
-        const teamNames = new Set(
-          roomPlayers
-            .flatMap((player) => [player.registeredTeamName, player.teamName])
-            .filter((name): name is string => Boolean(name?.trim()))
-            .map((name) => name.trim().toLowerCase()),
-        );
-        return {
-          _id: room._id,
-          roomCode: room.roomCode,
-          title: room.title,
-          status: room.status,
-          playerCount: roomPlayers.length,
-          validPlayerCount: roomPlayers.filter((player) => player.isValid).length,
-          detectedTeamCount: teamNames.size,
-          existingBracket: brackets.some((bracket) => bracket.roomCode === room.roomCode),
-          suggestedParticipantMode: suggestParticipantMode({
-            detectedTeamCount: teamNames.size,
-          }),
-        };
-      });
-  },
+  args: adminQueryArgs,
+  handler: roomOptionsHandler,
 });
 
 export const getAdmin = query({
-  args: { adminToken: v.string(), tournamentId: v.id("tournaments") },
-  handler: async (ctx, args) => {
-    await requireAdminAnyCapability(ctx, args.adminToken, [
-      "tournament_management",
-      "bracket_match",
-    ]);
-    const tournament = await getTournament(ctx, args.tournamentId);
-    const room: any = await ctx.db.get(tournament.roomId);
-    if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
-    const participants = await listParticipants(ctx, tournament._id);
-    const stages = await listStages(ctx, tournament._id);
-    const matches = await ctx.db
-      .query("tournamentMatches")
-      .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournament._id))
-      .collect();
-    const standings = (
-      await Promise.all(
-        stages.map((stage: any) => computeStageStandings(ctx, tournament._id, stage)),
-      )
-    ).flat();
-    const roomPlayers = await listRoomPlayers(ctx, room);
-    const generations = await ctx.db
-      .query("roomCompetitiveTeamGenerations")
-      .withIndex("by_roomId", (q: any) => q.eq("roomId", room._id))
-      .collect();
-    const teamRows = projectTeamParticipantRows({
-      requiredTeamSize: tournament.teamSize,
-      participants: participants
-        .filter((participant: any) => participant.sourceType === "team")
-        .map((participant: any) => ({
-          id: String(participant._id),
-          sourceTeamName: participant.sourceTeamName,
-          displayName: participant.displayName,
-          status: participant.status,
-          seed: participant.seed,
-          rosterPlayerIds: participant.rosterPlayerIds?.map(String),
-        })),
-      roomPlayers: roomPlayers.map((player: any) => ({
-        id: String(player._id),
-        isValid: Boolean(player.isValid),
-        status: String(player.status ?? ""),
-        teamName: player.teamName,
-        registeredTeamName: player.registeredTeamName,
-      })),
-      snapshots: generations
-        .sort((a: any, b: any) => (b.generatedAt ?? 0) - (a.generatedAt ?? 0))
-        .map((generation: any) => ({
-          teams: generation.teams.map((team: any) => ({
-            teamName: team.teamName,
-            players: team.players.map((player: any) => ({ playerId: String(player.playerId) })),
-          })),
-        })),
-    });
-    const roomPlayerById = new Map(roomPlayers.map((player: any) => [String(player._id), player]));
-    const selectedRosterPlayerIds = new Set(
-      teamRows.filter((row) => row.status === "selected").flatMap((row) => row.rosterPlayerIds),
-    );
-    const unassignedMembers = roomPlayers
-      .filter(
-        (player: any) =>
-          player.isValid !== false &&
-          !["Batal", "No-show", "Cadangan"].includes(player.status) &&
-          !selectedRosterPlayerIds.has(String(player._id)),
-      )
-      .map(safeTournamentRosterMember);
-    const teamIdentityByParticipantId = new Map(
-      participants.map((participant: any) => [
-        String(participant._id),
-        resolveTournamentTeamIdentity(participant),
-      ]),
-    );
-    const projectedRosterByParticipantId = new Map(
-      teamRows.map((row) => [row.id, row.rosterPlayerIds]),
-    );
-    const readinessParticipants = participants.map((participant: any) => ({
-      ...participant,
-      rosterPlayerIds:
-        projectedRosterByParticipantId.get(String(participant._id)) ?? participant.rosterPlayerIds,
-    }));
-    const legacyTeams = new Map<
-      string,
-      { name: string; memberCount: number; nameSource: string }
-    >();
-    for (const player of roomPlayers) {
-      const name = activeRoomTeamName(player);
-      if (!name) continue;
-      const nameSource = player.teamName?.trim() ? "generated" : "registered";
-      const key = name.toLowerCase();
-      const current = legacyTeams.get(key) ?? { name, memberCount: 0, nameSource };
-      current.memberCount++;
-      if (nameSource === "registered") current.nameSource = "registered";
-      legacyTeams.set(key, current);
-    }
-    const activity = (
-      await ctx.db
-        .query("auditLogs")
-        .withIndex("by_roomId_createdAt", (q) => q.eq("roomId", room._id))
-        .order("desc")
-        .take(100)
-    )
-      .filter((row) => row.targetId === String(tournament._id))
-      .slice(0, 30)
-      .map((row) => ({
-        _id: row._id,
-        actorLabel: row.actorLabel,
-        action: row.action,
-        targetType: row.targetType,
-        before: row.before,
-        after: row.after,
-        createdAt: row.createdAt,
-      }));
-    const readiness = startReadiness(tournament, room, stages, participants, matches);
-    const rosterReadiness = await resolveTeamReadiness(
-      ctx,
-      tournament,
-      readinessParticipants,
-      roomPlayers,
-    );
-    if (rosterReadiness && !rosterReadiness.canGenerateBracket) {
-      readiness.canStart = false;
-      readiness.blockers = [...new Set([...readiness.blockers, ...rosterReadiness.blockers])];
-    }
-    const stageById = new Map(stages.map((stage) => [stage._id, stage]));
-    const roomEntrants = resolveRoomTournamentEntrants({
-      participantMode: parseParticipantMode(tournament.participantMode),
-      roomPlayers: roomPlayers.map((player: any) => ({
-        id: String(player._id),
-        name: player.name,
-        nickname: player.nickname,
-        mainRole: player.mainRole,
-        secondaryRole: player.secondaryRole,
-        rank: player.rank,
-        status: player.status,
-        isValid: player.isValid,
-        createdAt: player.createdAt,
-        canonicalId: tournamentParticipantIdentityKey(player),
-        teamName: player.teamName,
-        registeredTeamName: player.registeredTeamName,
-      })),
-      participants: participants.map((participant: any) => ({
-        sourcePlayerId: participant.sourcePlayerId ? String(participant.sourcePlayerId) : undefined,
-        sourceTeamName: participant.sourceTeamName,
-        status: participant.status,
-      })),
-    });
-    return {
-      tournament,
-      room,
-      participants,
-      stages: stages.map((stage: any) => ({ ...stage, config: parseConfig(stage.config) })),
-      matches: matches.map((match) => ({
-        ...match,
-        scoreCapability: resolveMatchScoreCapability(
-          tournament.status,
-          stageById.get(match.stageId)?.status ?? "missing",
-          match,
-        ),
-      })),
-      startReadiness: readiness,
-      teamReadiness: rosterReadiness ? { ...rosterReadiness, unassignedMembers } : rosterReadiness,
-      standings,
-      registration: registrationProjection(room),
-      activity,
-      playerCandidates: roomEntrants.map((entrant) => ({
-        _id: entrant.id,
-        name: entrant.name,
-        nickname: entrant.nickname,
-        mainRole: entrant.mainRole ?? "",
-        secondaryRole: entrant.secondaryRole ?? "",
-        rank: entrant.rank ?? "",
-        status: entrant.status ?? "",
-        isValid: entrant.valid,
-        canonicalId: entrant.canonicalId,
-        registered: entrant.registered,
-        eligible: entrant.eligible,
-        selected: entrant.selected,
-        reserve: entrant.reserve,
-        unresolved: entrant.unresolved,
-        duplicate: entrant.duplicate,
-        exclusionReason: entrant.exclusionReason,
-      })),
-      teamCandidates:
-        teamRows.length > 0
-          ? teamRows.map((row) => {
-              const catalogIdentity = teamIdentityByParticipantId.get(row.id);
-              return {
-                participantId: row.id,
-                name: row.displayName,
-                sourceTeamName: row.sourceTeamName,
-                memberCount: row.rosterCount,
-                roster: row.rosterPlayerIds.flatMap((playerId) => {
-                  const player = roomPlayerById.get(String(playerId));
-                  return player ? [safeTournamentRosterMember(player)] : [];
-                }),
-                readiness: row.readiness,
-                status: row.status,
-                seed: row.seed,
-                nameSource: catalogIdentity ? "catalog" : "tournament",
-                logoSrc: catalogIdentity?.logoSrc,
-              };
-            })
-          : [...legacyTeams.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    };
-  },
+  args: adminTournamentQueryArgs,
+  handler: getAdminTournamentHandler,
 });
 
 export const getRuntimeCapabilities = query({
@@ -512,14 +224,8 @@ export const repairParticipantIdentities = mutation({
 });
 
 export const getPublic = query({
-  args: { tournamentId: v.id("tournaments") },
-  handler: async (ctx, args) => {
-    const tournament = await ctx.db.get(args.tournamentId);
-    if (!tournament || tournament.status === "draft" || tournament.status === "archived") {
-      return null;
-    }
-    return await publicProjection(ctx, tournament);
-  },
+  args: getPublicArgs,
+  handler: getPublicTournamentHandler,
 });
 
 export const create = mutation({
@@ -1010,124 +716,18 @@ export const publishStage = mutation({
 });
 
 export const getPublishedBracket = query({
-  args: {
-    tournamentId: v.id("tournaments"),
-    stageId: v.id("tournamentStages"),
-  },
-  handler: async (ctx, args) => {
-    const tournament = await getTournament(ctx, args.tournamentId);
-    if (!tournament) return null;
-    const stage = await ctx.db.get(args.stageId);
-    if (!stage || stage.tournamentId !== tournament._id) return null;
-    if (["draft", "configured", "generated"].includes(stage.status)) return null;
-    const participants = await listParticipants(ctx, tournament._id);
-    return await buildBracketData(ctx, tournament._id, stage._id, participants);
-  },
+  args: getPublishedBracketArgs,
+  handler: getPublishedBracketHandler,
 });
 
 export const getPublishedBracketForRoom = query({
-  args: { roomCode: v.string() },
-  handler: async (ctx, args) => {
-    await requireVerifiedMemberWhenAuthenticated(ctx);
-    const room = await ctx.db
-      .query("rooms")
-      .withIndex("by_roomCode", (q) => q.eq("roomCode", args.roomCode.trim()))
-      .unique();
-    if (!room) return null;
-    const tournaments = (
-      await ctx.db
-        .query("tournaments")
-        .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
-        .collect()
-    )
-      .filter((tournament) => tournament.status !== "archived")
-      .sort((a, b) => b.updatedAt - a.updatedAt);
-    const tournament = tournaments[0];
-    if (!tournament) return { state: "unavailable", roomId: room._id };
-    const stages = await listStages(ctx, tournament._id);
-    const visibleStages = stages.filter((stage) =>
-      ["published", "active", "completed", "locked"].includes(stage.status),
-    );
-    if (visibleStages.length === 0) {
-      return {
-        state: "unpublished",
-        roomId: room._id,
-        activeRevision: undefined,
-        tournament: {
-          _id: tournament._id,
-          name: tournament.name,
-          status: tournament.status,
-          participantMode: tournament.participantMode,
-        },
-        participants: [],
-        stages: [],
-        matches: [],
-        standings: [],
-      };
-    }
-    const projection = await publicProjection(ctx, tournament);
-    const visibleStageIds = new Set(visibleStages.map((stage) => stage._id));
-    const activeStage =
-      visibleStages.find((stage) => stage._id === tournament.activeStageId) ?? visibleStages[0];
-    return {
-      state: "published",
-      roomId: room._id,
-      activeRevision: activeStage.appliedRevision,
-      ...projection,
-      participants: projection.participants.map(
-        ({ identityStatus: _private, ...participant }) => participant,
-      ),
-      stages: projection.stages.filter((stage: { _id: Id<"tournamentStages"> }) =>
-        visibleStageIds.has(stage._id),
-      ),
-      matches: projection.matches.filter((match: { stageId: Id<"tournamentStages"> }) =>
-        visibleStageIds.has(match.stageId),
-      ),
-      standings: projection.standings.filter((row: { stageId: Id<"tournamentStages"> }) =>
-        visibleStageIds.has(row.stageId),
-      ),
-    };
-  },
+  args: getPublishedBracketForRoomArgs,
+  handler: getPublishedBracketForRoomHandler,
 });
 
 export const listTournamentBracketsForRoom = query({
-  args: {
-    adminToken: v.string(),
-    roomId: v.id("rooms"),
-  },
-  handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
-    const tournaments = await ctx.db
-      .query("tournaments")
-      .withIndex("by_roomId", (q: any) => q.eq("roomId", args.roomId))
-      .collect();
-    const result: any[] = [];
-    for (const tournament of tournaments) {
-      const stages = await listStages(ctx, tournament._id);
-      const published = stages.filter((s: any) =>
-        ["ready", "published", "active", "completed"].includes(s.status),
-      );
-      if (published.length === 0) continue;
-      const participants = await listParticipants(ctx, tournament._id);
-      for (const stage of published) {
-        const bracket = await buildBracketData(ctx, tournament._id, stage._id, participants);
-        if (!bracket) continue;
-        result.push({
-          tournamentId: tournament._id,
-          tournamentName: tournament.name,
-          status: tournament.status,
-          participantMode: tournament.participantMode,
-          stageId: stage._id,
-          stageOrder: stage.order,
-          stageName: stage.name,
-          stageType: stage.type,
-          stageStatus: stage.status,
-          bracket,
-        });
-      }
-    }
-    return result;
-  },
+  args: listTournamentBracketsForRoomArgs,
+  handler: listTournamentBracketsForRoomHandler,
 });
 
 export const healthCheck = query({

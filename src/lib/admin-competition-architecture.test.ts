@@ -39,12 +39,33 @@ describe("admin competition architecture", () => {
       expect(source).toContain(`export const ${name} =`);
       return source.split(`export const ${name} =`)[1].split("export const ")[0];
     };
-    for (const [file, names] of [
-      ["tournaments", ["list", "getAdmin", "previewStage", "applyStage", "publishStage", "startStage"]],
-      ["brackets", ["resetBracket"]],
-    ] as const) for (const name of names) {
-      expect(registration(file, name), `${file}.${name}`).toMatch(/await requireAdminAnyCapability\(ctx, (?:args\.)?adminToken, \["tournament_management", "bracket_match"\]\)/);
+    const sharedCapability =
+      /await requireAdminAnyCapability\(\s*ctx,\s*(?:args\.)?adminToken,\s*\[\s*"tournament_management",\s*"bracket_match",?\s*\]\s*\)/;
+    for (const name of ["previewStage", "applyStage"]) {
+      expect(registration("tournaments", name), `tournaments.${name}`).toMatch(sharedCapability);
     }
+    expect(registration("brackets", "resetBracket"), "brackets.resetBracket").toMatch(
+      sharedCapability,
+    );
+
+    const handlerBody = (source: string, name: string) => {
+      const start = source.indexOf(`export async function ${name}`);
+      const end = source.indexOf("\nexport async function", start + 1);
+      expect(start, name).toBeGreaterThanOrEqual(0);
+      return source.slice(start, end > start ? end : undefined);
+    };
+    const adminQueries = readFileSync("convex/tournament_admin_query_handlers.ts", "utf8");
+    for (const name of ["listAdminTournamentsHandler", "getAdminTournamentHandler"]) {
+      expect(handlerBody(adminQueries, name), name).toMatch(sharedCapability);
+    }
+    const stageHandlers = readFileSync("convex/tournament_stage_handlers.ts", "utf8");
+    expect(handlerBody(stageHandlers, "publishStageHandler")).toMatch(sharedCapability);
+    const lifecycleHandlers = readFileSync("convex/tournament_lifecycle_handlers.ts", "utf8");
+    expect(handlerBody(lifecycleHandlers, "startStageHandler")).toMatch(sharedCapability);
+    const publicQueries = readFileSync("convex/tournament_public_query_handlers.ts", "utf8");
+    expect(handlerBody(publicQueries, "listTournamentBracketsForRoomHandler")).toContain(
+      "await requireAdmin(ctx, args.adminToken)",
+    );
     for (const [file, names] of [
       ["brackets", ["createBracketFromGeneratedTeams", "updateMatchResult", "resetMatchResult", "setMatchTimesBulk", "setMatchTime", "setMatchMvp", "createTournamentStructure", "assignTeamToSlot", "autoAssignTeams", "startTournament"]],
       ["attendance", ["getRoomAttendance", "adminMarkAttendance", "clearAttendance"]],
@@ -53,7 +74,6 @@ describe("admin competition architecture", () => {
       expect(registration(file, name), `${file}.${name}`).toContain('await requireAdminCapability(ctx, adminToken, "bracket_match")');
     }
     expect(registration("brackets", "swapMatchTeam")).toContain("await requireAdmin(ctx, adminToken)");
-    expect(registration("tournaments", "listTournamentBracketsForRoom")).toContain("await requireAdmin(ctx, args.adminToken)");
   });
 
   it("composes selected-room Bracket Match from a bounded domain owner", () => {
