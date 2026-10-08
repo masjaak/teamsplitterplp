@@ -1,6 +1,6 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { QueryCtx } from "./_generated/server";
-import { requireAdmin, requireAdminCapability, requireAdminAnyCapability } from "./admin_auth";
+import { requireAdminCapability, requireAdminAnyCapability } from "./admin_auth";
 import { activeRoomTeamName, safeTournamentRosterMember } from "./tournament_team_helpers";
 import {
   getTournament,
@@ -82,7 +82,7 @@ export async function dashboardSummaryHandler(ctx: QueryCtx, args: AdminQueryArg
 }
 
 export async function roomOptionsHandler(ctx: QueryCtx, args: AdminQueryArgs) {
-  await requireAdmin(ctx, args.adminToken);
+  await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const rooms = await ctx.db.query("rooms").collect();
   const players = await ctx.db.query("players").collect();
   const brackets = await ctx.db.query("brackets").collect();

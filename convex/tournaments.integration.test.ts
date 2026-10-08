@@ -3,7 +3,7 @@ import { anyApi } from "convex/server";
 import { describe, expect, it } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
-import { createTestSuperadmin } from "./test_admin_helpers";
+import { createTestAdmin, createTestSuperadmin } from "./test_admin_helpers";
 
 const ADMIN_TOKEN = "tournament-integration-admin";
 
@@ -68,6 +68,30 @@ async function seedRoom(t: ReturnType<typeof createTest>) {
 }
 
 describe("tournament management server flow", () => {
+  it("limits tournament room options to tournament_management admins", async () => {
+    const t = createTest();
+    const seeded = await seedRoom(t);
+    const allowedToken = await t.run((ctx) =>
+      createTestAdmin(ctx, "tournament-room-options-allowed", ["tournament_management"]),
+    );
+    const deniedToken = await t.run((ctx) =>
+      createTestAdmin(ctx, "tournament-room-options-denied", ["hermes_ops"]),
+    );
+
+    const options = await t.query(anyApi.tournaments.roomOptions, { adminToken: allowedToken });
+    expect(options).toContainEqual(
+      expect.objectContaining({
+        _id: seeded.roomId,
+        playerCount: 5,
+        validPlayerCount: 5,
+        existingBracket: true,
+      }),
+    );
+    await expect(
+      t.query(anyApi.tournaments.roomOptions, { adminToken: deniedToken }),
+    ).rejects.toThrow("Tidak memiliki izin 'tournament_management'.");
+  });
+
   it("saves format configuration before entrants are selected", async () => {
     const t = createTest();
     const seeded = await seedRoom(t);

@@ -9,11 +9,11 @@ specific authenticated production smoke is recorded. Its canonical capability is
 | Surface | Owner | Notes |
 |---|---|---|
 | `/admin/tournaments` | `TournamentListPage.tsx` | Canonical list and dashboard summary |
-| `/admin/tournaments/new` | `TournamentNewPage.tsx` | Creation; active-session gate only today |
+| `/admin/tournaments/new` | `TournamentNewPage.tsx` | Creation; `tournament_management` frontend gate and `roomOptions` backend guard |
 | `/admin/tournaments/$tournamentId` | `TournamentDetailPage.tsx` | Capability gate, `getAdmin`, header, tab composition |
 | `/admin/tournaments/rooms` | `RoomManagementPage.tsx` | Supporting room workflow |
 | `/admin/tournaments/legacy` | `RoomManagementPage.tsx` | Compatibility alias |
-| `/admin/tournaments/legacy-tools` | `LegacyRoomToolsPage.tsx` + competitive selection/split workflows + `players/LegacyRoomPlayerActions.ts` | Hidden compatibility route; active-session gate only today |
+| `/admin/tournaments/legacy-tools` | `LegacyRoomToolsPage.tsx` + competitive selection/split workflows + `players/LegacyRoomPlayerActions.ts` | Hidden compatibility route; frontend query owner is gated on `tournament_management`; backend compatibility APIs retain individually audited guards |
 
 The route tree owns URL and composition. `TournamentDetailPage.tsx` owns detail-level
 session/access/query setup; workflows belong under its domain `tabs/` and supporting
@@ -162,16 +162,16 @@ admin owns the feature capability. The current inventory is:
 - Six operations accept `tournament_management` or `bracket_match` because both domains
   use them.
 - Six operations require a specific capability.
-- Seventeen use only generic `requireAdmin`.
+- Sixteen use only generic `requireAdmin`.
 - Three public/runtime operations have no admin guard.
 - One published room projection applies the verified-member policy.
 
-The detail route admits its query only after `tournament_management` resolves. The new
-tournament page admits `roomOptions` behind an active-session check while `create`
-requires `tournament_management`; hidden legacy tools also use an active-session gate.
-These are confirmed frontend/backend admission differences. Keep them unchanged during
-architecture movement; any guard correction is a separate permission change with
-capability ownership and tests for each shared Bracket Match caller.
+The detail, creation, and hidden legacy-tools pages admit their query owners only after
+`tournament_management` resolves. `roomOptions` requires that same backend capability;
+an active unrelated admin is rejected and a tournament manager retains room-option
+readback. Several older room/player/competitive APIs used by Legacy Tools still rely on
+generic session guards; their ownership and shared callers remain an explicit RBAC audit
+item before claiming full route/backend parity.
 
 ## Lifecycle and data ownership
 

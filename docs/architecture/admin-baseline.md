@@ -1474,3 +1474,21 @@ Bracket routes rendered and hydrated without page/runtime errors. Routes that lo
 could not fetch `clerk.pakloginpak.web.id` because sandbox DNS returned
 `ERR_NAME_NOT_RESOLVED`; authenticated route behavior remains unproven here. No
 production deployment or data write occurred.
+
+## Tournament Management access checkpoint — 2026-10-08
+
+Mounted regressions first showed `/admin/tournaments/new` subscribing to `roomOptions`
+before the section capability resolved; a Convex integration regression showed an
+active admin with only `hermes_ops` could read room and player-derived creation options.
+Creation and hidden Legacy Tools now gate their query-owning content on
+`tournament_management`, and `roomOptions` uses the matching backend guard. The public
+Convex path and validator are unchanged. Remaining generic guards on older room/player/
+competitive APIs used by Legacy Tools stay documented for their own caller audit.
+
+Focused UI admission: **10 tests PASS**. Tournament integration: **7 tests PASS**.
+Competition architecture: **16 tests PASS**. Typecheck and Convex API contract PASS
+(181 frontend references and 18 Landing Assets references); `git diff --check` PASS.
+Scoped ESLint passes with the repository's existing `prettier/prettier` and
+`no-explicit-any` findings disabled; the unmodified scoped lint reports 40 existing
+`no-explicit-any` findings across the touched legacy modules and test harness.
+No schema, production data, visual, public/member behavior, or deployment changed.

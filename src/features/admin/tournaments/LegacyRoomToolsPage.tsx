@@ -5,6 +5,7 @@ import { AdminDashboardWidgets } from "@/features/admin/shared/overview/AdminDas
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
+import { AdminCapabilityGate } from "@/features/admin/shared/shell/AdminCapabilityGate";
 import { RosterLockBadge } from "@/components/admin/RosterLockBadge";
 import { AdminAuditLogPanel } from "@/features/admin/audit/AdminAuditLogPanel";
 import { CompetitiveSelectionPanel } from "@/features/admin/competitive/CompetitiveSelectionPanel";
@@ -66,7 +67,11 @@ export function LegacyRoomToolsRoute({ initialRoom }: { initialRoom?: string }) 
     return () => window.removeEventListener("focus", recheck);
   }, []);
   if (!unlocked) return <AdminGate onUnlock={() => setUnlocked(true)} />;
-  return <LegacyRoomToolsPage initialRoom={initialRoom} onLogout={() => setUnlocked(false)} />;
+  return (
+    <AdminCapabilityGate capability="tournament_management">
+      <LegacyRoomToolsPage initialRoom={initialRoom} onLogout={() => setUnlocked(false)} />
+    </AdminCapabilityGate>
+  );
 }
 
 function AdminGate({ onUnlock }: { onUnlock: () => void }) {

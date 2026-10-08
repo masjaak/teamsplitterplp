@@ -5,6 +5,7 @@ import { anyApi } from "convex/server";
 import { toast } from "sonner";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
+import { AdminCapabilityGate } from "@/features/admin/shared/shell/AdminCapabilityGate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,7 +46,11 @@ export function TournamentNewPage() {
       <AdminLoginGate pageTitle="Buat Tournament" onUnlock={() => setAdminToken(getAdminToken())} />
     );
   }
-  return <TournamentNewContent adminToken={adminToken} />;
+  return (
+    <AdminCapabilityGate capability="tournament_management">
+      <TournamentNewContent adminToken={adminToken} />
+    </AdminCapabilityGate>
+  );
 }
 
 function TournamentNewContent({ adminToken }: { adminToken: string }) {
