@@ -1603,3 +1603,18 @@ tests plus the architecture contract pass **73/73**, typecheck and Convex API co
 pass, and the production build passes with the existing chunk-size and dependency warnings.
 The architecture contract enforces the 250-line route and 500-line feature limits for this
 section. No production read/write or deployment occurred.
+
+## Admin Inbox route decomposition checkpoint — 2026-10-08
+
+Before movement, `/admin/inbox` owned filter state, reactive first-page loading,
+pagination, mark-read/action handling, and list rendering in a **233-line** route. The
+workflow now lives in `src/features/admin/inbox/AdminInboxContent.tsx` (209 lines); the
+**31-line** route retains login, Admin Shell, and its page error boundary. The member-owned
+Inbox and notification API paths are unchanged. Static Admin Inbox contracts now follow
+the feature owner rather than pinning feature logic to the route filename.
+
+Admin navigation and Inbox lifecycle/operational tests passed **45/45** before movement.
+After movement, those tests and the architecture contract pass **80/80**, typecheck and
+Convex API contract pass, and the production build passes with existing chunk-size and
+dependency warnings. The architecture contract enforces the 250-line route and 500-line
+feature limits. No production read/write or deployment occurred.

@@ -20,7 +20,7 @@ Baseline 76aa9b9. Implementation status reflects repository evidence; production
 | Landing Assets | ACTIVE_PARTIAL | `/admin/landing-assets` | None | `src/features/admin/landing/LandingAssetsPage.tsx` + focused asset/slide components; `src/features/admin/shared/shell/AdminFeatureRouteShell.tsx` | landing_assets | shared route gate; same capability on every private endpoint | landingAssets | landingImageAssets,landingAssetMigrations,communitySettings,_storage | landing/upcoming/public sync, capability denial/authorized draft readback | UNKNOWN |
 | Kelola Admin | ACTIVE_WORKING | `/admin/admins` | None | `src/features/admin/admin-management/AdminManagementPage.tsx` + profile/security, invitation, and access sections | admin_management (Superadmin) | route login/shell boundary; Superadmin frontend/backend; own password separate | auth | admins,adminAccess,adminSessions,adminInvites,adminAuditLogs | management/access/invite/RBAC/session; `admin_.admins.tsx` is a thin route shell | UNKNOWN |
 | Backup Center | ACTIVE_WORKING | `/admin/backup` | None | `src/features/admin/backup/BackupCenterPage.tsx` | backup | route owns login/shell; backend export/query guards; Sheets export guard is transitive | backups,sheetsBackup,sheetsBackupActions | backupExports and selected export datasets | backup/CSV/Sheets; `admin_.backup.tsx` is a thin route shell | UNKNOWN |
-| Admin Inbox | ACTIVE_WORKING | `/admin/inbox` | None | `src/routes/admin_.inbox.tsx` → `convex/notifications.ts` facade → `notificationModel.ts`, `notificationAdminOps.ts` | active admin ownership | TOKEN; backend ownership | notifications | userNotifications,admins,adminAccess,profiles | adminInboxLifecycle/operational notification; 22-entrypoint parity harness | UNKNOWN |
+| Admin Inbox | ACTIVE_WORKING | `/admin/inbox` | None | `src/features/admin/inbox/AdminInboxContent.tsx` → `convex/notifications.ts` facade → `notificationModel.ts`, `notificationAdminOps.ts` | active admin ownership | route login/shell boundary; backend ownership | notifications | userNotifications,admins,adminAccess,profiles | adminInboxLifecycle/operational notification; 22-entrypoint parity harness; `admin_.inbox.tsx` is a thin route shell | UNKNOWN |
 | Tournament Rooms | ACTIVE_PARTIAL | `/admin/tournaments/rooms` | /admin/tournaments/legacy | `src/features/admin/tournaments/RoomManagementPage.tsx` | tournament_management | Frontend gate is `tournament_management`; room mutations and active player mutations require it; room/player list projections remain public-compatible; one uncalled player mutation is UNKNOWN | rooms,players,tournaments | rooms,players,tournaments,brackets,auditLogs,_storage | room binding/time/delete/image/IA; one player compatibility API remains UNKNOWN | UNKNOWN |
 | Tournament Legacy Tools | ACTIVE_PARTIAL | `/admin/tournaments/legacy-tools` | None | `src/features/admin/tournaments/LegacyRoomToolsPage.tsx` + `src/features/admin/competitive/CompetitiveRoomWorkflow.ts`, `useLegacySplitWorkflow.ts` + `src/features/admin/players/LegacyRoomPlayerActions.ts` | tournament_management | Query owner is capability-gated; active competitive-selection and player mutations require tournament_management; public room reads remain public-compatible; one uncalled player mutation is UNKNOWN | `competitive_selection` facade + `competitiveSelectionModel.ts`, `competitiveSelectionPreview.ts`, `competitiveSelectionStorage.ts`, `competitiveTeamApply.ts`, `competitiveTeamGeneration.ts`; rooms,players,brackets,teams | rooms,players,roomCompetitiveSelections,roomCompetitiveTeamGenerations,teamCatalog,brackets,auditLogs | selection/team/admin buttons/slot/IA, architecture boundary | UNKNOWN |
 
@@ -255,7 +255,7 @@ Duplicate implementations: spaced copies excluded; otherwise alias composition o
 
 ### Admin Inbox
 
-`/admin/inbox` → `src/routes/admin_.inbox.tsx` → local frontend form/selection state + reactive projection → notifications.markAdminRead, notifications.listAdminMine → TOKEN; backend ownership / active admin ownership → `convex/notifications.ts` facade, `notificationModel.ts`, `notificationAdminOps.ts` → userNotifications,admins,adminAccess,profiles.
+`/admin/inbox` → `src/routes/admin_.inbox.tsx` (login, shell and page error boundary) → `src/features/admin/inbox/AdminInboxContent.tsx` (filter, reactive first page, pagination, mark-read/action state) → notifications.markAdminRead, notifications.listAdminMine → TOKEN; backend ownership / active admin ownership → `convex/notifications.ts` facade, `notificationModel.ts`, `notificationAdminOps.ts` → userNotifications,admins,adminAccess,profiles.
 
 Consumers: admin navigation/dashboard and domain consumers. Tests: adminInboxLifecycle/operational notification. Shared dependencies: session/access/nav/client/errors/UI; additional domain imports are inventoried below.
 
@@ -300,7 +300,7 @@ Duplicate implementations: spaced copies excluded; otherwise alias composition o
 - `src/routes/admin_.database-member.tsx`
 - `src/routes/admin_.distribution.tsx`
 - `src/routes/admin_.hermes.tsx`
-- `src/routes/admin_.inbox.tsx`
+- `src/features/admin/inbox/AdminInboxContent.tsx`
 - `src/routes/admin_.landing-assets.tsx`
 - `src/routes/admin_.member-verification.tsx`
 - `src/routes/admin_.merch.tsx`

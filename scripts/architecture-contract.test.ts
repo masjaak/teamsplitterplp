@@ -225,6 +225,22 @@ describe("repository architecture contract", () => {
     }
   });
 
+  it("keeps Admin Inbox route as a thin ownership and feature composition shell", () => {
+    const routePath = "src/routes/admin_.inbox.tsx";
+    const route = readFileSync(join(root, routePath), "utf8");
+    expect(route.split("\n").length, routePath).toBeLessThanOrEqual(250);
+    expect(route).toContain('createFileRoute("/admin_/inbox")');
+    expect(route).toContain("AdminLoginGate");
+    expect(route).toContain("AdminShell");
+    expect(route).toContain("<AdminInboxContent");
+
+    const featureFiles = sourceFiles("src/features/admin/inbox");
+    expect(featureFiles.length).toBeGreaterThan(0);
+    for (const file of featureFiles) {
+      expect(file.source.split("\n").length, file.path).toBeLessThanOrEqual(500);
+    }
+  });
+
   it("keeps application imports resolvable and admin feature and route edges within reviewed boundaries", () => {
     const files = sourceFiles("src").filter(({ path }) => getSizeAuditExclusion(path) === null);
     const resolutions = files.flatMap(({ path, source }) => collectImportEdges(source, path))

@@ -17,7 +17,10 @@ const adminNavSource = [
   "src/features/admin/shared/shell/AdminNotifications.tsx",
   "src/components/admin/AdminNav.tsx",
 ].map((path) => readFileSync(path, "utf8")).join("\n");
-const adminInboxRouteSource = readFileSync("src/routes/admin_.inbox.tsx", "utf8");
+const adminInboxRouteSource = [
+  readFileSync("src/routes/admin_.inbox.tsx", "utf8"),
+  readFileSync("src/features/admin/inbox/AdminInboxContent.tsx", "utf8"),
+].join("\n");
 const reviewApprovalRouteSource = readFileSync("src/routes/admin_.review-approval.tsx", "utf8");
 
 // State machine for the active admin nav item:
