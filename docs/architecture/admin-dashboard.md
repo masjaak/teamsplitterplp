@@ -28,20 +28,18 @@ The dashboard has no mutations and no public/member data consumer. Existing aggr
 read limits and count semantics are covered by the Phase 4A query tests. The three
 dashboard-owned queries are guarded by the route's `dashboard` capability.
 
-## Capability finding retained for a separate behavior change
+## Capability behavior
 
-`AdminDashboardWidgets` always renders `HermesOpsCard`. That card starts its query when
-it has an admin token, while the backend requires `hermes_ops`. Dashboard admits
-`dashboard`; Legacy Room Tools admits `tournament_management`, while the shared panel's
-two community stats queries require `dashboard`. The overview is enclosed by one error
-boundary on Dashboard. These source-proven grants can reject nested queries and hide
-the surrounding summary cards. Destination links also render without filtering by the
-destination capability. Production manifestation has not been verified.
+`AdminDashboardWidgets` hydrates the active access snapshot before issuing dashboard
+queries. It returns no overview for an admin without `dashboard`; it mounts
+`HermesOpsCard` only when `hermes_ops` is also granted. Legacy Room Tools embeds the
+same capability-aware overview, so a Tournament Management-only admin does not issue
+the dashboard or Hermes queries. Backend guards remain authoritative. Destination links
+are not filtered by destination capability; each destination route still enforces its
+own gate.
 
-The matrix classifies Dashboard as `ACTIVE_PARTIAL` until those query owners are
-admitted consistently. Keep the fix in a separate capability behavior checkpoint with
-mounted admission tests; this architecture extraction preserves current query calls,
-guards and presentation.
+Mounted admission tests cover these conditions. Repository status is `ACTIVE_WORKING`;
+production status remains `UNKNOWN` until authenticated production smoke.
 
 ## Architecture and regression gates
 

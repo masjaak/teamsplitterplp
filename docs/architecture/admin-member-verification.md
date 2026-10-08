@@ -118,3 +118,14 @@ This additive query response requires compatible Convex functions before the
 frontend release. A missing canApprove fails closed in frontend normalization.
 Schema, persisted profile fields, completeness buckets/counts, direct action guards,
 profile-update review and legacy bulk admission remain unchanged.
+
+## Query caps and diagnostics — 2026-10-09
+
+Paged review/count queries signal when their 2,000-row ceiling is reached, but the
+section currently renders the numeric counts without the `capped`/`authoritative`
+flags. Above that ceiling, bucket/search counts may appear complete while omitting
+records. The Diagnostics section also calls the compatibility path that collects
+profiles, signed users and pending profile updates; its requested `limit: 2_000`
+limits the dashboard projection, not those underlying reads. Production cardinality
+and impact remain UNKNOWN. Keep those compatibility APIs and add a bounded/paginated
+diagnostics contract before changing their query sources.

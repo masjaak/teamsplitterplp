@@ -1677,3 +1677,52 @@ callback/app-launch cases remain blocked by the production Clerk key rejecting l
 origins. The clean-worktree release guard is pending. Community Settings upload remains
 `ACTIVE_BROKEN`; current Vercel deployment and production Convex document access remain
 `UNKNOWN`. No production data or deployment was changed.
+
+## Resume checkpoint — 2026-10-09
+
+At the start of this resume the canonical worktree was `production/plp-canonical` at
+`eb3dc8f29a4e9ee8bae2aab379ea6b527a76c677`, clean, with no upstream configured. The
+origin remote is retained as history only; the documented GitHub branch HEAD remains
+older than the local source of truth. Two bounded commits now close the audit-log
+capability gap and enforce tournament registration lifecycle consistency. No deployment,
+production write, schema change, or alternate checkout was used.
+
+The lifecycle checkpoint synchronizes tournament and room registration through the
+tournament transition API, blocks member solo/party joins when either lifecycle closes,
+requires registration closed before team generation, and preserves room/Profile reactive
+readback. The secondary-role fallback uses a valid secondary role before Flex when the
+primary is not competitive. Member participation helpers were extracted behind the same
+six `api.tournamentParticipation.*` registrations. The admin-only search selectors now
+live in `AdminSearch.module.css`; broader `.soft-*` styles remain global shared design
+rules until an authenticated admin visual contract establishes an intentional boundary.
+
+The architecture size test now enforces the reviewed `targetOverruns` list: each current
+warning must be recorded at its target and stay below its frozen `maxLines`. A new path,
+warning kind, target change, or growth beyond the recorded limit fails the gate. The
+current 22 bounded target overruns remain documented debt, while the seven files at or
+above 1,000 lines remain unfinished and prevent a claim of literal architecture DoD.
+
+Read-only specialist audits confirmed Database Member and Hermes route/capability wiring.
+Database Member is now classified `ACTIVE_PARTIAL` because its export/duplicate feed
+(5,000 rows), import and pending-claim lists (100 each), and claimed-members view
+(1,000) silently truncate; import deletion also leaves linked claims/storage policy
+unresolved. Member Verification has
+silent 2,000-row ceiling indicators and an unbounded compatibility diagnostics read.
+Hermes `getOps` can undercount above bounded web-summary caps and performs sequential
+invitation checks; multi-agent API intent remains UNKNOWN. These findings and their
+ownership boundaries are recorded in the focused architecture notes. CSS inspection
+confirmed broad global shared selectors but no proven rendered regression; authenticated
+admin visual inspection is still unavailable.
+
+Validation after the lifecycle/security and scoped CSS changes: **352 files / 3,996 tests
+PASS** serially; typecheck and all 183 frontend Convex API references PASS; production
+build PASS. The 29-route catalog and 184-file public artifact PASS. Public visual
+(desktop 0.045%, mobile 0.000%) and Profile responsive checks PASS. The route smoke
+hydrated all catalogued public/Profile/admin/tournament routes except the four auth
+callback/app-launch cases: the deployed production Clerk key rejects the localhost Origin
+with HTTP 400. Hermes isolation passes after the search CSS module move. Community upload
+remains `ACTIVE_BROKEN` until production file → storage → mutation → persistence →
+readback → refresh proof.
+The assigned tournament role is still not stored/projected; do not add a schema field
+until authorized read-only document-shape inspection of `mellow-ermine-742` is available.
+Current Vercel deployment and production data health remain `UNKNOWN`.

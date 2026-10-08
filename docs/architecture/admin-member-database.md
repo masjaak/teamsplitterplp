@@ -68,3 +68,18 @@ in convex-test is an authorization check, not storage-byte or production upload 
 `memberDatabaseAdmin.listDuplicateMemberGroups` has no app caller and the UI uses client
 grouping from the export feed; retain the API as UNKNOWN because external callers cannot
 be ruled out.
+
+## Scale and deletion limits — 2026-10-09
+
+The CSV/export feed caps its scan at 5,000 and returns `capped`, but the mounted export
+and Duplicate Resolver ignore that flag. At the ceiling, the download can be presented
+as complete even though it is partial. Import history and pending-claim lists each return
+at most 100 rows, while the claimed-member view requests at most 1,000; these views do
+not indicate truncation. Production cardinality is unknown, so these are confirmed
+contract gaps with unproven production impact.
+
+`deleteMemberImport` currently deletes the import rows and import record without
+resolving linked `memberClaims` or optional storage files. A pending claim can remain
+without its row and fail later approval. No tracked UI caller was found. Preserve the
+public API while deletion/claim retention semantics are decided; do not infer cleanup
+policy from the current implementation.
