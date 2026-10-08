@@ -16,16 +16,16 @@ const roomSectionSource = [
 const roomLibSource = readFileSync(new URL("./rooms.ts", import.meta.url), "utf8");
 
 describe("Member registration card — per-room team-join toggle", () => {
-  it("only shows the Bareng Temen button when the server reports team join enabled", () => {
-    expect(roomSource).toContain(
-      "const teamJoinAllowed = participationView.teamJoinEnabled === true",
+  it("only shows Bareng Temen for team mode when the server reports team join enabled", () => {
+    expect(roomSource).toMatch(
+      /const teamJoinAllowed =[\s\S]*?participationView\.tournamentMode === "team"[\s\S]*?participationView\.teamJoinEnabled === true;/,
     );
     expect(roomSource).toContain("{teamJoinAllowed && (");
     expect(roomSource).toContain('"Bareng Temen"');
   });
 
   it("renders solo-only copy and a gap-free layout when team join is OFF", () => {
-    expect(roomSource).toContain('"Room ini hanya membuka pendaftaran solo."');
+    expect(roomSource).toContain('"Turnamen ini hanya membuka pendaftaran solo."');
     expect(roomSource).toContain('teamJoinAllowed ? "mt-5 grid gap-2 sm:grid-cols-2" : "mt-5"');
   });
 
@@ -43,7 +43,7 @@ describe("Member registration card — per-room team-join toggle", () => {
   });
 
   it("recovers the draft to solo when a stale party submit hits TEAM_JOIN_DISABLED", () => {
-    expect(roomSource).toContain('getDomainErrorCode(e) === "TEAM_JOIN_DISABLED"');
+    expect(roomSource).toMatch(/"TEAM_JOIN_DISABLED",\s*"TOURNAMENT_PARTY_NOT_ALLOWED"/);
     expect(roomSource).toContain("setPartyOpen(false)");
     expect(roomSource).toContain("setSelected([])");
   });

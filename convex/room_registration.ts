@@ -15,6 +15,7 @@ export type RegistrationErrorCode =
   | "ROOM_FULL"
   | "DUPLICATE_REGISTRATION"
   | "INVALID_REGISTRATION_STATE"
+  | "TOURNAMENT_PARTY_NOT_ALLOWED"
   | "TEAM_JOIN_DISABLED"
   | "CLIENT_UPDATE_REQUIRED";
 
@@ -214,8 +215,7 @@ export async function assertRoomRegistrationAllowed(
   // Team-join setting is server-owned and read from the persisted room in
   // this same transaction. A party intent on a Solo-Only room is rejected
   // even if the client UI was built from a stale ON snapshot.
-  const teamJoinRequested =
-    intent.joinMode === "party" || Boolean((intent.teamName ?? "").trim());
+  const teamJoinRequested = intent.joinMode === "party" || Boolean((intent.teamName ?? "").trim());
   if (teamJoinRequested && !effectiveTeamJoinEnabled(room)) {
     registrationError("TEAM_JOIN_DISABLED", TEAM_JOIN_DISABLED_MESSAGE);
   }

@@ -247,7 +247,7 @@ describe("member tournament team projection", () => {
     ).resolves.toMatchObject({
       tournamentMode: "individual",
       team: null,
-      assignedTeam: "Legacy Team",
+      assignedTeam: null,
     });
   }, 30_000);
 

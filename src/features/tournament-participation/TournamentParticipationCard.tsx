@@ -46,7 +46,7 @@ export function TournamentParticipationCard({
     status: "guest",
     canEdit: false,
     canLeave: false,
-    teamJoinEnabled: true,
+    teamJoinEnabled: false,
   };
   const participationView = user ? participation : guestParticipation;
 
@@ -72,7 +72,8 @@ export function TournamentParticipationCard({
       : "skip",
   ) as MemberPickerOption[] | undefined;
 
-  const teamLocked = participationView?.status === "assigned";
+  const teamLocked =
+    participationView?.tournamentMode === "team" && participationView.status === "assigned";
   const maxFriends = 4;
   const lifecycleExpectation = participationView?.participant
     ? { expectedActive: participationView.participant.isValid }
@@ -117,7 +118,9 @@ export function TournamentParticipationCard({
       // Race safety: admin may have turned team join OFF between the time
       // the member opened the picker and pressed submit. Recover the draft
       // to solo and let the reactive query refresh the effective setting.
-      if (getDomainErrorCode(e) === "TEAM_JOIN_DISABLED") {
+      if (
+        ["TEAM_JOIN_DISABLED", "TOURNAMENT_PARTY_NOT_ALLOWED"].includes(getDomainErrorCode(e) ?? "")
+      ) {
         setPartyOpen(false);
         setSelected([]);
       }
@@ -272,12 +275,15 @@ export function TournamentParticipationCard({
   }
 
   const joined = participationView.status === "joined";
-  const partyMode = joined && participationView.participationMode === "party";
+  const partyMode =
+    joined &&
+    participationView.tournamentMode === "team" &&
+    participationView.participationMode === "party";
   const cancelled = participationView.status === "cancelled";
-  // Fail-closed: only render the Bareng Temen option when the server
-  // explicitly reports team join as enabled. Legacy rooms => true;
-  // a query error or missing value => solo only (no team flash).
-  const teamJoinAllowed = participationView.teamJoinEnabled === true;
+  // The server reports this as enabled only when both tournament mode is team
+  // and the persisted room toggle allows party registration. Missing state fails closed.
+  const teamJoinAllowed =
+    participationView.tournamentMode === "team" && participationView.teamJoinEnabled === true;
 
   return (
     <section className="soft-card p-6 sm:p-7">
@@ -286,21 +292,27 @@ export function TournamentParticipationCard({
         {partyMode
           ? "Lu Ikut Bareng Temen"
           : joined
-            ? "Lu Sudah Masuk Pool Solo"
+            ? participationView.tournamentMode === "individual"
+              ? "Lu Sudah Terdaftar"
+              : "Lu Sudah Masuk Pool Solo"
             : "Pilih Cara Ikut Turney"}
       </h2>
       <p className="mt-2 text-sm text-[var(--ink-secondary)]">
         {partyMode
           ? "Admin/system bakal coba masukin lu bareng pilihan temen di bawah."
           : joined
-            ? participationView.tournamentMode === "team" && !participationView.team
-              ? "Team sedang disiapkan oleh admin."
-              : "Nanti admin/system bakal assign team. Pantau jadwal dan notif turney ya pak."
+            ? participationView.tournamentMode === "individual"
+              ? "Pendaftaran individu lu sudah aktif. Pantau jadwal dan notif turney ya pak."
+              : !participationView.team
+                ? "Team sedang disiapkan oleh admin."
+                : "Team lu sudah siap. Pantau jadwal dan notif turney ya pak."
             : cancelled
               ? "Lu lagi belum ikut turney ini. Mau masuk lagi?"
-              : teamJoinAllowed
-                ? "Mau masuk pool solo atau bareng temen mabar?"
-                : "Room ini hanya membuka pendaftaran solo."}
+              : participationView.tournamentMode === "individual"
+                ? "Turnamen ini memakai mode individual. Lu mendaftar sebagai peserta sendiri."
+                : teamJoinAllowed
+                  ? "Mau masuk pool solo atau bareng temen mabar?"
+                  : "Turnamen ini hanya membuka pendaftaran solo."}
       </p>
 
       {participationView.memberProfile && (
@@ -438,7 +450,9 @@ export function TournamentParticipationCard({
 
       {!joined && !cancelled && (
         <p className="mt-4 text-xs text-[var(--ink-muted)]">
-          Pilihan ini buat bantu admin/system bagi team. Masih bisa diubah sebelum team dikunci.
+          {participationView.tournamentMode === "individual"
+            ? "Pendaftaran lu sebagai peserta individual."
+            : "Pilihan ini buat bantu admin/system bagi team. Masih bisa diubah sebelum team dikunci."}
         </p>
       )}
       {matches.length > 0 && (

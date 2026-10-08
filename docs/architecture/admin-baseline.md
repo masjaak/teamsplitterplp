@@ -69,7 +69,9 @@ The Profile visual script uses a CSS fixture, not the authenticated profile page
 - Shared AdminShell direct-route gates now follow canonical nav capabilities. Many backend
   endpoints in other sections still use authentication without section guards.
 - Canonical route implementations live in reachable legacy route files.
-- Individual tournaments expose party settings from the room; registration guards do likewise.
+- Individual tournament party leakage and legacy team-label projection were fixed in the
+  2026-10-08 participant-mode checkpoint; earlier route and backend observations are
+  retained in the checkpoint history below.
 - Generated tournament roles are discarded; legacy player assignedRole is room scoped.
 - Canonical generated-team ownership does not lock member edit/leave mutations.
 - Duplicate canonical entrant identities can reach generation; fallback rank scoring
@@ -1434,3 +1436,23 @@ modified contract files when the repository's existing Prettier rule is excluded
 `git diff --check` passes. No schema, route, capability, registered API, data
 behavior, public/member behavior, or deployment changed. Full suite, production
 build, and browser smoke remain part of the later release gate.
+
+## Tournament participant-mode checkpoint — 2026-10-08
+
+Before this behavior change, the focused baseline was **8 files / 51 tests PASS**.
+Regression tests reproduced three leaks: the individual-mode card could expose party
+joining when the room toggle was on, the backend accepted that party mutation, and the
+member projection could expose a legacy room team label as an individual tournament
+assignment.
+
+The card and query now allow party joining only when `participantMode === "team"` and
+the room toggle is enabled. The mutation rejects individual or missing-mode tournaments
+before writing a player. Individual projections normalize participation to solo and
+omit team assignment. Team-mode room-toggle behavior remains separately covered with
+canonical team tournament fixtures. No schema, public Convex API, or production data
+changed.
+
+Focused verification: **10 files / 84 tests PASS**; typecheck and Convex API contract
+PASS (181 frontend references and 18 Landing Assets references). Lint, diff review, and
+release guard are recorded with the checkpoint commit. Production deployment was not
+changed.

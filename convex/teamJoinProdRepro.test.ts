@@ -44,10 +44,7 @@ async function seedProdTn6uxnFixture(t: ReturnType<typeof createTest>) {
   });
 }
 
-async function openRegistrationForTeamJoinTest(
-  t: ReturnType<typeof createTest>,
-  roomId: string,
-) {
+async function openRegistrationForTeamJoinTest(t: ReturnType<typeof createTest>, roomId: string) {
   await t.run(async (ctx) => {
     const now = Date.now();
     await ctx.db.patch(roomId, {
@@ -74,7 +71,7 @@ describe("production reproduction — room tn6uxn never had teamJoinEnabled writ
     expect("registrationState" in (room as Record<string, unknown>)).toBe(false);
   });
 
-  it("reproduces the report: member participation reports team join ON and accepts parties", async () => {
+  it("fails closed when the legacy room has no canonical tournament mode", async () => {
     const t = createTest();
     await seedProfile(t, "prod-member-a");
     const teammateId = await seedProfile(t, "prod-member-b");
@@ -85,15 +82,21 @@ describe("production reproduction — room tn6uxn never had teamJoinEnabled writ
     const view = await caller.query(api.tournamentParticipation.getMyTournamentParticipation, {
       roomId: id,
     });
-    // The root cause: legacy default `?? true` surfaces "Bareng Temen".
-    expect(view).toMatchObject({ teamJoinEnabled: true, status: "not_joined" });
-
-    const res = await caller.mutation(api.tournamentParticipation.joinTournamentWithParty, {
-      clerkUserId: "spoofed",
-      roomId: id,
-      selectedMemberIds: [teammateId],
+    // A legacy room defaults the toggle ON, but missing tournament mode must
+    // still keep the party option unavailable.
+    expect(view).toMatchObject({
+      tournamentMode: null,
+      teamJoinEnabled: false,
+      status: "not_joined",
     });
-    expect(res).toMatchObject({ action: "created" });
+
+    await expect(
+      caller.mutation(api.tournamentParticipation.joinTournamentWithParty, {
+        clerkUserId: "spoofed",
+        roomId: id,
+        selectedMemberIds: [teammateId],
+      }),
+    ).rejects.toThrow("Bareng Teman hanya tersedia untuk turnamen mode team.");
   });
 
   it("canonical OFF fix path: updateRoom with teamJoinEnabled:false flips the effective setting", async () => {
@@ -101,6 +104,7 @@ describe("production reproduction — room tn6uxn never had teamJoinEnabled writ
     await seedAdminSession(t);
     await seedProfile(t, "prod-member-c");
     const id = await seedProdTn6uxnFixture(t);
+    await seedTeamTournament(t, id);
     await openRegistrationForTeamJoinTest(t, id);
 
     await t.mutation(api.rooms.updateRoom, {
@@ -176,6 +180,25 @@ async function seedProfile(t: ReturnType<typeof createTest>, clerkUserId: string
       registrationMode: "solo",
       createdAt: now,
       updatedAt: now,
+    });
+  });
+}
+
+async function seedTeamTournament(t: ReturnType<typeof createTest>, roomId: string) {
+  await t.run(async (ctx) => {
+    const now = Date.now();
+    await ctx.db.insert("tournaments", {
+      roomId,
+      name: "PLP Tourney Season 3",
+      participantMode: "team",
+      teamSize: 5,
+      formatPreset: "single_elimination",
+      status: "registration_open",
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: "Prod Repro QA Admin",
+      updatedBy: "Prod Repro QA Admin",
     });
   });
 }

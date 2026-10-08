@@ -77,6 +77,10 @@ function assertEditablePlayer(player: { teamName?: string }) {
   }
 }
 
+function partyAllowed(tournamentMode: string | null, room: { teamJoinEnabled?: boolean } | null) {
+  return tournamentMode === "team" && room !== null && effectiveTeamJoinEnabled(room);
+}
+
 async function getRoom(ctx: any, roomId: string) {
   const room = await ctx.db.get(roomId);
   if (!room) throw new ConvexError("Room turney tidak ditemukan.");
@@ -245,19 +249,23 @@ export const getMyTournamentParticipation = query({
         status: "not_joined",
         canEdit: true,
         canLeave: false,
-        // Effective server-owned setting; legacy rooms (no field) => true.
-        teamJoinEnabled: effectiveTeamJoinEnabled(room as { teamJoinEnabled?: boolean }),
+        // Legacy room toggles may default ON, but party mode also requires a team tournament.
+        teamJoinEnabled: partyAllowed(tournamentMode, room),
       };
     }
 
-    const team = room ? await projectMyTournamentTeam(ctx, room, tournament, participant) : null;
-    const assignedTeam = team?.teamName ?? ((participant.teamName ?? "").trim() || null);
+    const teamMode = tournamentMode === "team";
+    const team =
+      teamMode && room ? await projectMyTournamentTeam(ctx, room, tournament, participant) : null;
+    const assignedTeam = teamMode
+      ? (team?.teamName ?? ((participant.teamName ?? "").trim() || null))
+      : null;
     const active = participant.isValid !== false;
     const preferredTeammates = await hydratePreferredTeammates(
       ctx,
       participant.preferredTeammateProfileIds,
     );
-    const mode = participant.participationMode === "party" ? "party" : "solo";
+    const mode = teamMode && participant.participationMode === "party" ? "party" : "solo";
     return {
       isLoggedIn: true,
       memberProfile,
@@ -271,8 +279,8 @@ export const getMyTournamentParticipation = query({
       status: assignedTeam ? "assigned" : active ? "joined" : "cancelled",
       canEdit: active && !assignedTeam,
       canLeave: active && !assignedTeam,
-      // Effective server-owned setting; legacy rooms (no field) => true.
-      teamJoinEnabled: effectiveTeamJoinEnabled(room as { teamJoinEnabled?: boolean }),
+      // Legacy room toggles may default ON, but party mode also requires a team tournament.
+      teamJoinEnabled: partyAllowed(tournamentMode, room),
     };
   },
 });
@@ -382,6 +390,14 @@ export const joinTournamentWithParty = mutation({
   },
   handler: async (ctx, { roomId, selectedMemberIds, expectedActive }) => {
     const profile = await requireRoomEligibleMemberProfile(ctx);
+    await getRoom(ctx, roomId);
+    const tournament = await latestTournamentForRoom(ctx, roomId);
+    if (tournament?.participantMode !== "team") {
+      registrationError(
+        "TOURNAMENT_PARTY_NOT_ALLOWED",
+        "Bareng Teman hanya tersedia untuk turnamen mode team.",
+      );
+    }
     const uniqueIds = Array.from(new Set(selectedMemberIds));
     if (uniqueIds.length !== selectedMemberIds.length) {
       registrationError("DUPLICATE_REGISTRATION", "Member party tidak boleh dipilih dua kali.");

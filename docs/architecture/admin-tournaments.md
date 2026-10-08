@@ -149,8 +149,10 @@ The room's member registration card now has a focused owner at
 in the adjacent `types.ts`. The route keeps the same card composition and passes the
 same room, room code, and match list. The card owns its reactive participation and
 member-picker queries plus solo, party-preference, and leave mutations. This is a
-structural extraction only. The individual-mode party leak and other confirmed
-behavior findings below remain for separate business-rule checkpoints.
+structural extraction. A separate behavior checkpoint now gates party registration on
+both team tournament mode and the persisted room toggle, rejects party mutations for
+individual or unconfigured tournaments, and removes legacy team labels from individual
+projections. Other confirmed behavior findings below remain for separate checkpoints.
 
 ## Capability audit
 
@@ -185,9 +187,9 @@ Confirmed behavior findings for a later business-rule batch:
 
 - Team preference is stored on the player registration but is not consumed by
   `tournaments.generateTeams`.
-- Individual-mode UI party gating uses the room toggle without requiring team mode, and
-  the backend party mutation does not enforce the tournament mode.
-- Individual-mode projection can fall back to a legacy room team label.
+- Party registration now requires `participantMode === "team"` and the room toggle;
+  the backend rejects individual/unconfigured tournament party mutations, and the member
+  projection returns solo mode with no team identity for individual tournaments.
 - Generated tournament assigned roles are returned by the generator but not persisted
   on the canonical tournament roster; `players.assignedRole` is the separate room split
   field and is not a valid substitute.

@@ -46,6 +46,25 @@ async function seedRoom(
   });
 }
 
+async function seedTeamTournament(t: ReturnType<typeof createTest>, roomId: string) {
+  await t.run(async (ctx) => {
+    const now = Date.now();
+    await ctx.db.insert("tournaments", {
+      roomId,
+      name: `Team Tournament ${roomId}`,
+      participantMode: "team",
+      teamSize: 5,
+      formatPreset: "single_elimination",
+      status: "registration_open",
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: "Team Join QA",
+      updatedBy: "Team Join QA",
+    });
+  });
+}
+
 async function seedProfile(
   t: ReturnType<typeof createTest>,
   clerkUserId: string,
@@ -210,6 +229,7 @@ describe("teamJoinEnabled — registration enforcement", () => {
     await seedProfile(t, "member-on-team");
     const teammateId = await seedProfile(t, "teammate-on");
     const room = await seedRoom(t, "on-team");
+    await seedTeamTournament(t, room.id);
     const caller = t.withIdentity({ subject: "member-on-team", issuer: "https://clerk.test" });
     const res = await caller.mutation(api.tournamentParticipation.joinTournamentWithParty, {
       clerkUserId: "spoofed",
@@ -236,6 +256,7 @@ describe("teamJoinEnabled — registration enforcement", () => {
     await seedProfile(t, "member-off-team");
     const teammateId = await seedProfile(t, "teammate-off");
     const room = await seedRoom(t, "off-team", { teamJoinEnabled: false });
+    await seedTeamTournament(t, room.id);
     const caller = t.withIdentity({ subject: "member-off-team", issuer: "https://clerk.test" });
 
     await expect(
@@ -322,6 +343,7 @@ describe("teamJoinEnabled — existing teams + compatibility", () => {
     await seedProfile(t, "legacy-member");
     const teammateId = await seedProfile(t, "legacy-teammate2");
     const room = await seedRoom(t, "legacy-no-field");
+    await seedTeamTournament(t, room.id);
     const caller = t.withIdentity({ subject: "legacy-member", issuer: "https://clerk.test" });
     await expect(
       caller.mutation(api.tournamentParticipation.joinTournamentWithParty, {
@@ -338,6 +360,8 @@ describe("teamJoinEnabled — existing teams + compatibility", () => {
     const teammateId = await seedProfile(t, "iso-teammate");
     const roomA = await seedRoom(t, "iso-a", { teamJoinEnabled: false });
     const roomB = await seedRoom(t, "iso-b", { teamJoinEnabled: true });
+    await seedTeamTournament(t, roomA.id);
+    await seedTeamTournament(t, roomB.id);
     const caller = t.withIdentity({ subject: "iso-member", issuer: "https://clerk.test" });
 
     await expect(
@@ -363,6 +387,7 @@ describe("teamJoinEnabled — existing teams + compatibility", () => {
     await seedProfile(t, "race-member");
     const teammateId = await seedProfile(t, "race-teammate");
     const room = await seedRoom(t, "race", { teamJoinEnabled: true });
+    await seedTeamTournament(t, room.id);
 
     // Admin flips the toggle OFF, then the member tries to submit a party.
     await t.mutation(api.rooms.updateRoom, {
@@ -387,11 +412,11 @@ describe("teamJoinEnabled — existing teams + compatibility", () => {
     const t = createTest();
     await seedProfile(t, "query-member");
     const room = await seedRoom(t, "query", { teamJoinEnabled: false });
+    await seedTeamTournament(t, room.id);
     const caller = t.withIdentity({ subject: "query-member", issuer: "https://clerk.test" });
-    const view = await caller.query(
-      api.tournamentParticipation.getMyTournamentParticipation,
-      { roomId: room.id },
-    );
+    const view = await caller.query(api.tournamentParticipation.getMyTournamentParticipation, {
+      roomId: room.id,
+    });
     expect(view).toMatchObject({ teamJoinEnabled: false, status: "not_joined" });
   });
 });
