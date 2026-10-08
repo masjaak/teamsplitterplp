@@ -360,4 +360,15 @@ describe("repository architecture contract", () => {
       expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
     }
   });
+
+  it("keeps Tournament stage diagnostics and repair behind bounded owners", () => {
+    for (const path of [
+      "convex/tournament_stage_recovery_args.ts",
+      "convex/tournament_stage_recovery_handlers.ts",
+    ]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(700);
+      expect(source, path).not.toMatch(/from ["']\.\/tournaments["']/);
+    }
+  });
 });

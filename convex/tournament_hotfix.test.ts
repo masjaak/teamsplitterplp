@@ -106,15 +106,15 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
 
   describe("Defect 5 — Invalid Stage 2 records detection", () => {
     const server = read("convex/tournaments.ts");
+    const stageRecovery = read("convex/tournament_stage_recovery_handlers.ts");
 
     it("has health check that detects premature stage generation", () => {
       expect(server).toContain("healthCheck");
-      expect(server).toContain("premature");
+      expect(stageRecovery).toContain("Indikasi premature generation");
     });
 
     it("health check detects stage with wrong participant count", () => {
-      expect(server).toContain("health");
-      expect(server).toContain("participant");
+      expect(stageRecovery).toContain("stageMatches.length > stage.participantIds.length * 2");
     });
   });
 
@@ -132,15 +132,15 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
   describe("Defect 7 — Tournament Health lifecycle contradiction", () => {
-    const server = read("convex/tournaments.ts");
+    const stageRecovery = read("convex/tournament_stage_recovery_handlers.ts");
 
     it("health check detects stage generated before previous stage completed", () => {
-      expect(server).toContain("belum selesai");
+      expect(stageRecovery).toContain("belum selesai");
     });
 
     it("health check warns about published but not active stage in draft tournament", () => {
-      expect(server).toContain("draft");
-      expect(server).toContain("publikasikan");
+      expect(stageRecovery).toContain("draft");
+      expect(stageRecovery).toContain("publikasikan");
     });
   });
 
@@ -177,17 +177,18 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
 
   describe("Defect 10 — Repair mutation idempotency", () => {
     const server = read("convex/tournaments.ts");
+    const stageRecovery = read("convex/tournament_stage_recovery_handlers.ts");
 
     it("has repairStage mutation for invalid generated records", () => {
       expect(server).toContain("repairStage");
     });
 
     it("repairStage checks no completed matches before repair", () => {
-      expect(server).toContain("completed");
+      expect(stageRecovery).toContain('match.status === "finished"');
     });
 
     it("repairStage writes audit log", () => {
-      const repair = server.slice(server.indexOf("export const repairStage = mutation"));
+      const repair = stageRecovery.slice(stageRecovery.indexOf("export async function repairStageHandler"));
       expect(repair).toContain("writeAudit(ctx");
     });
   });
