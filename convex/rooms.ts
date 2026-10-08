@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import { normalizeRoomSlug, validateRoomSlug, SLUG_ERRORS } from "./roomSlug";
 import { nextDefaultSchedule, type TzLabel } from "./roomTime";
@@ -228,7 +228,7 @@ export const createRoom = mutation({
     teamJoinEnabled: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "tournament_management");
     let roomCode = "";
 
     // -------- Custom slug path --------
@@ -331,7 +331,7 @@ export const updateRoom = mutation({
     }),
   },
   handler: async (ctx, { adminToken, id, patch }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "tournament_management");
     const existing = await ctx.db.get(id);
 
     if (!existing) {
@@ -473,7 +473,7 @@ export const openRoom = mutation({
     id: v.id("rooms"),
   },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db.get(id);
 
     if (!room) {
@@ -496,7 +496,7 @@ export const closeRoom = mutation({
     id: v.id("rooms"),
   },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db.get(id);
 
     if (!room) {
@@ -515,7 +515,7 @@ export const closeRoom = mutation({
 export const openRegistration = mutation({
   args: { adminToken: v.string(), id: v.id("rooms") },
   handler: async (ctx, { adminToken, id }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db.get(id);
     if (!room) throw new ConvexError("Room tidak ditemukan.");
     if (room.status === "Archived" || room.status === "Finished") {
@@ -557,7 +557,7 @@ export const openRegistration = mutation({
 export const closeRegistration = mutation({
   args: { adminToken: v.string(), id: v.id("rooms") },
   handler: async (ctx, { adminToken, id }) => {
-    const session = await requireAdmin(ctx, adminToken);
+    const { session } = await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db.get(id);
     if (!room) throw new ConvexError("Room tidak ditemukan.");
     const now = Date.now();
@@ -612,7 +612,7 @@ export const archiveRoom = mutation({
     id: v.id("rooms"),
   },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db.get(id);
 
     if (!room) {
@@ -637,7 +637,7 @@ export const finishRoom = mutation({
     id: v.id("rooms"),
   },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db.get(id);
 
     if (!room) {
@@ -666,7 +666,7 @@ export const finishRoom = mutation({
 export const deleteRoom = mutation({
   args: { adminToken: v.string(), id: v.id("rooms") },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db.get(id);
     if (!room) {
       throw new ConvexError("Room tidak ditemukan.");
@@ -726,7 +726,7 @@ export const deleteRoom = mutation({
 export const deleteRoomWithCascade = mutation({
   args: { adminToken: v.string(), id: v.id("rooms") },
   handler: async (ctx, { adminToken, id }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db.get(id);
     if (!room) {
       throw new ConvexError("Room tidak ditemukan.");
@@ -827,7 +827,7 @@ export const deleteRoomWithCascade = mutation({
 export const generateRoomOgUploadUrl = mutation({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -845,7 +845,7 @@ export const setRoomOgImage = mutation({
     storageId: v.id("_storage"),
   },
   handler: async (ctx, { adminToken, roomCode, storageId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
@@ -882,7 +882,7 @@ export const clearRoomOgImage = mutation({
     roomCode: v.string(),
   },
   handler: async (ctx, { adminToken, roomCode }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
@@ -916,7 +916,7 @@ export const setRoomWinnerPhoto = mutation({
     storageId: v.id("_storage"),
   },
   handler: async (ctx, { adminToken, roomCode, slot, storageId }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
@@ -948,7 +948,7 @@ export const clearRoomWinnerPhoto = mutation({
     slot: v.union(v.literal("landscape"), v.literal("portrait")),
   },
   handler: async (ctx, { adminToken, roomCode, slot }) => {
-    await requireAdmin(ctx, adminToken);
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
     const room = await ctx.db
       .query("rooms")
       .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))

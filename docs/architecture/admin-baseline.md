@@ -1543,3 +1543,17 @@ The architecture guard contract first failed against `previewByRoom` before the 
 Focused architecture and tournament integration checks pass: **2 files / 23 tests**;
 integration confirms tournament admins can read the preview and an unrelated
 `hermes_ops`-only admin is denied. No production read/write or deployment occurred.
+
+## Tournament room mutation capability checkpoint — 2026-10-08
+
+Caller tracing found all 15 private `rooms.*` mutations are reached through the gated
+Tournament Room Management UI or its tournament lifecycle header. They now require
+`tournament_management`. Public room list/detail queries used by member routes remain
+unchanged. API names, validators, audit actor extraction, room lifecycle behavior, and
+storage writes are preserved. Player mutations used by Legacy Tools and Tournament
+Participants are the remaining shared capability audit.
+
+The architecture contract first failed on `rooms.createRoom` before the change. Focused
+architecture and tournament integration checks pass: **2 files / 23 tests**. Integration
+proves an authorized tournament admin can open a room and an unrelated `hermes_ops`-only
+admin cannot close it. No production read/write or deployment occurred.

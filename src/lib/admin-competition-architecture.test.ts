@@ -43,6 +43,8 @@ describe("admin competition architecture", () => {
       /await requireAdminAnyCapability\(\s*ctx,\s*(?:args\.)?adminToken,\s*\[\s*"tournament_management",\s*"bracket_match",?\s*\]\s*\)/;
     const tournamentManagementCapability =
       /await requireAdminCapability\(\s*ctx,\s*args\.adminToken,\s*"tournament_management",?\s*\)/;
+    const roomManagementCapability =
+      /await requireAdminCapability\(\s*ctx,\s*(?:args\.)?adminToken,\s*"tournament_management",?\s*\)/;
     const handlerBody = (source: string, name: string) => {
       const start = source.indexOf(`export async function ${name}`);
       const end = source.indexOf("\nexport async function", start + 1);
@@ -117,6 +119,25 @@ describe("admin competition architecture", () => {
       expect(registration("competitive_selection", name), name).toMatch(
         tournamentManagementCapability,
       );
+    }
+    for (const name of [
+      "createRoom",
+      "updateRoom",
+      "openRoom",
+      "closeRoom",
+      "openRegistration",
+      "closeRegistration",
+      "archiveRoom",
+      "finishRoom",
+      "deleteRoom",
+      "deleteRoomWithCascade",
+      "generateRoomOgUploadUrl",
+      "setRoomOgImage",
+      "clearRoomOgImage",
+      "setRoomWinnerPhoto",
+      "clearRoomWinnerPhoto",
+    ]) {
+      expect(registration("rooms", name), `rooms.${name}`).toMatch(roomManagementCapability);
     }
     for (const [file, names] of [
       ["brackets", ["createBracketFromGeneratedTeams", "updateMatchResult", "resetMatchResult", "setMatchTimesBulk", "setMatchTime", "setMatchMvp", "createTournamentStructure", "assignTeamToSlot", "autoAssignTeams", "startTournament"]],
