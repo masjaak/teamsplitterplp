@@ -1529,3 +1529,17 @@ Assets references). Scoped ESLint passes with the repository's existing
 edited handler and integration-test files. The architecture test keeps its existing
 formatting without unrelated reflow. `git diff --check` passes. No production
 read/write or deployment occurred.
+
+## Legacy competitive-selection capability checkpoint — 2026-10-08
+
+Source search found all ten `competitive_selection.*` frontend calls inside
+`CompetitiveRoomWorkflow`, which is composed only by the `tournament_management`-gated
+Legacy Tools page. Their generic session checks now require that capability. The public
+API names, validators, team-generation behavior, audit actor, and database writes are
+unchanged. Shared `rooms.*` and `players.*` calls are still under separate caller audit
+because their routes also include public member pages and other admin sections.
+
+The architecture guard contract first failed against `previewByRoom` before the fix.
+Focused architecture and tournament integration checks pass: **2 files / 23 tests**;
+integration confirms tournament admins can read the preview and an unrelated
+`hermes_ops`-only admin is denied. No production read/write or deployment occurred.

@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { loadActiveTeamCatalog } from "./teams";
 import { cleanText, uniqueWarnings } from "./competitiveSelectionModel";
 import {
@@ -37,7 +37,7 @@ export const previewByRoom = query({
     topNPerRole: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "tournament_management");
     const room = args.roomId
       ? await ctx.db.get(args.roomId)
       : args.roomCode
@@ -86,7 +86,11 @@ export const runSelectionByRoom = mutation({
     topNPerRole: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const { session: admin } = await requireAdminCapability(
+      ctx,
+      args.adminToken,
+      "tournament_management",
+    );
     const room = await getRoomByArgs(ctx, args);
     const topNPerRole = Math.max(1, Math.floor(args.topNPerRole ?? 3));
     const players = await ctx.db
@@ -125,7 +129,7 @@ export const getSavedSelectionByRoom = query({
     roomId: v.optional(v.id("rooms")),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "tournament_management");
     const room = await getRoomByArgs(ctx, args);
     const saved = await ctx.db
       .query("roomCompetitiveSelections")
@@ -153,7 +157,7 @@ export const resetSelectionByRoom = mutation({
     roomId: v.optional(v.id("rooms")),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "tournament_management");
     const room = await getRoomByArgs(ctx, args);
     const saved = await ctx.db
       .query("roomCompetitiveSelections")
@@ -180,7 +184,7 @@ export const overridePlayerSelection = mutation({
     resetOverride: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "tournament_management");
     const room = await getRoomByArgs(ctx, args);
     const saved = await ctx.db
       .query("roomCompetitiveSelections")
@@ -254,7 +258,11 @@ export const generateBalancedTeamsByRoom = mutation({
     includeWaitlist: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const { session: admin } = await requireAdminCapability(
+      ctx,
+      args.adminToken,
+      "tournament_management",
+    );
     const room = await getRoomByArgs(ctx, args);
     const savedSelections = await ctx.db
       .query("roomCompetitiveSelections")
@@ -399,7 +407,7 @@ export const getBalancedTeamsByRoom = query({
     roomId: v.optional(v.id("rooms")),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "tournament_management");
     const room = await getRoomByArgs(ctx, args);
     const activeRows = await ctx.db
       .query("roomCompetitiveTeamGenerations")
@@ -417,7 +425,7 @@ export const getApplyPreviewByRoom = query({
     roomId: v.optional(v.id("rooms")),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "tournament_management");
     const room = await getRoomByArgs(ctx, args);
     const activeRows = await ctx.db
       .query("roomCompetitiveTeamGenerations")
@@ -481,7 +489,11 @@ export const applyBalancedTeamsToSplit = mutation({
     confirmReplaceExisting: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const { session: admin } = await requireAdminCapability(
+      ctx,
+      args.adminToken,
+      "tournament_management",
+    );
     const room = await getRoomByArgs(ctx, args);
     const activeRows = await ctx.db
       .query("roomCompetitiveTeamGenerations")
@@ -576,7 +588,11 @@ export const resetBalancedTeamsByRoom = mutation({
     roomId: v.optional(v.id("rooms")),
   },
   handler: async (ctx, args) => {
-    const admin = await requireAdmin(ctx, args.adminToken);
+    const { session: admin } = await requireAdminCapability(
+      ctx,
+      args.adminToken,
+      "tournament_management",
+    );
     const room = await getRoomByArgs(ctx, args);
     const activeRows = await ctx.db
       .query("roomCompetitiveTeamGenerations")
