@@ -49,8 +49,11 @@ describe("admin competition architecture", () => {
     expect(page.split("\n").length).toBeLessThanOrEqual(500);
     expect(page).toContain('<AdminCapabilityGate capability="bracket_match">');
     expect(page).toContain("<RouteErrorBoundary>");
-    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/bracket-match"))
-      .toMatchObject({ capability: "bracket_match" });
+    expect(
+      ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(
+        ({ href }) => href === "/admin/bracket-match",
+      ),
+    ).toMatchObject({ capability: "bracket_match" });
   });
 
   it("keeps shared and bracket-only guards at every proven private registration", () => {
@@ -71,10 +74,7 @@ describe("admin competition architecture", () => {
       expect(start, name).toBeGreaterThanOrEqual(0);
       return source.slice(start, end > start ? end : undefined);
     };
-    const stageManagement = readFileSync(
-      "convex/tournament_stage_management_handlers.ts",
-      "utf8",
-    );
+    const stageManagement = readFileSync("convex/tournament_stage_management_handlers.ts", "utf8");
     for (const name of ["previewStageHandler", "applyStageHandler"]) {
       expect(handlerBody(stageManagement, name), name).toMatch(sharedCapability);
     }
@@ -91,9 +91,9 @@ describe("admin competition architecture", () => {
     const lifecycleHandlers = readFileSync("convex/tournament_lifecycle_handlers.ts", "utf8");
     expect(handlerBody(lifecycleHandlers, "startStageHandler")).toMatch(sharedCapability);
     const publicQueries = readFileSync("convex/tournament_public_query_handlers.ts", "utf8");
-    expect(
-      handlerBody(publicQueries, "listTournamentBracketsForRoomHandler"),
-    ).toMatch(sharedCapability);
+    expect(handlerBody(publicQueries, "listTournamentBracketsForRoomHandler")).toMatch(
+      sharedCapability,
+    );
     for (const [file, names] of [
       ["tournament_delete_handlers", ["previewPermanentDeleteHandler"]],
       [
@@ -113,10 +113,7 @@ describe("admin competition architecture", () => {
       ["tournament_lifecycle_handlers", ["transitionHandler"]],
       ["tournament_match_handlers", ["correctMatchResultHandler"]],
       ["tournament_stage_management_handlers", ["updateGroupAssignmentsHandler"]],
-      [
-        "tournament_stage_handlers",
-        ["previewAdvancementHandler", "confirmAdvancementHandler"],
-      ],
+      ["tournament_stage_handlers", ["previewAdvancementHandler", "confirmAdvancementHandler"]],
       ["tournament_stage_recovery_handlers", ["healthCheckHandler", "repairStageHandler"]],
     ] as const) {
       const source = readFileSync(`convex/${file}.ts`, "utf8");
@@ -177,28 +174,51 @@ describe("admin competition architecture", () => {
       "removeTeamFromRoom",
       "renameRegisteredTeam",
     ]) {
-      expect(registration("players", name), `players.${name}`).toMatch(
-        roomManagementCapability,
-      );
+      expect(registration("players", name), `players.${name}`).toMatch(roomManagementCapability);
     }
     expect(registration("players", "movePlayerToTeam")).toContain(
       "await requireAdmin(ctx, adminToken)",
     );
     for (const [file, names] of [
-      ["brackets", ["createBracketFromGeneratedTeams", "updateMatchResult", "resetMatchResult", "setMatchTimesBulk", "setMatchTime", "setMatchMvp", "createTournamentStructure", "assignTeamToSlot", "autoAssignTeams", "startTournament"]],
+      [
+        "brackets",
+        [
+          "createBracketFromGeneratedTeams",
+          "updateMatchResult",
+          "resetMatchResult",
+          "setMatchTimesBulk",
+          "setMatchTime",
+          "setMatchMvp",
+          "createTournamentStructure",
+          "assignTeamToSlot",
+          "autoAssignTeams",
+          "startTournament",
+        ],
+      ],
       ["attendance", ["getRoomAttendance", "adminMarkAttendance", "clearAttendance"]],
       ["tournamentResponses", ["listResponsesForRoom"]],
-    ] as const) for (const name of names) {
-      expect(registration(file, name), `${file}.${name}`).toContain('await requireAdminCapability(ctx, adminToken, "bracket_match")');
-    }
-    expect(registration("brackets", "swapMatchTeam")).toContain("await requireAdmin(ctx, adminToken)");
+    ] as const)
+      for (const name of names) {
+        expect(registration(file, name), `${file}.${name}`).toContain(
+          'await requireAdminCapability(ctx, adminToken, "bracket_match")',
+        );
+      }
+    expect(registration("brackets", "swapMatchTeam")).toContain(
+      "await requireAdmin(ctx, adminToken)",
+    );
+    expect(registration("auditLogs", "createAuditLog")).toMatch(sharedCapability);
+    expect(registration("auditLogs", "listAuditLogsByRoom")).toMatch(
+      /await requireAdminCapability\(ctx, args\.adminToken, "tournament_management"\)/,
+    );
   });
 
   it("composes selected-room Bracket Match from a bounded domain owner", () => {
     const route = readFileSync("src/routes/admin_.bracket.$roomCode.tsx", "utf8");
     expect(route.split("\n").length).toBeLessThanOrEqual(250);
     expect(route).toContain('from "@/features/admin/bracket/BracketRoomShell"');
-    expect(route).not.toMatch(/\b(?:useQuery|useMemo|rowToRoom|rowToPlayer|deriveSplitResultFromPlayers)\b/);
+    expect(route).not.toMatch(
+      /\b(?:useQuery|useMemo|rowToRoom|rowToPlayer|deriveSplitResultFromPlayers)\b/,
+    );
     const owner = readFileSync("src/features/admin/bracket/BracketRoomShell.tsx", "utf8");
     expect(owner.split("\n").length).toBeLessThanOrEqual(500);
     expect(owner).not.toContain("@/routes/");
@@ -208,23 +228,37 @@ describe("admin competition architecture", () => {
   it("preserves the bounded legacy Bracket API facade over plain domain owners", () => {
     const facade = readFileSync("convex/brackets.ts", "utf8");
     expect(facade.split("\n").length).toBeLessThanOrEqual(700);
-    for (const name of ["legacyBracketPolicy", "legacyBracketGraph", "legacyBracketLifecycle", "legacyBracketMatchOperations", "legacyBracketBuilder", "legacyBracketQueries"]) {
+    for (const name of [
+      "legacyBracketPolicy",
+      "legacyBracketGraph",
+      "legacyBracketLifecycle",
+      "legacyBracketMatchOperations",
+      "legacyBracketBuilder",
+      "legacyBracketQueries",
+    ]) {
       const path = `convex/lib/${name}.ts`;
       const source = readFileSync(path, "utf8");
       expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
-      expect(source, path).not.toMatch(/\b(?:query|mutation|action|internalQuery|internalMutation|internalAction)\(\{/);
+      expect(source, path).not.toMatch(
+        /\b(?:query|mutation|action|internalQuery|internalMutation|internalAction)\(\{/,
+      );
       expect(source, path).not.toMatch(/from ["']\.\.\/brackets["']/);
       expect(source, path).not.toMatch(/throw\s+new\s+Error\s*\(/);
     }
-    expect(readFileSync("convex/lib/legacyBracketGraph.ts", "utf8"))
-      .not.toMatch(/from ["']\.\/legacyBracket(?:Builder|Lifecycle|MatchOperations)["']/);
+    expect(readFileSync("convex/lib/legacyBracketGraph.ts", "utf8")).not.toMatch(
+      /from ["']\.\/legacyBracket(?:Builder|Lifecycle|MatchOperations)["']/,
+    );
   });
 
   it("keeps canonical Bracket Match composition and board workflows bounded", () => {
     const route = readFileSync("src/routes/admin_.bracket-match.tsx", "utf8");
     expect(route.split("\n").length).toBeLessThanOrEqual(250);
     expect(route).toContain('from "@/features/admin/bracket/BracketMatchSection"');
-    for (const [name, limit] of [["BracketMatchSection", 500], ["TournamentBracketPanel", 700], ["TournamentBracketBoard", 500]] as const) {
+    for (const [name, limit] of [
+      ["BracketMatchSection", 500],
+      ["TournamentBracketPanel", 700],
+      ["TournamentBracketBoard", 500],
+    ] as const) {
       const path = `src/features/admin/bracket/${name}.tsx`;
       const source = readFileSync(path, "utf8");
       expect(source.split("\n").length, path).toBeLessThanOrEqual(limit);
@@ -238,9 +272,14 @@ describe("admin competition architecture", () => {
   });
 
   it("aligns the active catalog toggle with Team Management navigation", () => {
-    expect(ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(({ href }) => href === "/admin/team-management"))
-      .toMatchObject({ capability: "team_management" });
-    const source = readFileSync("convex/teams.ts", "utf8").split("export const setTeamDisabled =")[1];
+    expect(
+      ADMIN_NAV_GROUPS.flatMap(({ items }) => items).find(
+        ({ href }) => href === "/admin/team-management",
+      ),
+    ).toMatchObject({ capability: "team_management" });
+    const source = readFileSync("convex/teams.ts", "utf8").split(
+      "export const setTeamDisabled =",
+    )[1];
     expect(source).toContain('requireAdminCapability(ctx, adminToken, "team_management")');
   });
 
@@ -266,24 +305,32 @@ describe("admin competition architecture", () => {
   it("bounds legacy bracket orchestration and coherent match/format owners", () => {
     const parent = readFileSync("src/features/admin/bracket/BracketAdminSection.tsx", "utf8");
     expect(parent.split("\n").length).toBeLessThanOrEqual(700);
-    for (const name of ["LegacyRoundRobinEditor", "LegacyDoubleElimEditor", "LegacyBracketMatchCard"]) {
+    for (const name of [
+      "LegacyRoundRobinEditor",
+      "LegacyDoubleElimEditor",
+      "LegacyBracketMatchCard",
+    ]) {
       expect(parent).toContain('from "./' + name + '"');
       const path = "src/features/admin/bracket/" + name + ".tsx";
       const source = readFileSync(path, "utf8");
       expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
       expect(source, path).not.toContain("@/routes/");
       expect(source, path).not.toMatch(/@\/features\/admin\/(?!bracket\/|shared\/)/);
-      expect(source, path).not.toContain('./BracketAdminSection');
+      expect(source, path).not.toContain("./BracketAdminSection");
     }
     for (const name of ["LegacyRoundRobinEditor", "LegacyDoubleElimEditor"]) {
-      expect(readFileSync("src/features/admin/bracket/" + name + ".tsx", "utf8"))
-        .toContain('from "./LegacyBracketMatchCard"');
+      expect(readFileSync("src/features/admin/bracket/" + name + ".tsx", "utf8")).toContain(
+        'from "./LegacyBracketMatchCard"',
+      );
     }
   });
 
   it("keeps Tournament Overview in a bounded, read-only domain module", () => {
     const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
-    const overview = readFileSync("src/features/admin/tournaments/tabs/TournamentOverviewTab.tsx", "utf8");
+    const overview = readFileSync(
+      "src/features/admin/tournaments/tabs/TournamentOverviewTab.tsx",
+      "utf8",
+    );
     const types = readFileSync("src/features/admin/tournaments/model/types.ts", "utf8");
 
     expect(detail).toContain('from "./tabs/TournamentOverviewTab"');
@@ -298,7 +345,10 @@ describe("admin competition architecture", () => {
 
   it("keeps Tournament Activity and recovery in a bounded tab owner", () => {
     const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
-    const activity = readFileSync("src/features/admin/tournaments/tabs/TournamentActivityTab.tsx", "utf8");
+    const activity = readFileSync(
+      "src/features/admin/tournaments/tabs/TournamentActivityTab.tsx",
+      "utf8",
+    );
 
     expect(detail).toContain('from "./tabs/TournamentActivityTab"');
     expect(detail).toContain("<TournamentActivityTab data={data} adminToken={adminToken} />");
@@ -314,8 +364,14 @@ describe("admin competition architecture", () => {
 
   it("keeps Tournament Settings in a bounded workflow with the shared field owner", () => {
     const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
-    const settings = readFileSync("src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx", "utf8");
-    const field = readFileSync("src/features/admin/tournaments/components/TournamentField.tsx", "utf8");
+    const settings = readFileSync(
+      "src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx",
+      "utf8",
+    );
+    const field = readFileSync(
+      "src/features/admin/tournaments/components/TournamentField.tsx",
+      "utf8",
+    );
 
     expect(detail).toContain('from "./tabs/TournamentSettingsTab"');
     expect(detail).toContain("<TournamentSettingsTab data={data} adminToken={adminToken} />");
@@ -333,7 +389,10 @@ describe("admin competition architecture", () => {
 
   it("keeps match scores, scheduling, and standings in a bounded workflow owner", () => {
     const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
-    const matches = readFileSync("src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx", "utf8");
+    const matches = readFileSync(
+      "src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx",
+      "utf8",
+    );
 
     expect(detail).toContain('from "./tabs/TournamentMatchesTab"');
     expect(detail).toContain("<TournamentMatchesTab data={data} />");
@@ -350,9 +409,18 @@ describe("admin competition architecture", () => {
 
   it("splits Tournament Participants orchestration, roster list, and team readiness owners", () => {
     const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
-    const participants = readFileSync("src/features/admin/tournaments/tabs/TournamentParticipantsTab.tsx", "utf8");
-    const list = readFileSync("src/features/admin/tournaments/participants/TournamentParticipantList.tsx", "utf8");
-    const teamReview = readFileSync("src/features/admin/tournaments/participants/TournamentTeamReviewSection.tsx", "utf8");
+    const participants = readFileSync(
+      "src/features/admin/tournaments/tabs/TournamentParticipantsTab.tsx",
+      "utf8",
+    );
+    const list = readFileSync(
+      "src/features/admin/tournaments/participants/TournamentParticipantList.tsx",
+      "utf8",
+    );
+    const teamReview = readFileSync(
+      "src/features/admin/tournaments/participants/TournamentTeamReviewSection.tsx",
+      "utf8",
+    );
 
     expect(detail).toContain('from "./tabs/TournamentParticipantsTab"');
     expect(detail).toContain("<TournamentParticipantsTab data={data} />");
@@ -365,7 +433,9 @@ describe("admin competition architecture", () => {
     expect(teamReview.split("\n").length).toBeLessThanOrEqual(250);
     for (const source of [participants, list, teamReview]) {
       expect(source).not.toContain("@/routes/");
-      expect(source).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/|players(?:$|["']))/);
+      expect(source).not.toMatch(
+        /@\/features\/admin\/(?!tournaments\/|shared\/|players(?:$|["']))/,
+      );
     }
   });
 
@@ -404,7 +474,8 @@ describe("admin competition architecture", () => {
     expect(detail).toContain("<TournamentLifecycleHeader data={data} />");
     expect(detail).not.toMatch(/function TournamentHeader\s*\(/);
     expect(lifecycle).toContain("transitionTournament");
-    expect(lifecycle).toContain("closeRegistration");
+    expect(lifecycle).toContain('"close_registration"');
+    expect(lifecycle).toContain('"open_registration"');
     expect(lifecycle.split("\n").length).toBeLessThanOrEqual(200);
     expect(lifecycle).not.toContain("@/routes/");
   });

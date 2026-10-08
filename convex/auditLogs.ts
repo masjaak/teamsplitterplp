@@ -27,7 +27,7 @@
 
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminAnyCapability, requireAdminCapability } from "./admin_auth";
 import { toAdminAuditRow } from "./dataStrip";
 
 const TARGET_LABEL_MAX = 200;
@@ -52,7 +52,10 @@ export const createAuditLog = mutation({
     after: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminAnyCapability(ctx, args.adminToken, [
+      "tournament_management",
+      "bracket_match",
+    ]);
     // Authoritative actor: if the session is linked to a registered
     // admin account (username+password login), use that account's
     // live label/username so the Riwayat reflects the real identity
@@ -90,7 +93,7 @@ export const listAuditLogsByRoom = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx, args.adminToken);
+    await requireAdminCapability(ctx, args.adminToken, "tournament_management");
     const limit = Math.max(1, Math.min(args.limit ?? 20, 100));
     const rows = await ctx.db
       .query("auditLogs")
