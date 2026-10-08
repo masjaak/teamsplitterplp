@@ -1456,3 +1456,21 @@ Focused verification: **10 files / 84 tests PASS**; typecheck and Convex API con
 PASS (181 frontend references and 18 Landing Assets references). Lint, diff review, and
 release guard are recorded with the checkpoint commit. Production deployment was not
 changed.
+
+## Admin route catalog checkpoint — 2026-10-08
+
+The route smoke catalog previously omitted several discoverable admin destinations,
+including Hermes, Analytics, Community Settings, Admin Management, Backup, Inbox, and
+the selected-room Bracket route. The architecture contract now requires every canonical
+navigation destination to resolve to a generated route, every generated admin route to
+have a smoke entry, and no spaced `" 2"` route file to appear in the generated route
+graph. The route smoke catalog includes the missing destinations; the section matrix
+now records the actual tournament bracket tables and the remaining generic room/player
+guards.
+
+Focused route/navigation architecture tests: **2 files / 65 tests PASS**. The expanded
+browser route smoke was exercised. Community, Admin Management, Inbox, and selected-room
+Bracket routes rendered and hydrated without page/runtime errors. Routes that load Clerk
+could not fetch `clerk.pakloginpak.web.id` because sandbox DNS returned
+`ERR_NAME_NOT_RESOLVED`; authenticated route behavior remains unproven here. No
+production deployment or data write occurred.

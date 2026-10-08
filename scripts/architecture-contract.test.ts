@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ADMIN_NAV_GROUPS } from "../src/lib/admin-nav";
 import {
   collectImportEdges,
   findRuntimeCycles,
@@ -9,8 +10,27 @@ import {
   inspectFileSizes,
   resolveLocalImportTarget,
 } from "./architecture-contract-lib.mjs";
+import { CRITICAL_ROUTES } from "./route-smoke-lib.mjs";
 
 const root = process.cwd();
+const routeTreeSource = readFileSync(join(root, "src/routeTree.gen.ts"), "utf8");
+const routePathBlock = routeTreeSource.match(
+  /export interface FileRoutesByFullPath\s*\{([\s\S]*?)^\}/m,
+)?.[1];
+const generatedRoutePaths = [...(routePathBlock ?? "").matchAll(/^\s*'([^']+)':\s*typeof/mg)].map(
+  ([, routePath]) => routePath,
+);
+const normalizeRoutePath = (routePath: string) => routePath.replace(/\/+$/, "") || "/";
+const routePathForSmoke = (routePath: string) =>
+  normalizeRoutePath(
+    routePath
+      .replaceAll("$roomCode", "tn6uxn")
+      .replaceAll("$tournamentId", "s5738f3prkp5yys9s5v5f8kntx8bjfa8")
+      .replaceAll("$participantId", "participant-smoke"),
+  );
+const smokeRoutePaths = new Set(
+  CRITICAL_ROUTES.map((route) => normalizeRoutePath(new URL(route, "http://localhost").pathname)),
+);
 
 function sourceFiles(directory: string): Array<{ path: string; source: string }> {
   return readdirSync(join(root, directory), { withFileTypes: true }).flatMap((entry) => {
@@ -22,6 +42,40 @@ function sourceFiles(directory: string): Array<{ path: string; source: string }>
 }
 
 describe("architecture contract fixtures", () => {
+  it("resolves every admin navigation and generated route in the route smoke catalog", () => {
+    expect(generatedRoutePaths.length).toBeGreaterThan(0);
+    const navEntries = ADMIN_NAV_GROUPS.flatMap((group) =>
+      group.items.flatMap((item) => [
+        { path: item.href, canonical: true },
+        ...(item.activeHrefs ?? []).map((path) => ({ path, canonical: false })),
+      ]),
+    ).map((entry) => ({ ...entry, path: normalizeRoutePath(entry.path) }));
+
+    for (const { path: navPath, canonical } of navEntries) {
+      const matchingRoutes = generatedRoutePaths.filter((routePath) => {
+        const normalized = normalizeRoutePath(routePath);
+        return normalized === navPath || (!canonical && normalized.startsWith(`${navPath}/`));
+      });
+      expect(matchingRoutes.length > 0, `admin navigation path ${navPath}`).toBe(true);
+      expect(
+        matchingRoutes.some((routePath) => smokeRoutePaths.has(routePathForSmoke(routePath))),
+        `smoke path ${navPath}`,
+      ).toBe(true);
+    }
+
+    for (const routePath of generatedRoutePaths.filter((path) => path.startsWith("/admin"))) {
+      expect(
+        smokeRoutePaths.has(routePathForSmoke(routePath)),
+        `generated admin route ${routePath}`,
+      ).toBe(true);
+    }
+
+    const spacedRouteImports = [...routeTreeSource.matchAll(/from ['"]\.\/routes\/([^'"]+)['"]/g)]
+      .map(([, routeFile]) => routeFile)
+      .filter((routeFile) => /\s2(?:\.[^.]+)?$/.test(routeFile));
+    expect(spacedRouteImports).toEqual([]);
+  });
+
   it("collects static imports, reexports, literal dynamic imports and type-only edges", () => {
     const edges = collectImportEdges(
       `import type { Shape } from "./shape";
