@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getInitialsSafe } from "./securityText";
 
-const profileSource = readFileSync("src/routes/profile.tsx", "utf8");
+const profileSource = readFileSync("src/features/profile/ProfilePage.tsx", "utf8");
 
 describe("member avatar fallback", () => {
   it("uses the existing image/fallback primitive for valid, empty, and failed URLs", () => {

@@ -7,14 +7,14 @@ changes, or deployments were performed.
 
 ## Context map
 
-| Flow | Current owner and boundary |
-| --- | --- |
-| Room route → member UI | `src/routes/room.$roomCode.tsx` composes `src/features/tournament-participation/TournamentParticipationCard.tsx`. |
-| Member UI → registration APIs | `tournamentParticipation.getMyTournamentParticipation`, `joinTournamentSolo`, `joinTournamentWithParty`, `leaveTournament`, and `listMemberPickerOptions`. |
-| Member auth → registration snapshot | `requireRoomEligibleMemberProfile` resolves the authenticated profile; the existing room `players` row stores nickname, roles, rank/stars, participation mode, and optional preferred profile IDs. |
-| Tournament admin → generated team | `/admin/tournament-management` composes `TournamentDetailPage`; `tournaments.generateTeams` delegates to `tournament_team_generation_handler.ts`, reads eligible room players and saved competitive selections, then writes selected teams to `tournamentParticipants`. |
-| Generated team → room member projection | `getMyTournamentParticipation` reads `tournamentParticipants.by_tournamentId`, matches `rosterPlayerIds`, resolves persisted `catalogIdentity`, and derives JOINED → ASSIGNED reactively. |
-| Profile | `/profile` reads `profiles.getMyProfile`; it has no tournament participation query or section. |
+| Flow                                    | Current owner and boundary                                                                                                                                                                                                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Room route → member UI                  | `src/routes/room.$roomCode.tsx` composes `src/features/tournament-participation/TournamentParticipationCard.tsx`.                                                                                                                                                       |
+| Member UI → registration APIs           | `tournamentParticipation.getMyTournamentParticipation`, `joinTournamentSolo`, `joinTournamentWithParty`, `leaveTournament`, and `listMemberPickerOptions`.                                                                                                              |
+| Member auth → registration snapshot     | `requireRoomEligibleMemberProfile` resolves the authenticated profile; the existing room `players` row stores nickname, roles, rank/stars, participation mode, and optional preferred profile IDs.                                                                      |
+| Tournament admin → generated team       | `/admin/tournament-management` composes `TournamentDetailPage`; `tournaments.generateTeams` delegates to `tournament_team_generation_handler.ts`, reads eligible room players and saved competitive selections, then writes selected teams to `tournamentParticipants`. |
+| Generated team → room member projection | `getMyTournamentParticipation` reads `tournamentParticipants.by_tournamentId`, matches `rosterPlayerIds`, resolves persisted `catalogIdentity`, and derives JOINED → ASSIGNED reactively.                                                                               |
+| Profile                                 | `/profile` reads `profiles.getMyProfile`; it has no tournament participation query or section.                                                                                                                                                                          |
 
 ## Observations
 
@@ -46,10 +46,10 @@ changes, or deployments were performed.
 Command: focused tournament generation, participation, projection, room UI, and
 Profile tests (`11` files).
 
-| Result | Evidence |
-| --- | --- |
-| 9 files / 109 tests passed | Existing generation, individual-mode guard, projection, eligibility, profile UI, and responsive checks. |
-| 2 files / 10 tests failed | Eight room-registration party cases do not seed a team-mode tournament; two room-participation UI checks read the old route after the component moved to its feature owner. |
+| Result                     | Evidence                                                                                                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 9 files / 109 tests passed | Existing generation, individual-mode guard, projection, eligibility, profile UI, and responsive checks.                                                                     |
+| 2 files / 10 tests failed  | Eight room-registration party cases do not seed a team-mode tournament; two room-participation UI checks read the old route after the component moved to its feature owner. |
 
 These are baseline harness failures, not regressions from this checkpoint. The
 individual-mode party rejection is intentional and remains an acceptance rule.
@@ -73,3 +73,88 @@ individual-mode party rejection is intentional and remains an acceptance rule.
    component remain unchanged.
 7. Do not change schema, deploy, or access another Convex target without the
    required production-shape proof for `mellow-ermine-742`.
+
+## Verified implementation checkpoint
+
+Checkpoint: 2026-10-08. Local tests only; no production query, schema change, or
+deployment.
+
+- Party preferences are now consumed by both saved-selection and fallback team
+  generation. A preference only affects deterministic placement when the result
+  preserves team shape and core-role coverage and does not widen rank score gap.
+  Independent teammate registration remains allowed; selecting a teammate is a
+  preference, not a registration.
+- Generation fails with an explicit error when eligible rows share a canonical
+  member identity. Invalid, canceled, no-show, and reserve rows do not create a
+  false active identity duplicate. Existing selected teams remain unchanged on
+  rejection.
+- Member solo rejoin, party edits, and leave now consult selected tournament
+  team rosters as well as the legacy room `teamName`. The lookup is indexed by
+  `tournaments.by_roomId` and `tournamentParticipants.by_tournamentId` and
+  covers every tournament attached to that room.
+- The room projection no longer exposes an assigned team after that member's
+  registration becomes invalid.
+- The room participation card now displays the public tournament name, mode,
+  lifecycle status, room registration state/deadline, and whether team
+  generation follows registration close. `roomTournamentSummary.getForRoom`
+  returns a whitelist only; it reads the room by ID and tournaments through
+  `tournaments.by_roomId`, with no player/profile/private-member reads. Draft
+  and archived tournament summaries remain hidden. This endpoint keeps the
+  shared `rooms.getRoomByCode` payload unchanged.
+- `tournamentParticipation.listMyActiveTournamentParticipations` now derives
+  Profile cards from authenticated member-owned `players`, rooms, tournaments,
+  and selected team participants. It supports multiple tournaments, includes
+  participating drafts, excludes canceled/no-show/reserve players and completed
+  or archived tournaments, and sorts by ongoing → ready → registration closed
+  → registration open → draft. The response contains only tournament/room
+  labels and identifiers, participation state, catalog team identity, and
+  roster readiness; it does not return teammate rows or private member data.
+- Projection access uses `players.by_clerkUserId` and `players.by_profileId`,
+  `rooms.by_roomCode` only for legacy rows missing `roomId`,
+  `tournaments.by_roomId`, and `tournamentParticipants.by_tournamentId`.
+  Work is bounded by that member's registration rows, their rooms' tournaments,
+  and each selected tournament's participant rows; there is no full-table scan.
+- `/profile` now mounts `Turnamen Aktif`. It shows the tournament mode/status,
+  registration state/deadline, waiting state for unassigned team-mode members,
+  canonical catalog logo/name for assigned teams, and `Lihat Turnamen` back to
+  the room. Individual mode has no team card.
+- `/profile` is now a 7-line route shell. `ProfilePage.tsx` owns the profile
+  workflow and composition; the review form, status/support cards, and
+  account-linked cards have separate feature owners. The approved avatar,
+  card, edit, and responsive layout markup is unchanged.
+- The generated assigned role is still unavailable. `generateTeams` currently
+  discards its per-player role output and the persisted tournament participant
+  has no role snapshot. `players.assignedRole` and saved room selection roles
+  are not equivalent. The profile response marks this as unavailable; do not
+  infer it or add schema until production document shapes on
+  `mellow-ermine-742` can be inspected.
+
+Checkpoint regression coverage:
+
+- `convex/competitive_selection.test.ts` covers bounded party intent and
+  role/rank guardrails.
+- `convex/tournament_participant_projection.test.ts` covers historical-row
+  identity handling and generation rejection for active duplicates.
+- `convex/member_tournament_team_projection.test.ts` covers reactive assignment,
+  direct mutation locks, and canceled member projection.
+- `convex/myActiveTournamentParticipations.test.ts` covers multiple tournament
+  order, assignment/team identity, canceled/completed/archived exclusion, and
+  projection privacy.
+- `src/lib/profile-tournament-ui.test.ts` covers Profile section labels, room
+  CTA, individual/team separation, and the unassigned team state.
+
+Focused tournament/Profile checkpoint: 14 files / 140 tests; the room summary
+focused suite passes 6 files / 38 tests. The full local suite passes: 350 files /
+3,974 tests (serial run; one earlier two-worker run hit transient worker-start
+timeouts, and its Hermes timeout passed in isolation). Typecheck and the
+generated Convex API contract pass (183 frontend `anyApi` references); the production build and
+183-file public artifact contract pass. Profile responsive visual checks pass
+at 360/390/430/1280/1440px, and public desktop/mobile diffs remain 0.045% /
+0.000%. Hermes isolation and the 29-route stable catalog pass.
+
+Route smoke hydrates all catalogued non-auth routes, including `/profile` and
+the admin/tournament routes. Four auth callback/app-launch cases still fail
+because the production Clerk key rejects localhost origins with HTTP 400. The
+production release guard has not run from a clean committed worktree yet. The
+new room summary endpoint requires a compatible Convex deployment before the
+frontend is released. No production query, schema change, or deployment occurred.

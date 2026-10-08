@@ -1,9 +1,19 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const profileSource = readFileSync(new URL("../routes/profile.tsx", import.meta.url), "utf8");
+const profileSource = readFileSync(
+  new URL("../features/profile/ProfilePage.tsx", import.meta.url),
+  "utf8",
+);
+const profileStatusSource = readFileSync(
+  new URL("../features/profile/ProfileStatusSections.tsx", import.meta.url),
+  "utf8",
+);
 const stylesSource = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-const mobileShellSource = readFileSync(new URL("../components/MobileShell.tsx", import.meta.url), "utf8");
+const mobileShellSource = readFileSync(
+  new URL("../components/MobileShell.tsx", import.meta.url),
+  "utf8",
+);
 const profileStyles = stylesSource.slice(
   stylesSource.indexOf("/* Profile dossier. */"),
   stylesSource.indexOf("/* Onboarding:"),
@@ -14,7 +24,10 @@ describe("profile responsive safeguards", () => {
     const avatarStart = profileSource.indexOf('<div className="profile-v2-avatar">');
     const avatarEnd = profileSource.indexOf("</button>", avatarStart);
     const avatarMarkup = profileSource.slice(avatarStart, avatarEnd);
-    const avatarButton = avatarMarkup.slice(avatarMarkup.indexOf("<button"), avatarMarkup.indexOf(">") + 1);
+    const avatarButton = avatarMarkup.slice(
+      avatarMarkup.indexOf("<button"),
+      avatarMarkup.indexOf(">") + 1,
+    );
 
     expect(avatarStart).toBeGreaterThanOrEqual(0);
     expect(profileSource).toContain('data-profile-avatar="true"');
@@ -22,7 +35,8 @@ describe("profile responsive safeguards", () => {
     expect(profileStyles).toMatch(
       /\.profile-v2-avatar\s*\{[^}]*position: absolute;[^}]*inset-inline: 0;[^}]*display: flex;[^}]*justify-content: center;/,
     );
-    const avatarButtonRule = profileStyles.match(/\.profile-v2-avatar > button\s*\{([^}]*)\}/)?.[1] ?? "";
+    const avatarButtonRule =
+      profileStyles.match(/\.profile-v2-avatar > button\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(avatarButtonRule).toContain("width: auto;");
     expect(avatarButtonRule).not.toMatch(/left:|transform:/);
     expect(profileStyles).toMatch(
@@ -40,15 +54,14 @@ describe("profile responsive safeguards", () => {
   });
 
   it("keeps three frameless stats with their existing icons, values, and labels", () => {
-    const statStart = profileSource.indexOf("function StatPill(");
-    const statEnd = profileSource.indexOf("// -----", statStart);
-    const statSource = profileSource.slice(statStart, statEnd);
+    const statStart = profileStatusSource.indexOf("export function StatPill(");
+    const statSource = profileStatusSource.slice(statStart);
 
     expect(profileSource.match(/<StatPill /g)).toHaveLength(3);
     expect(profileSource).toContain('icon={Crown} label="Rank"');
     expect(profileSource).toContain('icon={Shield} label="Role"');
     expect(profileSource).toContain('icon={Calendar} label="Join"');
-    expect(statSource).toContain("data-profile-stat=\"true\"");
+    expect(statSource).toContain('data-profile-stat="true"');
     expect(statSource).toContain("<Icon");
     expect(statSource).toContain('className="min-w-0 truncate text-xs font-bold');
     expect(statSource).not.toMatch(/\bborder\b|\bbg-[\w[]|rounded-(?:lg|xl|2xl)/);
@@ -59,7 +72,9 @@ describe("profile responsive safeguards", () => {
   });
 
   it("uses spacing between cards and fields instead of row dividers", () => {
-    expect(profileStyles).toMatch(/\.profile-v2-detail-stage\s*\{[^}]*margin-top: 24px !important;/);
+    expect(profileStyles).toMatch(
+      /\.profile-v2-detail-stage\s*\{[^}]*margin-top: 24px !important;/,
+    );
     expect(profileStyles).not.toContain("border-bottom:");
     expect(profileStyles).not.toContain("border-top:");
     expect(profileStyles).toMatch(/\.profile-v2-actions\s*\{[^}]*margin-top: 22px;/);
