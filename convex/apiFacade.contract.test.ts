@@ -4,7 +4,16 @@ import { describe, expect, it } from "vitest";
 
 // Captured from canonical facades before decomposition. Update only with an
 // explicit reviewed API change; moving internal owners must preserve this surface.
-for (const module of ["profiles", "communityInviteCampaigns", "communityInviteJoinClaims", "merch", "merchOrders", "merchVariants", "brackets"]) {
+for (const module of [
+  "profiles",
+  "communityInviteCampaigns",
+  "communityInviteJoinClaims",
+  "merch",
+  "merchOrders",
+  "merchVariants",
+  "brackets",
+  "hermesOps",
+]) {
   const contract = JSON.parse(readFileSync(`convex/fixtures/${module}-api-contract.json`, "utf8"));
   const source = readFileSync(`convex/${module}.ts`, "utf8");
   const ast = ts.createSourceFile(`${module}.ts`, source, ts.ScriptTarget.Latest, true);

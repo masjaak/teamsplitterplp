@@ -1,0 +1,131 @@
+{
+  "registrations": {
+    "_recordHeartbeat": {
+      "kind": "internalMutation",
+      "args": "{\n    agentId: v.string(),\n    version: v.optional(v.string()),\n    environment: v.optional(v.string()),\n    capabilities: v.optional(v.array(v.string())),\n    whatsappConnected: v.boolean(),\n    queueDepth: v.optional(v.number()),\n    activityType: v.optional(v.string()),\n    runtimeStartedAt: v.optional(v.number()),\n    opsHealth: v.optional(opsHealthValidator),\n    tournamentOps: v.optional(v.object({\n        enabled: v.boolean(),\n        todayScheduled: v.number(),\n        todayCompleted: v.number(),\n        upcoming: v.number(),\n        needsAttention: v.number(),\n        nextReminderAt: v.optional(v.union(v.number(), v.null())),\n        nextReminderLabel: v.optional(v.union(v.string(), v.null())),\n        updatedAt: v.number(),\n    })),\n}"
+    },
+    "heartbeat": {
+      "kind": "action",
+      "args": "{\n    secret: v.string(),\n    agentId: v.string(),\n    version: v.optional(v.string()),\n    environment: v.optional(v.string()),\n    capabilities: v.optional(v.array(v.string())),\n    whatsappConnected: v.boolean(),\n    queueDepth: v.optional(v.number()),\n    activityType: v.optional(v.string()),\n    runtimeStartedAt: v.optional(v.number()),\n    opsHealth: v.optional(opsHealthValidator),\n    tournamentOps: v.optional(v.object({\n        enabled: v.boolean(),\n        todayScheduled: v.number(),\n        todayCompleted: v.number(),\n        upcoming: v.number(),\n        needsAttention: v.number(),\n        nextReminderAt: v.optional(v.union(v.number(), v.null())),\n        nextReminderLabel: v.optional(v.union(v.string(), v.null())),\n        updatedAt: v.number(),\n    })),\n}"
+    },
+    "_enqueueTournamentEvent": {
+      "kind": "internalMutation",
+      "args": "{\n    dedupeKey: v.string(),\n    eventType: v.string(),\n    message: v.string(),\n    deepLink: v.string(),\n    matchId: v.optional(v.string()),\n    scheduleFingerprint: v.optional(v.string()),\n    matchIds: v.optional(v.array(v.string())),\n    scheduleFingerprints: v.optional(v.array(v.string())),\n}"
+    },
+    "enqueueTournamentEvent": {
+      "kind": "action",
+      "args": "{\n    secret: v.string(),\n    dedupeKey: v.string(),\n    eventType: v.string(),\n    message: v.string(),\n    deepLink: v.string(),\n    matchId: v.optional(v.string()),\n    scheduleFingerprint: v.optional(v.string()),\n    matchIds: v.optional(v.array(v.string())),\n    scheduleFingerprints: v.optional(v.array(v.string())),\n}"
+    },
+    "_enqueueControlledTest": {
+      "kind": "internalMutation",
+      "args": "{}"
+    },
+    "enqueueControlledTest": {
+      "kind": "action",
+      "args": "{ secret: v.string() }"
+    },
+    "getOps": {
+      "kind": "query",
+      "args": "{\n    adminToken: v.string(),\n    agentId: v.optional(v.string()),\n    refreshKey: v.optional(v.number()),\n}"
+    },
+    "_recordInteraction": {
+      "kind": "internalMutation",
+      "args": "recordInteractionArgs"
+    },
+    "recordInteraction": {
+      "kind": "action",
+      "args": "{\n    secret: v.string(),\n    ...recordInteractionArgs,\n}"
+    },
+    "_reconcileHumanReply": {
+      "kind": "internalMutation",
+      "args": "{\n    contactKey: v.string(),\n    handledAt: v.number(),\n}"
+    },
+    "reconcileHumanReply": {
+      "kind": "action",
+      "args": "{\n    secret: v.string(),\n    contactKey: v.string(),\n    handledAt: v.number(),\n}"
+    },
+    "_listActivePatterns": {
+      "kind": "internalQuery",
+      "args": "{}"
+    },
+    "listActivePatterns": {
+      "kind": "action",
+      "args": "{ secret: v.string() }"
+    },
+    "approveLearningPattern": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), patternId: v.id(\"hermesLearningPatterns\") }"
+    },
+    "rejectLearningPattern": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), patternId: v.id(\"hermesLearningPatterns\") }"
+    },
+    "_getOpsReport": {
+      "kind": "internalQuery",
+      "args": "{ reportType: reportTypeValidator }"
+    },
+    "getOpsReport": {
+      "kind": "action",
+      "args": "{ secret: v.string(), reportType: reportTypeValidator }"
+    },
+    "_recordReportDelivery": {
+      "kind": "internalMutation",
+      "args": "{ reportType: reportTypeValidator, deliveredAt: v.optional(v.number()) }"
+    },
+    "recordReportDelivery": {
+      "kind": "action",
+      "args": "{ secret: v.string(), reportType: reportTypeValidator, deliveredAt: v.optional(v.number()) }"
+    },
+    "setFeatureEnabled": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    agentId: v.string(),\n    featureKey: v.string(),\n    enabled: v.boolean(),\n}"
+    },
+    "_claimOutbound": {
+      "kind": "internalMutation",
+      "args": "{\n    agentId: v.string(),\n    leaseToken: v.string(),\n    limit: v.optional(v.number()),\n}"
+    },
+    "_ackOutbound": {
+      "kind": "internalMutation",
+      "args": "{\n    agentId: v.string(),\n    eventId: v.id(\"hermesOutboundEvents\"),\n    leaseToken: v.string(),\n    delivered: v.boolean(),\n    errorCode: v.optional(v.string()),\n    errorSummary: v.optional(v.string()),\n    batchDeliveryId: v.optional(v.string()),\n    batchSize: v.optional(v.number()),\n    batchIndex: v.optional(v.number()),\n}"
+    },
+    "claimOutbound": {
+      "kind": "action",
+      "args": "{\n    secret: v.string(),\n    agentId: v.string(),\n    leaseToken: v.string(),\n    limit: v.optional(v.number()),\n}"
+    },
+    "ackOutbound": {
+      "kind": "action",
+      "args": "{\n    secret: v.string(),\n    agentId: v.string(),\n    eventId: v.id(\"hermesOutboundEvents\"),\n    leaseToken: v.string(),\n    delivered: v.boolean(),\n    errorCode: v.optional(v.string()),\n    errorSummary: v.optional(v.string()),\n    batchDeliveryId: v.optional(v.string()),\n    batchSize: v.optional(v.number()),\n    batchIndex: v.optional(v.number()),\n}"
+    }
+  },
+  "exports": [
+    "HermesOperationalEventType",
+    "_ackOutbound",
+    "_claimOutbound",
+    "_enqueueControlledTest",
+    "_enqueueTournamentEvent",
+    "_getOpsReport",
+    "_listActivePatterns",
+    "_reconcileHumanReply",
+    "_recordHeartbeat",
+    "_recordInteraction",
+    "_recordReportDelivery",
+    "ackOutbound",
+    "approveLearningPattern",
+    "claimOutbound",
+    "constantTimeEqual",
+    "enqueueControlledTest",
+    "enqueueHermesOperationalEvent",
+    "enqueueTournamentEvent",
+    "getOps",
+    "getOpsReport",
+    "heartbeat",
+    "listActivePatterns",
+    "reconcileHumanReply",
+    "recordInteraction",
+    "recordReportDelivery",
+    "rejectLearningPattern",
+    "setFeatureEnabled"
+  ],
+  "opsHealthValidator": "v.object({\n    mainGroupReachable: v.optional(v.boolean()),\n    mainGroupAdmin: v.optional(v.boolean()),\n    guardianGroupReachable: v.optional(v.boolean()),\n    convexReachable: v.optional(v.boolean()),\n    connectedWhatsAppAccount: v.optional(v.string()),\n    whatsappIdentityMatch: v.optional(v.boolean()),\n    welcomeGuard: v.optional(v.object({\n        status: v.union(v.literal(\"Active\"), v.literal(\"Disabled\"), v.literal(\"Error\")),\n        listenerRegistered: v.boolean(),\n        groupId: v.optional(v.string()),\n        pendingParticipants: v.optional(v.number()),\n        lastEventAt: v.optional(v.number()),\n        lastWelcomeSentAt: v.optional(v.number()),\n        lastError: v.optional(v.string()),\n    })),\n    communitySummary: v.optional(v.object({\n        registered: v.boolean(),\n        enabled: v.boolean(),\n        status: v.union(v.literal(\"Active\"), v.literal(\"Disabled\"), v.literal(\"Error\")),\n        schedule: v.optional(v.string()),\n        timezone: v.optional(v.string()),\n        sourceGroupId: v.optional(v.string()),\n        deliveryTarget: v.optional(v.string()),\n        lastScheduledRunAt: v.optional(v.number()),\n        lastGeneratedAt: v.optional(v.number()),\n        lastDeliveredAt: v.optional(v.number()),\n        lastDeliveryError: v.optional(v.string()),\n        nextRunAt: v.optional(v.number()),\n        error: v.optional(v.string()),\n    })),\n    cleanup: v.optional(v.any()),\n    healthObservedAt: v.optional(v.number()),\n    lastCommunitySummaryAt: v.optional(v.number()),\n    lastOnboardingCronAt: v.optional(v.number()),\n    lastOpsDigestAt: v.optional(v.number()),\n    lastDailyOpsAt: v.optional(v.number()),\n    lastJoinRequestAt: v.optional(v.number()),\n    lastWebsiteSyncAt: v.optional(v.number()),\n    lastWebsiteCheckAt: v.optional(v.number()),\n    lastMemberReminderAt: v.optional(v.number()),\n    lastMemberReminderPeriod: v.optional(v.string()),\n    pendingHumanHandoff: v.optional(v.number()),\n    lastInboundDmAt: v.optional(v.number()),\n    lastRoutedDmAt: v.optional(v.number()),\n    lastClassifiedDmAt: v.optional(v.number()),\n    lastTelemetryWriteAt: v.optional(v.number()),\n    lastBotResponseAt: v.optional(v.number()),\n    lastHumanHandledDmAt: v.optional(v.number()),\n    lastHumanHandoffAt: v.optional(v.number()),\n    lastProcessedDmAt: v.optional(v.number()),\n    pendingDmCount: v.optional(v.number()),\n    processingDmCount: v.optional(v.number()),\n    failedDmCount: v.optional(v.number()),\n    replyEnabled: v.optional(v.boolean()),\n    aiFallbackEnabled: v.optional(v.boolean()),\n    invitationAutomationEnabled: v.optional(v.boolean()),\n    autoJoinApprovalEnabled: v.optional(v.boolean()),\n    reconciliationWriteEnabled: v.optional(v.boolean()),\n    batchLimit: v.optional(v.number()),\n    reconciliationBatchLimit: v.optional(v.number()),\n    invitationIntervalMs: v.optional(v.number()),\n    classificationCacheHits: v.optional(v.number()),\n    learnedPatternMatches: v.optional(v.number()),\n    memberReminderSentCount: v.optional(v.number()),\n    memberReminderSequence: v.optional(v.any()),\n    membershipHygiene: v.optional(v.any()),\n    runtimeVersion: v.optional(v.string()),\n    reconciliation: v.optional(v.object({\n        lastScanAt: v.optional(v.number()),\n        dryRun: v.optional(v.boolean()),\n        websitePending: v.optional(v.number()),\n        whatsappPendingRequests: v.optional(v.number()),\n        readyForOnboarding: v.optional(v.number()),\n        waitingForMember: v.optional(v.number()),\n        waitingEligibility: v.optional(v.number()),\n        safeJoinMatch: v.optional(v.number()),\n        alreadyJoinedWebStale: v.optional(v.number()),\n        alreadyJoinedWebSyncRequired: v.optional(v.number()),\n        unknownJoinRequest: v.optional(v.number()),\n        phoneMismatch: v.optional(v.number()),\n        duplicateBlock: v.optional(v.number()),\n        invalidAccount: v.optional(v.number()),\n        manualReview: v.optional(v.number()),\n        evaluated: v.optional(v.number()),\n        wouldUpdate: v.optional(v.number()),\n        updated: v.optional(v.number()),\n        held: v.optional(v.number()),\n        errors: v.optional(v.number()),\n        eligibleBacklog: v.optional(v.number()),\n        processedThisRun: v.optional(v.number()),\n        remaining: v.optional(v.number()),\n        ordinaryParticipantsChecked: v.optional(v.number()),\n        websiteMatched: v.optional(v.number()),\n        unauthorizedOrdinaryParticipants: v.optional(v.number()),\n        wouldRemove: v.optional(v.number()),\n        removed: v.optional(v.number()),\n        privilegedExcluded: v.optional(v.number()),\n        ambiguousHeld: v.optional(v.number()),\n        ambiguousTag: v.optional(v.number()),\n        cleanupManualReview: v.optional(v.number()),\n        noWebIdentity: v.optional(v.number()),\n        phoneMismatchTagMatch: v.optional(v.number()),\n        tagUpdateRequired: v.optional(v.number()),\n    })),\n    dmPipelineStatus: v.optional(v.union(v.literal(\"Healthy\"), v.literal(\"Idle\"), v.literal(\"Degraded\"), v.literal(\"Error\"))),\n    whatsappBridge: v.optional(v.any()),\n})",
+  "reportTypeValidator": "v.union(v.literal(\"midday\"), v.literal(\"daily\"), v.literal(\"weekly\"))"
+}

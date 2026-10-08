@@ -1392,3 +1392,28 @@ build and stable route catalog (**29/29**) PASS. Route smoke rendered all covere
 public/admin/tournament routes; only the four established Clerk localhost-origin
 errors remained. No tournament rule, public API, schema, styling or member behavior
 changed. No production Convex write or deployment was performed.
+
+## Hermes Ops backend decomposition — 2026-10-08
+
+Baseline HEAD: `4c81fc3`. The 2,077-line `convex/hermesOps.ts` owned API
+registration, analytics, dashboard projection, learning, outbound leases,
+tournament events, feature toggles, and report persistence. The route already
+required `hermes_ops`; internal workflow ownership was tangled in the same file.
+
+The facade is now 696 lines and retains all 24 registered paths, validators,
+auth checks, and the existing helper exports. Implementation lives in focused
+analytics (467 lines), outbound (360), learning (251), dashboard read model
+(197), tournament events (148), feature control (68), reports (48), and common
+validation/storage helpers (55). Largest resulting module: 467 lines. A captured
+API fixture freezes endpoint names, kinds, argument validators, and facade exports;
+architecture checks enforce the module size and no-endpoint boundaries.
+
+Pre-change focused baseline: **10 files / 79 tests PASS**. After extraction:
+**11 files / 109 tests PASS**, including API compatibility, Hermes operational,
+Admin Bridge, tournament event, onboarding/invite integration, and architecture
+contracts. Typecheck and Convex contract PASS (181 frontend references and 18
+Landing Assets references). ESLint passes on all new Hermes modules and the
+modified contract files when the repository's existing Prettier rule is excluded;
+`git diff --check` passes. No schema, route, capability, registered API, data
+behavior, public/member behavior, or deployment changed. Full suite, production
+build, and browser smoke remain part of the later release gate.

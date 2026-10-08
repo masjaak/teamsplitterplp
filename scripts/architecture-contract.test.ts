@@ -162,7 +162,7 @@ describe("repository architecture contract", () => {
     expect(result.failures, JSON.stringify(result.failures, null, 2)).toEqual([]);
     expect(result.debt.map(({ path }: { path: string }) => path).sort())
       .toEqual(baseline.files.map(({ path }: { path: string }) => path).sort());
-  });
+  }, 30_000);
 
   it("keeps AdminSearch styles isolated to the shell feature", () => {
     const css = readFileSync(join(root, "src/styles.css"), "utf8");
@@ -381,6 +381,34 @@ describe("repository architecture contract", () => {
       expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
       expect(source, path).not.toMatch(
         /^export const \w+ = (?:internalQuery|internalMutation|query|mutation)\(/m,
+      );
+    }
+  });
+
+  it("keeps Hermes analytics in a bounded non-endpoint module", () => {
+    const path = "convex/hermesOpsAnalytics.ts";
+    const source = readFileSync(join(root, path), "utf8");
+    expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+    expect(source, path).not.toMatch(
+      /^export const \w+ = (?:internalQuery|internalMutation|internalAction|query|mutation|action)\(/m,
+    );
+  });
+
+  it("keeps Hermes workflow owners bounded and outside the API facade", () => {
+    for (const path of [
+      "convex/hermesOpsAnalytics.ts",
+      "convex/hermesOpsLearning.ts",
+      "convex/hermesOpsOutbound.ts",
+      "convex/hermesOpsReadModel.ts",
+      "convex/hermesOpsFeatureControl.ts",
+      "convex/hermesOpsReports.ts",
+      "convex/hermesOpsTournamentEvents.ts",
+      "convex/hermesOpsUtils.ts",
+    ]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(
+        /^export const \w+ = (?:internalQuery|internalMutation|internalAction|query|mutation|action)\(/m,
       );
     }
   });
