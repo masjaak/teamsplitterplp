@@ -246,6 +246,21 @@ describe("repository architecture contract", () => {
     expect(source).not.toMatch(/from ["']\.\/tournaments["']/);
   });
 
+  it("keeps Legacy Room Tools competitive queries and actions in the competitive owner", () => {
+    const page = readFileSync(
+      join(root, "src/features/admin/tournaments/LegacyRoomToolsPage.tsx"),
+      "utf8",
+    );
+    const workflow = readFileSync(
+      join(root, "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"),
+      "utf8",
+    );
+    expect(page).toContain("useCompetitiveRoomWorkflow(selectedRoom, sessionToken)");
+    expect(page).not.toContain("anyApi.competitive_selection");
+    expect(workflow).toContain("anyApi.competitive_selection.generateBalancedTeamsByRoom");
+    expect(workflow.split("\n").length).toBeLessThanOrEqual(500);
+  });
+
   it("keeps Tournament public and bracket projections in a bounded internal module", () => {
     const source = readFileSync(join(root, "convex/tournament_public_projection.ts"), "utf8");
     expect(source.split("\n").length).toBeLessThanOrEqual(500);
