@@ -75,6 +75,10 @@ Tournament creation and entrant synchronization live in
 modules. Text validation and team roster/name helpers have focused owners shared by
 these handlers and Tournament Management queries.
 
+Tournament state transitions and stage start readiness live in
+`tournament_lifecycle_handlers.ts` and `tournament_lifecycle_helpers.ts`; the canonical
+registrations remain `tournaments.transition` and `tournaments.startStage`.
+
 The member room reads tournament participation and published bracket projections.
 Public tournament and participant pages read `getPublic`; Dashboard reads
 `dashboardSummary`; Bracket Match shares tournament list/detail/stage operations.

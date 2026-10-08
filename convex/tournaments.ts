@@ -1,4 +1,8 @@
 import { ConvexError, v } from "convex/values";
+import { startStageArgs, transitionArgs } from "./tournament_lifecycle_args";
+import { startStageHandler, transitionHandler } from "./tournament_lifecycle_handlers";
+import { assertTeamReadiness, assertTeamRosterRevision, resolveTeamReadiness, startReadiness } from "./tournament_lifecycle_helpers";
+
 import { createArgs, syncParticipantsArgs } from "./tournament_registration_args";
 import { createHandler, syncParticipantsHandler } from "./tournament_registration_handlers";
 import { generateTeamsArgs } from "./tournament_team_generation_args";
@@ -58,25 +62,19 @@ import {
   orderQualifierIds,
   rankRoundRobin,
   resolveMatchScoreCapability,
-  resolveTournamentTeamReadiness,
-  resolveTournamentStartReadiness,
   resolveQualifierSlots,
   projectTeamParticipantRows,
   resolveRoomTournamentEntrants,
   stablePreviewToken,
   suggestParticipantMode,
-  tournamentTransition,
   validateParticipantSources,
   validateStagePlan,
   groupLabel,
   type FormatPreset,
   type ParticipantMode,
   type StageConfig,
-  type TournamentEvent,
   type TournamentParticipantInput,
   type TournamentStagePlan,
-  type TournamentStatus,
-  type TournamentTeamReadiness,
 } from "./tournament_management_core";
 import { resolveBalancedGroupSizes } from "./round_robin_grouped";
 import {
@@ -85,14 +83,7 @@ import {
 
 
 
-const TOURNAMENT_EVENTS = [
-  "open_registration",
-  "close_registration",
-  "mark_ready",
-  "start",
-  "complete",
-  "archive",
-] as const;
+
 
 
 
@@ -302,126 +293,13 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: Doc<"tournaments">) {
   };
 }
 
-function startReadiness(
-  tournament: Doc<"tournaments">,
-  room: Doc<"rooms">,
-  stages: Doc<"tournamentStages">[],
-  participants: Doc<"tournamentParticipants">[],
-  allMatches: Doc<"tournamentMatches">[],
-) {
-  const firstStage = stages[0];
-  return resolveTournamentStartReadiness({
-    tournamentState: tournament.status,
-    registrationState: registrationProjection(room).state,
-    participantMode: parseParticipantMode(tournament.participantMode),
-    matchAt: room.matchAt,
-    firstStage: firstStage
-      ? {
-          id: String(firstStage._id),
-          status: firstStage.status,
-          participantIds: firstStage.participantIds?.map(String),
-          appliedRevision: firstStage.appliedRevision,
-        }
-      : undefined,
-    participants: participants.map((participant) => ({
-      id: String(participant._id),
-      sourcePlayerId: participant.sourcePlayerId ? String(participant.sourcePlayerId) : undefined,
-      sourceTeamName: participant.sourceTeamName,
-      status: participant.status,
-    })),
-    matches: firstStage
-      ? allMatches
-          .filter((match) => match.stageId === firstStage._id)
-          .map((match) => ({
-            id: String(match._id),
-            round: match.round,
-            status: match.status,
-            participantAId: match.participantAId ? String(match.participantAId) : undefined,
-            participantBId: match.participantBId ? String(match.participantBId) : undefined,
-            winnerParticipantId: match.winnerParticipantId
-              ? String(match.winnerParticipantId)
-              : undefined,
-            revision: match.revision,
-          }))
-      : [],
-  });
-}
 
-async function resolveTeamReadiness(
-  ctx: DbCtx,
-  tournament: Doc<"tournaments">,
-  participants: any[],
-  providedRoomPlayers?: any[],
-): Promise<TournamentTeamReadiness | undefined> {
-  if (parseParticipantMode(tournament.participantMode) !== "team") return undefined;
-  const room: any = await ctx.db.get(tournament.roomId);
-  if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
-  const roomPlayers = providedRoomPlayers ?? (await listRoomPlayers(ctx, room));
-  const selectedParticipants = participants.filter(
-    (participant: any) => participant.status === "selected",
-  );
-  const hasTournamentRosterSnapshot = selectedParticipants.some((participant: any) =>
-    Array.isArray(participant.rosterPlayerIds),
-  );
-  const rosterScopedPlayers = hasTournamentRosterSnapshot
-    ? [
-        ...roomPlayers,
-        ...selectedParticipants.flatMap((participant: any) =>
-          (participant.rosterPlayerIds ?? [])
-            .filter(
-              (id: any) => !roomPlayers.some((player: any) => String(player._id) === String(id)),
-            )
-            .map((id: any) => ({
-              _id: id,
-              isValid: true,
-              status: "Ready",
-              identityKey: String(id),
-            })),
-        ),
-      ].map((player: any) => {
-        const owner = selectedParticipants.find((participant: any) =>
-          participant.rosterPlayerIds?.some((id: any) => String(id) === String(player._id)),
-        );
-        return owner
-          ? {
-              ...player,
-              teamName: owner.sourceTeamName ?? owner.displayName,
-              registeredTeamName: undefined,
-            }
-          : { ...player, teamName: undefined, registeredTeamName: undefined };
-      })
-    : roomPlayers;
-  return resolveTournamentTeamReadiness({
-    requiredTeamSize: tournament.teamSize,
-    selectedTeams: selectedParticipants.map((participant: any) => ({
-      id: String(participant._id),
-      sourceTeamName: participant.sourceTeamName,
-    })),
-    roomPlayers: rosterScopedPlayers.map((player: any) => ({
-      id: String(player._id),
-      identityKey: tournamentParticipantIdentityKey(player),
-      isValid: Boolean(player.isValid),
-      status: String(player.status ?? ""),
-      teamName: player.teamName,
-      registeredTeamName: player.registeredTeamName,
-    })),
-  });
-}
 
-function assertTeamReadiness(readiness?: TournamentTeamReadiness) {
-  if (readiness && !readiness.canGenerateBracket) {
-    throw new ConvexError(readiness.blockers[0] ?? "Team setup belum siap untuk bracket.");
-  }
-}
 
-function assertTeamRosterRevision(stage: any, readiness?: TournamentTeamReadiness) {
-  if (!readiness || !stage?.teamRosterFingerprint) return;
-  if (stage.teamRosterFingerprint !== readiness.rosterFingerprint) {
-    throw new ConvexError(
-      "Team setup berubah setelah bracket dibuat. Generate ulang setelah review.",
-    );
-  }
-}
+
+
+
+
 
 
 
@@ -1535,182 +1413,13 @@ export const applyStage = mutation({
 });
 
 export const transition = mutation({
-  args: {
-    adminToken: v.string(),
-    tournamentId: v.id("tournaments"),
-    event: v.string(),
-    confirmEarlyStart: v.optional(v.boolean()),
-  },
-  handler: async (ctx, args) => {
-    const session = await requireAdmin(ctx, args.adminToken);
-    const tournament = await getTournament(ctx, args.tournamentId);
-    if (!TOURNAMENT_EVENTS.includes(args.event as any)) {
-      throw new ConvexError("Tournament event tidak valid.");
-    }
-    if (args.event === "start" && tournament.status === "ongoing") {
-      return {
-        status: "ongoing",
-        idempotent: true,
-        activeStageId: tournament.activeStageId,
-        startedAt: tournament.startedAt,
-      };
-    }
-    if (args.event === "open_registration" || args.event === "close_registration") {
-      const room: any = await ctx.db.get(tournament.roomId);
-      if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
-      if (["Archived", "Finished"].includes(room.status)) {
-        throw new ConvexError("Room archived atau finished tidak dapat mengubah registration.");
-      }
-      const now = Date.now();
-      if (args.event === "open_registration") {
-        const closeAt = room.registrationAutoCloseAt ?? room.registrationDeadlineAt;
-        const closeTime = closeAt ? new Date(closeAt).getTime() : Number.NaN;
-        if (!Number.isNaN(closeTime) && closeTime <= now) {
-          throw new ConvexError(
-            "Deadline auto-close sudah lewat. Perbarui deadline sebelum membuka kembali registration.",
-          );
-        }
-        await ctx.db.patch(room._id, {
-          status: room.status === "Closed" ? "Open" : room.status,
-          registrationState: "open",
-          registrationOpenedAt: now,
-          registrationClosedAt: undefined,
-          registrationClosedReason: undefined,
-          updatedAt: now,
-        });
-      } else {
-        await ctx.db.patch(room._id, {
-          registrationState: "closed",
-          registrationClosedAt: now,
-          registrationClosedReason: "manual",
-          updatedAt: now,
-        });
-      }
-      await writeAudit(ctx, {
-        roomId: room._id,
-        tournamentId: tournament._id,
-        actor: await canonicalActor(ctx, session),
-        action: `tournament.${args.event}`,
-        before: room.registrationState ?? room.status,
-        after: args.event === "open_registration" ? "open" : "closed:manual",
-      });
-      return {
-        status: tournament.status,
-        registrationState: args.event === "open_registration" ? "open" : "closed",
-      };
-    }
-    const verdict =
-      tournament.status === "draft" && args.event === "mark_ready"
-        ? ({ ok: true, state: "ready" } as const)
-        : tournamentTransition(
-            tournament.status as TournamentStatus,
-            args.event as TournamentEvent,
-          );
-    if (!verdict.ok) throw new ConvexError(verdict.reason);
-    const stages = await listStages(ctx, tournament._id);
-    const participants = (await listParticipants(ctx, tournament._id)).filter(
-      (participant: any) => participant.status === "selected",
-    );
-    let activeStageId = tournament.activeStageId;
-    if (args.event === "mark_ready") {
-      if (participants.length < 2 || stages.length === 0 || stages[0].status !== "ready") {
-        throw new ConvexError("Participant dan stage pertama harus valid sebelum Ready.");
-      }
-    }
-    if (args.event === "start") {
-      const first = stages[0];
-      const room = await ctx.db.get(tournament.roomId);
-      if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
-      const matches = (
-        await Promise.all(stages.map((stage) => listStageMatches(ctx, stage._id)))
-      ).flat();
-      const rosterReadiness = await resolveTeamReadiness(ctx, tournament, participants);
-      assertTeamReadiness(rosterReadiness);
-      assertTeamRosterRevision(first, rosterReadiness);
-      const readiness = startReadiness(tournament, room, stages, participants, matches);
-      if (!readiness.canStart) throw new ConvexError(readiness.blockers[0]);
-      if (readiness.requiresConfirmation && !args.confirmEarlyStart) {
-        throw new ConvexError(readiness.warnings[0]);
-      }
-      await ctx.db.patch(first._id, { status: "active", updatedAt: Date.now() });
-      activeStageId = first._id;
-    }
-    if (
-      args.event === "complete" &&
-      stages.some((stage: any) => !["completed", "locked"].includes(stage.status))
-    ) {
-      throw new ConvexError("Semua stage harus selesai sebelum tournament ditutup.");
-    }
-    const actor = await canonicalActor(ctx, session);
-    const now = Date.now();
-    await ctx.db.patch(tournament._id, {
-      status: verdict.state,
-      activeStageId,
-      startedAt: args.event === "start" ? (tournament.startedAt ?? now) : tournament.startedAt,
-      archivedAt: verdict.state === "archived" ? now : tournament.archivedAt,
-      updatedAt: now,
-      updatedBy: actor,
-    });
-    await writeAudit(ctx, {
-      roomId: tournament.roomId,
-      tournamentId: tournament._id,
-      actor,
-      action: `tournament.${args.event}`,
-      before: tournament.status,
-      after: verdict.state,
-    });
-    return {
-      status: verdict.state,
-      idempotent: false,
-      activeStageId,
-      startedAt: args.event === "start" ? (tournament.startedAt ?? now) : tournament.startedAt,
-    };
-  },
+  args: transitionArgs,
+  handler: transitionHandler,
 });
 
 export const startStage = mutation({
-  args: {
-    adminToken: v.string(),
-    tournamentId: v.id("tournaments"),
-    stageId: v.id("tournamentStages"),
-  },
-  handler: async (ctx, args) => {
-    const { session } = await requireAdminAnyCapability(ctx, args.adminToken, ["tournament_management", "bracket_match"]);
-    const tournament = await getTournament(ctx, args.tournamentId);
-    if (tournament.status !== "ongoing") throw new ConvexError("Tournament belum berjalan.");
-    const stage = await ctx.db.get(args.stageId);
-    if (
-      !stage ||
-      stage.tournamentId !== tournament._id ||
-      (stage.status !== "ready" && stage.status !== "published")
-    ) {
-      throw new ConvexError("Stage belum siap dimulai.");
-    }
-    const stages = await listStages(ctx, tournament._id);
-    const previous = stages.find((candidate: any) => candidate.order === stage.order - 1);
-    if (previous && previous.status !== "completed") {
-      throw new ConvexError("Stage sebelumnya belum selesai.");
-    }
-    const participants = await listParticipants(ctx, tournament._id);
-    const rosterReadiness = await resolveTeamReadiness(ctx, tournament, participants);
-    assertTeamReadiness(rosterReadiness);
-    assertTeamRosterRevision(stages[0], rosterReadiness);
-    const actor = await canonicalActor(ctx, session);
-    await ctx.db.patch(stage._id, { status: "active", updatedAt: Date.now() });
-    await ctx.db.patch(tournament._id, {
-      activeStageId: stage._id,
-      updatedAt: Date.now(),
-      updatedBy: actor,
-    });
-    await writeAudit(ctx, {
-      roomId: tournament.roomId,
-      tournamentId: tournament._id,
-      actor,
-      action: "tournament.stage.start",
-      after: String(stage.order),
-    });
-    return { status: "active" };
-  },
+  args: startStageArgs,
+  handler: startStageHandler,
 });
 
 
