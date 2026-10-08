@@ -1,6 +1,6 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { MutationCtx } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { canonicalActor, getTournament, listParticipants, writeAudit } from "./tournament_api_db";
 import { cleanText } from "./tournament_api_validation";
 import { repairFutureArchivedRoomArgs, updateSettingsArgs } from "./tournament_room_admin_args";
@@ -9,7 +9,7 @@ type UpdateSettingsArgs = ObjectType<typeof updateSettingsArgs>;
 type RepairFutureArchivedRoomArgs = ObjectType<typeof repairFutureArchivedRoomArgs>;
 
 export async function updateSettingsHandler(ctx: MutationCtx, args: UpdateSettingsArgs) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   const room: any = await ctx.db.get(tournament.roomId);
   if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
@@ -64,7 +64,7 @@ export async function repairFutureArchivedRoomHandler(
   ctx: MutationCtx,
   args: RepairFutureArchivedRoomArgs,
 ) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   const room: any = await ctx.db.get(tournament.roomId);
   if (!room) throw new ConvexError("Room tournament tidak ditemukan.");

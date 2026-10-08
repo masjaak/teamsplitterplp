@@ -12,8 +12,13 @@ describe("Phase 2B — live match operations and automatic progression", () => {
   });
 
   it("correctMatchResult requires admin and reason", () => {
-    expect(handlers).toContain("await requireAdmin(ctx, args.adminToken)");
-    expect(handlers).toContain("reason");
+    const correct = handlers.slice(
+      handlers.indexOf("export async function correctMatchResultHandler"),
+    );
+    expect(correct).toContain(
+      'await requireAdminCapability(ctx, args.adminToken, "tournament_management")',
+    );
+    expect(correct).toContain("reason");
   });
 
   it("correctMatchResult writes audit with before/after", () => {

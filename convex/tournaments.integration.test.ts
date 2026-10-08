@@ -77,6 +77,9 @@ describe("tournament management server flow", () => {
     const deniedToken = await t.run((ctx) =>
       createTestAdmin(ctx, "tournament-room-options-denied", ["hermes_ops"]),
     );
+    const bracketToken = await t.run((ctx) =>
+      createTestAdmin(ctx, "tournament-room-options-bracket", ["bracket_match"]),
+    );
 
     const options = await t.query(anyApi.tournaments.roomOptions, { adminToken: allowedToken });
     expect(options).toContainEqual(
@@ -90,6 +93,34 @@ describe("tournament management server flow", () => {
     await expect(
       t.query(anyApi.tournaments.roomOptions, { adminToken: deniedToken }),
     ).rejects.toThrow("Tidak memiliki izin 'tournament_management'.");
+
+    const created = await t.mutation(anyApi.tournaments.create, {
+      adminToken: ADMIN_TOKEN,
+      roomId: seeded.roomId,
+      name: "Guarded Tournament",
+      participantMode: "individual",
+      teamSize: 1,
+      formatPreset: "round_robin_to_single",
+    });
+    await expect(
+      t.mutation(anyApi.tournaments.transition, {
+        adminToken: deniedToken,
+        tournamentId: created.tournamentId,
+        event: "open_registration",
+      }),
+    ).rejects.toThrow("Tidak memiliki izin 'tournament_management'.");
+    await expect(
+      t.query(anyApi.tournaments.listTournamentBracketsForRoom, {
+        adminToken: bracketToken,
+        roomId: seeded.roomId,
+      }),
+    ).resolves.toEqual([]);
+    await expect(
+      t.query(anyApi.tournaments.listTournamentBracketsForRoom, {
+        adminToken: deniedToken,
+        roomId: seeded.roomId,
+      }),
+    ).rejects.toThrow("Tidak memiliki izin");
   });
 
   it("saves format configuration before entrants are selected", async () => {

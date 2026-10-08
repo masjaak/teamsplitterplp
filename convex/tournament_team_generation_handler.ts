@@ -1,7 +1,7 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import {
   canonicalActor,
   getTournament,
@@ -25,7 +25,7 @@ import { generateTeamsArgs } from "./tournament_team_generation_args";
 type GenerateTeamsArgs = ObjectType<typeof generateTeamsArgs>;
 
 export async function generateTeamsHandler(ctx: MutationCtx, args: GenerateTeamsArgs) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (parseParticipantMode(tournament.participantMode) !== "team") {
     throw new ConvexError("Generate Team hanya tersedia untuk tournament team.");

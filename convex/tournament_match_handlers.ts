@@ -1,7 +1,7 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { requireAdmin, requireAdminCapability } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import {
   canonicalActor,
   getTournament,
@@ -247,7 +247,7 @@ export async function setTournamentMatchScheduleHandler(
 }
 
 export async function correctMatchResultHandler(ctx: MutationCtx, args: CorrectMatchResultArgs) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const reason = args.reason.trim();
   if (!reason) throw new ConvexError("Alasan koreksi wajib diisi.");
   const match = await ctx.db.get(args.matchId);

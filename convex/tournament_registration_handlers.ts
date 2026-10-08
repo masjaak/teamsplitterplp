@@ -1,7 +1,7 @@
 import { findBrandedTeamByName } from "../src/lib/branded-teams";
 import { ConvexError, type ObjectType } from "convex/values";
 import type { MutationCtx } from "./_generated/server";
-import { requireAdmin, requireAdminCapability } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import {
   canonicalActor,
   canonicalPlayerIdentity,
@@ -81,7 +81,7 @@ export async function createHandler(ctx: MutationCtx, args: CreateArgs) {
 }
 
 export async function syncParticipantsHandler(ctx: MutationCtx, args: SyncParticipantsArgs) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (!["draft", "registration_open", "registration_closed"].includes(tournament.status)) {
     throw new ConvexError("Participant terkunci setelah tournament siap dimulai.");

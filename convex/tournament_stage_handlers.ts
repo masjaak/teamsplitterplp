@@ -1,6 +1,6 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireAdmin, requireAdminAnyCapability } from "./admin_auth";
+import { requireAdminAnyCapability, requireAdminCapability } from "./admin_auth";
 import {
   canonicalActor,
   coreParticipant,
@@ -114,7 +114,7 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
 }
 
 export async function previewAdvancementHandler(ctx: QueryCtx, args: PreviewAdvancementArgs) {
-  await requireAdmin(ctx, args.adminToken);
+  await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (tournament.revision !== args.expectedRevision) {
     throw new ConvexError("Standings stale. Muat ulang data terbaru.");
@@ -127,7 +127,7 @@ export async function previewAdvancementHandler(ctx: QueryCtx, args: PreviewAdva
 }
 
 export async function confirmAdvancementHandler(ctx: MutationCtx, args: ConfirmAdvancementArgs) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (tournament.revision !== args.expectedRevision) {
     throw new ConvexError("Standings stale. Muat ulang sebelum confirm.");

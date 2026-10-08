@@ -1,6 +1,6 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import {
   canonicalActor,
   canonicalPlayerIdentity,
@@ -21,7 +21,7 @@ export async function previewTeamNameRegenerationHandler(
   ctx: QueryCtx,
   args: TeamNameRegenerationArgs,
 ) {
-  await requireAdmin(ctx, args.adminToken);
+  await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (tournament.participantMode !== "team") {
     throw new ConvexError("Regenerate nama hanya tersedia untuk tournament team.");
@@ -31,7 +31,7 @@ export async function previewTeamNameRegenerationHandler(
 }
 
 export async function regenerateTeamNamesHandler(ctx: MutationCtx, args: TeamNameRegenerationArgs) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (tournament.participantMode !== "team") {
     throw new ConvexError("Regenerate nama hanya tersedia untuk tournament team.");
@@ -83,7 +83,7 @@ export async function repairParticipantIdentitiesHandler(
   ctx: MutationCtx,
   args: RepairParticipantIdentitiesArgs,
 ) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (tournament.participantMode !== "individual") {
     throw new ConvexError("Identity repair hanya tersedia untuk tournament individual.");

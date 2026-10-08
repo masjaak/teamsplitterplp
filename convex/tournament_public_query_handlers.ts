@@ -1,7 +1,7 @@
 import type { ObjectType } from "convex/values";
 import type { QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminAnyCapability } from "./admin_auth";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import { getTournament, listParticipants, listStages } from "./tournament_api_db";
 import { buildBracketData, publicProjection } from "./tournament_public_projection";
@@ -104,7 +104,7 @@ export async function listTournamentBracketsForRoomHandler(
   ctx: QueryCtx,
   args: ListTournamentBracketsForRoomArgs,
 ) {
-  await requireAdmin(ctx, args.adminToken);
+  await requireAdminAnyCapability(ctx, args.adminToken, ["tournament_management", "bracket_match"]);
   const tournaments = await ctx.db
     .query("tournaments")
     .withIndex("by_roomId", (q) => q.eq("roomId", args.roomId))

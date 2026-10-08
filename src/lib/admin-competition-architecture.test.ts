@@ -41,6 +41,8 @@ describe("admin competition architecture", () => {
     };
     const sharedCapability =
       /await requireAdminAnyCapability\(\s*ctx,\s*(?:args\.)?adminToken,\s*\[\s*"tournament_management",\s*"bracket_match",?\s*\]\s*\)/;
+    const tournamentManagementCapability =
+      /await requireAdminCapability\(\s*ctx,\s*args\.adminToken,\s*"tournament_management"\s*\)/;
     const handlerBody = (source: string, name: string) => {
       const start = source.indexOf(`export async function ${name}`);
       const end = source.indexOf("\nexport async function", start + 1);
@@ -67,9 +69,39 @@ describe("admin competition architecture", () => {
     const lifecycleHandlers = readFileSync("convex/tournament_lifecycle_handlers.ts", "utf8");
     expect(handlerBody(lifecycleHandlers, "startStageHandler")).toMatch(sharedCapability);
     const publicQueries = readFileSync("convex/tournament_public_query_handlers.ts", "utf8");
-    expect(handlerBody(publicQueries, "listTournamentBracketsForRoomHandler")).toContain(
-      "await requireAdmin(ctx, args.adminToken)",
-    );
+    expect(
+      handlerBody(publicQueries, "listTournamentBracketsForRoomHandler"),
+    ).toMatch(sharedCapability);
+    for (const [file, names] of [
+      ["tournament_delete_handlers", ["previewPermanentDeleteHandler"]],
+      [
+        "tournament_identity_admin_handlers",
+        [
+          "previewTeamNameRegenerationHandler",
+          "regenerateTeamNamesHandler",
+          "repairParticipantIdentitiesHandler",
+        ],
+      ],
+      [
+        "tournament_room_admin_handlers",
+        ["updateSettingsHandler", "repairFutureArchivedRoomHandler"],
+      ],
+      ["tournament_registration_handlers", ["syncParticipantsHandler"]],
+      ["tournament_team_generation_handler", ["generateTeamsHandler"]],
+      ["tournament_lifecycle_handlers", ["transitionHandler"]],
+      ["tournament_match_handlers", ["correctMatchResultHandler"]],
+      ["tournament_stage_management_handlers", ["updateGroupAssignmentsHandler"]],
+      [
+        "tournament_stage_handlers",
+        ["previewAdvancementHandler", "confirmAdvancementHandler"],
+      ],
+      ["tournament_stage_recovery_handlers", ["healthCheckHandler", "repairStageHandler"]],
+    ] as const) {
+      const source = readFileSync(`convex/${file}.ts`, "utf8");
+      for (const name of names) {
+        expect(handlerBody(source, name), name).toMatch(tournamentManagementCapability);
+      }
+    }
     for (const [file, names] of [
       ["brackets", ["createBracketFromGeneratedTeams", "updateMatchResult", "resetMatchResult", "setMatchTimesBulk", "setMatchTime", "setMatchMvp", "createTournamentStructure", "assignTeamToSlot", "autoAssignTeams", "startTournament"]],
       ["attendance", ["getRoomAttendance", "adminMarkAttendance", "clearAttendance"]],

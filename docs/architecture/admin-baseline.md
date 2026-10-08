@@ -1506,3 +1506,26 @@ Mounted access regression and existing widget contracts: **2 files / 3 tests PAS
 The regression first failed with all three protected subscriptions active for a
 `tournament_management`-only admin, then passed for denied, dashboard-only, and
 dashboard-plus-Hermes grants. Broader suite and typecheck run with the next checkpoint.
+
+## Tournament API capability parity checkpoint — 2026-10-08
+
+Caller tracing showed that all 15 remaining generic private `api.tournaments.*`
+operations belong to Tournament Management. They now require `tournament_management`;
+the retained `listTournamentBracketsForRoom` query accepts Tournament Management or
+Bracket Match. The existing shared stage operations retain their two-capability guard.
+No public Convex path, validator, schema, lifecycle rule, or data write changed. The
+security matrix now records the guard for all 33 Tournament API registrations. Generic
+guards remain on older room/player/competitive APIs outside that module and used by
+Legacy Tools; those require their own caller audit.
+
+The new architecture contract first failed against the pre-change bracket-list guard.
+After the fix, focused architecture, match-contract, and tournament integration checks
+pass: **3 files / 29 tests**. Integration proves an active `hermes_ops`-only admin is
+denied room options, lifecycle changes, and the retained bracket-list query, while a
+`bracket_match` admin can call that compatibility query. `npm run typecheck`
+passes, including the Convex contract check (181 frontend references and 18 Landing
+Assets references). Scoped ESLint passes with the repository's existing
+`prettier/prettier` and `no-explicit-any` findings disabled; Prettier passes for the
+edited handler and integration-test files. The architecture test keeps its existing
+formatting without unrelated reflow. `git diff --check` passes. No production
+read/write or deployment occurred.

@@ -159,19 +159,23 @@ projections. Other confirmed behavior findings below remain for separate checkpo
 `requireAdmin` proves the session and active access row, but it does not prove that the
 admin owns the feature capability. The current inventory is:
 
-- Six operations accept `tournament_management` or `bracket_match` because both domains
+- Seven operations accept `tournament_management` or `bracket_match` because both domains
   use them.
-- Six operations require a specific capability.
-- Sixteen use only generic `requireAdmin`.
+- Twenty-two operations require a specific capability (`dashboardSummary` uses
+  `dashboard`; the other 21 use `tournament_management`).
+- No `api.tournaments.*` operation relies only on generic `requireAdmin`.
 - Three public/runtime operations have no admin guard.
 - One published room projection applies the verified-member policy.
 
 The detail, creation, and hidden legacy-tools pages admit their query owners only after
-`tournament_management` resolves. `roomOptions` requires that same backend capability;
-an active unrelated admin is rejected and a tournament manager retains room-option
-readback. Several older room/player/competitive APIs used by Legacy Tools still rely on
-generic session guards; their ownership and shared callers remain an explicit RBAC audit
-item before claiming full route/backend parity.
+`tournament_management` resolves. All Tournament Management operations now use the
+corresponding backend capability; unrelated active admins are rejected from room-option
+reads and lifecycle mutations, and tournament managers retain authorized readback.
+`listTournamentBracketsForRoom` is retained for compatibility and accepts either its
+Tournament Management or Bracket Match capability. Several older room/player/competitive
+APIs used by Legacy Tools sit outside `api.tournaments` and still rely on generic session
+guards; their ownership and shared callers remain an explicit RBAC audit item before
+claiming full route/backend parity.
 
 ## Lifecycle and data ownership
 

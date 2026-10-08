@@ -1,6 +1,6 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { MutationCtx } from "./_generated/server";
-import { requireAdmin, requireAdminAnyCapability } from "./admin_auth";
+import { requireAdminAnyCapability, requireAdminCapability } from "./admin_auth";
 import {
   canonicalActor,
   getTournament,
@@ -26,7 +26,7 @@ type TransitionArgs = ObjectType<typeof transitionArgs>;
 type StartStageArgs = ObjectType<typeof startStageArgs>;
 
 export async function transitionHandler(ctx: MutationCtx, args: TransitionArgs) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (!TOURNAMENT_EVENTS.includes(args.event as any)) {
     throw new ConvexError("Tournament event tidak valid.");

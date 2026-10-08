@@ -1,6 +1,6 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireAdmin } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import {
   canonicalActor,
   getTournament,
@@ -21,7 +21,7 @@ type HealthCheckArgs = ObjectType<typeof healthCheckArgs>;
 type RepairStageArgs = ObjectType<typeof repairStageArgs>;
 
 export async function healthCheckHandler(ctx: QueryCtx, args: HealthCheckArgs) {
-  await requireAdmin(ctx, args.adminToken);
+  await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (!tournament) throw new ConvexError("Tournament tidak ditemukan.");
   const stages = await listStages(ctx, tournament._id);
@@ -140,7 +140,7 @@ export async function healthCheckHandler(ctx: QueryCtx, args: HealthCheckArgs) {
 }
 
 export async function repairStageHandler(ctx: MutationCtx, args: RepairStageArgs) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   const stage = await ctx.db.get(args.stageId);
   if (!stage || stage.tournamentId !== tournament._id) {

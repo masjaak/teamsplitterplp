@@ -1,6 +1,6 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireAdmin, requireAdminCapability } from "./admin_auth";
+import { requireAdminCapability } from "./admin_auth";
 import { getTournament, listRoomPlayers, type DbCtx } from "./tournament_api_db";
 import { hasCompetitiveResult, stablePreviewToken } from "./tournament_management_core";
 import { deletePermanentArgs, previewPermanentDeleteArgs } from "./tournament_delete_args";
@@ -170,7 +170,7 @@ export async function previewPermanentDeleteHandler(
   ctx: QueryCtx,
   args: PreviewPermanentDeleteArgs,
 ) {
-  await requireAdmin(ctx, args.adminToken);
+  await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   return (await permanentDeletePlan(ctx, tournament)).preview;
 }

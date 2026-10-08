@@ -1,6 +1,6 @@
 import { ConvexError, type ObjectType } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireAdmin, requireAdminAnyCapability, requireAdminCapability } from "./admin_auth";
+import { requireAdminAnyCapability, requireAdminCapability } from "./admin_auth";
 import {
   canonicalActor,
   coreParticipant,
@@ -265,7 +265,7 @@ export async function updateGroupAssignmentsHandler(
   ctx: MutationCtx,
   args: UpdateGroupAssignmentsArgs,
 ) {
-  const session = await requireAdmin(ctx, args.adminToken);
+  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
   const tournament = await getTournament(ctx, args.tournamentId);
   if (tournament.revision !== args.expectedRevision) {
     throw new ConvexError("Pembagian grup sudah berubah. Muat ulang sebelum menyimpan.");
