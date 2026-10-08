@@ -1,0 +1,99 @@
+import { anyApi } from "convex/server";
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import schema from "./schema";
+import { convexModules } from "./test.setup";
+
+function createTest() {
+  return convexTest(schema, convexModules);
+}
+
+async function seedTournament(
+  t: ReturnType<typeof createTest>,
+  options: { participantMode: "individual" | "team"; status?: string; suffix?: string },
+) {
+  return await t.run(async (ctx) => {
+    const now = Date.now();
+    const deadline = new Date(now + 60_000).toISOString();
+    const roomId = await ctx.db.insert("rooms", {
+      roomCode: `summary-${options.participantMode}${options.suffix ? `-${options.suffix}` : ""}`,
+      title: "Tournament Summary Room",
+      status: "Open",
+      registrationState: "open",
+      registrationDeadlineAt: deadline,
+      registrationDeadline: "19.00",
+      teamJoinEnabled: true,
+      maxPlayers: 20,
+      matchTime: "20.00",
+      closedMessage: "Closed",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("tournaments", {
+      roomId,
+      name: "Community Cup",
+      participantMode: options.participantMode,
+      teamSize: options.participantMode === "team" ? 5 : 1,
+      formatPreset: "single_elimination",
+      status: options.status ?? "registration_open",
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: "test-admin",
+      updatedBy: "test-admin",
+    });
+    return { roomId, deadline };
+  });
+}
+
+describe("public room tournament summary", () => {
+  it("explains team registration and when team generation happens without member data", async () => {
+    const t = createTest();
+    const { roomId, deadline } = await seedTournament(t, { participantMode: "team" });
+
+    const summary = await t.query(anyApi.roomTournamentSummary.getForRoom, { roomId });
+
+    expect(summary).toEqual({
+      tournamentName: "Community Cup",
+      tournamentStatus: "registration_open",
+      participantMode: "team",
+      registrationStatus: "open",
+      registrationDeadline: deadline,
+      teamGenerationExpectation: "after_registration_closes",
+    });
+    expect(JSON.stringify(summary)).not.toMatch(/clerkUserId|profileId|phone|email|playerId/i);
+  });
+
+  it("explains individual mode without implying team generation", async () => {
+    const t = createTest();
+    const { roomId } = await seedTournament(t, { participantMode: "individual" });
+
+    await expect(
+      t.query(anyApi.roomTournamentSummary.getForRoom, { roomId }),
+    ).resolves.toMatchObject({
+      participantMode: "individual",
+      teamGenerationExpectation: "not_required",
+    });
+  });
+
+  it("does not publish a draft or archived tournament summary", async () => {
+    const t = createTest();
+    const { roomId: draftRoomId } = await seedTournament(t, {
+      participantMode: "team",
+      status: "draft",
+      suffix: "draft",
+    });
+    const { roomId: archivedRoomId } = await seedTournament(t, {
+      participantMode: "team",
+      status: "archived",
+      suffix: "archived",
+    });
+
+    await expect(
+      t.query(anyApi.roomTournamentSummary.getForRoom, { roomId: draftRoomId }),
+    ).resolves.toBeNull();
+    await expect(
+      t.query(anyApi.roomTournamentSummary.getForRoom, { roomId: archivedRoomId }),
+    ).resolves.toBeNull();
+  });
+});

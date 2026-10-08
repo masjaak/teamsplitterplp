@@ -30,6 +30,17 @@ function teamTotal(players: CompetitiveTeamPlayer[]): number {
   return players.reduce((sum, player) => sum + player.rankScore, 0);
 }
 
+function scoreGapAfterAdding(
+  teams: Array<{ players: CompetitiveTeamPlayer[] }>,
+  player: CompetitiveTeamPlayer,
+  target: { players: CompetitiveTeamPlayer[] },
+) {
+  const totals = teams.map(
+    (team) => teamTotal(team.players) + (team === target ? player.rankScore : 0),
+  );
+  return Math.max(...totals) - Math.min(...totals);
+}
+
 function missingCoreRole(team: { players: CompetitiveTeamPlayer[] }): string | null {
   const roles = new Set(team.players.map((player) => player.assignedCompetitiveRole));
   return COMPETITIVE_CORE_ROLES.find((role) => !roles.has(role)) ?? null;
@@ -46,6 +57,15 @@ export function generateBalancedCompetitiveTeams(
   } = {},
 ): { teams: CompetitiveTeamResult[]; warnings: string[]; averageScore: number; scoreGap: number } {
   if (players.length === 0) throw new ConvexError("Belum ada pemain Selected tersimpan.");
+  if (new Set(players.map((player) => player.playerId)).size !== players.length) {
+    throw new ConvexError("Peserta tournament tidak boleh memiliki assignment ganda.");
+  }
+  const baseline = players.some((player) => player.preferredTeammatePlayerIds?.length)
+    ? generateBalancedCompetitiveTeams(
+        players.map((player) => ({ ...player, preferredTeammatePlayerIds: [] })),
+        options,
+      )
+    : undefined;
 
   const teamSize = Math.max(1, Math.floor(options.teamSize ?? 5));
   const inferredTeamCount = Math.max(1, Math.floor(players.length / teamSize));
@@ -77,6 +97,21 @@ export function generateBalancedCompetitiveTeams(
     byRole.set(role, [...(byRole.get(role) ?? []), player]);
   }
   const assignedPlayerIds = new Set<string>();
+  const preferredTeamMatesByPlayerId = new Map<string, Set<string>>();
+  for (const player of players) {
+    for (const preferredId of player.preferredTeammatePlayerIds ?? []) {
+      if (preferredId === player.playerId) continue;
+      preferredTeamMatesByPlayerId.set(
+        player.playerId,
+        (preferredTeamMatesByPlayerId.get(player.playerId) ?? new Set()).add(preferredId),
+      );
+      preferredTeamMatesByPlayerId.set(
+        preferredId,
+        (preferredTeamMatesByPlayerId.get(preferredId) ?? new Set()).add(player.playerId),
+      );
+    }
+  }
+  const teamByPlayerId = new Map<string, (typeof teams)[number]>();
 
   COMPETITIVE_CORE_ROLES.forEach((role, roleIndex) => {
     const group = sortTeamCandidates(byRole.get(role) ?? []);
@@ -86,9 +121,9 @@ export function generateBalancedCompetitiveTeams(
         ? teams.map((_, index) => index)
         : teams.map((_, index) => index).reverse();
     group.forEach((player, index) => {
-      const team = teams[order[index % teamCount]];
-      if (!team || team.players.length >= teamSize) return;
-      team.players.push({
+      const baseTeam = teams[order[index % teamCount]];
+      if (!baseTeam || baseTeam.players.length >= teamSize) return;
+      const assignedPlayer: CompetitiveTeamPlayer = {
         playerId: player.playerId,
         name: player.name,
         nickname: player.nickname,
@@ -101,7 +136,30 @@ export function generateBalancedCompetitiveTeams(
         rankStars: player.rankStars,
         rankScore: player.rankScore,
         assignedCompetitiveRole: role,
-      });
+      };
+      let team = baseTeam;
+      // ponytail: party intent only moves a duplicate role slot when the partial rank gap stays level; global party optimization can wait for evidence it is needed.
+      if (baseTeam.players.some((member) => member.assignedCompetitiveRole === role)) {
+        const baselineGap = scoreGapAfterAdding(teams, assignedPlayer, baseTeam);
+        const preferredTeamIds = preferredTeamMatesByPlayerId.get(player.playerId) ?? new Set();
+        const preferredTeams = Array.from(preferredTeamIds)
+          .map((preferredId) => teamByPlayerId.get(preferredId))
+          .filter((candidate): candidate is (typeof teams)[number] =>
+            Boolean(candidate && candidate !== baseTeam && candidate.players.length < teamSize),
+          )
+          .sort((a, b) => {
+            const gap =
+              scoreGapAfterAdding(teams, assignedPlayer, a) -
+              scoreGapAfterAdding(teams, assignedPlayer, b);
+            return gap || a.teamIndex - b.teamIndex;
+          });
+        const preferredTeam = preferredTeams.find(
+          (candidate) => scoreGapAfterAdding(teams, assignedPlayer, candidate) <= baselineGap,
+        );
+        if (preferredTeam) team = preferredTeam;
+      }
+      team.players.push(assignedPlayer);
+      teamByPlayerId.set(player.playerId, team);
       assignedPlayerIds.add(player.playerId);
     });
   });
@@ -203,7 +261,7 @@ export function generateBalancedCompetitiveTeams(
   const scoreGap = totals.length ? Math.max(...totals) - Math.min(...totals) : 0;
   if (scoreGap > 250000) warnings.push("Score gap antar team masih tinggi.");
 
-  return {
+  const result = {
     teams: teams.map((team) => {
       const totalScore = teamTotal(team.players);
       return {
@@ -222,6 +280,22 @@ export function generateBalancedCompetitiveTeams(
     averageScore,
     scoreGap,
   };
+  if (!baseline) return result;
+
+  // ponytail: one deterministic baseline pass bounds party support; reject it if it lowers per-team core-role count, changes team sizes, or widens the rank gap.
+  const roleCounts = result.teams.map((team) => team.roleCoverage.length).sort((a, b) => a - b);
+  const baselineRoleCounts = baseline.teams
+    .map((team) => team.roleCoverage.length)
+    .sort((a, b) => a - b);
+  const preservesTeamShape = result.teams.every(
+    (team, index) => team.players.length === baseline.teams[index]?.players.length,
+  );
+  const preservesRoleCoverage = roleCounts.every(
+    (count, index) => count === baselineRoleCounts[index],
+  );
+  return preservesTeamShape && preservesRoleCoverage && result.scoreGap <= baseline.scoreGap
+    ? result
+    : baseline;
 }
 
 export function buildCompetitiveTeamInputFromSavedSelection(input: {
@@ -236,7 +310,13 @@ export function buildCompetitiveTeamInputFromSavedSelection(input: {
     rankScore?: number | null;
     generatedAt?: number | null;
   }>;
-  players: Array<CompetitiveSelectionPlayer & { roomId?: string | null }>;
+  players: Array<
+    CompetitiveSelectionPlayer & {
+      roomId?: string | null;
+      profileId?: string | null;
+      preferredTeammateProfileIds?: string[] | null;
+    }
+  >;
 }): {
   players: CompetitiveTeamSourcePlayer[];
   warnings: string[];
@@ -245,6 +325,7 @@ export function buildCompetitiveTeamInputFromSavedSelection(input: {
   const warnings: string[] = [];
   const playerById = new Map(input.players.map((player) => [String(player._id), player]));
   const selected: CompetitiveTeamSourcePlayer[] = [];
+  const preferredProfileIdsByPlayerId = new Map<string, string[]>();
   let sourceSelectionGeneratedAt: number | undefined;
 
   for (const row of input.savedSelections) {
@@ -284,8 +365,12 @@ export function buildCompetitiveTeamInputFromSavedSelection(input: {
           : getFinalCompetitiveRankScore(computedBaseScore, rankStars);
     if (rankScore === null) continue;
 
+    const playerId = String(player._id);
+    const preferredProfileIds = (player.preferredTeammateProfileIds ?? []).map(String);
+    if (preferredProfileIds.length)
+      preferredProfileIdsByPlayerId.set(playerId, preferredProfileIds);
     selected.push({
-      playerId: String(player._id),
+      playerId,
       name: cleanText(player.name),
       nickname: cleanText(player.nickname),
       mainRole,
@@ -301,8 +386,27 @@ export function buildCompetitiveTeamInputFromSavedSelection(input: {
     });
   }
 
+  const selectedPlayerIds = new Set(selected.map((player) => player.playerId));
+  const playerIdByProfileId = new Map(
+    input.players
+      .filter((player) => player.profileId && selectedPlayerIds.has(String(player._id)))
+      .map((player) => [String(player.profileId), String(player._id)]),
+  );
+  const players = selected.map((player) => {
+    const preferredTeammatePlayerIds = Array.from(
+      new Set(
+        (preferredProfileIdsByPlayerId.get(player.playerId) ?? [])
+          .map((profileId) => playerIdByProfileId.get(profileId))
+          .filter((playerId): playerId is string =>
+            Boolean(playerId && playerId !== player.playerId),
+          ),
+      ),
+    );
+    return preferredTeammatePlayerIds.length ? { ...player, preferredTeammatePlayerIds } : player;
+  });
+
   return {
-    players: sortTeamCandidates(selected),
+    players: sortTeamCandidates(players),
     warnings: uniqueWarnings(warnings),
     sourceSelectionGeneratedAt,
   };

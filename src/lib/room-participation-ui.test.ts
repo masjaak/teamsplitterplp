@@ -18,9 +18,9 @@ describe("Room participation mutation UX", () => {
     expect(source.match(/\.\.\.lifecycleExpectation/g)).toHaveLength(2);
   });
 
-  it("keeps conflicting member choices disabled and clears party-only UI state after solo commit", () => {
-    expect(source).toContain("disabled={busy !== null || unavailable}");
-    expect(source).toContain("const unavailable = m.joinedThisTournament === true && !active");
+  it("disables member choices only while saving and clears party-only UI state after solo commit", () => {
+    expect(source).toContain("disabled={busy !== null}");
+    expect(source).toContain('m.joinedThisTournament ? " · sudah ikut" : " · prefer"');
     expect(source).toContain("setSelected([])");
   });
 
@@ -29,5 +29,11 @@ describe("Room participation mutation UX", () => {
       /teamJoinAllowed\s*=\s*participationView\.tournamentMode === "team"\s*&&\s*participationView\.teamJoinEnabled === true/,
     );
     expect(source).toContain("{teamJoinAllowed && (");
+  });
+
+  it("treats selected teammates as preferences and lets each member register separately", () => {
+    expect(source).not.toContain("const unavailable = m.joinedThisTournament === true && !active");
+    expect(source).toContain("disabled={busy !== null}");
+    expect(source).toContain("Pilihan ini tidak mendaftarkan mereka otomatis");
   });
 });

@@ -274,12 +274,13 @@ function TeamRoster({ id, roster }: { id?: string; roster: TeamRosterMember[] })
               {member.nickname && member.nickname !== member.displayName
                 ? ` (${member.nickname})`
                 : ""}
-              {(member.primaryRole || member.secondaryRole) && (
-                <span className="text-[var(--ink-muted)]">
-                  {member.primaryRole ? ` — ${member.primaryRole}` : ""}
-                  {member.secondaryRole ? ` · ${member.secondaryRole}` : ""}
-                </span>
-              )}
+              <span className="mt-1 block text-[var(--ink-muted)]">
+                Role tim: {member.assignedRole ?? "Belum tersedia"}
+              </span>
+              <span className="block text-xs text-[var(--ink-muted)]">
+                Main: {member.primaryRole || "—"} · Secondary: {member.secondaryRole || "—"} · Rank:{" "}
+                {member.rank || "—"}
+              </span>
             </li>
           ))}
         </ul>

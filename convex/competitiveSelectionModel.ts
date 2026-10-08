@@ -64,6 +64,7 @@ export type CompetitiveTeamSourcePlayer = {
   rankStars: number;
   rankScore: number;
   createdAt: number;
+  preferredTeammatePlayerIds?: string[];
 };
 
 export type CompetitiveTeamPlayer = Omit<CompetitiveTeamSourcePlayer, "createdAt"> & {

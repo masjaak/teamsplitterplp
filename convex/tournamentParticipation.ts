@@ -5,7 +5,9 @@
 // use `players` as the room participant source of truth.
 
 import { ConvexError, v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import {
   isEligibleMemberProfile,
   MEMBER_ELIGIBILITY_ERROR,
@@ -22,9 +24,17 @@ import {
   resolveOwnedRegistrationTransition,
 } from "./room_registration";
 import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
+import { registrationProjection } from "./tournament_api_db";
 import { resolveTournamentTeamIdentity } from "./tournamentTeamIdentity";
 
 const MAX_PREFERRED_TEAMMATES = 4;
+const ACTIVE_TOURNAMENT_ORDER = [
+  "ongoing",
+  "ready",
+  "registration_closed",
+  "registration_open",
+  "draft",
+] as const;
 
 function memberProfileProjection(profile: any) {
   return {
@@ -71,9 +81,31 @@ function rankStarsFromProfile(profile: any): number | undefined {
   return Number.isInteger(stars) && stars >= 0 && stars <= 9999 ? stars : 0;
 }
 
-function assertEditablePlayer(player: { teamName?: string }) {
+async function assertEditablePlayer(ctx: MutationCtx, roomId: Id<"rooms">, player: Doc<"players">) {
   if ((player.teamName ?? "").trim()) {
     throw new ConvexError("Team lu sudah dibentuk. Kalau mau ubah, hubungi admin.");
+  }
+  const tournaments = await ctx.db
+    .query("tournaments")
+    .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
+    .collect();
+  for (const tournament of tournaments) {
+    const participants = await ctx.db
+      .query("tournamentParticipants")
+      .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournament._id))
+      .collect();
+    if (
+      participants.some(
+        (participant) =>
+          participant.sourceType === "team" &&
+          participant.status === "selected" &&
+          (participant.rosterPlayerIds ?? []).some(
+            (playerId) => String(playerId) === String(player._id),
+          ),
+      )
+    ) {
+      throw new ConvexError("Team lu sudah dibentuk. Kalau mau ubah, hubungi admin.");
+    }
   }
 }
 
@@ -204,6 +236,7 @@ function playerPatchFromProfile(profile: any, mode: "solo" | "party") {
     status: "Ready",
     isValid: true,
     clerkUserId: profile.clerkUserId,
+    profileId: profile._id,
     participationMode: mode,
     registeredTeamName: undefined,
     isCaptain: undefined,
@@ -255,12 +288,13 @@ export const getMyTournamentParticipation = query({
     }
 
     const teamMode = tournamentMode === "team";
-    const team =
-      teamMode && room ? await projectMyTournamentTeam(ctx, room, tournament, participant) : null;
-    const assignedTeam = teamMode
-      ? (team?.teamName ?? ((participant.teamName ?? "").trim() || null))
-      : null;
     const active = participant.isValid !== false;
+    const team =
+      teamMode && active && room
+        ? await projectMyTournamentTeam(ctx, room, tournament, participant)
+        : null;
+    const assignedTeam =
+      teamMode && active ? (team?.teamName ?? ((participant.teamName ?? "").trim() || null)) : null;
     const preferredTeammates = await hydratePreferredTeammates(
       ctx,
       participant.preferredTeammateProfileIds,
@@ -282,6 +316,192 @@ export const getMyTournamentParticipation = query({
       // Legacy room toggles may default ON, but party mode also requires a team tournament.
       teamJoinEnabled: partyAllowed(tournamentMode, room),
     };
+  },
+});
+
+export const listMyActiveTournamentParticipations = query({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await requireRoomEligibleMemberProfile(ctx);
+    const [byClerk, byProfile] = await Promise.all([
+      ctx.db
+        .query("players")
+        .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", profile.clerkUserId))
+        .collect(),
+      ctx.db
+        .query("players")
+        .withIndex("by_profileId", (q) => q.eq("profileId", profile._id))
+        .collect(),
+    ]);
+    const playerRows = Array.from(
+      new Map(
+        [...byClerk, ...byProfile].map((player) => [String(player._id), player] as const),
+      ).values(),
+    )
+      .filter(
+        (player) =>
+          player.isValid !== false &&
+          !["Batal", "No-show", "Cadangan"].includes(player.status ?? ""),
+      )
+      .sort(
+        (a, b) =>
+          (a.createdAt ?? 0) - (b.createdAt ?? 0) || String(a._id).localeCompare(String(b._id)),
+      );
+    const playersByRoom = new Map<
+      string,
+      Array<{ player: (typeof playerRows)[number]; room: Doc<"rooms"> }>
+    >();
+    for (const player of playerRows) {
+      const legacyRoomCode = player.roomCode;
+      const room = player.roomId
+        ? await ctx.db.get(player.roomId)
+        : legacyRoomCode
+          ? await ctx.db
+              .query("rooms")
+              .withIndex("by_roomCode", (q) => q.eq("roomCode", legacyRoomCode))
+              .first()
+          : null;
+      if (!room) continue;
+      const key = String(room._id);
+      playersByRoom.set(key, [...(playersByRoom.get(key) ?? []), { player, room }]);
+    }
+
+    const result: Array<{
+      tournamentId: string;
+      tournamentName: string;
+      tournamentStatus: string;
+      roomId: string;
+      roomCode: string;
+      roomTitle: string;
+      participantMode: "individual" | "team";
+      participationMode: "solo" | "party";
+      registrationStatus: string;
+      registrationDeadline: string | null;
+      teamAssignmentState: "not_applicable" | "waiting" | "assigned";
+      status: "joined" | "assigned";
+      team: {
+        teamId: string;
+        teamName: string;
+        logoSrc: string | null;
+        catalogIdentity: {
+          key: string;
+          name: string;
+          code: string;
+          accent: string;
+          logoSrc: string;
+        } | null;
+        assignedRole: null;
+        rosterCount: number;
+        rosterReady: boolean;
+      } | null;
+    }> = [];
+    for (const registrations of playersByRoom.values()) {
+      // Multiple active rows for the same member and room are ambiguous; never project both.
+      if (registrations.length !== 1) continue;
+      const { player, room } = registrations[0];
+      const tournaments = await ctx.db
+        .query("tournaments")
+        .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+        .collect();
+      for (const tournament of tournaments) {
+        if (!(ACTIVE_TOURNAMENT_ORDER as readonly string[]).includes(tournament.status)) continue;
+        const participantMode =
+          tournament.participantMode === "individual" || tournament.participantMode === "team"
+            ? tournament.participantMode
+            : null;
+        if (!participantMode) continue;
+
+        let team: Doc<"tournamentParticipants"> | null = null;
+        if (participantMode === "team") {
+          const participants = await ctx.db
+            .query("tournamentParticipants")
+            .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournament._id))
+            .collect();
+          team =
+            participants
+              .filter(
+                (participant) =>
+                  participant.sourceType === "team" &&
+                  participant.status === "selected" &&
+                  (participant.rosterPlayerIds ?? []).some(
+                    (playerId) => String(playerId) === String(player._id),
+                  ),
+              )
+              .sort(
+                (a, b) =>
+                  (a.seed ?? Number.MAX_SAFE_INTEGER) - (b.seed ?? Number.MAX_SAFE_INTEGER) ||
+                  String(a._id).localeCompare(String(b._id)),
+              )[0] ?? null;
+        }
+
+        const registration = registrationProjection(room);
+        let teamProjection: (typeof result)[number]["team"] = null;
+        if (team) {
+          const rosterIds = team.rosterPlayerIds ?? [];
+          const roster = await Promise.all(rosterIds.map((id) => ctx.db.get(id)));
+          const validRosterCount = roster.filter(
+            (row) =>
+              row &&
+              (row.roomId === room._id || row.roomCode === room.roomCode) &&
+              row.isValid !== false &&
+              !["Batal", "No-show", "Cadangan"].includes(row.status ?? ""),
+          ).length;
+          const identity = team.catalogIdentity?.key
+            ? {
+                key: team.catalogIdentity.key,
+                name: team.catalogIdentity.name,
+                code: team.catalogIdentity.code,
+                accent: team.catalogIdentity.accent,
+                logoSrc: team.catalogIdentity.logoSrc,
+              }
+            : null;
+          teamProjection = {
+            teamId: String(team._id),
+            teamName:
+              identity?.name ?? team.displayName?.trim() ?? team.sourceTeamName?.trim() ?? "Team",
+            logoSrc: identity?.logoSrc ?? null,
+            catalogIdentity: identity,
+            assignedRole: null,
+            rosterCount: validRosterCount,
+            rosterReady:
+              rosterIds.length === tournament.teamSize &&
+              new Set(rosterIds).size === rosterIds.length &&
+              validRosterCount === tournament.teamSize,
+          };
+        }
+        result.push({
+          tournamentId: String(tournament._id),
+          tournamentName: tournament.name,
+          tournamentStatus: tournament.status,
+          roomId: String(room._id),
+          roomCode: room.roomCode,
+          roomTitle: room.title,
+          participantMode,
+          participationMode:
+            participantMode === "team" && player.participationMode === "party" ? "party" : "solo",
+          registrationStatus: registration.state,
+          registrationDeadline: registration.autoCloseAt ?? room.registrationDeadlineAt ?? null,
+          teamAssignmentState:
+            participantMode === "individual" ? "not_applicable" : team ? "assigned" : "waiting",
+          status: team ? "assigned" : "joined",
+          team: teamProjection,
+        });
+      }
+    }
+    return result.sort((a, b) => {
+      const order =
+        ACTIVE_TOURNAMENT_ORDER.indexOf(
+          a.tournamentStatus as (typeof ACTIVE_TOURNAMENT_ORDER)[number],
+        ) -
+        ACTIVE_TOURNAMENT_ORDER.indexOf(
+          b.tournamentStatus as (typeof ACTIVE_TOURNAMENT_ORDER)[number],
+        );
+      return (
+        order ||
+        a.tournamentName.localeCompare(b.tournamentName) ||
+        a.tournamentId.localeCompare(b.tournamentId)
+      );
+    });
   },
 });
 
@@ -308,13 +528,6 @@ export const listMemberPickerOptions = query({
         .filter((player) => player.isValid !== false && player.profileId)
         .map((player) => String(player.profileId)),
     );
-    const claimedProfileIds = new Set(
-      roomPlayers
-        .filter((player) => player.isValid !== false && player._id !== ownedPlayer?._id)
-        .flatMap((player) => player.preferredTeammateProfileIds ?? [])
-        .map(String),
-    );
-
     return profiles
       .filter((p) => p._id !== current?._id)
       .filter((p) => isEligibleMemberProfile(p) && p.participationStatus === "active")
@@ -329,9 +542,7 @@ export const listMemberPickerOptions = query({
       .map((p) =>
         toSafeMemberPickerOption(
           p,
-          joinedByClerk.has(p.clerkUserId) ||
-            joinedByProfile.has(String(p._id)) ||
-            claimedProfileIds.has(String(p._id)),
+          joinedByClerk.has(p.clerkUserId) || joinedByProfile.has(String(p._id)),
         ),
       );
   },
@@ -347,6 +558,7 @@ export const joinTournamentSolo = mutation({
     const profile = await requireRoomEligibleMemberProfile(ctx);
     const existing = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
     assertExpectedLifecycle(existing, expectedActive);
+    if (existing) await assertEditablePlayer(ctx, roomId, existing);
     const transition = resolveOwnedRegistrationTransition(existing, "solo");
     if (!transition.allowed) {
       throw new ConvexError("Team lu sudah dibentuk. Kalau mau ubah, hubungi admin.");
@@ -413,18 +625,17 @@ export const joinTournamentWithParty = mutation({
       throw new ConvexError("Lu otomatis ikut, gak perlu pilih diri sendiri.");
     }
 
-    const teammates = [];
     for (const id of uniqueIds) {
       const teammate = await ctx.db.get(id);
       if (!teammate) throw new ConvexError("Ada member pilihan yang tidak valid.");
       if (!isEligibleMemberProfile(teammate) || teammate.participationStatus !== "active") {
         throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
       }
-      teammates.push(teammate);
     }
 
     const existing = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
     assertExpectedLifecycle(existing, expectedActive);
+    if (existing) await assertEditablePlayer(ctx, roomId, existing);
     const transition = resolveOwnedRegistrationTransition(existing, "party");
     if (!transition.allowed) {
       throw new ConvexError("Team lu sudah dibentuk. Kalau mau ubah, hubungi admin.");
@@ -438,23 +649,6 @@ export const joinTournamentWithParty = mutation({
       existingPlayerId: existing?._id,
       joinMode: "party",
     });
-    const teammateProfileIds = new Set(uniqueIds.map(String));
-    const teammateClerkUserIds = new Set(teammates.map((teammate) => teammate.clerkUserId));
-    for (const player of registration.players) {
-      if (player.isValid === false || player._id === existing?._id) continue;
-      if (
-        (player.clerkUserId && teammateClerkUserIds.has(player.clerkUserId)) ||
-        (player.profileId && teammateProfileIds.has(String(player.profileId))) ||
-        (player.preferredTeammateProfileIds ?? []).some((id: unknown) =>
-          teammateProfileIds.has(String(id)),
-        )
-      ) {
-        registrationError(
-          "DUPLICATE_REGISTRATION",
-          "Member pilihan sudah terikat pada pendaftaran lain.",
-        );
-      }
-    }
     const now = Date.now();
 
     if (existing) {
@@ -491,7 +685,7 @@ export const leaveTournament = mutation({
       }
       return { action: "noop" as const };
     }
-    assertEditablePlayer(existing);
+    await assertEditablePlayer(ctx, roomId, existing);
     await ctx.db.patch(existing._id, {
       isValid: false,
       status: "Batal",

@@ -72,6 +72,7 @@ import type * as pushActions from "../pushActions.js";
 import type * as roomJoinPolicy from "../roomJoinPolicy.js";
 import type * as roomSlug from "../roomSlug.js";
 import type * as roomStatus from "../roomStatus.js";
+import type * as roomTournamentSummary from "../roomTournamentSummary.js";
 import type * as roomTime from "../roomTime.js";
 import type * as room_registration from "../room_registration.js";
 import type * as rooms from "../rooms.js";
@@ -99,11 +100,7 @@ import type * as tournament_format from "../tournament_format.js";
 import type * as tournament_management_core from "../tournament_management_core.js";
 import type * as tournaments from "../tournaments.js";
 
-import type {
-  ApiFromModules,
-  FilterApi,
-  FunctionReference,
-} from "convex/server";
+import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
   active_team_guard: typeof active_team_guard;
@@ -170,6 +167,7 @@ declare const fullApi: ApiFromModules<{
   roomJoinPolicy: typeof roomJoinPolicy;
   roomSlug: typeof roomSlug;
   roomStatus: typeof roomStatus;
+  roomTournamentSummary: typeof roomTournamentSummary;
   roomTime: typeof roomTime;
   room_registration: typeof room_registration;
   rooms: typeof rooms;
@@ -206,10 +204,7 @@ declare const fullApi: ApiFromModules<{
  * const myFunctionReference = api.myModule.myFunction;
  * ```
  */
-export declare const api: FilterApi<
-  typeof fullApi,
-  FunctionReference<any, "public">
->;
+export declare const api: FilterApi<typeof fullApi, FunctionReference<any, "public">>;
 
 /**
  * A utility for referencing Convex functions in your app's internal API.
@@ -219,9 +214,6 @@ export declare const api: FilterApi<
  * const myFunctionReference = internal.myModule.myFunction;
  * ```
  */
-export declare const internal: FilterApi<
-  typeof fullApi,
-  FunctionReference<any, "internal">
->;
+export declare const internal: FilterApi<typeof fullApi, FunctionReference<any, "internal">>;
 
 export declare const components: {};

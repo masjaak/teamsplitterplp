@@ -8,7 +8,12 @@ import { TeamLogo } from "@/components/ui/team-badge";
 import { extractErrorMessage, getDomainErrorCode } from "@/lib/errors";
 import type { BracketMatchRow } from "@/lib/brackets";
 
-import type { MemberPickerOption, TournamentParticipationView } from "./types";
+import { RoomTournamentSummaryCard } from "./RoomTournamentSummaryCard";
+import type {
+  MemberPickerOption,
+  RoomTournamentSummary,
+  TournamentParticipationView,
+} from "./types";
 
 export function TournamentParticipationCard({
   room,
@@ -24,6 +29,10 @@ export function TournamentParticipationCard({
   const joinSolo = useMutation(anyApi.tournamentParticipation.joinTournamentSolo);
   const joinParty = useMutation(anyApi.tournamentParticipation.joinTournamentWithParty);
   const leaveTournament = useMutation(anyApi.tournamentParticipation.leaveTournament);
+  const tournamentSummary = useQuery(
+    anyApi.roomTournamentSummary.getForRoom,
+    room.id ? { roomId: room.id as never } : "skip",
+  ) as RoomTournamentSummary | null | undefined;
 
   const participation = useQuery(
     anyApi.tournamentParticipation.getMyTournamentParticipation,
@@ -178,6 +187,7 @@ export function TournamentParticipationCard({
       <section className="soft-card p-6 sm:p-7">
         <p className="eyebrow">Masuk Turney</p>
         <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Login dulu pak</h2>
+        <RoomTournamentSummaryCard summary={tournamentSummary} />
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
           Biar bisa ikut turney, cek jadwal, dan dapet notif match.
         </p>
@@ -203,6 +213,7 @@ export function TournamentParticipationCard({
       <section className="soft-card p-6 sm:p-7">
         <p className="eyebrow">Profil Member</p>
         <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Lengkapi profil dulu pak</h2>
+        <RoomTournamentSummaryCard summary={tournamentSummary} />
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
           Cukup isi data member PLP sekali aja. Habis itu ikut turney tinggal pilih cara masuk.
         </p>
@@ -226,6 +237,7 @@ export function TournamentParticipationCard({
       <section className="soft-card p-6 sm:p-7">
         <p className="eyebrow">Masuk Turney</p>
         <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Team Kamu</h2>
+        <RoomTournamentSummaryCard summary={tournamentSummary} />
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
           Tinggal siap-siap match pak. Kalau mau ubah, hubungi admin.
         </p>
@@ -297,6 +309,7 @@ export function TournamentParticipationCard({
               : "Lu Sudah Masuk Pool Solo"
             : "Pilih Cara Ikut Turney"}
       </h2>
+      <RoomTournamentSummaryCard summary={tournamentSummary} />
       <p className="mt-2 text-sm text-[var(--ink-secondary)]">
         {partyMode
           ? "Admin/system bakal coba masukin lu bareng pilihan temen di bawah."
@@ -370,7 +383,8 @@ export function TournamentParticipationCard({
         <div className="mt-5 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
           <h3 className="font-bold text-[var(--ink)]">Pilih Temen Mabar</h3>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-            Maksimal pilih 4 orang. Nanti admin/system bakal coba masukin satu team.
+            Maksimal pilih 4 orang. Pilihan ini tidak mendaftarkan mereka otomatis; temanmu perlu
+            daftar sendiri agar masuk pool turnamen.
           </p>
           <input
             value={memberSearch}
@@ -388,13 +402,12 @@ export function TournamentParticipationCard({
             ) : (
               options.map((m) => {
                 const active = selected.includes(m._id);
-                const unavailable = m.joinedThisTournament === true && !active;
                 return (
                   <button
                     key={m._id}
                     type="button"
                     onClick={() => toggleMember(m._id)}
-                    disabled={busy !== null || unavailable}
+                    disabled={busy !== null}
                     className={
                       "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 " +
                       (active

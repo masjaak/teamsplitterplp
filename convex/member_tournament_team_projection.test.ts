@@ -18,7 +18,10 @@ function createTest() {
   return convexTest(schema, convexModules);
 }
 
-async function seedFixture(t: ReturnType<typeof createTest>) {
+async function seedFixture(
+  t: ReturnType<typeof createTest>,
+  options: { partyIntent?: boolean } = {},
+) {
   return await t.run(async (ctx) => {
     const now = Date.now();
     await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Member Team Projection QA", now });
@@ -31,7 +34,7 @@ async function seedFixture(t: ReturnType<typeof createTest>) {
       teamJoinEnabled: false,
       matchTime: "20.00",
       registrationDeadline: "19.00",
-      maxPlayers: 10,
+      maxPlayers: options.partyIntent ? 12 : 10,
       closedMessage: "Closed",
       createdAt: now,
       updatedAt: now,
@@ -49,10 +52,27 @@ async function seedFixture(t: ReturnType<typeof createTest>) {
       createdBy: "Member Team Projection QA",
       updatedBy: "Member Team Projection QA",
     });
-    const roles = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner"];
+    const roles = options.partyIntent
+      ? [
+          "Roamer",
+          "Roamer",
+          "Roamer",
+          "Jungler",
+          "Jungler",
+          "Midlaner",
+          "Midlaner",
+          "Goldlaner",
+          "Goldlaner",
+          "Explaner",
+          "Explaner",
+        ]
+      : ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner"];
+    const playerCount = options.partyIntent ? 11 : 10;
     const playerIds = [];
-    for (let index = 0; index < 10; index++) {
-      const clerkUserId = index === 0 ? "member-a" : index === 1 ? "member-b" : undefined;
+    const profileIds = [];
+    for (let index = 0; index < playerCount; index++) {
+      const clerkUserId =
+        index === (options.partyIntent ? 2 : 0) ? "member-a" : index === 1 ? "member-b" : undefined;
       let profileId;
       if (clerkUserId) {
         profileId = await ctx.db.insert("profiles", {
@@ -78,11 +98,12 @@ async function seedFixture(t: ReturnType<typeof createTest>) {
           updatedAt: now,
         });
       }
+      profileIds[index] = profileId;
       playerIds.push(
         await ctx.db.insert("players", {
           roomId,
           roomCode: "member-team-projection",
-          profileId,
+          profileId: options.partyIntent && index === 1 ? undefined : profileId,
           clerkUserId,
           name: `Player ${index + 1}`,
           nickname: `P${index + 1}`,
@@ -91,12 +112,14 @@ async function seedFixture(t: ReturnType<typeof createTest>) {
           rank: "Mythic",
           status: "Ready",
           isValid: true,
+          preferredTeammateProfileIds:
+            options.partyIntent && index === 2 && profileIds[1] ? [profileIds[1]] : undefined,
           createdAt: now + index,
           updatedAt: now,
         }),
       );
     }
-    return { roomId, tournamentId, playerIds };
+    return { roomId, tournamentId, playerIds, partyTargetProfileId: profileIds[1] };
   });
 }
 
@@ -156,6 +179,69 @@ describe("member tournament team projection", () => {
       isCurrentMember: true,
     });
     expect(JSON.stringify(after)).not.toMatch(/clerkUserId|profileId|mobileLegendId|email|phone/i);
+  }, 30_000);
+
+  it("locks generated roster members against solo, party, and leave mutations", async () => {
+    const t = createTest();
+    const fixture = await seedFixture(t);
+    const member = t.withIdentity({ subject: "member-a", issuer: "https://clerk.test" });
+
+    await t.mutation(anyApi.tournaments.generateTeams, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(fixture.roomId, {
+        status: "Open",
+        registrationState: "open",
+        registrationDeadlineAt: new Date(Date.now() + 60_000).toISOString(),
+        teamJoinEnabled: true,
+      });
+    });
+
+    await expect(
+      member.mutation(anyApi.tournamentParticipation.joinTournamentSolo, {
+        clerkUserId: "ignored",
+        roomId: fixture.roomId,
+      }),
+    ).rejects.toThrow("Team lu sudah dibentuk");
+    await expect(
+      member.mutation(anyApi.tournamentParticipation.joinTournamentWithParty, {
+        clerkUserId: "ignored",
+        roomId: fixture.roomId,
+        selectedMemberIds: [fixture.partyTargetProfileId],
+      }),
+    ).rejects.toThrow("Team lu sudah dibentuk");
+    await expect(
+      member.mutation(anyApi.tournamentParticipation.leaveTournament, {
+        clerkUserId: "ignored",
+        roomId: fixture.roomId,
+      }),
+    ).rejects.toThrow("Team lu sudah dibentuk");
+    await expect(t.run(async (ctx) => ctx.db.get(fixture.playerIds[0]))).resolves.toMatchObject({
+      isValid: true,
+      status: "Ready",
+    });
+  }, 30_000);
+
+  it("does not project an assigned team for a canceled roster member", async () => {
+    const t = createTest();
+    const fixture = await seedFixture(t);
+    await t.mutation(anyApi.tournaments.generateTeams, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(fixture.playerIds[0], { isValid: false, status: "Batal" });
+    });
+
+    const projection = await t
+      .withIdentity({ subject: "member-a", issuer: "https://clerk.test" })
+      .query(anyApi.tournamentParticipation.getMyTournamentParticipation, {
+        roomId: fixture.roomId,
+      });
+
+    expect(projection).toMatchObject({ status: "cancelled", assignedTeam: null, team: null });
   }, 30_000);
 
   it("keeps the same team identity in the published member bracket", async () => {
@@ -320,4 +406,30 @@ describe("member tournament team projection", () => {
     expect(projection.team).toMatchObject({ teamName: "Historical Team" });
     expect(projection.team.catalogIdentity).toBeUndefined();
   }, 30_000);
+
+  it("passes stored party intent through the fallback pool when role and rank constraints permit", async () => {
+    const t = createTest();
+    const fixture = await seedFixture(t, { partyIntent: true });
+    await t.mutation(anyApi.tournaments.generateTeams, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+
+    const teams = await t.run(async (ctx) =>
+      (
+        await ctx.db
+          .query("tournamentParticipants")
+          .withIndex("by_tournamentId", (q) => q.eq("tournamentId", fixture.tournamentId))
+          .collect()
+      ).filter(
+        (participant) => participant.sourceType === "team" && participant.status === "selected",
+      ),
+    );
+    const memberTeam = teams.find((team) =>
+      team.rosterPlayerIds?.some((id) => String(id) === String(fixture.playerIds[2])),
+    );
+
+    expect(memberTeam?.rosterPlayerIds?.map(String)).toContain(String(fixture.playerIds[1]));
+    expect(teams.reduce((count, team) => count + (team.rosterPlayerIds?.length ?? 0), 0)).toBe(10);
+  });
 });

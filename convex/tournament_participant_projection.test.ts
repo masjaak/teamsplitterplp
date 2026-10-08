@@ -51,6 +51,36 @@ describe("team participant projection", () => {
     ]);
   });
 
+  it("does not treat an invalid historical registration as an active identity duplicate", () => {
+    const rows = resolveRoomTournamentEntrants({
+      participantMode: "team",
+      roomPlayers: [
+        {
+          id: "old-row",
+          name: "Member",
+          nickname: "member",
+          status: "Batal",
+          isValid: false,
+          canonicalId: "profile:member",
+        },
+        {
+          id: "current-row",
+          name: "Member",
+          nickname: "member",
+          status: "Ready",
+          isValid: true,
+          canonicalId: "profile:member",
+        },
+      ],
+      participants: [],
+    });
+
+    expect(rows).toMatchObject([
+      { id: "current-row", eligible: true, duplicate: false },
+      { id: "old-row", eligible: false, duplicate: false },
+    ]);
+  });
+
   it("renders canonical selected team participants even when room players have no teamName", () => {
     const rows = projectTeamParticipantRows({
       requiredTeamSize: 5,
@@ -159,6 +189,71 @@ describe("team participant projection", () => {
     });
   }, 30_000);
 
+  it("blocks generation when eligible room rows share a canonical member identity", async () => {
+    const t = convexTest(schema, convexModules);
+    const fixture = await t.run(async (ctx) => {
+      const now = Date.now();
+      await createTestSuperadmin(ctx, "duplicate-identity-admin", { label: "Duplicate QA", now });
+      const roomId = await ctx.db.insert("rooms", {
+        roomCode: "duplicate-identity-room",
+        title: "Duplicate Identity Room",
+        status: "Closed",
+        registrationState: "closed",
+        registrationClosedReason: "manual",
+        matchTime: "14.00",
+        registrationDeadline: "13.00",
+        maxPlayers: 10,
+        closedMessage: "Closed",
+        createdAt: now,
+        updatedAt: now,
+      });
+      const tournamentId = await ctx.db.insert("tournaments", {
+        roomId,
+        name: "Duplicate Identity Fixture",
+        participantMode: "team",
+        teamSize: 5,
+        formatPreset: "single_elimination",
+        status: "registration_closed",
+        revision: 1,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: "Duplicate QA",
+        updatedBy: "Duplicate QA",
+      });
+      const roles = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner"];
+      for (let index = 0; index < 10; index++) {
+        await ctx.db.insert("players", {
+          roomId,
+          roomCode: "duplicate-identity-room",
+          name: `Player ${index + 1}`,
+          nickname: `P${index + 1}`,
+          mainRole: roles[index % roles.length],
+          secondaryRole: "Flex",
+          rank: "Mythic",
+          status: "Ready",
+          isValid: true,
+          clerkUserId: index < 2 ? "same-member" : `member-${index}`,
+          createdAt: now + index,
+          updatedAt: now,
+        });
+      }
+      return { tournamentId };
+    });
+
+    await expect(
+      t.mutation(anyApi.tournaments.generateTeams, {
+        adminToken: "duplicate-identity-admin",
+        tournamentId: fixture.tournamentId,
+      }),
+    ).rejects.toThrow("identitas member ganda");
+
+    const detail = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: "duplicate-identity-admin",
+      tournamentId: fixture.tournamentId,
+    });
+    expect(detail.teamCandidates).toHaveLength(0);
+  }, 30_000);
+
   it("projects a production-shaped canonical Team Review without exposing roster ids", async () => {
     const t = convexTest(schema, convexModules);
     const fixture = await t.run(async (ctx) => {
@@ -201,6 +296,7 @@ describe("team participant projection", () => {
             nickname: `Nick ${index + 1}`,
             mainRole: roles[index % roles.length],
             secondaryRole: "Flex",
+            assignedRole: index === 0 ? "Jungler" : undefined,
             rank: "Mythic",
             status: "Ready",
             isValid: true,
@@ -245,6 +341,7 @@ describe("team participant projection", () => {
         displayName: string;
         nickname: string;
         primaryRole: string;
+        assignedRole: string | null;
         secondaryRole: string;
         rank: string;
       }>;
@@ -264,6 +361,7 @@ describe("team participant projection", () => {
       displayName: "Player 1",
       nickname: "Nick 1",
       primaryRole: "Roamer",
+      assignedRole: null,
       secondaryRole: "Flex",
       rank: "Mythic",
     });

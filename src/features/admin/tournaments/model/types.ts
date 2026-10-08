@@ -19,6 +19,7 @@ export type Participant = {
 export type TeamRosterMember = {
   displayName: string;
   nickname: string;
+  assignedRole?: string | null;
   primaryRole: string;
   secondaryRole: string;
   rank: string;

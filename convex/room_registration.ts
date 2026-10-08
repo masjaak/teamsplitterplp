@@ -64,7 +64,7 @@ export type RoomRegistrationIntent = {
   clerkUserId?: string;
   /** Exact owned row being replaced; never inferred from nickname. */
   existingPlayerId?: string;
-  /** Authenticated profile identity, used to reject another party's active claim. */
+  /** Authenticated profile identity, used to enforce one room registration per member. */
   profileId?: string;
   /** Registered squad identity, when the caller is a team submission. */
   teamName?: string;
@@ -246,18 +246,6 @@ export async function assertRoomRegistrationAllowed(
     }
     if (teamName && normalize(player.registeredTeamName ?? "") === teamName) {
       registrationError("DUPLICATE_REGISTRATION", "Nama tim sudah dipakai di room ini.");
-    }
-    if (
-      intent.profileId &&
-      player.isValid === true &&
-      (player.preferredTeammateProfileIds ?? []).some(
-        (profileId: unknown) => String(profileId) === String(intent.profileId),
-      )
-    ) {
-      registrationError(
-        "DUPLICATE_REGISTRATION",
-        "Member ini sudah terikat pada pendaftaran party lain.",
-      );
     }
   }
 

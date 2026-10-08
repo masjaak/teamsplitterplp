@@ -14,7 +14,8 @@ export function safeTournamentRosterMember(player: any) {
   return {
     displayName: player.name?.trim() || player.nickname?.trim() || "Member PLP",
     nickname: player.nickname?.trim() || "",
-    primaryRole: player.assignedRole?.trim() || player.mainRole?.trim() || "",
+    assignedRole: null,
+    primaryRole: player.mainRole?.trim() || "",
     secondaryRole: player.secondaryRole?.trim() || "",
     rank: player.rank?.trim() || "",
   };
@@ -89,7 +90,9 @@ export async function teamNameRegenerationPlan(ctx: DbCtx, tournament: any) {
   return { room, participants, changes };
 }
 export function fallbackCompetitivePlayers(roomPlayers: any[]): CompetitiveTeamSourcePlayer[] {
-  return roomPlayers
+  const candidates: Array<
+    CompetitiveTeamSourcePlayer & { profileId?: string; preferredProfileIds: string[] }
+  > = roomPlayers
     .filter(
       (player) =>
         player.isValid !== false && !["Batal", "No-show", "Cadangan"].includes(player.status),
@@ -104,6 +107,10 @@ export function fallbackCompetitivePlayers(roomPlayers: any[]): CompetitiveTeamS
       const rankScore = getCompetitiveRankScore(rank) ?? 0;
       return {
         playerId: String(player._id),
+        profileId: player.profileId ? String(player.profileId) : undefined,
+        preferredProfileIds: (player.preferredTeammateProfileIds ?? []).map((id: unknown) =>
+          String(id),
+        ),
         name: player.name?.trim() ?? "",
         nickname: player.nickname?.trim() ?? "",
         mainRole,
@@ -119,4 +126,24 @@ export function fallbackCompetitivePlayers(roomPlayers: any[]): CompetitiveTeamS
       };
     })
     .filter((player) => player.playerId && player.name && player.nickname);
+  const playerIdByProfileId = new Map<string, string>(
+    candidates
+      .filter((player) => player.profileId)
+      .map((player) => [player.profileId as string, player.playerId]),
+  );
+
+  return candidates.map(
+    ({ profileId, preferredProfileIds, ...player }): CompetitiveTeamSourcePlayer => {
+      const preferredTeammatePlayerIds = Array.from(
+        new Set<string>(
+          preferredProfileIds
+            .map((profileId) => playerIdByProfileId.get(profileId))
+            .filter((playerId): playerId is string =>
+              Boolean(playerId && playerId !== player.playerId),
+            ),
+        ),
+      );
+      return preferredTeammatePlayerIds.length ? { ...player, preferredTeammatePlayerIds } : player;
+    },
+  );
 }

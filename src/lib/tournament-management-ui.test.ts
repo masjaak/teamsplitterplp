@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
-const formatControls = read("src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx");
+const formatControls = read(
+  "src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx",
+);
 const participants = [
   "src/features/admin/tournaments/tabs/TournamentParticipantsTab.tsx",
   "src/features/admin/tournaments/participants/TournamentParticipantList.tsx",
@@ -79,6 +81,9 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(participants).toContain("Incomplete");
     expect(participants).toContain("Regenerate Team");
     expect(participants).toContain("Assignment player dan team dapat berubah");
+    expect(participants).toContain('Role tim: {member.assignedRole ?? "Belum tersedia"}');
+    expect(participants).toContain('Main: {member.primaryRole || "—"}');
+    expect(participants).toContain("member.rank ||");
   });
 
   it("does not make persisted team generation require another participant save", () => {

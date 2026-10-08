@@ -73,6 +73,9 @@ export function resolveRoomTournamentEntrants(input: {
   );
   const identityCounts = new Map<string, number>();
   for (const player of input.roomPlayers) {
+    const valid = player.isValid !== false && !["Batal", "No-show"].includes(player.status ?? "");
+    const eligible = valid && player.status !== "Cadangan";
+    if (!eligible) continue;
     const canonicalId = player.canonicalId?.trim() || `player:${player.id}`;
     identityCounts.set(canonicalId, (identityCounts.get(canonicalId) ?? 0) + 1);
   }
@@ -88,7 +91,7 @@ export function resolveRoomTournamentEntrants(input: {
         input.participantMode === "individual"
           ? selectedPlayers.get(player.id)?.status === "selected"
           : selectedTeams.has(teamKey);
-      const duplicate = (identityCounts.get(canonicalId) ?? 0) > 1;
+      const duplicate = eligible && (identityCounts.get(canonicalId) ?? 0) > 1;
       return {
         ...player,
         id: player.id,

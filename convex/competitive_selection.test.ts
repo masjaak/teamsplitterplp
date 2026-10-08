@@ -526,11 +526,17 @@ describe("balanced competitive team generation", () => {
 
   function sourcePlayer(
     id: string,
-    opts: Partial<CompetitiveSelectionPlayer> & { roomId?: string } = {},
+    opts: Partial<CompetitiveSelectionPlayer> & {
+      roomId?: string;
+      profileId?: string;
+      preferredTeammateProfileIds?: string[];
+    } = {},
   ) {
     return {
       ...player(id, opts),
       roomId: opts.roomId ?? roomId,
+      profileId: opts.profileId,
+      preferredTeammateProfileIds: opts.preferredTeammateProfileIds,
     };
   }
 
@@ -574,6 +580,27 @@ describe("balanced competitive team generation", () => {
     expect(result.players.map((row) => row.playerId)).toEqual(["selected"]);
     expect(result.warnings).toContain("Waitlist tidak dipakai untuk generate team kompetitif.");
     expect(result.warnings).toContain("Needs Review tidak dipakai untuk generate team kompetitif.");
+  });
+
+  it("maps party profile preferences only to selected room participants", () => {
+    const result = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: [saved("party-owner"), saved("party-mate")],
+      players: [
+        sourcePlayer("party-owner", {
+          profileId: "profile-owner",
+          preferredTeammateProfileIds: ["profile-mate", "not-in-pool"],
+        }),
+        sourcePlayer("party-mate", { profileId: "profile-mate" }),
+      ],
+    });
+
+    expect(result.players.find((row) => row.playerId === "party-owner")).toMatchObject({
+      preferredTeammatePlayerIds: ["party-mate"],
+    });
+    expect(result.players.find((row) => row.playerId === "party-mate")).not.toHaveProperty(
+      "preferredTeammatePlayerIds",
+    );
   });
 
   it("uses saved roleUsed instead of the current player mainRole", () => {
@@ -843,6 +870,64 @@ describe("balanced competitive team generation", () => {
       "rankStars",
       "secondaryRoleSnapshot",
     ]);
+  });
+
+  it("honors a feasible party preference without weakening role coverage, rank, size, or uniqueness", () => {
+    const roles = [
+      ["roam-a", "Roamer"],
+      ["roam-b", "Roamer"],
+      ["roam-c", "Roamer"],
+      ["jung-a", "Jungler"],
+      ["jung-b", "Jungler"],
+      ["jung-c", "Jungler"],
+      ["mid-a", "Midlaner"],
+      ["mid-b", "Midlaner"],
+      ["mid-c", "Midlaner"],
+      ["gold-a", "Goldlaner"],
+      ["gold-b", "Goldlaner"],
+      ["exp-a", "Explaner"],
+      ["exp-b", "Explaner"],
+    ] as const;
+    const input = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: roles.map(([id, role]) =>
+        saved(id, "Selected", undefined, { roleUsed: role }),
+      ),
+      players: roles.map(([id, role]) => sourcePlayer(id, { mainRole: role })),
+    });
+    const baseline = generateBalancedCompetitiveTeams(input.players, { teamCount: 2, teamSize: 5 });
+    const withPartyIntent = input.players.map((row) =>
+      row.playerId === "roam-c" ? { ...row, preferredTeammatePlayerIds: ["roam-b"] } : row,
+    );
+
+    const result = generateBalancedCompetitiveTeams(withPartyIntent, { teamCount: 2, teamSize: 5 });
+    const teamFor = (playerId: string) =>
+      result.teams.find((team) => team.players.some((player) => player.playerId === playerId));
+    const assignedIds = result.teams.flatMap((team) =>
+      team.players.map((player) => player.playerId),
+    );
+
+    expect(teamFor("roam-c")).toBe(teamFor("roam-b"));
+    expect(result.teams.map((team) => team.players.length)).toEqual(
+      baseline.teams.map((team) => team.players.length),
+    );
+    expect(result.teams.map((team) => team.roleCoverage.length).sort((a, b) => a - b)).toEqual(
+      baseline.teams.map((team) => team.roleCoverage.length).sort((a, b) => a - b),
+    );
+    expect(result.scoreGap).toBeLessThanOrEqual(baseline.scoreGap);
+    expect(new Set(assignedIds).size).toBe(assignedIds.length);
+  });
+
+  it("rejects duplicate player ids before team assignment", () => {
+    const [source] = buildCompetitiveTeamInputFromSavedSelection({
+      roomId,
+      savedSelections: [saved("duplicate")],
+      players: [sourcePlayer("duplicate", { mainRole: "Roamer" })],
+    }).players;
+
+    expect(() =>
+      generateBalancedCompetitiveTeams([source, source], { teamCount: 2, teamSize: 1 }),
+    ).toThrow("Peserta tournament tidak boleh memiliki assignment ganda.");
   });
 });
 

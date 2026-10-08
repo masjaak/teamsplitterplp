@@ -555,7 +555,7 @@ describe("room registration invariants", () => {
     ]);
   });
 
-  it("rejects duplicate, ineligible, active, and concurrently claimed party members without partial writes", async () => {
+  it("validates party preferences without treating preference targets as registrations", async () => {
     const duplicateTest = createTest();
     const duplicateRoom = await seedRoom(duplicateTest);
     const duplicateMate = await seedProfile(duplicateTest, "duplicate-mate", "duplicate-mate-nick");
@@ -604,7 +604,7 @@ describe("room registration invariants", () => {
         clerkUserId: "ignored",
         roomId: activeRoom.id,
       });
-    await expectRegistrationError(
+    await expect(
       activeTest
         .withIdentity({ subject: "active-owner", issuer: "https://clerk.test" })
         .mutation(api.tournamentParticipation.joinTournamentWithParty, {
@@ -612,9 +612,8 @@ describe("room registration invariants", () => {
           roomId: activeRoom.id,
           selectedMemberIds: [activeMate],
         }),
-      "DUPLICATE_REGISTRATION",
-    );
-    expect(await countRoomPlayers(activeTest, activeRoom.id)).toHaveLength(1);
+    ).resolves.toMatchObject({ action: "created" });
+    expect(await countRoomPlayers(activeTest, activeRoom.id)).toHaveLength(2);
 
     const claimTest = createTest();
     const claimRoom = await seedRoom(claimTest, { maxPlayers: 10 });
@@ -637,12 +636,12 @@ describe("room registration invariants", () => {
           selectedMemberIds: [claimedMate],
         }),
     ]);
-    expect(claims.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    expect(claims.filter((result) => result.status === "rejected")).toHaveLength(1);
-    expect(await countRoomPlayers(claimTest, claimRoom.id)).toHaveLength(1);
+    expect(claims.filter((result) => result.status === "fulfilled")).toHaveLength(2);
+    expect(claims.filter((result) => result.status === "rejected")).toHaveLength(0);
+    expect(await countRoomPlayers(claimTest, claimRoom.id)).toHaveLength(2);
   });
 
-  it("rejects active profile-linked manual rows for both owner joins and party selection", async () => {
+  it("rejects duplicate owner registration but allows an active profile as a preference target", async () => {
     const ownerTest = createTest();
     const ownerRoom = await seedRoom(ownerTest);
     const ownerProfile = await seedProfile(ownerTest, "profile-linked-owner", "new-owner-nick");
@@ -663,7 +662,7 @@ describe("room registration invariants", () => {
     const linkedMate = await seedProfile(partyTest, "profile-linked-mate", "new-mate-nick");
     await seedProfile(partyTest, "profile-linked-party-owner", "party-owner-nick");
     await seedPlayer(partyTest, partyRoom, "old-mate-nick", { profileId: linkedMate });
-    await expectRegistrationError(
+    await expect(
       partyTest
         .withIdentity({ subject: "profile-linked-party-owner", issuer: "https://clerk.test" })
         .mutation(api.tournamentParticipation.joinTournamentWithParty, {
@@ -671,9 +670,37 @@ describe("room registration invariants", () => {
           roomId: partyRoom.id,
           selectedMemberIds: [linkedMate],
         }),
-      "DUPLICATE_REGISTRATION",
-    );
-    expect(await countRoomPlayers(partyTest, partyRoom.id)).toHaveLength(1);
+    ).resolves.toMatchObject({ action: "created" });
+    expect(await countRoomPlayers(partyTest, partyRoom.id)).toHaveLength(2);
+  });
+
+  it("allows a preferred teammate to register independently in the same room", async () => {
+    const t = createTest();
+    const room = await seedRoom(t);
+    const teammate = await seedProfile(t, "party-target-joins", "party-target-nick");
+    await seedProfile(t, "party-preference-owner", "party-owner-nick");
+    const owner = t.withIdentity({
+      subject: "party-preference-owner",
+      issuer: "https://clerk.test",
+    });
+    const member = t.withIdentity({ subject: "party-target-joins", issuer: "https://clerk.test" });
+
+    const ownerJoin = await owner.mutation(api.tournamentParticipation.joinTournamentWithParty, {
+      clerkUserId: "ignored",
+      roomId: room.id,
+      selectedMemberIds: [teammate],
+    });
+    const teammateJoin = await member.mutation(api.tournamentParticipation.joinTournamentSolo, {
+      clerkUserId: "ignored",
+      roomId: room.id,
+    });
+    const rows = await countRoomPlayers(t, room.id);
+
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row._id === ownerJoin.id)?.preferredTeammateProfileIds).toEqual([
+      teammate,
+    ]);
+    expect(rows.find((row) => row._id === teammateJoin.id)?.profileId).toBe(teammate);
   });
 
   it("keeps capacity transactional for full-room switch, cancelled rejoin, and final-slot races", async () => {

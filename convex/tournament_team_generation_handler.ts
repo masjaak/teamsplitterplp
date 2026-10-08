@@ -92,14 +92,34 @@ export async function generateTeamsHandler(ctx: MutationCtx, args: GenerateTeams
       status: participant.status,
     })),
   });
+  const generationEntrants = roomEntrants.filter(
+    (entrant) => entrant.eligible && (!selectedPlayerIds.size || selectedPlayerIds.has(entrant.id)),
+  );
+  if (
+    new Set(generationEntrants.map((entrant) => entrant.canonicalId)).size !==
+    generationEntrants.length
+  ) {
+    throw new ConvexError("Ada peserta dengan identitas member ganda. Periksa data peserta dulu.");
+  }
   const roomPlayerById = new Map(roomPlayers.map((player: any) => [String(player._id), player]));
-  const eligibleRoomPlayers = roomEntrants
-    .filter(
-      (entrant) =>
-        entrant.eligible && (!selectedPlayerIds.size || selectedPlayerIds.has(entrant.id)),
-    )
+  const eligibleRoomPlayers = generationEntrants
     .map((entrant) => roomPlayerById.get(entrant.id))
     .filter(Boolean);
+  const hasPartyPreferences = eligibleRoomPlayers.some(
+    (player) => (player.preferredTeammateProfileIds ?? []).length > 0,
+  );
+  const generationRoomPlayers = hasPartyPreferences
+    ? await Promise.all(
+        eligibleRoomPlayers.map(async (player) => {
+          if (player.profileId || !player.clerkUserId) return player;
+          const profile = await ctx.db
+            .query("profiles")
+            .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", player.clerkUserId))
+            .first();
+          return profile ? { ...player, profileId: profile._id } : player;
+        }),
+      )
+    : eligibleRoomPlayers;
   const savedSelections = await ctx.db
     .query("roomCompetitiveSelections")
     .withIndex("by_roomId", (q: any) => q.eq("roomId", room._id))
@@ -116,7 +136,7 @@ export async function generateTeamsHandler(ctx: MutationCtx, args: GenerateTeams
       rankScore: row.rankScore,
       generatedAt: row.generatedAt,
     })),
-    players: eligibleRoomPlayers.map((player: any) => ({
+    players: generationRoomPlayers.map((player) => ({
       _id: String(player._id),
       name: player.name,
       nickname: player.nickname,
@@ -128,11 +148,13 @@ export async function generateTeamsHandler(ctx: MutationCtx, args: GenerateTeams
       isValid: player.isValid,
       createdAt: player.createdAt,
       roomId: String(player.roomId ?? room._id),
+      profileId: player.profileId ? String(player.profileId) : null,
+      preferredTeammateProfileIds: player.preferredTeammateProfileIds?.map(String) ?? [],
     })),
   });
   const sourcePlayers = savedSource.players.length
     ? savedSource.players
-    : fallbackCompetitivePlayers(eligibleRoomPlayers);
+    : fallbackCompetitivePlayers(generationRoomPlayers);
   if (sourcePlayers.length < tournament.teamSize * 2) {
     throw new ConvexError(
       `Minimal ${tournament.teamSize * 2} peserta eligible untuk membuat dua team penuh.`,
