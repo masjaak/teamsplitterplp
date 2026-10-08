@@ -303,6 +303,52 @@ describe("repository architecture contract", () => {
     );
   });
 
+  it("keeps notification API paths in a bounded facade over plain helpers", () => {
+    const facadePath = "convex/notifications.ts";
+    const facade = readFileSync(join(root, facadePath), "utf8");
+    expect(facade.split("\n").length, facadePath).toBeLessThanOrEqual(700);
+    const registrations = [
+      ...facade.matchAll(
+        /^export const (\w+) = (?:internalQuery|internalMutation|query|mutation)\(/gm,
+      ),
+    ].map(([, name]) => name);
+    expect(registrations).toEqual([
+      "_internalReconcileAdminOperationalNotifications",
+      "_internalCreate",
+      "createAdminTestNotification",
+      "_internalCreateAdminTestNotification",
+      "listAdminMine",
+      "adminUnreadSummary",
+      "markAdminRead",
+      "_internalCreateAnnouncement",
+      "listMine",
+      "getMine",
+      "getMineDetail",
+      "getAdminDetail",
+      "resolveAttachment",
+      "unreadSummary",
+      "markRead",
+      "_internalListEligibleRecipients",
+      "_internalGetForDelivery",
+      "_internalPurgeExpired",
+      "_internalGetSubscriptionsForRecipient",
+      "_internalBeginDelivery",
+      "_internalCompleteDelivery",
+      "_internalRefreshDispatchSummary",
+    ]);
+    for (const path of [
+      "convex/notificationModel.ts",
+      "convex/notificationAdminOps.ts",
+      "convex/notificationAnnouncement.ts",
+    ]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(
+        /^export const \w+ = (?:internalQuery|internalMutation|query|mutation)\(/m,
+      );
+    }
+  });
+
   it("keeps Tournament public and bracket projections in a bounded internal module", () => {
     const source = readFileSync(join(root, "convex/tournament_public_projection.ts"), "utf8");
     expect(source.split("\n").length).toBeLessThanOrEqual(500);

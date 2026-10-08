@@ -24,10 +24,13 @@ preview and independent self-test/broadcast retry keys. Keyed `AnnouncementHisto
 The `convex/push.ts` facade retains all 26 registrations and public names (678 lines).
 Plain helpers are split among `pushSubscriptionModel` (76), `pushAudience` (89), and
 `pushAnnouncementQueries` (248); `pushActions.ts` owns Node action orchestration (397).
-The 1,522-line `convex/notifications.ts` is a shared lifecycle module for announcements,
-Inbox, profile moderation and community invitations. Its extraction is scheduled with the
-Inbox/supporting-route checkpoint after each consumer has a dependency packet; moving it
-as an Announcements-only module would cross domain boundaries and obscure active callers.
+The shared `convex/notifications.ts` facade is now 673 lines and retains all 22 registered
+query/mutation names. Validation, owner projection, and creation rules live in
+`notificationModel.ts` (479 lines); admin lifecycle helpers live in
+`notificationAdminOps.ts` (348 lines); announcement creation lives in
+`notificationAnnouncement.ts` (111 lines). The facade remains the stable
+`api.notifications.*` path for Inbox, profile moderation, community invitations, and
+delivery actions. The helper modules register no Convex endpoints.
 
 ## Data access and consumers
 
