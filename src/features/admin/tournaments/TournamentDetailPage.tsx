@@ -5,37 +5,14 @@ import { anyApi } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { toast } from "sonner";
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronRight,
-  MoreHorizontal,
-  Plus,
-  Save,
-  ShieldAlert,
-  Trash2,
-  Users,
-} from "lucide-react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { AdminCapabilityGate } from "@/features/admin/shared/shell/AdminCapabilityGate";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import { canRequestStagePreview } from "@/lib/tournament-format";
-import { closeRegistration, openRegistration } from "@/lib/rooms";
 import {
   applyTournamentStage,
   confirmTournamentAdvancement,
@@ -44,18 +21,21 @@ import {
   publishTournamentStage,
   saveTournamentFormat,
   startTournamentStage,
-  transitionTournament,
   updateTournamentGroupAssignments,
 } from "@/lib/tournaments";
-import { copyTournamentLink } from "./adapters/copyTournamentLink";
-import { TournamentField } from "./components/TournamentField";
 import { TournamentActivityTab } from "./tabs/TournamentActivityTab";
 import { TournamentMatchesTab } from "./tabs/TournamentMatchesTab";
 import { TournamentOverviewTab } from "./tabs/TournamentOverviewTab";
 import { TournamentParticipantsTab } from "./tabs/TournamentParticipantsTab";
 import { TournamentSettingsTab } from "./tabs/TournamentSettingsTab";
-import { formatTournamentLabel as label } from "./model/labels";
-import type { Stage, TournamentData } from "./model/types";
+import { TournamentLifecycleHeader } from "./components/TournamentLifecycleHeader";
+import { TournamentBracketPreview } from "./tabs/format/TournamentBracketPreview";
+import { TournamentFormatControls } from "./tabs/format/TournamentFormatControls";
+import { TournamentGroupReview } from "./tabs/format/TournamentGroupReview";
+import { TournamentQualifierReview } from "./tabs/format/TournamentQualifierReview";
+import { TournamentStageTimeline } from "./tabs/format/TournamentStageTimeline";
+import type { TournamentGroupPreview } from "./tabs/format/model";
+import type { TournamentData } from "./model/types";
 
 export type TournamentTab =
   | "overview"
@@ -73,17 +53,6 @@ const TABS: Array<{ key: TournamentTab; label: string }> = [
   { key: "settings", label: "Settings" },
   { key: "activity", label: "Activity" },
 ];
-
-const PRESETS = [
-  ["single_elimination", "Single Elimination"],
-  ["double_elimination", "Double Elimination"],
-  ["round_robin", "Round Robin"],
-  ["round_robin_to_single", "Round Robin → Single Elimination"],
-  ["round_robin_to_double", "Round Robin → Double Elimination"],
-  ["group_to_single", "Group Stage → Single Elimination"],
-  ["group_to_double", "Group Stage → Double Elimination"],
-  ["custom", "Custom Stages"],
-] as const;
 
 function groupName(index: number): string {
   let value = index + 1;
@@ -180,7 +149,7 @@ function TournamentDetailContent({
           </Link>{" "}
           / {data.tournament.name}
         </nav>
-        <TournamentHeader data={data} />
+        <TournamentLifecycleHeader data={data} />
         <nav
           aria-label="Tournament detail"
           data-ui-role="tournament-detail-tabs"
@@ -217,158 +186,6 @@ function TournamentDetailContent({
       </div>
     </AdminShell>
   );
-}
-
-function TournamentHeader({ data }: { data: TournamentData }) {
-  const selected = data.participants.filter(
-    (participant) => participant.status === "selected",
-  ).length;
-  const action = nextLifecycleAction(data);
-  const [busy, setBusy] = useState(false);
-
-  async function runAction() {
-    if (!action) return;
-    setBusy(true);
-    try {
-      const confirmed =
-        action.event !== "start" ||
-        !data.startReadiness.requiresConfirmation ||
-        window.confirm(data.startReadiness.warnings[0]);
-      if (!confirmed) return;
-      await transitionTournament(
-        data.tournament._id,
-        action.event,
-        action.event === "start" && data.startReadiness.requiresConfirmation,
-      );
-      toast.success(action.success);
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Gagal mengubah status tournament."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggleRegistration() {
-    setBusy(true);
-    try {
-      if (data.registration.state === "open") {
-        await closeRegistration(data.room._id);
-        toast.success("Registration ditutup. Bracket tetap dapat diedit.");
-      } else {
-        await openRegistration(data.room._id);
-        toast.success("Registration dibuka.");
-      }
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Gagal mengubah registration."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <header className="sticky top-[94px] z-20 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 p-4 shadow-sm backdrop-blur sm:p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{label(data.tournament.status)}</Badge>
-            <Badge variant="outline">Registration {data.registration.state}</Badge>
-            <span className="text-xs text-[var(--ink-muted)]">
-              {selected} {data.tournament.participantMode === "individual" ? "player" : "team"}
-            </span>
-          </div>
-          <p className="mt-2 truncate text-sm text-[var(--ink-muted)]">
-            {label(data.tournament.formatPreset)} · team size {data.tournament.teamSize}
-          </p>
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <Button asChild variant="outline">
-            <Link to="/admin/tournaments/rooms" search={{ room: data.room.roomCode }}>
-              Kelola Room Pendaftaran
-            </Link>
-          </Button>
-          <Button
-            variant={action ? "outline" : "default"}
-            onClick={toggleRegistration}
-            disabled={busy}
-          >
-            {data.registration.state === "open" ? "Tutup Registration" : "Buka Registration"}
-          </Button>
-          {action && (
-            <Button
-              onClick={runAction}
-              disabled={busy || (action.event === "start" && !data.startReadiness.canStart)}
-              className="flex-1 sm:flex-none"
-            >
-              {busy ? "Memproses…" : action.label}
-            </Button>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="border border-transparent hover:border-[var(--line-strong)]"
-                aria-label="Aksi tournament lainnya"
-              >
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => void copyTournamentLink(`/room/${data.room.roomCode}`)}
-              >
-                Salin link registration
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => void copyTournamentLink(`/tournament/${data.tournament._id}`)}
-              >
-                Salin link tournament
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link
-                  to="/admin/tournaments/$tournamentId"
-                  params={{ tournamentId: data.tournament._id }}
-                  search={{ tab: "settings" }}
-                >
-                  Settings
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-      {data.registration.state === "closed" && data.registration.reason === "deadline" && (
-        <p className="mt-3 text-xs text-[var(--ink-muted)]">
-          Perbarui deadline sebelum membuka kembali registration agar tidak langsung auto-close.
-        </p>
-      )}
-      {data.tournament.status === "ready" && !data.startReadiness.canStart && (
-        <p className="mt-3 text-xs text-destructive">{data.startReadiness.blockers[0]}</p>
-      )}
-    </header>
-  );
-}
-
-function nextLifecycleAction(data: TournamentData) {
-  const status = data.tournament.status;
-  if (
-    status === "registration_closed" ||
-    (status === "draft" && data.stages[0]?.status === "ready")
-  ) {
-    return { event: "mark_ready", label: "Tandai Ready", success: "Tournament siap dimulai." };
-  }
-  if (status === "ready") {
-    return { event: "start", label: "Mulai Tournament", success: "Tournament dimulai." };
-  }
-  if (
-    status === "ongoing" &&
-    data.stages.length > 0 &&
-    data.stages.every((stage) => ["completed", "locked"].includes(stage.status))
-  ) {
-    return { event: "complete", label: "Selesaikan Tournament", success: "Tournament selesai." };
-  }
-  return null;
 }
 
 function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: string }) {
@@ -508,7 +325,7 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
   const playoffSize =
     expectedQualifierCount > 0 ? 2 ** Math.ceil(Math.log2(expectedQualifierCount)) : 0;
   const expectedPlayoffByes = Math.max(0, playoffSize - expectedQualifierCount);
-  const groupPreview = useMemo(() => {
+  const groupPreview = useMemo<TournamentGroupPreview[]>(() => {
     const source = preview?.groups?.length
       ? preview.groups
       : livePreview?.groups?.length
@@ -743,243 +560,50 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-        {topologyLocked && (
-          <div className="mb-4 rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-sm">
-            <p className="font-semibold text-[var(--warning)]">
-              Struktur dikunci karena pertandingan sudah berjalan.
-            </p>
-            <p className="mt-1 text-[var(--ink-muted)]">
-              Format, jumlah group, top N, dan seeding tidak bisa diubah setelah match berjalan atau
-              memiliki hasil.
-            </p>
-          </div>
-        )}
-        <div className="grid gap-4 lg:grid-cols-4">
-          <TournamentField label="Format Preset" className="lg:col-span-2">
-            <SoftSelect value={preset} onValueChange={setPreset} disabled={topologyLocked}>
-              {PRESETS.map(([value, text]) => (
-                <SoftSelectItem key={value} value={value}>
-                  {text}
-                </SoftSelectItem>
-              ))}
-            </SoftSelect>
-          </TournamentField>
-          <TournamentField label={balancedGroups ? "Group count (derived)" : "Group count"}>
-            <Input
-              type="number"
-              min={1}
-              value={derivedGroupCount}
-              readOnly={balancedGroups}
-              aria-readonly={balancedGroups}
-              disabled={topologyLocked}
-              className={
-                balancedGroups ? "bg-[var(--surface-frame)] text-[var(--ink-secondary)]" : undefined
-              }
-              onChange={(event) => {
-                const next = Number(event.target.value);
-                setGroupCount(next);
-                setAdvancementMode(next > 1 ? "per_group" : "overall");
-              }}
-            />
-          </TournamentField>
-          <TournamentField label="Top N">
-            <Input
-              type="number"
-              min={1}
-              value={topN}
-              disabled={topologyLocked}
-              onChange={(event) => setTopN(Number(event.target.value))}
-            />
-          </TournamentField>
-          <TournamentField label="Qualification mode">
-            <SoftSelect
-              value={effectiveAdvancementMode}
-              onValueChange={(value) => setAdvancementMode(value as "overall" | "per_group")}
-              disabled={topologyLocked || balancedGroups}
-            >
-              <SoftSelectItem value="per_group">Top N per group</SoftSelectItem>
-              <SoftSelectItem value="overall" disabled={derivedGroupCount > 1}>
-                Top N overall{derivedGroupCount > 1 ? " (1 group only)" : ""}
-              </SoftSelectItem>
-            </SoftSelect>
-          </TournamentField>
-          {draftHasAdvancement && finalStageOptions.length > 0 && (
-            <TournamentField label="Ukuran Final Stage">
-              <SoftSelect
-                value={String(effectiveFinalStageSize)}
-                onValueChange={(value) => setFinalStageSize(Number(value))}
-                disabled={topologyLocked}
-              >
-                {finalStageOptions.map((size) => (
-                  <SoftSelectItem key={size} value={String(size)}>
-                    Top {size}
-                  </SoftSelectItem>
-                ))}
-              </SoftSelect>
-            </TournamentField>
-          )}
-          <TournamentField label="Best-of">
-            <Input
-              type="number"
-              min={1}
-              step={2}
-              value={bestOf}
-              disabled={topologyLocked}
-              onChange={(event) => setBestOf(Number(event.target.value))}
-            />
-          </TournamentField>
-          <TournamentField label="Final best-of">
-            <Input
-              type="number"
-              min={1}
-              step={2}
-              value={finalBestOf}
-              disabled={topologyLocked}
-              onChange={(event) => setFinalBestOf(Number(event.target.value))}
-            />
-          </TournamentField>
-          <TournamentField label="Seeding qualifier">
-            <SoftSelect
-              value={seedingMethod}
-              onValueChange={setSeedingMethod}
-              disabled={topologyLocked}
-            >
-              <SoftSelectItem value="standings">Standings order</SoftSelectItem>
-              <SoftSelectItem value="snake">Snake seeding</SoftSelectItem>
-              <SoftSelectItem value="manual">Manual adjustment</SoftSelectItem>
-            </SoftSelect>
-          </TournamentField>
-          <label className="flex min-h-11 items-center gap-3 rounded-xl border border-input px-3 text-sm">
-            <input
-              type="checkbox"
-              checked={thirdPlace}
-              disabled={topologyLocked}
-              onChange={(event) => setThirdPlace(event.target.checked)}
-            />
-            Third-place match (Single Elimination)
-          </label>
-        </div>
-
-        <div className="mt-4 rounded-xl bg-[var(--surface-frame)] p-4 text-sm">
-          <p className="font-semibold">Format consequence</p>
-          <p className="mt-1 text-[var(--ink-muted)]">
-            {selectedCount} team · {derivedGroupCount} grup · {groupSizes.join("/")} team/grup ·{" "}
-            {expectedRoundRobinMatches} pertandingan Round Robin ·{" "}
-            {effectiveFinalStageSize
-              ? `Final Stage Top ${effectiveFinalStageSize}`
-              : effectiveAdvancementMode === "per_group"
-                ? `Top ${topN}/grup`
-                : `Top ${topN} overall`}{" "}
-            → {expectedQualifierCount} team playoff · {expectedPlayoffByes} BYE
-          </p>
-          {balancedGroups && selectedCount >= 2 && (
-            <p className="mt-2 text-[var(--ink-muted)]">
-              Distribusi otomatis seimbang, maksimal {maxTeamsPerGroup} team per group. Group dan
-              fixture Round Robin berdiri sendiri.
-            </p>
-          )}
-          {!balancedGroups && groupCount === 1 && selectedCount >= 16 && (
-            <p className="mt-2 text-amber-700">
-              {selectedCount} team dalam 1 grup akan menghasilkan {expectedRoundRobinMatches}{" "}
-              pertandingan Round Robin.
-            </p>
-          )}
-          {!balancedGroups && selectedCount >= 8 && groupCount === 1 && (
-            <p className="mt-2 text-[var(--ink-muted)]">
-              Rekomendasi: {Math.max(2, Math.ceil(selectedCount / 4))} grup × sekitar 4 team. Ini
-              hanya rekomendasi; admin tetap dapat memilih konfigurasi lain.
-            </p>
-          )}
-        </div>
-
-        {preset === "custom" && (
-          <div className="mt-5 space-y-3 border-t border-[var(--line)] pt-5">
-            {customTypes.map((type, index) => (
-              <div
-                key={`${type}-${index}`}
-                className="flex flex-col gap-2 rounded-xl border border-[var(--line)] p-3 sm:flex-row sm:items-center"
-              >
-                <span className="text-sm font-semibold">{index + 1}.</span>
-                <SoftSelect
-                  value={type}
-                  disabled={topologyLocked}
-                  onValueChange={(newValue) =>
-                    setCustomTypes((current) =>
-                      current.map((item, itemIndex) => (itemIndex === index ? newValue : item)),
-                    )
-                  }
-                >
-                  <SoftSelectItem value="round_robin">Round Robin</SoftSelectItem>
-                  <SoftSelectItem value="single_elimination">Single Elimination</SoftSelectItem>
-                  <SoftSelectItem value="double_elimination">Double Elimination</SoftSelectItem>
-                </SoftSelect>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={index === 0 || topologyLocked}
-                    onClick={() => setCustomTypes(move(customTypes, index, index - 1))}
-                  >
-                    <ArrowUp />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={index === customTypes.length - 1 || topologyLocked}
-                    onClick={() => setCustomTypes(move(customTypes, index, index + 1))}
-                  >
-                    <ArrowDown />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={customTypes.length === 1 || topologyLocked}
-                    onClick={() =>
-                      setCustomTypes(customTypes.filter((_, itemIndex) => itemIndex !== index))
-                    }
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-              </div>
-            ))}
-            <Button
-              variant="outline"
-              disabled={customTypes.length >= 4 || topologyLocked}
-              onClick={() => setCustomTypes([...customTypes, "single_elimination"])}
-            >
-              <Plus /> Tambah Stage
-            </Button>
-          </div>
-        )}
-
-        <div
-          data-ui-role="format-actions"
-          className="mt-5 flex flex-col gap-2 border-t border-[var(--line)] pt-5 sm:flex-row sm:items-center sm:justify-end"
-        >
-          {!formatDirty && (
-            <p className="self-center text-sm text-[var(--ink-muted)]">Format tersimpan</p>
-          )}
-          <Button
-            data-ui-role="format-preview-action"
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={runPreview}
-            disabled={busy || !stageToPreview}
-          >
-            Preview Format
-          </Button>
-          <Button
-            data-ui-role="format-save-action"
-            className="w-full sm:w-auto"
-            onClick={save}
-            disabled={busy || topologyLocked || !formatDirty}
-          >
-            <Save /> Simpan Format
-          </Button>
-        </div>
-      </section>
+      <TournamentFormatControls
+        draft={{
+          preset,
+          setPreset,
+          groupCount,
+          setGroupCount,
+          topN,
+          setTopN,
+          setAdvancementMode,
+          bestOf,
+          setBestOf,
+          seedingMethod,
+          setSeedingMethod,
+          thirdPlace,
+          setThirdPlace,
+          finalBestOf,
+          setFinalBestOf,
+          finalStageSize,
+          setFinalStageSize,
+          customTypes,
+          setCustomTypes,
+        }}
+        summary={{
+          balancedGroups,
+          derivedGroupCount,
+          effectiveAdvancementMode,
+          draftHasAdvancement,
+          finalStageOptions,
+          effectiveFinalStageSize,
+          selectedCount,
+          groupSizes,
+          expectedRoundRobinMatches,
+          expectedQualifierCount,
+          expectedPlayoffByes,
+          maxTeamsPerGroup,
+          formatDirty,
+          canPreview: Boolean(stageToPreview),
+        }}
+        groupCount={groupCount}
+        busy={busy}
+        locked={topologyLocked}
+        onPreview={() => void runPreview()}
+        onSave={() => void save()}
+      />
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {[
@@ -999,431 +623,49 @@ function FormatTab({ data, adminToken }: { data: TournamentData; adminToken: str
         ))}
       </section>
 
-      {groupEditStage &&
-        (groupEditStage.config.groupCount > 1 || groupEditStage.config.balanced) && (
-          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="font-semibold">Group Review</h2>
-                <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                  {groupAssignmentLabel}. Admin dapat memindahkan team sebelum Stage 1 memiliki
-                  hasil.
-                </p>
-              </div>
-              {groupEditLocked && <Badge variant="outline">Terkunci setelah hasil</Badge>}
-            </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {groupPreview.map((group: any) => (
-                <article key={group.name} className="rounded-xl border border-[var(--line)] p-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold">Group {group.name}</h3>
-                    <span className="text-xs text-[var(--ink-muted)]">
-                      {group.participantIds.length} team
-                    </span>
-                  </div>
-                  <ul className="mt-3 space-y-2">
-                    {group.participantIds.map((participantId: string) => (
-                      <li
-                        key={participantId}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-frame)] px-2 py-2 text-sm"
-                      >
-                        <span className="min-w-0 truncate">
-                          {participantName(data, participantId)}
-                        </span>
-                        <select
-                          className="min-h-8 shrink-0 rounded-lg border border-input bg-background px-2 text-xs"
-                          value={group.name}
-                          disabled={busy || groupEditLocked}
-                          aria-label={`Group ${participantName(data, participantId)}`}
-                          onChange={(event) =>
-                            void moveParticipant(participantId, event.target.value)
-                          }
-                        >
-                          {groupPreview.map((option: any) => (
-                            <option key={option.name} value={option.name}>
-                              Group {option.name}
-                            </option>
-                          ))}
-                        </select>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
-
-      <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-        <h2 className="font-semibold">Stage Timeline</h2>
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          {data.stages.map((stage) => {
-            const stageAvailableNow =
-              stage.order === 1 ||
-              data.stages.some(
-                (previousStage) =>
-                  previousStage.order === stage.order - 1 && previousStage.status === "completed",
-              );
-            const stageReadyForGenerate =
-              stageAvailableNow &&
-              (participantMode !== "team" || data.teamReadiness?.canGenerateBracket === true);
-            const stageBlocker = !stageAvailableNow
-              ? `Menunggu Stage ${stage.order - 1} selesai.`
-              : data.teamReadiness?.blockers[0];
-            return (
-              <article
-                key={stage._id}
-                className="flex h-full flex-col rounded-xl border border-[var(--line)] p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-[var(--ink-muted)]">Stage {stage.order}</p>
-                    <h3 className="mt-1 font-semibold">{stage.name}</h3>
-                  </div>
-                  <Badge variant="outline">{label(stage.status)}</Badge>
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <dt className="text-[var(--ink-muted)]">Source</dt>
-                    <dd className="mt-1">
-                      {stage.order === 1 ? "Tournament participants" : "Previous stage qualifiers"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--ink-muted)]">Best-of</dt>
-                    <dd className="mt-1">{stage.config.bestOf}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--ink-muted)]">Group</dt>
-                    <dd className="mt-1">{stage.config.groupCount}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--ink-muted)]">Advancement</dt>
-                    <dd className="mt-1">
-                      {stage.config.advancement
-                        ? `${stage.config.advancement.mode} top ${stage.config.advancement.topN}`
-                        : "Final stage"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--ink-muted)]">Seeding</dt>
-                    <dd className="mt-1">
-                      {stage.config.seedingMethod ? label(stage.config.seedingMethod) : "—"}
-                    </dd>
-                  </div>
-                </dl>
-                {stage.type === "double_elimination" && (
-                  <p className="mt-3 text-xs text-[var(--ink-muted)]">
-                    Grand Final memakai one-series final; bracket reset tidak diaktifkan pada Phase
-                    1.
-                  </p>
-                )}
-                {["configured", "draft"].includes(stage.status) && (
-                  <div className="mt-auto border-t border-[var(--line)] pt-4">
-                    {stageBlocker && !stageReadyForGenerate && (
-                      <p className="mb-3 text-xs text-[var(--ink-muted)]">{stageBlocker}</p>
-                    )}
-                    <Button
-                      variant={stageReadyForGenerate ? "default" : "secondary"}
-                      className="w-full sm:w-auto"
-                      onClick={() => void generateBracket(stage._id)}
-                      disabled={busy || !stageReadyForGenerate}
-                    >
-                      {stage.order === 1 ? "Generate Stage 1" : "Generate Stage 2"}
-                    </Button>
-                  </div>
-                )}
-                {stage.status === "ready" && (
-                  <div className="mt-auto flex flex-col gap-2 border-t border-[var(--line)] pt-4 sm:grid sm:grid-cols-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => void publishBracket(stage._id)}
-                      disabled={busy}
-                    >
-                      Publish Bracket
-                    </Button>
-                    <Button
-                      disabled={data.tournament.status !== "ongoing"}
-                      onClick={() => void startTournamentStage(data.tournament._id, stage._id)}
-                    >
-                      Mulai Stage
-                    </Button>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      {preview && (
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-          <div className="border-b border-[var(--line)] pb-4">
-            <div>
-              <h2 className="font-semibold">Bracket / Pairing Preview</h2>
-              <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                {preview.matches.length} match · {preview.participantCount} participant ·{" "}
-                {preview.byeCount} BYE. Preview belum menulis production.
-              </p>
-              {stageToPreview?.type === "round_robin" && preview.matches.length > 100 && (
-                <p className="mt-2 text-sm text-amber-700">
-                  {preview.participantCount} team akan menghasilkan {preview.matches.length} match
-                  pada{" "}
-                  {stageToPreview.config.groupCount > 1
-                    ? "Round Robin per group"
-                    : "Single Round Robin"}
-                  .
-                </p>
-              )}
-            </div>
-            <div
-              data-ui-role="preview-actions"
-              className="mt-4 flex flex-col gap-2 border-t border-[var(--line)] pt-4 sm:flex-row sm:justify-end"
-            >
-              <Button className="w-full sm:w-auto" onClick={apply} disabled={busy}>
-                Terapkan
-              </Button>
-            </div>
-          </div>
-          <div className="mt-4 overflow-x-auto">
-            {stageToPreview?.type === "round_robin" ? (
-              <div className="min-w-[680px] space-y-3">
-                {(preview.groups?.length
-                  ? preview.groups
-                  : [{ name: undefined, participantIds: [] }]
-                ).map((group: any) => {
-                  const groupMatches = group.name
-                    ? preview.matches.filter((match: any) => match.group === group.name)
-                    : preview.matches;
-                  const groupRounds = [
-                    ...new Set<number>(groupMatches.map((match: any) => Number(match.round))),
-                  ];
-                  return (
-                    <section
-                      key={group.name ?? "overall"}
-                      className="rounded-xl bg-[var(--surface-frame)] p-3"
-                    >
-                      {group.name && (
-                        <>
-                          <h3 className="text-sm font-semibold">Group {group.name}</h3>
-                          <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                            {group.participantIds.length} team · {groupRounds.length} round
-                          </p>
-                          <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                            {group.participantIds.map((participantId: string) => (
-                              <span
-                                key={participantId}
-                                className="rounded-lg border border-[var(--line)] px-2 py-1"
-                              >
-                                {participantName(data, participantId)}
-                              </span>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                      <div className="mt-3 space-y-2">
-                        {groupRounds.map((round) => (
-                          <div key={round} className="rounded-lg border border-[var(--line)] p-2">
-                            <h4 className="text-xs font-semibold">Round {round}</h4>
-                            <div className="mt-2 grid gap-2 lg:grid-cols-2">
-                              {groupMatches
-                                .filter((match: any) => match.round === round)
-                                .map((match: any) => (
-                                  <div
-                                    key={match.key}
-                                    className="rounded-lg border border-[var(--line)] p-2 text-xs"
-                                  >
-                                    <p className="text-[var(--ink-muted)]">
-                                      Match {match.matchNumber}
-                                    </p>
-                                    <p className="mt-1">
-                                      {participantName(data, match.participantAId)} vs{" "}
-                                      {participantName(data, match.participantBId)}
-                                    </p>
-                                  </div>
-                                ))}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="grid min-w-[680px] grid-cols-2 gap-2 lg:grid-cols-3">
-                {preview.matches.map((match: any) => (
-                  <div
-                    key={match.key}
-                    className="rounded-xl border border-[var(--line)] p-3 text-xs"
-                  >
-                    <p className="text-[var(--ink-muted)]">
-                      {match.group ? `Group ${match.group} · ` : ""}
-                      {match.section ? `${label(match.section)} · ` : ""}R{match.round} M
-                      {match.matchNumber}
-                    </p>
-                    <p className="mt-2">
-                      {participantName(data, match.participantAId)} vs{" "}
-                      {participantName(data, match.participantBId)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
+      {groupEditStage && (
+        <TournamentGroupReview
+          participants={selectedParticipants}
+          stage={groupEditStage}
+          groups={groupPreview}
+          assignmentLabel={groupAssignmentLabel}
+          locked={groupEditLocked}
+          busy={busy}
+          onMove={(participantId, group) => void moveParticipant(participantId, group)}
+        />
       )}
+
+      <TournamentStageTimeline
+        data={data}
+        busy={busy}
+        onGenerate={(stageId) => void generateBracket(stageId)}
+        onPublish={(stageId) => void publishBracket(stageId)}
+        onStart={(stageId) => void startTournamentStage(data.tournament._id, stageId)}
+      />
+
+      <TournamentBracketPreview
+        data={data}
+        stage={stageToPreview}
+        preview={preview}
+        busy={busy}
+        onApply={() => void apply()}
+      />
 
       {completedRoundRobin && (
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-semibold">Qualifier Preview</h2>
-              <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                Standings dihitung server-side. Tie unresolved tidak diteruskan otomatis.
-              </p>
-            </div>
-            <Button variant="outline" onClick={previewAdvancement} disabled={busy}>
-              Hitung Qualifier
-            </Button>
-          </div>
-          {advancement && (
-            <div className="mt-4">
-              <p className="mb-3 rounded-xl bg-[var(--surface-frame)] p-3 text-sm font-semibold">
-                {advancement.requiredQualifierCount} Team Qualified ·{" "}
-                {advancement.qualifierSlotsByGroup?.some((entry: any) => entry.group)
-                  ? advancement.qualifierSlotsByGroup
-                      .filter((entry: any) => entry.group)
-                      .map((entry: any) => `Group ${entry.group} Top ${entry.slots}`)
-                      .join(" · ")
-                  : completedRoundRobin.config.advancement?.mode === "per_group"
-                    ? `Top ${completedRoundRobin.config.advancement.topN} per group`
-                    : `Top ${completedRoundRobin.config.advancement?.topN} overall`}
-              </p>
-              {advancement.unresolvedParticipantIds.length > 0 && (
-                <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                  Manual resolution required. Pilih tepat {advancement.requiredQualifierCount}{" "}
-                  qualifier.
-                </p>
-              )}
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead>
-                    <tr>
-                      {["", "Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map(
-                        (head) => (
-                          <th key={head} className="border-b border-[var(--line)] px-3 py-2">
-                            {head}
-                          </th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {advancement.standings.map((row: any) => (
-                      <tr key={`${row.group}-${row.participantId}`}>
-                        <td className="px-3 py-2">
-                          <input
-                            type="checkbox"
-                            checked={manualQualifiers.has(row.participantId)}
-                            disabled={busy}
-                            onChange={() => {
-                              const next = toggleSet(manualQualifiers, row.participantId);
-                              setManualQualifiers(next);
-                              setManualSeedOrder((current) =>
-                                next.has(row.participantId)
-                                  ? current.includes(row.participantId)
-                                    ? current
-                                    : [...current, row.participantId]
-                                  : current.filter((id) => id !== row.participantId),
-                              );
-                            }}
-                          />
-                        </td>
-                        <td className="px-3 py-2">{row.rank}</td>
-                        <td className="px-3 py-2 font-semibold">{row.displayName}</td>
-                        <td className="px-3 py-2">{row.group ?? "—"}</td>
-                        <td className="px-3 py-2">{row.played}</td>
-                        <td className="px-3 py-2">{row.wins}</td>
-                        <td className="px-3 py-2">{row.losses}</td>
-                        <td className="px-3 py-2">{row.points}</td>
-                        <td className="px-3 py-2">{row.scoreDiff}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {seedingMethod === "manual" && (
-                <div className="mt-4 rounded-xl border border-[var(--line)] p-3">
-                  <p className="text-sm font-semibold">Urutan seed manual</p>
-                  <div className="mt-3 space-y-2">
-                    {manualSeedOrder.map((participantId, index) => (
-                      <div
-                        key={participantId}
-                        className="flex items-center justify-between gap-3 rounded-lg bg-[var(--surface-subtle)] px-3 py-2 text-sm"
-                      >
-                        <span>
-                          {index + 1}. {participantName(data, participantId)}
-                        </span>
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={index === 0}
-                            onClick={() =>
-                              setManualSeedOrder(move(manualSeedOrder, index, index - 1))
-                            }
-                            aria-label={`Naikkan seed ${participantName(data, participantId)}`}
-                          >
-                            <ArrowUp />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={index === manualSeedOrder.length - 1}
-                            onClick={() =>
-                              setManualSeedOrder(move(manualSeedOrder, index, index + 1))
-                            }
-                            aria-label={`Turunkan seed ${participantName(data, participantId)}`}
-                          >
-                            <ArrowDown />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <div className="mt-4 flex justify-end">
-                <Button onClick={confirmAdvancement} disabled={busy}>
-                  <Check /> Confirm Advancement
-                </Button>
-              </div>
-            </div>
-          )}
-        </section>
+        <TournamentQualifierReview
+          data={data}
+          stage={completedRoundRobin}
+          advancement={advancement}
+          busy={busy}
+          seedingMethod={seedingMethod}
+          manualQualifiers={manualQualifiers}
+          setManualQualifiers={setManualQualifiers}
+          manualSeedOrder={manualSeedOrder}
+          setManualSeedOrder={setManualSeedOrder}
+          onPreview={() => void previewAdvancement()}
+          onConfirm={() => void confirmAdvancement()}
+        />
       )}
     </div>
-  );
-}
-
-function move<T>(items: T[], from: number, to: number): T[] {
-  const next = [...items];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
-  return next;
-}
-
-function toggleSet(current: Set<string>, value: string) {
-  const next = new Set(current);
-  if (next.has(value)) next.delete(value);
-  else next.add(value);
-  return next;
-}
-
-function participantName(data: TournamentData, participantId?: string) {
-  return (
-    data.participants.find((participant) => participant._id === participantId)?.displayName ??
-    "TBD / BYE"
   );
 }

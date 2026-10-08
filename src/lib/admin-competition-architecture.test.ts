@@ -230,4 +230,44 @@ describe("admin competition architecture", () => {
       expect(source).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/|players(?:$|["']))/);
     }
   });
+
+  it("splits Tournament Format into settings, group, stage, bracket and qualifier workflows", () => {
+    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    const owners = [
+      ["src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx", 400],
+      ["src/features/admin/tournaments/tabs/format/TournamentGroupReview.tsx", 150],
+      ["src/features/admin/tournaments/tabs/format/TournamentStageTimeline.tsx", 200],
+      ["src/features/admin/tournaments/tabs/format/TournamentBracketPreview.tsx", 220],
+      ["src/features/admin/tournaments/tabs/format/TournamentQualifierReview.tsx", 250],
+    ] as const;
+
+    for (const [path, maxLines] of owners) {
+      const source = readFileSync(path, "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(maxLines);
+      expect(source).not.toContain("@/routes/");
+      expect(source).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
+    }
+    expect(detail).toContain("TournamentFormatControls");
+    expect(detail).toContain("TournamentGroupReview");
+    expect(detail).toContain("TournamentStageTimeline");
+    expect(detail).toContain("TournamentBracketPreview");
+    expect(detail).toContain("TournamentQualifierReview");
+    expect(detail.split("\n").length).toBeLessThanOrEqual(700);
+  });
+
+  it("keeps tournament lifecycle controls in a bounded header owner", () => {
+    const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    const lifecycle = readFileSync(
+      "src/features/admin/tournaments/components/TournamentLifecycleHeader.tsx",
+      "utf8",
+    );
+
+    expect(detail).toContain('from "./components/TournamentLifecycleHeader"');
+    expect(detail).toContain("<TournamentLifecycleHeader data={data} />");
+    expect(detail).not.toMatch(/function TournamentHeader\s*\(/);
+    expect(lifecycle).toContain("transitionTournament");
+    expect(lifecycle).toContain("closeRegistration");
+    expect(lifecycle.split("\n").length).toBeLessThanOrEqual(200);
+    expect(lifecycle).not.toContain("@/routes/");
+  });
 });

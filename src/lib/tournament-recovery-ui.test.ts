@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+const lifecycle = readFileSync(
+  "src/features/admin/tournaments/components/TournamentLifecycleHeader.tsx",
+  "utf8",
+);
 const settings = readFileSync("src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx", "utf8");
 const board = readFileSync("src/components/bracket/BracketBoardView.tsx", "utf8");
 const publicTournament = readFileSync("src/routes/tournament.$tournamentId.tsx", "utf8");
@@ -13,14 +17,14 @@ describe("Tournament recovery UI contract", () => {
   });
 
   it("exposes manual registration controls independently from tournament transitions", () => {
-    expect(detail).toContain("Buka Registration");
-    expect(detail).toContain("Tutup Registration");
-    expect(detail).toContain("openRegistration");
-    expect(detail).toContain("closeRegistration");
+    expect(lifecycle).toContain("Buka Registration");
+    expect(lifecycle).toContain("Tutup Registration");
+    expect(lifecycle).toContain("openRegistration");
+    expect(lifecycle).toContain("closeRegistration");
   });
 
   it("explains safe reopen after the auto-close deadline", () => {
-    expect(detail).toContain("Perbarui deadline sebelum membuka kembali registration");
+    expect(lifecycle).toContain("Perbarui deadline sebelum membuka kembali registration");
   });
 
   it("uses the required regeneration warning before replacing generated structure", () => {

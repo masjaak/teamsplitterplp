@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+const formatControls = read("src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx");
 const participants = [
   "src/features/admin/tournaments/tabs/TournamentParticipantsTab.tsx",
   "src/features/admin/tournaments/participants/TournamentParticipantList.tsx",
@@ -63,9 +64,9 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(matches).toContain("const groupNames = [");
     expect(matches).toContain("function StandingsTable");
     expect(matches).toContain('{group ? `Group ${group}` : "Round Robin"}');
-    expect(detail).toContain("Ukuran Final Stage");
+    expect(formatControls).toContain("Ukuran Final Stage");
     expect(detail).toContain("finalStageSize");
-    expect(detail).toContain("balancedGroups");
+    expect(formatControls).toContain("balancedGroups");
   });
 
   it("exposes canonical Team Review search, roster expansion, and unassigned state", () => {

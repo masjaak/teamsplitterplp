@@ -7,6 +7,10 @@ const badge = read("src/components/ui/badge.tsx");
 const list = read("src/features/admin/tournaments/TournamentListPage.tsx");
 const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+const lifecycle = read("src/features/admin/tournaments/components/TournamentLifecycleHeader.tsx");
+const formatControls = read("src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx");
+const stageTimeline = read("src/features/admin/tournaments/tabs/format/TournamentStageTimeline.tsx");
+const bracketPreview = read("src/features/admin/tournaments/tabs/format/TournamentBracketPreview.tsx");
 
 describe("Tournament Admin action hierarchy", () => {
   it("uses PLP action tokens with distinct pressed, focus, and disabled states", () => {
@@ -38,18 +42,18 @@ describe("Tournament Admin action hierarchy", () => {
   });
 
   it("keeps lifecycle hierarchy and derived controls explicit", () => {
-    expect(detail).toContain('variant={action ? "outline" : "default"}');
-    expect(detail).toContain("const stageAvailableNow =");
-    expect(detail).toContain("!stageAvailableNow");
-    expect(detail).toContain("readOnly={balancedGroups}");
-    expect(detail).toContain("aria-readonly={balancedGroups}");
+    expect(lifecycle).toContain('variant={action ? "outline" : "default"}');
+    expect(stageTimeline).toContain("const stageAvailableNow =");
+    expect(stageTimeline).toContain("!stageAvailableNow");
+    expect(formatControls).toContain("readOnly={balancedGroups}");
+    expect(formatControls).toContain("aria-readonly={balancedGroups}");
   });
 
   it("groups Format actions and Preview commit action intentionally", () => {
-    expect(detail).toContain('data-ui-role="format-actions"');
-    expect(detail).toContain('data-ui-role="format-preview-action"');
-    expect(detail).toContain('data-ui-role="format-save-action"');
-    expect(detail).toContain('data-ui-role="preview-actions"');
-    expect(detail).toContain("Terapkan");
+    expect(formatControls).toContain('data-ui-role="format-actions"');
+    expect(formatControls).toContain('data-ui-role="format-preview-action"');
+    expect(formatControls).toContain('data-ui-role="format-save-action"');
+    expect(bracketPreview).toContain('data-ui-role="preview-actions"');
+    expect(bracketPreview).toContain("Terapkan");
   });
 });

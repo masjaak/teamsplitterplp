@@ -17,12 +17,14 @@ specific authenticated production smoke is recorded. Its canonical capability is
 
 The route tree owns URL and composition. `TournamentDetailPage.tsx` owns detail-level
 session/access/query setup; workflows belong under its domain `tabs/` and supporting
-components. Five checkpoints now own Overview, Activity/recovery, Settings/destructive
-actions, Matches/standings/score scheduling, and Participants/team review. Shared DTO,
-label, field, clipboard, and participant-row types live under `model/`, `components/`,
-`adapters/`, and `participants/`. Participants orchestration is 416 lines, roster list
-289, team readiness/review 132. The detail owner is 1,429 lines and still needs a
-separate Format workflow decomposition.
+components. Six checkpoints now own Overview, Activity/recovery, Settings/destructive
+actions, Matches/standings/score scheduling, Participants/team review, Format workflow,
+and tournament lifecycle controls. Shared DTO, label, field, clipboard, participant-row,
+and format helpers live under `model/`, `components/`, `adapters/`, and focused tab
+folders. Participants orchestration is 416 lines, roster list 289, team readiness/review
+132. Format controls are 347 lines; group review 74, stage timeline 118, bracket preview
+129, qualifier review 161. The lifecycle header is 171 lines. The detail owner is 671
+lines.
 
 ## Dependency map
 
@@ -111,9 +113,9 @@ separate behavior changes with focused regression tests.
 - Do not alter schema, lifecycle, permissions, team generation, identity, or member
   display while moving files.
 - Current detail extraction baseline at `592e33a`: 3,225 lines before and 2,925 after
-  moving Overview and its DTO types. The current Participants checkpoint brings the
-  detail owner to 1,429 lines. Target owners are 500 lines, with a 700-line
-  orchestration ceiling and no new handwritten files at 1,000 lines. The player admin
+  moving Overview and its DTO types. The Participants, Format, and lifecycle
+  checkpoints bring the detail owner to 671 lines. Target owners are 500 lines, with a
+  700-line orchestration ceiling and no new handwritten files at 1,000 lines. The player admin
   feature now exposes `ManualPlayerDialog` from its domain entrypoint for Tournament
   consumers; consumers do not import that feature's component file directly.
 
