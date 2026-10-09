@@ -38,6 +38,31 @@ shared dialog field wrapper stays within the players domain. The former 778-line
 selection, reactive room/player fallback reads, and cross-panel wiring. Query arguments,
 callbacks, UI state reset, and error/toast behavior remain unchanged.
 
+## Room player API ownership
+
+`convex/players.ts` remains the compatibility facade for all 22 `api.players.*`
+registrations and their validators. The architecture contract locks the names, kinds,
+and validators, including the `normalizeAdminManualPlayerInput` helper re-export used by
+existing tests and callers.
+
+| Workflow | Handler owner | Main consumers and data |
+| --- | --- | --- |
+| Public roster reads and substitute choices | `playersQueryHandlers.ts` | Room pages and roster tools; `players`, `rooms`, `bracketMatches` |
+| Public solo/team registration and registered-team identity | `playersRegistrationHandlers.ts` | Room member forms and Team Management; `players`, `rooms`, `teamCatalog`, `mabarSettings`, `auditLogs` |
+| Admin candidate lookup and manual roster add | `playersManualHandlers.ts` | Participant Review and Manual Player Dialog; `profiles`, `memberDatabaseRows`, `players`, `auditLogs` |
+| Roster edits, validity, promotion, and substitution | `playersRosterModerationHandlers.ts` | Tournament Management and Legacy Room Tools; `players`, `rooms`, `bracketMatches` |
+| Split/reset, move, slot assignment, and reserve operations | `playersRosterAssignmentHandlers.ts` | Tournament Management and Legacy Room Tools; `players`, `rooms`, `brackets`, `bracketMatches`, `auditLogs` |
+| Role/rank/manual-input normalization | `playersInput.ts` | Shared by candidate projection, manual entry, and registration |
+| Duplicate nickname check | `playersSharedHandlers.ts` | Registration and roster editing |
+
+The public form remains anonymous by design and retains the existing room registration
+checks; the room-scoped solo and team submit paths retain the portal maintenance check.
+Admin operations keep their existing `tournament_management` guard. The compatibility
+`movePlayerToTeam` operation retains its generic session guard and `UNKNOWN` ownership
+status. Pure capacity, substitution, move, slot, registration, and lock rules remain in
+their existing focused helpers. This extraction changes ownership only; it does not
+change room roster policy or tournament team generation.
+
 ## Dependency map
 
 ```text

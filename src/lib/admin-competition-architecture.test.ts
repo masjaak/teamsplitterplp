@@ -69,8 +69,10 @@ describe("admin competition architecture", () => {
     const roomManagementCapability =
       /await requireAdminCapability\(\s*ctx,\s*(?:args\.)?adminToken,\s*"tournament_management",?\s*\)/;
     const handlerBody = (source: string, name: string) => {
-      const start = source.indexOf(`export async function ${name}`);
-      const end = source.indexOf("\nexport async function", start + 1);
+      const functionStart = source.indexOf(`export async function ${name}`);
+      const constStart = source.indexOf(`export const ${name} =`);
+      const start = Math.max(functionStart, constStart);
+      const end = source.indexOf("\nexport ", start + 1);
       expect(start, name).toBeGreaterThanOrEqual(0);
       return source.slice(start, end > start ? end : undefined);
     };
@@ -156,27 +158,45 @@ describe("admin competition architecture", () => {
     ]) {
       expect(registration("rooms", name), `rooms.${name}`).toMatch(roomManagementCapability);
     }
-    expect(
-      registration("players", "adminSearchManualRoomPlayerCandidates"),
-      "players.adminSearchManualRoomPlayerCandidates",
-    ).toMatch(roomManagementCapability);
-    for (const name of [
-      "addManualPlayerToRoom",
-      "updatePlayer",
-      "deletePlayer",
-      "promotePlayerToTeam",
-      "markPlayerValid",
-      "substitutePlayer",
-      "assignTeamsToPlayers",
-      "clearTeamAssignmentsForRoom",
-      "assignRoomPlayerToTeamSlot",
-      "moveRoomPlayerToReserve",
-      "removeTeamFromRoom",
-      "renameRegisteredTeam",
-    ]) {
-      expect(registration("players", name), `players.${name}`).toMatch(roomManagementCapability);
+    const playerHandlerOwners = [
+      ["playersManualHandlers", ["adminSearchManualRoomPlayerCandidates", "addManualPlayerToRoom"]],
+      [
+        "playersRosterModerationHandlers",
+        [
+          "updatePlayer",
+          "deletePlayer",
+          "promotePlayerToTeam",
+          "markPlayerValid",
+          "substitutePlayer",
+        ],
+      ],
+      [
+        "playersRosterAssignmentHandlers",
+        [
+          "assignTeamsToPlayers",
+          "clearTeamAssignmentsForRoom",
+          "assignRoomPlayerToTeamSlot",
+          "moveRoomPlayerToReserve",
+        ],
+      ],
+      ["playersRegistrationHandlers", ["removeTeamFromRoom", "renameRegisteredTeam"]],
+    ] as const;
+    for (const [owner, names] of playerHandlerOwners) {
+      const source = readFileSync(`convex/${owner}.ts`, "utf8");
+      for (const name of names) {
+        expect(registration("players", name), `players.${name}`).toContain(
+          `handler: ${name}Handler`,
+        );
+        expect(handlerBody(source, `${name}Handler`), `players.${name}`).toMatch(
+          roomManagementCapability,
+        );
+      }
     }
+    const moveHandler = readFileSync("convex/playersRosterAssignmentHandlers.ts", "utf8");
     expect(registration("players", "movePlayerToTeam")).toContain(
+      "handler: movePlayerToTeamHandler",
+    );
+    expect(handlerBody(moveHandler, "movePlayerToTeamHandler")).toContain(
       "await requireAdmin(ctx, adminToken)",
     );
     for (const [file, names] of [

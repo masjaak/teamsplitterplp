@@ -78,6 +78,8 @@ waits until Inbox, profile moderation and invitation consumers are mapped.
 Legacy Bracket registrations/validators/guards stay at api.brackets.*; policy, public
 queries, lifecycle, builder, match operations and mutually recursive graph helpers have
 plain internal owners. Preserve schedules, BYE resolution and reset/MVP compatibility.
+Room player registration and roster APIs keep their `api.players.*` facade contract;
+admin, member, and public handler ownership is mapped in `admin-tournaments.md`.
 
 ## Import and file-size gates
 

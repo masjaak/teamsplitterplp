@@ -13,6 +13,7 @@ for (const module of [
   "merchVariants",
   "brackets",
   "hermesOps",
+  "players",
 ]) {
   const contract = JSON.parse(readFileSync(`convex/fixtures/${module}-api-contract.json`, "utf8"));
   const source = readFileSync(`convex/${module}.ts`, "utf8");
@@ -49,7 +50,12 @@ for (const module of [
       const initializer = declaration.initializer;
       if (!initializer) continue;
       const name = declaration.name.getText(ast);
-      if (name.endsWith("Validator")) validators[name] = print(initializer);
+      if (
+        name.endsWith("Validator") ||
+        (module === "players" && ["PLAYER_FIELDS", "TEAM_MEMBER"].includes(name))
+      ) {
+        validators[name] = print(initializer);
+      }
       if (
         !ts.isCallExpression(initializer) ||
         ![
@@ -82,7 +88,13 @@ for (const module of [
     });
     it("retains referenced shared validators", () => {
       expect(validators).toEqual(
-        Object.fromEntries(Object.entries(contract).filter(([name]) => name.endsWith("Validator"))),
+        Object.fromEntries(
+          Object.entries(contract).filter(
+            ([name]) =>
+              name.endsWith("Validator") ||
+              (module === "players" && ["PLAYER_FIELDS", "TEAM_MEMBER"].includes(name)),
+          ),
+        ),
       );
     });
   });

@@ -377,15 +377,15 @@ describe("repository architecture contract", () => {
       (baseline.targetOverruns ?? []).map((record: { path: string }) => [record.path, record]),
     );
     const activeWarningPaths = new Set(result.warnings.map(({ path }) => path));
-    const staleWarnings = [...targetOverruns.keys()].filter((path) => !activeWarningPaths.has(path));
+    const staleWarnings = [...targetOverruns.keys()].filter(
+      (path) => !activeWarningPaths.has(path),
+    );
     const unreviewedWarnings = result.warnings.filter((warning) => {
       const record = targetOverruns.get(warning.path) as
         | { maxLines: number; targetLines: number }
         | undefined;
       return (
-        !record ||
-        warning.targetLines !== record.targetLines ||
-        warning.lines > record.maxLines
+        !record || warning.targetLines !== record.targetLines || warning.lines > record.maxLines
       );
     });
     expect(targetOverruns.size).toBe((baseline.targetOverruns ?? []).length);
@@ -415,9 +415,7 @@ describe("repository architecture contract", () => {
     expect(component).toContain("styles.input");
     const consumers = sourceFiles("src")
       .filter(({ path }) => /\.tsx$/.test(path) && !path.includes(".test."))
-      .filter(({ source }) =>
-        source.includes("styles.icon") || source.includes("styles.input"),
-      );
+      .filter(({ source }) => source.includes("styles.icon") || source.includes("styles.input"));
     expect(consumers.map(({ path }) => path)).toEqual([
       "src/features/admin/shared/shell/AdminSearch.tsx",
     ]);
@@ -559,6 +557,52 @@ describe("repository architecture contract", () => {
         /^export const \w+ = (?:internalQuery|internalMutation|internalAction|query|mutation|action)\(/m,
       );
       expect(source, path).not.toMatch(/from ["']\.\/auth["']/);
+    }
+  });
+
+  it("keeps room player API paths in a bounded facade over plain domain handlers", () => {
+    const facadePath = "convex/players.ts";
+    const facade = readFileSync(join(root, facadePath), "utf8");
+    expect(facade.split("\n").length, facadePath).toBeLessThanOrEqual(700);
+    const registrations = [...facade.matchAll(/^export const (\w+) = (query|mutation)\(/gm)].map(
+      ([, name, kind]) => `${name}:${kind}`,
+    );
+    expect(registrations).toEqual([
+      "listPlayers:query",
+      "listPlayersByRoom:query",
+      "listEligibleSubstitutes:query",
+      "getValidPlayerCount:query",
+      "getValidPlayerCountByRoom:query",
+      "adminSearchManualRoomPlayerCandidates:query",
+      "addManualPlayerToRoom:mutation",
+      "submitPlayer:mutation",
+      "submitPlayerToRoom:mutation",
+      "updatePlayer:mutation",
+      "deletePlayer:mutation",
+      "promotePlayerToTeam:mutation",
+      "markPlayerValid:mutation",
+      "substitutePlayer:mutation",
+      "assignTeamsToPlayers:mutation",
+      "clearTeamAssignmentsForRoom:mutation",
+      "movePlayerToTeam:mutation",
+      "assignRoomPlayerToTeamSlot:mutation",
+      "moveRoomPlayerToReserve:mutation",
+      "submitTeamToRoom:mutation",
+      "removeTeamFromRoom:mutation",
+      "renameRegisteredTeam:mutation",
+    ]);
+    expect(facade).toContain('export { normalizeAdminManualPlayerInput } from "./playersInput";');
+
+    const handlers = sourceFiles("convex").filter(({ path }) =>
+      /convex\/players(?:Input|.*Handlers|HandlerTypes)\.ts$/.test(path),
+    );
+    expect(handlers.length).toBeGreaterThan(0);
+    for (const { path, source } of handlers) {
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(
+        /^export const \w+ = (?:internalQuery|internalMutation|internalAction|query|mutation|action)\(/m,
+      );
+      expect(source, path).not.toMatch(/from ["']\.\/players["']/);
     }
   });
 

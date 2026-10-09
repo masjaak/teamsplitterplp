@@ -1,0 +1,119 @@
+{
+  "registrations": {
+    "listPlayers": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "listPlayersByRoom": {
+      "kind": "query",
+      "args": "{ roomCode: v.string() }"
+    },
+    "listEligibleSubstitutes": {
+      "kind": "query",
+      "args": "{ outgoingPlayerId: v.id(\"players\") }"
+    },
+    "getValidPlayerCount": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getValidPlayerCountByRoom": {
+      "kind": "query",
+      "args": "{ roomCode: v.string() }"
+    },
+    "adminSearchManualRoomPlayerCandidates": {
+      "kind": "query",
+      "args": "{\n    adminToken: v.string(),\n    search: v.optional(v.string()),\n    limit: v.optional(v.number()),\n}"
+    },
+    "addManualPlayerToRoom": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomId: v.id(\"rooms\"),\n    source: v.union(v.literal(\"profile\"), v.literal(\"member_database\"), v.literal(\"admin_manual\")),\n    profileId: v.optional(v.id(\"profiles\")),\n    memberRowId: v.optional(v.id(\"memberDatabaseRows\")),\n    manual: v.optional(v.object({\n        displayName: v.string(),\n        nickname: v.string(),\n        mlbbId: v.optional(v.string()),\n        rank: v.optional(v.string()),\n        rankStars: v.optional(v.number()),\n        mainRole: v.optional(v.string()),\n        secondaryRole: v.optional(v.string()),\n    })),\n    status: v.optional(v.union(v.literal(\"Ready\"), v.literal(\"Tentative\"), v.literal(\"Cadangan\"))),\n    roleOverride: v.optional(v.string()),\n    note: v.optional(v.string()),\n    allowQuotaOverride: v.optional(v.boolean()),\n}"
+    },
+    "submitPlayer": {
+      "kind": "mutation",
+      "args": "{ roomCode: v.optional(v.string()), ...PLAYER_FIELDS }"
+    },
+    "submitPlayerToRoom": {
+      "kind": "mutation",
+      "args": "{\n    roomCode: v.string(),\n    ...PLAYER_FIELDS,\n}"
+    },
+    "updatePlayer": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"players\"),\n    patch: v.object({\n        name: v.optional(v.string()),\n        nickname: v.optional(v.string()),\n        mainRole: v.optional(v.string()),\n        secondaryRole: v.optional(v.string()),\n        rank: v.optional(v.string()),\n        status: v.optional(v.string()),\n        isValid: v.optional(v.boolean()),\n        mood: v.optional(v.string()),\n    }),\n}"
+    },
+    "deletePlayer": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), id: v.id(\"players\") }"
+    },
+    "promotePlayerToTeam": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    playerId: v.id(\"players\"),\n    teamName: v.string(),\n    assignedRole: v.optional(v.string()),\n}"
+    },
+    "markPlayerValid": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), id: v.id(\"players\"), isValid: v.boolean() }"
+    },
+    "substitutePlayer": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    outgoingPlayerId: v.id(\"players\"),\n    incomingPlayerId: v.id(\"players\"),\n    outgoingStatus: v.string(),\n}"
+    },
+    "assignTeamsToPlayers": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    assignments: v.array(v.object({\n        playerId: v.id(\"players\"),\n        teamName: v.string(),\n        assignedRole: v.optional(v.string()),\n    })),\n}"
+    },
+    "clearTeamAssignmentsForRoom": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), roomCode: v.string() }"
+    },
+    "movePlayerToTeam": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    playerId: v.id(\"players\"),\n    targetTeamName: v.string(),\n    assignedRole: v.optional(v.string()),\n}"
+    },
+    "assignRoomPlayerToTeamSlot": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomId: v.id(\"rooms\"),\n    playerId: v.id(\"players\"),\n    teamName: v.string(),\n    assignedRole: v.string(),\n    knownTeamNames: v.optional(v.array(v.string())),\n}"
+    },
+    "moveRoomPlayerToReserve": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomId: v.id(\"rooms\"),\n    playerId: v.id(\"players\"),\n}"
+    },
+    "submitTeamToRoom": {
+      "kind": "mutation",
+      "args": "{\n    roomCode: v.string(),\n    teamName: v.string(),\n    mains: v.array(v.object({ ...TEAM_MEMBER, isCaptain: v.boolean() })),\n    reserves: v.array(v.object(TEAM_MEMBER)),\n}"
+    },
+    "removeTeamFromRoom": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    teamName: v.string(),\n    actorLabel: v.optional(v.string()),\n}"
+    },
+    "renameRegisteredTeam": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    fromName: v.string(),\n    toName: v.string(),\n    actorLabel: v.optional(v.string()),\n}"
+    }
+  },
+  "exports": [
+    "addManualPlayerToRoom",
+    "adminSearchManualRoomPlayerCandidates",
+    "assignRoomPlayerToTeamSlot",
+    "assignTeamsToPlayers",
+    "clearTeamAssignmentsForRoom",
+    "deletePlayer",
+    "getValidPlayerCount",
+    "getValidPlayerCountByRoom",
+    "listEligibleSubstitutes",
+    "listPlayers",
+    "listPlayersByRoom",
+    "markPlayerValid",
+    "movePlayerToTeam",
+    "moveRoomPlayerToReserve",
+    "normalizeAdminManualPlayerInput",
+    "promotePlayerToTeam",
+    "removeTeamFromRoom",
+    "renameRegisteredTeam",
+    "submitPlayer",
+    "submitPlayerToRoom",
+    "submitTeamToRoom",
+    "substitutePlayer",
+    "updatePlayer"
+  ],
+  "PLAYER_FIELDS": "{\n    name: v.string(),\n    nickname: v.string(),\n    mainRole: v.string(),\n    secondaryRole: v.string(),\n    rank: v.string(),\n    rankStars: v.optional(v.number()),\n    status: v.string(),\n    mood: v.optional(v.string()),\n}",
+  "TEAM_MEMBER": "{\n    name: v.string(),\n    nickname: v.string(),\n    mainRole: v.string(),\n    secondaryRole: v.optional(v.string()),\n    rank: v.string(),\n    rankStars: v.optional(v.number()),\n}"
+}
