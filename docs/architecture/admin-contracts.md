@@ -67,6 +67,9 @@ APIs.
 Analytics admin APIs use the `analytics` capability. Its public map projections and
 city-name drilldown remain public, while the census and snapshot cardinality, snapshot
 lifecycle, and privacy boundary are recorded in `admin-analytics.md`.
+Admin login, session, invitation, account, and access ownership plus the bounded PIN
+attempt read are recorded in `admin-auth.md`; keep registered `api.auth.*` paths and
+validators in the facade.
 Announcements route, action-to-internal capability checks, indexed history projections,
 public notification consumers, and the proven duplicate-key count-response defect are
 recorded in `admin-announcements.md`. Keep the existing `api.push.*` registrations and

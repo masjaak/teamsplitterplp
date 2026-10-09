@@ -2,6 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const auth = readFileSync("convex/auth.ts", "utf8");
+const authSecurityHandlers = [
+  "convex/authCredentialHandlers.ts",
+  "convex/authAccountHandlers.ts",
+  "convex/authAccessHandlers.ts",
+]
+  .map((path) => readFileSync(path, "utf8"))
+  .join("\n");
+const authImplementation = `${auth}\n${authSecurityHandlers}`;
 const clientAuth = readFileSync("src/lib/admin-auth.ts", "utf8");
 const adminsPage = readFileSync(
   "src/features/admin/admin-management/AdminManagementPage.tsx",
@@ -27,7 +35,7 @@ describe("final Superadmin and invitation auth contract", () => {
     expect(auth).not.toContain("export const createAdmin =");
     expect(auth).toContain("createAdminInvite");
     expect(auth).toContain("registerAdminWithInvite");
-    expect(auth).toContain("requireSuperadmin");
+    expect(authImplementation).toContain("requireSuperadmin");
     expect(auth).not.toContain("process.env.ADMIN_PIN");
   });
 

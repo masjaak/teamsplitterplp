@@ -510,6 +510,58 @@ describe("repository architecture contract", () => {
     expect(helper).not.toMatch(/from ["']\.\/tournamentParticipation["']/);
   });
 
+  it("keeps Admin auth API paths in a bounded facade over plain handler owners", () => {
+    const facadePath = "convex/auth.ts";
+    const facade = readFileSync(join(root, facadePath), "utf8");
+    expect(facade.split("\n").length, facadePath).toBeLessThanOrEqual(700);
+    const registrations = [
+      ...facade.matchAll(
+        /^export const (\w+) = (internalQuery|internalMutation|internalAction|query|mutation|action)\(/gm,
+      ),
+    ].map(([, name, kind]) => `${name}:${kind}`);
+    expect(registrations).toEqual([
+      "_insertAdminSession:internalMutation",
+      "revokeAdminSession:mutation",
+      "_listRecentPinAttempts:internalQuery",
+      "_logPinAttempt:internalMutation",
+      "createAdminInvite:action",
+      "registerAdminWithInvite:action",
+      "loginAdmin:action",
+      "updateMyAdminProfile:mutation",
+      "changeMyAdminPassword:action",
+      "_registerAdminWithInvite:internalMutation",
+      "_getAdminByUsername:internalQuery",
+      "_getCurrentAdminForPassword:internalQuery",
+      "_changeMyAdminPassword:internalMutation",
+      "_assertSuperadmin:internalQuery",
+      "_createAdminInvite:internalMutation",
+      "_touchAdminLogin:internalMutation",
+      "getCurrentAdmin:query",
+      "listAdmins:query",
+      "deleteAdmin:mutation",
+      "getCurrentAdminAccess:query",
+      "listAdminAccess:query",
+      "listAdminInvites:query",
+      "revokeAdminInvite:mutation",
+      "activateAdmin:mutation",
+      "disableAdmin:mutation",
+      "grantPermission:mutation",
+      "revokePermission:mutation",
+    ]);
+
+    const handlers = sourceFiles("convex").filter(({ path }) =>
+      /convex\/auth(?:Crypto|.*Handlers)\.ts$/.test(path),
+    );
+    expect(handlers.length).toBeGreaterThan(0);
+    for (const { path, source } of handlers) {
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(
+        /^export const \w+ = (?:internalQuery|internalMutation|internalAction|query|mutation|action)\(/m,
+      );
+      expect(source, path).not.toMatch(/from ["']\.\/auth["']/);
+    }
+  });
+
   it("keeps Legacy Room Tools workflows in bounded domain owners", () => {
     const page = readFileSync(
       join(root, "src/features/admin/tournaments/LegacyRoomToolsPage.tsx"),
