@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+const formatTab = readFileSync(
+  "src/features/admin/tournaments/tabs/TournamentFormatTab.tsx",
+  "utf8",
+);
 const lifecycle = readFileSync(
   "src/features/admin/tournaments/components/TournamentLifecycleHeader.tsx",
   "utf8",
@@ -33,7 +37,7 @@ describe("Tournament recovery UI contract", () => {
   });
 
   it("uses the required regeneration warning before replacing generated structure", () => {
-    expect(detail).toContain(
+    expect(formatTab).toContain(
       "Perubahan format akan membuat bracket perlu digenerate ulang. Participant dan pendaftaran tidak akan dihapus.",
     );
   });

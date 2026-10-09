@@ -15,15 +15,19 @@ specific authenticated production smoke is recorded. Its canonical capability is
 | `/admin/tournaments/legacy`        | `RoomManagementPage.tsx`                                                                                 | Compatibility alias                                                                                                                                 |
 | `/admin/tournaments/legacy-tools`  | `LegacyRoomToolsPage.tsx` + competitive selection/split workflows + `players/LegacyRoomPlayerActions.ts` | Hidden compatibility route; frontend query owner is gated on `tournament_management`; backend compatibility APIs retain individually audited guards |
 
-The route tree owns URL and composition. `TournamentDetailPage.tsx` owns detail-level
-session/access/query setup; workflows belong under its domain `tabs/` and supporting
-components. Six checkpoints now own Overview, Activity/recovery, Settings/destructive
-actions, Matches/standings/score scheduling, Participants/team review, Format workflow,
-and tournament lifecycle controls. Shared DTO, label, field, clipboard, participant-row,
-and format helpers live under `model/`, `components/`, `adapters/`, and focused tab
-folders. Participants orchestration is 416 lines, roster list 289, team readiness/review 132. Format controls are 347 lines; group review 74, stage timeline 118, bracket preview
-129, qualifier review 161. The lifecycle header is 171 lines. The detail owner is 671
-lines.
+The route tree owns URL and composition. `TournamentDetailPage.tsx` owns the detail-level
+session/access boundary, `getAdmin` query, header, and tab navigation; it is now a 160-line
+coordinator. Workflows live under `tabs/` and supporting components. Overview, Activity and
+recovery, Settings and destructive actions, Matches and standings, Participants and team
+review, Format, and tournament lifecycle controls have focused owners. Participants
+orchestration is 416 lines, roster list 289, and team readiness/review 132. Format draft,
+preview, save, group assignment, stage generation/publication, and advancement live in
+`tabs/TournamentFormatTab.tsx`; the five format editors/previews remain focused children.
+The separate `TournamentFormatSummary` presents eligible, selected, reserve, invalid, and
+bye counts. Shared DTO, label, field, clipboard, participant-row, and format helpers live
+under `model/`, `components/`, `adapters/`, and focused tab folders. Format controls are 347
+lines; group review 74, stage timeline 118, bracket preview 129, qualifier review 161. The
+lifecycle header is 171 lines.
 
 Legacy Room Tools keeps competitive selection queries/actions in
 `src/features/admin/competitive/CompetitiveRoomWorkflow.ts`, split generation and team

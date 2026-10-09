@@ -40,11 +40,6 @@
       "maxLines": 644,
       "targetLines": 500
     },
-    {
-      "path": "src/features/admin/tournaments/TournamentDetailPage.tsx",
-      "maxLines": 672,
-      "targetLines": 500
-    },
     { "path": "src/features/profile/ProfilePage.tsx", "maxLines": 552, "targetLines": 500 },
     { "path": "src/routes/about.tsx", "maxLines": 264, "targetLines": 250 },
     { "path": "src/routes/auth-callback.tsx", "maxLines": 286, "targetLines": 250 },

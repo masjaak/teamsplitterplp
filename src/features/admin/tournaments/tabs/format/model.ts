@@ -21,3 +21,32 @@ export function participantName(
     "TBD / BYE"
   );
 }
+
+export function groupName(index: number): string {
+  let value = index + 1;
+  let result = "";
+  while (value > 0) {
+    value -= 1;
+    result = String.fromCharCode(65 + (value % 26)) + result;
+    value = Math.floor(value / 26);
+  }
+  return result;
+}
+
+export function roundRobinGroupSizes(selectedCount: number, groupCount: number): number[] {
+  const safeGroupCount = Math.max(1, groupCount);
+  return Array.from(
+    { length: safeGroupCount },
+    (_, index) =>
+      Math.floor(selectedCount / safeGroupCount) + (index < selectedCount % safeGroupCount ? 1 : 0),
+  );
+}
+
+export function roundRobinSummary(selectedCount: number, groupCount: number) {
+  const groupSizes = roundRobinGroupSizes(selectedCount, groupCount);
+  const matchCount = groupSizes.reduce(
+    (total, groupSize) => total + (groupSize * (groupSize - 1)) / 2,
+    0,
+  );
+  return { groupSizes, matchCount };
+}

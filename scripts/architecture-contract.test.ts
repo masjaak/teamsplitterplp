@@ -296,6 +296,23 @@ describe("architecture contract fixtures", () => {
 });
 
 describe("repository architecture contract", () => {
+  it("keeps Tournament Detail composition and format workflow in bounded owners", () => {
+    const detailPath = "src/features/admin/tournaments/TournamentDetailPage.tsx";
+    const formatPath = "src/features/admin/tournaments/tabs/TournamentFormatTab.tsx";
+    const summaryPath = "src/features/admin/tournaments/tabs/format/TournamentFormatSummary.tsx";
+    const detail = readFileSync(join(root, detailPath), "utf8");
+    const format = readFileSync(join(root, formatPath), "utf8");
+    const summary = readFileSync(join(root, summaryPath), "utf8");
+
+    expect(detail.split("\n").length, detailPath).toBeLessThanOrEqual(250);
+    expect(detail).toContain("<TournamentFormatTab data={data} adminToken={adminToken} />");
+    expect(format.split("\n").length, formatPath).toBeLessThanOrEqual(500);
+    expect(format).not.toMatch(/from ["']@\/routes\//);
+    expect(format).not.toMatch(/from ["']@\/features\/admin\/(?!tournaments\/|shared\/)/);
+    expect(summary.split("\n").length, summaryPath).toBeLessThanOrEqual(100);
+    expect(summary).not.toMatch(/from ["']@\/routes\//);
+  });
+
   it("keeps the shared profile form behind a compatibility facade and bounded workflow owners", () => {
     const facadePath = "src/components/ProfileForm.tsx";
     const facade = readFileSync(join(root, facadePath), "utf8");

@@ -164,14 +164,14 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   });
 
   describe("Defect 9 — Raw server error leaks", () => {
-    const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+    const formatTab = read("src/features/admin/tournaments/tabs/TournamentFormatTab.tsx");
 
     it("publish error handling uses extractErrorMessage", () => {
-      expect(detail).toContain("extractErrorMessage");
+      expect(formatTab).toContain("extractErrorMessage");
     });
 
     it("publish shows domain-specific error message on failure", () => {
-      expect(detail).toContain("Gagal publish");
+      expect(formatTab).toContain("Gagal publish");
     });
   });
 
@@ -262,7 +262,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
 
   describe("Format Integrity & Simplification Hotfix (Red — missing before implementation)", () => {
     const bracketMatch = readBracketMatch();
-    const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+    const formatTab = read("src/features/admin/tournaments/tabs/TournamentFormatTab.tsx");
     const formatControls = read(
       "src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx",
     );
@@ -285,7 +285,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
     });
 
     it("locked topology disables config controls early", () => {
-      expect(detail).toContain("topologyLocked");
+      expect(formatTab).toContain("topologyLocked");
     });
 
     it("lock reason shown for running structure", () => {

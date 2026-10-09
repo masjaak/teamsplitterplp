@@ -476,8 +476,13 @@ describe("admin competition architecture", () => {
 
   it("splits Tournament Format into settings, group, stage, bracket and qualifier workflows", () => {
     const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
+    const formatTab = readFileSync(
+      "src/features/admin/tournaments/tabs/TournamentFormatTab.tsx",
+      "utf8",
+    );
     const owners = [
       ["src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx", 400],
+      ["src/features/admin/tournaments/tabs/format/TournamentFormatSummary.tsx", 100],
       ["src/features/admin/tournaments/tabs/format/TournamentGroupReview.tsx", 150],
       ["src/features/admin/tournaments/tabs/format/TournamentStageTimeline.tsx", 200],
       ["src/features/admin/tournaments/tabs/format/TournamentBracketPreview.tsx", 220],
@@ -490,12 +495,16 @@ describe("admin competition architecture", () => {
       expect(source).not.toContain("@/routes/");
       expect(source).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
     }
-    expect(detail).toContain("TournamentFormatControls");
-    expect(detail).toContain("TournamentGroupReview");
-    expect(detail).toContain("TournamentStageTimeline");
-    expect(detail).toContain("TournamentBracketPreview");
-    expect(detail).toContain("TournamentQualifierReview");
-    expect(detail.split("\n").length).toBeLessThanOrEqual(700);
+    expect(detail).toContain('from "./tabs/TournamentFormatTab"');
+    expect(detail).toContain("<TournamentFormatTab data={data} adminToken={adminToken} />");
+    expect(formatTab).toContain("TournamentFormatControls");
+    expect(formatTab).toContain("TournamentFormatSummary");
+    expect(formatTab).toContain("TournamentGroupReview");
+    expect(formatTab).toContain("TournamentStageTimeline");
+    expect(formatTab).toContain("TournamentBracketPreview");
+    expect(formatTab).toContain("TournamentQualifierReview");
+    expect(detail.split("\n").length).toBeLessThanOrEqual(250);
+    expect(formatTab.split("\n").length).toBeLessThanOrEqual(500);
   });
 
   it("keeps tournament lifecycle controls in a bounded header owner", () => {

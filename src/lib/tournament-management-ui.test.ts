@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+const formatTab = read("src/features/admin/tournaments/tabs/TournamentFormatTab.tsx");
 const formatControls = read(
   "src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx",
 );
@@ -67,7 +68,7 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(matches).toContain("function StandingsTable");
     expect(matches).toContain('{group ? `Group ${group}` : "Round Robin"}');
     expect(formatControls).toContain("Ukuran Final Stage");
-    expect(detail).toContain("finalStageSize");
+    expect(formatTab).toContain("finalStageSize");
     expect(formatControls).toContain("balancedGroups");
   });
 
