@@ -50,6 +50,7 @@ export function TournamentParticipationCard({
     preferredTeammates: [],
     assignedTeam: null,
     team: null,
+    legacyRoomTeamLocked: false,
     tournamentMode: null,
     participationMode: null,
     status: "guest",
@@ -321,7 +322,9 @@ export function TournamentParticipationCard({
             ? participationView.tournamentMode === "individual"
               ? "Pendaftaran individu lu sudah aktif. Pantau jadwal dan notif turney ya pak."
               : !participationView.team
-                ? "Menunggu pembagian tim dari admin."
+                ? participationView.legacyRoomTeamLocked
+                  ? "Menunggu pembagian tim turnamen dari admin. Team room sebelumnya sudah dibentuk; hubungi admin jika perlu perubahan."
+                  : "Menunggu pembagian tim dari admin."
                 : "Team lu sudah siap. Pantau jadwal dan notif turney ya pak."
             : cancelled
               ? "Lu lagi belum ikut turney ini. Mau masuk lagi?"

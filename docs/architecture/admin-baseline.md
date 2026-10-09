@@ -1900,3 +1900,15 @@ deferred until authorized production-shape inspection. Community Settings image 
 also remains `ACTIVE_BROKEN` pending authenticated production upload/save/refresh proof.
 Current production deployment provenance remains `UNKNOWN`; no production data or
 deployment was changed.
+
+## Resume verification checkpoint — 2026-10-09
+
+After the tournament member waiting-state correction, the full suite passes
+**353 files / 4,036 tests**, typecheck and the production-targeted build pass for
+`mellow-ermine-742`, and route smoke hydrates all covered public, member, and admin
+routes. Four auth callback/app-launch cases still receive HTTP 400 because the
+production Clerk key rejects localhost origins. This correction changes only the
+member projection of legacy room team labels; details and focused tests are recorded
+in `tournament-flow-baseline.md`. Community Settings upload remains `ACTIVE_BROKEN`
+until authenticated production upload/save/refresh proof. Production Vercel deployment
+provenance remains `UNKNOWN`; no production data or deployment was changed.

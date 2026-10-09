@@ -24,6 +24,7 @@ export type TournamentParticipationView = {
   preferredTeammates: MemberPickerOption[];
   assignedTeam: string | null;
   team: TournamentTeamAssignmentView | null;
+  legacyRoomTeamLocked?: boolean;
   tournamentId?: string;
   tournamentMode: "individual" | "team" | null;
   participationMode: "solo" | "party" | null;

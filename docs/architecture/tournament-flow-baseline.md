@@ -244,3 +244,23 @@ hydrates all covered non-auth routes, while the four auth callback/app-launch ca
 remain blocked by the production Clerk key rejecting localhost origins. The
 `ADMIN_FEATURE_FIX` release guard passes on `dcd1cfe`. No production data or deployment
 was changed.
+
+## Legacy room-team projection regression — 2026-10-09
+
+A focused regression test showed that a team-mode member with an old room-level
+`player.teamName` but no generated `tournamentParticipants` team was projected as
+already assigned. That bypassed the intended “Menunggu pembagian tim dari admin” state.
+The member projection now derives `assignedTeam` only from the canonical tournament-team
+projection. It exposes `legacyRoomTeamLocked` separately so the UI can explain why an
+old room assignment still prevents editing or leaving, while backend mutations keep the
+same lock. Individual behavior and tournament team identity ownership are unchanged.
+
+The regression verifies the member remains `joined`, has no tournament team, sees the
+waiting state, and cannot bypass the legacy room lock through solo-join or leave
+mutations. Focused coverage passes (**8 files / 53 tests**); the complete suite passes
+(**353 files / 4,036 tests**), typecheck and the production-targeted build pass. A final
+route-smoke retry hydrates every covered public, member, and admin route. The same four
+auth callback/app-launch cases fail because the production Clerk key rejects localhost
+origins with HTTP 400. Generated assigned-role persistence remains deferred until
+authorized read-only inspection of production document shapes on `mellow-ermine-742`;
+no production data or deployment was changed.

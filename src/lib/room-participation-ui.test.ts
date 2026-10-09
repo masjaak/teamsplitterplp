@@ -31,6 +31,11 @@ describe("Room participation mutation UX", () => {
     expect(source).toContain("{teamJoinAllowed && (");
   });
 
+  it("shows waiting for a tournament team when only a legacy room team exists", () => {
+    expect(source).toContain("participationView.legacyRoomTeamLocked");
+    expect(source).toContain("Menunggu pembagian tim dari admin.");
+  });
+
   it("treats selected teammates as preferences and lets each member register separately", () => {
     expect(source).not.toContain("const unavailable = m.joinedThisTournament === true && !active");
     expect(source).toContain("disabled={busy !== null}");

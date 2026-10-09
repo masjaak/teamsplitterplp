@@ -82,7 +82,7 @@ async function seedProfile(t: ReturnType<typeof createTest>, clerkUserId: string
   });
 }
 
-describe("individual tournament participation mode", () => {
+describe("tournament participation mode boundaries", () => {
   it("hides party permission and legacy room-team identity from the member projection", async () => {
     const t = createTest();
     const roomId = await seedRoom(t);
@@ -124,6 +124,56 @@ describe("individual tournament participation mode", () => {
       assignedTeam: null,
       team: null,
     });
+  });
+
+  it("waits for tournament team generation despite a legacy room team label", async () => {
+    const t = createTest();
+    const roomId = await seedRoom(t);
+    await seedTournament(t, roomId, { participantMode: "team" });
+    await seedProfile(t, "team-mode-member");
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("players", {
+        name: "Legacy Member",
+        nickname: "legacy-member",
+        mainRole: "Midlaner",
+        secondaryRole: "Roamer",
+        rank: "Mythic",
+        status: "Ready",
+        isValid: true,
+        clerkUserId: "team-mode-member",
+        roomId,
+        roomCode: "individual-party-block",
+        teamName: "Previous Room Team",
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    const member = t.withIdentity({ subject: "team-mode-member", issuer: "https://clerk.test" });
+    await expect(
+      member.query(api.tournamentParticipation.getMyTournamentParticipation, { roomId }),
+    ).resolves.toMatchObject({
+      tournamentMode: "team",
+      status: "joined",
+      assignedTeam: null,
+      team: null,
+      legacyRoomTeamLocked: true,
+      canEdit: false,
+      canLeave: false,
+    });
+    await expect(
+      member.mutation(api.tournamentParticipation.joinTournamentSolo, {
+        clerkUserId: "ignored",
+        roomId,
+      }),
+    ).rejects.toThrow("Team lu sudah dibentuk");
+    await expect(
+      member.mutation(api.tournamentParticipation.leaveTournament, {
+        clerkUserId: "ignored",
+        roomId,
+      }),
+    ).rejects.toThrow("Team lu sudah dibentuk");
   });
 
   it("rejects party registration even when the linked room toggle is ON", async () => {

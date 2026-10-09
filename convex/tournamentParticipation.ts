@@ -67,6 +67,7 @@ export const getMyTournamentParticipation = query({
         preferredTeammates: [],
         assignedTeam: null,
         team: null,
+        legacyRoomTeamLocked: false,
         tournamentId: tournament ? String(tournament._id) : undefined,
         tournamentMode,
         participationMode: null,
@@ -84,8 +85,9 @@ export const getMyTournamentParticipation = query({
       teamMode && active && room
         ? await projectMyTournamentTeam(ctx, room, tournament, participant)
         : null;
-    const assignedTeam =
-      teamMode && active ? (team?.teamName ?? ((participant.teamName ?? "").trim() || null)) : null;
+    const assignedTeam = teamMode && active ? (team?.teamName ?? null) : null;
+    const legacyRoomTeamLocked =
+      teamMode && active && !team && Boolean((participant.teamName ?? "").trim());
     const preferredTeammates = await hydratePreferredTeammates(
       ctx,
       participant.preferredTeammateProfileIds,
@@ -98,12 +100,13 @@ export const getMyTournamentParticipation = query({
       preferredTeammates,
       assignedTeam,
       team,
+      legacyRoomTeamLocked,
       tournamentId: tournament ? String(tournament._id) : undefined,
       tournamentMode,
       participationMode: mode,
       status: assignedTeam ? "assigned" : active ? "joined" : "cancelled",
-      canEdit: canRegister && !assignedTeam,
-      canLeave: active && !assignedTeam,
+      canEdit: canRegister && !assignedTeam && !legacyRoomTeamLocked,
+      canLeave: active && !assignedTeam && !legacyRoomTeamLocked,
       // Legacy room toggles may default ON, but party mode also requires a team tournament.
       teamJoinEnabled: partyAllowed(tournamentMode, room, canRegister),
     };
