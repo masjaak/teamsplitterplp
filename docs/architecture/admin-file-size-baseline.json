@@ -1,13 +1,6 @@
 {
   "files": [
     {
-      "path": "src/features/landing/LandingPage.tsx",
-      "maxLines": 1392,
-      "targetLines": 500,
-      "responsibility": "Public landing composition and data projection; preserve approved homepage layout and visual contract.",
-      "status": "UNFINISHED"
-    },
-    {
       "path": "src/routes/__root.tsx",
       "maxLines": 1008,
       "targetLines": 250,

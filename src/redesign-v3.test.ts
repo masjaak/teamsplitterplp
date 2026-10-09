@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
-const landing = read("src/features/landing/LandingPage.tsx");
+const landing = [
+  read("src/features/landing/LandingPage.tsx"),
+  read("src/features/landing/LandingPageContent.tsx"),
+  read("src/features/landing/LandingSections.tsx"),
+  read("src/features/landing/LandingEventSection.tsx"),
+  read("src/features/landing/LandingReviews.tsx"),
+  read("src/features/landing/LandingMerchShowcase.tsx"),
+].join("\n");
 const about = read("src/routes/about.tsx");
 const chrome = read("src/features/landing/PublicChrome.tsx");
 const styles = read("src/features/landing/publicLanding.css");

@@ -13,7 +13,7 @@ const CONTENT_PATH = resolve(HERE, "./MerchQuickViewContent.tsx");
 const PAGE_PATH = resolve(HERE, "./MerchPage.tsx");
 const DETAIL_PATH = resolve(HERE, "./ProductDetail.tsx");
 const SLUG_ROUTE_PATH = resolve(HERE, "../../../src/routes/merch.$slug.tsx");
-const LANDING_PATH = resolve(HERE, "../landing/LandingPage.tsx");
+const LANDING_PATH = resolve(HERE, "../landing/LandingMerchShowcase.tsx");
 
 const cardSource = readFileSync(CARD_PATH, "utf-8");
 const modalSource = readFileSync(MODAL_PATH, "utf-8");
@@ -135,9 +135,7 @@ describe("Card gallery autoplay contract", () => {
 
   it("ProductCard single image has no autoplay or indicators", () => {
     const singleImage = makeProduct({ images: [{ src: "/single.jpg", alt: "Single" }] });
-    const html = renderToStaticMarkup(
-      <ProductCard product={singleImage} onQuickView={() => {}} />,
-    );
+    const html = renderToStaticMarkup(<ProductCard product={singleImage} onQuickView={() => {}} />);
     expect(html).not.toContain("merch-card-indicators");
     expect(html).not.toContain("merch-card-dot");
   });
@@ -218,9 +216,10 @@ describe("Quick View modal CTA contract", () => {
   });
 
   it("modal content has disabled state when cart not eligible", () => {
-    const hasDisabledReason = contentSource.includes("Harga numerik belum tersedia")
-      || contentSource.includes("Pilih varian terlebih dahulu")
-      || contentSource.includes("Varian belum tersedia");
+    const hasDisabledReason =
+      contentSource.includes("Harga numerik belum tersedia") ||
+      contentSource.includes("Pilih varian terlebih dahulu") ||
+      contentSource.includes("Varian belum tersedia");
     expect(hasDisabledReason).toBe(true);
     expect(contentSource).toContain("disabled");
   });
@@ -264,8 +263,9 @@ describe("Detail route contract", () => {
     expect(detailSource).toContain("Deskripsi");
     expect(detailSource).toContain("Bahan");
     expect(detailSource).toContain("Catatan Produksi");
-    const hasAddToCart = detailSource.includes("Tambah ke Keranjang")
-      || detailSource.includes("Harga numerik belum tersedia");
+    const hasAddToCart =
+      detailSource.includes("Tambah ke Keranjang") ||
+      detailSource.includes("Harga numerik belum tersedia");
     expect(hasAddToCart).toBe(true);
   });
 

@@ -1850,3 +1850,19 @@ or business rule changed.
 The focused Home, public Landing contract, and architecture set passes: **6 files / 99
 tests**. The architecture gate keeps the page below 700 lines and every extracted owner
 below 500.
+
+## Public Landing decomposition — 2026-10-09
+
+`src/features/landing/LandingPage.tsx` moved from 1,391 lines to a thin query and
+error-boundary shell. The public page now composes bounded owners for landing markup,
+hero and common sections, event, reviews, merch showcase, reveal motion, distribution
+preview data, and structured metadata. The section order, markup/classes, query ownership,
+analytics event, lazy map, product quick view, and public URLs were preserved.
+
+Focused Landing contract, redesign, merch quick-view, and architecture checks pass:
+**4 files / 122 tests**. Full suite passes: **352 files / 4,019 tests**. Typecheck and all
+183 frontend Convex references pass. Production build, public artifact (184 files), public
+visual (desktop 0.045%, mobile 0.000%, six viewports), Profile responsive fixture, and
+Hermes isolation pass. Route smoke hydrated all other covered routes; four auth callback /
+app-launch entries still fail because the production Clerk key rejects localhost origins.
+No visual baseline, schema, production data, or deployment changed.

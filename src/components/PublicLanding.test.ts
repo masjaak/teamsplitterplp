@@ -2,7 +2,26 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
-const source = read("src/features/landing/LandingPage.tsx");
+const pageSource = read("src/features/landing/LandingPage.tsx");
+const contentSource = read("src/features/landing/LandingPageContent.tsx");
+const sectionsSource = read("src/features/landing/LandingSections.tsx");
+const eventSource = read("src/features/landing/LandingEventSection.tsx");
+const reviewsSource = read("src/features/landing/LandingReviews.tsx");
+const merchSource = read("src/features/landing/LandingMerchShowcase.tsx");
+const dataSource = read("src/features/landing/landingContentData.ts");
+const seoSource = read("src/features/landing/landingPageSeo.ts");
+const revealSource = read("src/features/landing/usePublicReveal.ts");
+const source = [
+  pageSource,
+  contentSource,
+  sectionsSource,
+  eventSource,
+  reviewsSource,
+  merchSource,
+  dataSource,
+  seoSource,
+  revealSource,
+].join("\n");
 const heroAssetSource = read("src/features/landing/heroTeamAssets.ts");
 const navSource = read("src/features/landing/publicNav.ts");
 const chromeSource = read("src/features/landing/PublicChrome.tsx");
@@ -12,13 +31,31 @@ const homeRoute = read("src/routes/index.tsx");
 const memberHomeSource = read("src/components/HomeTab.tsx");
 const memberHomeEventSource = read("src/components/home/HomeUpcomingEventCard.tsx");
 const publicUpcomingSource = read("src/features/upcoming-events/UpcomingEventCarousel.tsx");
-const heroSource = source.slice(
-  source.indexOf("function Hero"),
-  source.indexOf("function FinalCta"),
+const heroSource = sectionsSource.slice(
+  sectionsSource.indexOf("function LandingHero"),
+  sectionsSource.indexOf("function FinalCta"),
 );
 const openingStyles = styles.slice(styles.lastIndexOf("/* Opening composition final pass"));
 
 describe("PublicLanding V3 product contract", () => {
+  it("keeps the public landing shell and feature owners bounded", () => {
+    expect(pageSource.split("\n").length).toBeLessThanOrEqual(250);
+    for (const path of [
+      "src/features/landing/LandingPageContent.tsx",
+      "src/features/landing/LandingSections.tsx",
+      "src/features/landing/LandingEventSection.tsx",
+      "src/features/landing/LandingReviews.tsx",
+      "src/features/landing/LandingMerchShowcase.tsx",
+      "src/features/landing/landingContentData.ts",
+      "src/features/landing/landingPageSeo.ts",
+      "src/features/landing/usePublicReveal.ts",
+    ]) {
+      expect(read(path).split("\n").length, path).toBeLessThanOrEqual(500);
+    }
+    expect(pageSource).toContain("<PublicLandingContent");
+    expect(contentSource).not.toContain("@/features/admin/");
+  });
+
   it("uses one composed hero environment with real PLP team objects", () => {
     expect(source).toContain('data-landing-v3-structure="true"');
     expect(source).toContain("plp-hero-environment");
@@ -40,7 +77,7 @@ describe("PublicLanding V3 product contract", () => {
 
   it("keeps the opening shell and logo rail in the requested order", () => {
     expect(source).toMatch(
-      /<div className="plp-opening-frame">\s*<PublicNav \/>\s*<Hero asset=\{assetMap\.hero_visual\} stats=\{statsItems\} \/>\s*<\/div>\s*<TeamLogoStrip \/>/,
+      /<div className="plp-opening-frame">\s*<PublicNav \/>\s*<LandingHero asset=\{assetMap\.hero_visual\} stats=\{statsItems\} \/>\s*<\/div>\s*<TeamLogoStrip \/>/,
     );
     expect(source).toContain('className="plp-team-strip"');
     expect(source).toContain('className="plp-public-section plp-community-section"');

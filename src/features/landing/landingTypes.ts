@@ -1,0 +1,56 @@
+import type { LandingShowcaseProduct } from "@/lib/use-merch";
+import type { SnapshotRow } from "@/lib/distribution-snapshots";
+import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
+import type { PublicUpcomingEventSlide } from "@/features/upcoming-events/UpcomingEventCarousel";
+import type { PublicReview } from "@/features/landing/landingReviewUtils";
+import type { MerchProduct } from "@/data/merch";
+import type { CityData } from "@/services/locationAggregator";
+
+export type Distribution = {
+  totalMembers: number;
+  totalClaimed: number;
+  totalCities: number;
+  totalProvinces: number;
+};
+
+export type DistributionPreview = {
+  totalMembers: number | null;
+  totalCities: number | null;
+  totalProvinces: number | null;
+  cities: CityData[];
+};
+
+export type CommunitySettings = {
+  sosmedLinks: Array<{ platform: string; username: string; url: string }>;
+};
+
+export type Tournament = {
+  id: string;
+  title: string;
+  status: string;
+  champion: string | null;
+  bracketStatus: string | null;
+};
+
+export type LandingStats = {
+  signedInMembersCount: number;
+  uniqueCitiesCount: number;
+  activeRoomCount: number;
+  activeRoomLabel: string | null;
+  seasonCount: number;
+  updatedAt?: number;
+};
+
+export interface PublicLandingProps {
+  dist?: Distribution;
+  activeSnapshot?: SnapshotRow | null;
+  settings?: CommunitySettings | null;
+  tournaments?: Tournament[];
+  reviews?: PublicReview[];
+  assets?: LandingImageAsset[];
+  upcomingEventSlides?: PublicUpcomingEventSlide[];
+  stats?: LandingStats;
+  featuredProduct?: MerchProduct | null;
+  showcaseProducts?: LandingShowcaseProduct[] | null;
+  showcaseSettings?: { autoplayEnabled: boolean; autoplayIntervalMs: number };
+}

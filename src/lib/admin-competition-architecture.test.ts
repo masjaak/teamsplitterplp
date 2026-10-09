@@ -68,6 +68,11 @@ describe("admin competition architecture", () => {
       /await requireAdminCapability\(\s*ctx,\s*args\.adminToken,\s*"tournament_management",?\s*\)/;
     const roomManagementCapability =
       /await requireAdminCapability\(\s*ctx,\s*(?:args\.)?adminToken,\s*"tournament_management",?\s*\)/;
+    const roomHandlerSources = [
+      "roomLifecycleHandlers",
+      "roomDeleteHandlers",
+      "roomMediaHandlers",
+    ].map((owner) => readFileSync(`convex/${owner}.ts`, "utf8"));
     const handlerBody = (source: string, name: string) => {
       const functionStart = source.indexOf(`export async function ${name}`);
       const constStart = source.indexOf(`export const ${name} =`);
@@ -156,7 +161,17 @@ describe("admin competition architecture", () => {
       "setRoomWinnerPhoto",
       "clearRoomWinnerPhoto",
     ]) {
-      expect(registration("rooms", name), `rooms.${name}`).toMatch(roomManagementCapability);
+      const registeredHandler = registration("rooms", name).match(/handler:\s*(\w+)/)?.[1];
+      expect(registeredHandler, `rooms.${name} handler`).toBeTruthy();
+      const ownerSource =
+        roomHandlerSources.find((source) =>
+          source.includes(`export const ${registeredHandler} =`),
+        ) ?? "";
+      expect(ownerSource, `rooms.${name} handler owner`).not.toBe("");
+      expect(
+        handlerBody(ownerSource, registeredHandler ?? ""),
+        `rooms.${name} capability guard`,
+      ).toMatch(roomManagementCapability);
     }
     const playerHandlerOwners = [
       ["playersManualHandlers", ["adminSearchManualRoomPlayerCandidates", "addManualPlayerToRoom"]],
