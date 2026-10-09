@@ -27,6 +27,10 @@ prerendered homepage `index.html`. Preserve the SPA startup body while changing 
 metadata. Local static route smoke does not execute Vercel middleware; deployed route
 smoke is required to verify that boundary.
 
+Public visual capture waits for populated hero statistics and loaded canonical team
+logos as well as fonts and visible images. Static landing markup can appear before
+those inputs are ready; golden images and tolerance must not change to admit loading UI.
+
 ## Decomposition checkpoint — 2026-10-09
 
 The root route moved from 1,007 lines to 79. Its largest owner is `RootApp.tsx` at 289

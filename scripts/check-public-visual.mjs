@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { inflateSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
-import { visibleImagesReady } from "./visual-readiness.mjs";
+import { landingContentReady, visibleImagesReady } from "./visual-readiness.mjs";
 
 const contract = JSON.parse(readFileSync(resolve(process.cwd(), "release-contract.json"), "utf8"));
 const baselineRoot = resolve(process.cwd(), "tests/visual-baseline");
@@ -129,6 +129,7 @@ async function capture(page, viewport, outputPath) {
   });
   await page.locator('[data-landing-v3-structure="true"]').waitFor({ timeout: 30000 });
   await page.evaluate(() => document.fonts?.ready);
+  await page.waitForFunction(landingContentReady, undefined, { timeout: 30000 });
   await page.waitForFunction(visibleImagesReady, undefined, { timeout: 30000 });
   await page.screenshot({ path: outputPath, animations: "disabled", caret: "hide" });
 }
@@ -138,6 +139,7 @@ async function checkResponsiveLayout(page, width) {
   await page.goto("/", { waitUntil: "domcontentloaded", timeout: 30000 });
   await page.locator('[data-landing-v3-structure="true"]').waitFor({ timeout: 30000 });
   await page.evaluate(() => document.fonts?.ready);
+  await page.waitForFunction(landingContentReady, undefined, { timeout: 30000 });
   await page.waitForFunction(visibleImagesReady, undefined, { timeout: 30000 });
 
   const layout = await page.evaluate(() => {

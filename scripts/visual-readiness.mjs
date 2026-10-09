@@ -7,3 +7,13 @@ export function visibleImagesReady() {
     return !visible || (image.complete && image.naturalWidth > 0);
   });
 }
+
+// The homepage can render its static hero before Convex statistics arrive.
+// Canonical team logos must also load before screenshot animation settling.
+export function landingContentReady() {
+  const stats = Array.from(document.querySelectorAll(".plp-hero-bottom strong"));
+  const logos = Array.from(document.querySelectorAll('[data-team-group="canonical"] img'));
+  return stats.length === 4 &&
+    stats.every((stat) => stat.textContent?.trim() && stat.textContent.trim() !== "—") &&
+    logos.length > 0 && logos.every((image) => image.complete && image.naturalWidth > 0);
+}

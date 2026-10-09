@@ -142,3 +142,16 @@ changes only its two HTML fetch paths to `/_shell.html`, retaining metadata logi
 queries and cache policy. Seven isolated middleware regressions reproduced five
 failures before the repair and then passed; the SEO contract also passed. Main remains
 unadvanced pending full gates and deployed verification of this additional repair.
+
+The updated preview `dpl_6vDdcZwjbdvZq2pmg4fKbmTVuGGu` at `9bccfab` serves SPA
+startup body on both room URLs, preserves room metadata and still prerenders the homepage.
+Its first smoke run observed an empty first-navigation document at `/`; all subsequent
+routes were clean. A full recheck passed all 49 unchanged routes. Authenticated Community
+readback rendered all four images without errors.
+
+A clean release run also caught a visual capture before live statistics and two team
+logos loaded (0.518% difference). The existing screenshot showed dashes where the baseline
+had populated metrics. The harness now waits explicitly for statistics and canonical
+logo images; a regression pins those readiness transitions. No application or golden
+image changed. The unchanged visual contract then passed at desktop 0.028% and mobile
+0.148%, including all six responsive widths.
