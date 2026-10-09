@@ -656,6 +656,64 @@ describe("repository architecture contract", () => {
     }
   });
 
+  it("keeps Community Settings API registrations in a bounded facade over feature handlers", () => {
+    const facadePath = "convex/community.ts";
+    const facade = readFileSync(join(root, facadePath), "utf8");
+    expect(facade.split("\n").length, facadePath).toBeLessThanOrEqual(500);
+    expect(facade).toContain('from "./communityReadHandlers"');
+    expect(facade).toContain('from "./communitySettingsHandlers"');
+    expect(facade).toContain('from "./communityUpcomingHandlers"');
+    expect(facade).toContain('from "./communityShowcaseHandlers"');
+
+    const handlers = sourceFiles("convex").filter(({ path }) =>
+      /^convex\/community(?:Read|Settings|Upcoming|Showcase)Handlers\.ts$/.test(path),
+    );
+    expect(handlers.map(({ path }) => path).sort()).toEqual([
+      "convex/communityReadHandlers.ts",
+      "convex/communitySettingsHandlers.ts",
+      "convex/communityShowcaseHandlers.ts",
+      "convex/communityUpcomingHandlers.ts",
+    ]);
+    for (const { path, source } of handlers) {
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(
+        /^export const \w+ = (?:internalQuery|internalMutation|internalAction|query|mutation|action)\(/m,
+      );
+      expect(source, path).not.toMatch(/from ["']\.\/community["']/);
+    }
+    expect(facade).toContain('from "./communityShared"');
+
+    const capabilityProtectedHandlers = [
+      ["communityReadHandlers.ts", "getAdminCommunitySettings"],
+      ["communitySettingsHandlers.ts", "upsertCommunitySettings"],
+      ["communitySettingsHandlers.ts", "generateCommunityImageUploadUrl"],
+      ["communitySettingsHandlers.ts", "setHeroImage"],
+      ["communitySettingsHandlers.ts", "clearHeroImage"],
+      ["communitySettingsHandlers.ts", "setChampionPhoto"],
+      ["communitySettingsHandlers.ts", "clearChampionPhoto"],
+      ["communityUpcomingHandlers.ts", "createUpcomingEventSlide"],
+      ["communityUpcomingHandlers.ts", "updateUpcomingEventSlide"],
+      ["communityUpcomingHandlers.ts", "deleteUpcomingEventSlide"],
+      ["communityUpcomingHandlers.ts", "reorderUpcomingEventSlides"],
+      ["communityUpcomingHandlers.ts", "toggleUpcomingEventSlide"],
+      ["communityShowcaseHandlers.ts", "createChampionShowcaseSlide"],
+      ["communityShowcaseHandlers.ts", "updateChampionShowcaseSlide"],
+      ["communityShowcaseHandlers.ts", "deleteChampionShowcaseSlide"],
+      ["communityShowcaseHandlers.ts", "reorderChampionShowcaseSlides"],
+      ["communityShowcaseHandlers.ts", "toggleChampionShowcaseSlide"],
+    ] as const;
+    for (const [file, name] of capabilityProtectedHandlers) {
+      const source = readFileSync(join(root, "convex", file), "utf8");
+      const start = source.indexOf(`export const ${name}Handler`);
+      expect(start, `${file}:${name}`).toBeGreaterThanOrEqual(0);
+      const next = source.indexOf("\nexport const ", start + 1);
+      const handler = source.slice(start, next < 0 ? undefined : next);
+      expect(handler, `${file}:${name}`).toMatch(
+        /requireAdminCapability\(ctx,\s*(?:adminToken|args\.adminToken),\s*"community_settings"\)/,
+      );
+    }
+  });
+
   it("keeps Legacy Room Tools workflows in bounded domain owners", () => {
     const page = readFileSync(
       join(root, "src/features/admin/tournaments/LegacyRoomToolsPage.tsx"),

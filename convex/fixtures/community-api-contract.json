@@ -1,0 +1,102 @@
+{
+  "registrations": {
+    "getCommunitySettings": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getAdminCommunitySettings": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "upsertCommunitySettings": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    introText: v.optional(v.string()),\n    sosmedLinks: v.optional(v.array(v.object({\n        platform: v.string(),\n        username: v.string(),\n        url: v.string(),\n    }))),\n    adminWhatsappNumber: v.optional(v.string()),\n    championTeamName: v.optional(v.string()),\n    championCaption: v.optional(v.string()),\n}"
+    },
+    "generateCommunityImageUploadUrl": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string() }"
+    },
+    "setHeroImage": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    storageId: v.id(\"_storage\"),\n}"
+    },
+    "clearHeroImage": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string() }"
+    },
+    "setChampionPhoto": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    storageId: v.id(\"_storage\"),\n}"
+    },
+    "clearChampionPhoto": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string() }"
+    },
+    "createUpcomingEventSlide": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    title: v.optional(v.string()),\n    subtitle: v.optional(v.string()),\n    imageStorageId: v.optional(v.id(\"_storage\")),\n    mobileImageStorageId: v.optional(v.id(\"_storage\")),\n    badge: v.optional(v.string()),\n    ctaLabel: v.optional(v.string()),\n    ctaHref: v.optional(v.string()),\n    isActive: v.optional(v.boolean()),\n    sortOrder: v.optional(v.number()),\n    startsAt: v.optional(v.number()),\n    endsAt: v.optional(v.number()),\n}"
+    },
+    "updateUpcomingEventSlide": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.string(),\n    title: v.optional(v.string()),\n    subtitle: v.optional(v.union(v.string(), v.null())),\n    imageStorageId: v.optional(v.union(v.id(\"_storage\"), v.null())),\n    mobileImageStorageId: v.optional(v.union(v.id(\"_storage\"), v.null())),\n    badge: v.optional(v.union(v.string(), v.null())),\n    ctaLabel: v.optional(v.union(v.string(), v.null())),\n    ctaHref: v.optional(v.union(v.string(), v.null())),\n    isActive: v.optional(v.boolean()),\n    sortOrder: v.optional(v.number()),\n    startsAt: v.optional(v.union(v.number(), v.null())),\n    endsAt: v.optional(v.union(v.number(), v.null())),\n}"
+    },
+    "deleteUpcomingEventSlide": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.string(),\n}"
+    },
+    "reorderUpcomingEventSlides": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    ids: v.array(v.string()),\n}"
+    },
+    "toggleUpcomingEventSlide": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.string(),\n    isActive: v.optional(v.boolean()),\n}"
+    },
+    "createChampionShowcaseSlide": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    seasonLabel: v.optional(v.string()),\n    title: v.optional(v.string()),\n    subtitle: v.optional(v.string()),\n    championTeamName: v.optional(v.string()),\n    imageStorageId: v.optional(v.id(\"_storage\")),\n    mobileImageStorageId: v.optional(v.id(\"_storage\")),\n    ctaLabel: v.optional(v.string()),\n    ctaHref: v.optional(v.string()),\n    isActive: v.optional(v.boolean()),\n    sortOrder: v.optional(v.number()),\n}"
+    },
+    "updateChampionShowcaseSlide": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.string(),\n    seasonLabel: v.optional(v.string()),\n    title: v.optional(v.union(v.string(), v.null())),\n    subtitle: v.optional(v.union(v.string(), v.null())),\n    championTeamName: v.optional(v.string()),\n    imageStorageId: v.optional(v.union(v.id(\"_storage\"), v.null())),\n    mobileImageStorageId: v.optional(v.union(v.id(\"_storage\"), v.null())),\n    ctaLabel: v.optional(v.union(v.string(), v.null())),\n    ctaHref: v.optional(v.union(v.string(), v.null())),\n    isActive: v.optional(v.boolean()),\n    sortOrder: v.optional(v.number()),\n}"
+    },
+    "deleteChampionShowcaseSlide": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.string(),\n}"
+    },
+    "reorderChampionShowcaseSlides": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    ids: v.array(v.string()),\n}"
+    },
+    "toggleChampionShowcaseSlide": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.string(),\n    isActive: v.optional(v.boolean()),\n}"
+    }
+  },
+  "exports": [
+    "COMMUNITY_SOSMED_PLATFORMS",
+    "clearChampionPhoto",
+    "clearHeroImage",
+    "createChampionShowcaseSlide",
+    "createUpcomingEventSlide",
+    "deleteChampionShowcaseSlide",
+    "deleteUpcomingEventSlide",
+    "generateCommunityImageUploadUrl",
+    "getAdminCommunitySettings",
+    "getCommunitySettings",
+    "normalizeChampionShowcaseRecord",
+    "normalizeChampionShowcasesForRead",
+    "normalizeSocialLinksForRead",
+    "normalizeUpcomingEventRecord",
+    "normalizeUpcomingEventsForRead",
+    "reorderChampionShowcaseSlides",
+    "reorderUpcomingEventSlides",
+    "setChampionPhoto",
+    "setHeroImage",
+    "toggleChampionShowcaseSlide",
+    "toggleUpcomingEventSlide",
+    "updateChampionShowcaseSlide",
+    "updateUpcomingEventSlide",
+    "upsertCommunitySettings"
+  ]
+}

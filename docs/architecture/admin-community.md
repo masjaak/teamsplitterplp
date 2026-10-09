@@ -25,6 +25,23 @@ Every active private `community` query/mutation uses
 `community.getCommunitySettings` remains public. The route gate protects the mounted
 UI; every private operation keeps its own backend guard.
 
+`convex/community.ts` is the bounded compatibility facade for the two queries and sixteen
+mutations. The canonical API fixture keeps all endpoint names, kinds, validators, and
+exported normalization helpers stable. Handler ownership is split by workflow:
+
+| Owner                          | Responsibility                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `communityReadHandlers.ts`     | Public projection and capability-gated admin readback                             |
+| `communitySettingsHandlers.ts` | Settings save, upload URL, hero image, and legacy champion photo                  |
+| `communityUpcomingHandlers.ts` | Compatibility mutations for embedded Upcoming Event slides                        |
+| `communityShowcaseHandlers.ts` | Active Champion Showcase create/update/delete/order/toggle flow                   |
+| `communityShared.ts`           | Legacy-safe document access, storage URL/deletion, normalization, and projections |
+| `communityHandlerTypes.ts`     | Typed mutation inputs kept consistent with the facade validators                  |
+
+Public slide functions and helper re-exports retain their existing `api.community.*` paths.
+All private reads and mutations keep `community_settings`; `getCommunitySettings` remains
+public by design. This decomposition changes code ownership only.
+
 ## Image lifecycle
 
 ### Hero image

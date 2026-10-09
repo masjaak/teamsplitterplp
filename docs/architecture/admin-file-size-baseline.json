@@ -36,13 +36,6 @@
       "status": "UNFINISHED"
     },
     {
-      "path": "convex/community.ts",
-      "maxLines": 969,
-      "targetLines": 700,
-      "responsibility": "Community settings and projection API; preserve public consumers and document the reported upload defect.",
-      "status": "UNFINISHED"
-    },
-    {
       "path": "src/routes/complete-profile.tsx",
       "maxLines": 889,
       "targetLines": 250,
