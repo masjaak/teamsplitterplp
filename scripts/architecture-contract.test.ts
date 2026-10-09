@@ -926,6 +926,21 @@ describe("repository architecture contract", () => {
     expect(bracket).not.toMatch(/from ["']@\/routes\//);
   });
 
+  it("keeps public room bracket workflows in bounded feature owners", () => {
+    const route = readFileSync(join(root, "src/routes/room.$roomCode.tsx"), "utf8");
+    expect(route).toContain('from "@/features/room-bracket/PublicRoomBracketSection"');
+    for (const [path, limit] of [
+      ["src/features/room-bracket/PublicRoomBracketSection.tsx", 500],
+      ["src/features/room-bracket/RoundRobinEmbeddedPublic.tsx", 500],
+      ["src/features/room-bracket/RoomMatchList.tsx", 500],
+    ] as const) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(limit);
+      expect(source, path).not.toMatch(/from ["']@\/routes\//);
+      expect(source, path).not.toMatch(/from ["']@\/features\/admin\//);
+    }
+  });
+
   it("keeps Tournament public and bracket projections in a bounded internal module", () => {
     const source = readFileSync(join(root, "convex/tournament_public_projection.ts"), "utf8");
     expect(source.split("\n").length).toBeLessThanOrEqual(500);

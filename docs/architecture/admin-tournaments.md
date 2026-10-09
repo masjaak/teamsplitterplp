@@ -216,6 +216,12 @@ route retains the canonical `getPublishedBracketForRoom` subscription and owns t
 loading/published/unpublished and legacy fallback precedence; the component owns stage
 selection and bracket projection for the selected published stage.
 
+The persisted room bracket display lives in `src/features/room-bracket/`: the outer
+section owns public state and board/list selection, `RoomMatchList` owns the expanded
+match list and roster presentation, and `RoundRobinEmbeddedPublic` owns standings and
+round rows. The route retains the room/player/bracket subscriptions and composes these
+features under `PlayerBadgesProvider`.
+
 ## Capability audit
 
 `requireAdmin` proves the session and active access row, but it does not prove that the

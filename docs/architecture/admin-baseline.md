@@ -1764,3 +1764,18 @@ Focused architecture, tournament runtime, participation, summary, and room toggl
 checks pass: **5 files / 64 tests**. Typecheck and the 183-reference Convex API
 contract pass. The room route remains an oversized unfinished module and is the next
 structural target.
+
+## Public room bracket decomposition — 2026-10-09
+
+The public persisted-room bracket and roster presentation moved into
+`src/features/room-bracket/`: `PublicRoomBracketSection` owns the public bracket state
+and board/list flow, `RoomMatchList` owns match expansion and roster details, and
+`RoundRobinEmbeddedPublic` owns standings and round display. Existing hooks, match
+expansion state, badge context, matchup rows, and lineup-sheet behavior remain attached
+to the same owners through props. The route is now 1,428 lines; the extracted modules
+are 312, 356, and 109 lines. Architecture limits all resulting components to 500 lines.
+
+Architecture, route, tournament runtime, roster clamp, participation, summary, and
+toggle tests pass: **7 files / 76 tests**. Typecheck and generated Convex API checks
+pass. The route still needs registration/share and public participant-list extraction
+before it can be reduced to a thin route composition.
