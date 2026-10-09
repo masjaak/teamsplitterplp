@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const root = rootApplicationSource;
 const callback = read("../routes/auth-callback.tsx");
 const appLaunch = read("../routes/app-launch.tsx");
-const onboarding = read("../routes/complete-profile.tsx");
+const onboarding = read("../features/onboarding/CompleteProfilePage.tsx");
 const profileForm = read("../components/ProfileForm.tsx");
 
 describe("auth redirect ownership", () => {

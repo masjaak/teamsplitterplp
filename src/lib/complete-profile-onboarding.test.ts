@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-
-const source = readFileSync(new URL("../routes/complete-profile.tsx", import.meta.url), "utf8");
+import { onboardingSource as source } from "../features/onboarding/__tests__/onboarding-source";
 
 describe("complete-profile eligibility guardrail", () => {
   it("gates the form before the member-link flow and uses self-attestation", () => {

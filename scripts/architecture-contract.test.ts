@@ -296,6 +296,24 @@ describe("architecture contract fixtures", () => {
 });
 
 describe("repository architecture contract", () => {
+  it("keeps complete-profile route and onboarding owners bounded", () => {
+    const routePath = "src/routes/complete-profile.tsx";
+    const route = readFileSync(join(root, routePath), "utf8");
+    expect(route.split("\n").length, routePath).toBeLessThanOrEqual(250);
+    expect(route).toContain('createFileRoute("/complete-profile")');
+    expect(route).toContain("component: CompleteProfilePage");
+
+    const featureFiles = sourceFiles("src/features/onboarding").filter(
+      ({ path }) => !path.includes("/__tests__/"),
+    );
+    expect(featureFiles.length).toBeGreaterThan(0);
+    for (const file of featureFiles) {
+      expect(file.source.split("\n").length, file.path).toBeLessThanOrEqual(500);
+      expect(file.source).not.toMatch(/from ["']@\/routes\//);
+      expect(file.source).not.toMatch(/from ["']@\/features\/admin\//);
+    }
+  });
+
   it("keeps the root route as a thin shell over bounded application owners", () => {
     const routePath = "src/routes/__root.tsx";
     const route = readFileSync(join(root, routePath), "utf8");

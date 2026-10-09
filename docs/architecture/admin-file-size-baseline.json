@@ -1,13 +1,6 @@
 {
   "files": [
     {
-      "path": "src/routes/complete-profile.tsx",
-      "maxLines": 889,
-      "targetLines": 250,
-      "responsibility": "Member onboarding route and claim flow; preserve current auth, profile and member-link lifecycle.",
-      "status": "UNFINISHED"
-    },
-    {
       "path": "src/components/ProfileForm.tsx",
       "maxLines": 878,
       "targetLines": 500,
