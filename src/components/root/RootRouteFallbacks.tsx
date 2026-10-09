@@ -1,4 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import {
   buildRouteErrorDiagnostics,
   getAdminSessionState,
@@ -24,7 +24,7 @@ export function NotFoundComponent() {
   );
 }
 
-export function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+export function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const session = getAdminSessionState();
   console.error(
     "[TanStackRootError] route failed",
