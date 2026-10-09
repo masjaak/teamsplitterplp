@@ -14,10 +14,9 @@ describe("member Notification Inbox routes", () => {
 
   it("keeps the detail route outside the list route so it renders its own page", () => {
     const tree = readFileSync("src/routeTree.gen.ts", "utf8");
-    const detailRegistration = tree.slice(
-      tree.indexOf("const InboxNotificationIdRoute ="),
-      tree.indexOf("const CommunityInviteNotificationIdRoute ="),
-    );
+    const detailStart = tree.indexOf("const InboxNotificationIdRoute =");
+    const detailEnd = tree.indexOf("\nconst ", detailStart + 1);
+    const detailRegistration = tree.slice(detailStart, detailEnd === -1 ? undefined : detailEnd);
     expect(detailRegistration).toContain("getParentRoute: () => rootRouteImport");
     expect(detailRegistration).not.toContain("getParentRoute: () => InboxRoute");
   });
