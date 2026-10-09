@@ -188,7 +188,13 @@ export function assertFeatureDependencyContract({ registry, read, exists }) {
       }
     }
     if (feature.storage === "Convex _storage") {
-      const storageSource = read("convex/community.ts");
+      const storageSourcePaths = feature.storageSources ?? [backendPath];
+      for (const path of storageSourcePaths) {
+        if (!exists(path)) {
+          fail(`FAIL CLOSED: feature ${feature.id} storage source is missing: ${path}`);
+        }
+      }
+      const storageSource = storageSourcePaths.map(read).join("\n");
       for (const marker of ["ctx.storage.generateUploadUrl", "ctx.storage.getUrl"]) {
         if (!storageSource.includes(marker)) {
           fail(

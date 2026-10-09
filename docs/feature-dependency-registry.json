@@ -22,6 +22,7 @@
       ],
       "schema": "communitySettings.championShowcases[].imageStorageId",
       "storage": "Convex _storage",
+      "storageSources": ["convex/communitySettingsHandlers.ts", "convex/communityShared.ts"],
       "owner": "community-settings"
     }
   ]

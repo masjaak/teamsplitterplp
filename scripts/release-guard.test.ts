@@ -146,7 +146,9 @@ describe("PLP release guard", () => {
       "src/features/community/CommunitySettingsPage.tsx":
         "CommunitySettingsPage CommunitySettingsAccessGate CommunityForm",
       "convex/community.ts":
-        "export const getAdminCommunitySettings = export const generateCommunityImageUploadUrl = export const updateChampionShowcaseSlide = ctx.storage.generateUploadUrl ctx.storage.getUrl",
+        "export const getAdminCommunitySettings = export const generateCommunityImageUploadUrl = export const updateChampionShowcaseSlide =",
+      "convex/communitySettingsHandlers.ts": "ctx.storage.generateUploadUrl",
+      "convex/communityShared.ts": "ctx.storage.getUrl",
       "convex/schema.ts": "communitySettings championShowcases imageStorageId",
       "convex/_generated/api.d.ts": 'import type * as community from "../community.js"',
     };
@@ -171,6 +173,7 @@ describe("PLP release guard", () => {
           ],
           schema: "communitySettings.championShowcases[].imageStorageId",
           storage: "Convex _storage",
+          storageSources: ["convex/communitySettingsHandlers.ts", "convex/communityShared.ts"],
         },
       ],
     };
@@ -181,6 +184,33 @@ describe("PLP release guard", () => {
         exists: (path: string) => path in files,
       }),
     ).not.toThrow();
+  });
+
+  it("requires declared storage owners to retain both upload and read APIs", () => {
+    const files = {
+      "src/community.tsx": "CommunityForm",
+      "src/community-upload.ts": "uploadCommunityImage",
+      "convex/communitySettingsHandlers.ts": "ctx.storage.generateUploadUrl",
+      "convex/communityShared.ts": "",
+    };
+    expect(() =>
+      assertFeatureDependencyContract({
+        registry: {
+          version: 1,
+          features: [
+            {
+              id: "community-season-image",
+              frontendEntry: "src/community.tsx#CommunityForm",
+              handler: "src/community-upload.ts#uploadCommunityImage",
+              storage: "Convex _storage",
+              storageSources: ["convex/communitySettingsHandlers.ts", "convex/communityShared.ts"],
+            },
+          ],
+        },
+        read: (path: string) => files[path as keyof typeof files] ?? "",
+        exists: (path: string) => path in files,
+      }),
+    ).toThrow("ctx.storage.getUrl");
   });
 
   it("rejects a Community route disconnected from its feature page", () => {
