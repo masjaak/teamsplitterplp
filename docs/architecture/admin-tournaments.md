@@ -6,14 +6,14 @@ Tournament Management is `ACTIVE_PARTIAL`; production behavior is `UNKNOWN` unle
 specific authenticated production smoke is recorded. Its canonical capability is
 `tournament_management`.
 
-| Surface | Owner | Notes |
-|---|---|---|
-| `/admin/tournaments` | `TournamentListPage.tsx` | Canonical list and dashboard summary |
-| `/admin/tournaments/new` | `TournamentNewPage.tsx` | Creation; `tournament_management` frontend gate and `roomOptions` backend guard |
-| `/admin/tournaments/$tournamentId` | `TournamentDetailPage.tsx` | Capability gate, `getAdmin`, header, tab composition |
-| `/admin/tournaments/rooms` | `RoomManagementPage.tsx` | Supporting room workflow |
-| `/admin/tournaments/legacy` | `RoomManagementPage.tsx` | Compatibility alias |
-| `/admin/tournaments/legacy-tools` | `LegacyRoomToolsPage.tsx` + competitive selection/split workflows + `players/LegacyRoomPlayerActions.ts` | Hidden compatibility route; frontend query owner is gated on `tournament_management`; backend compatibility APIs retain individually audited guards |
+| Surface                            | Owner                                                                                                    | Notes                                                                                                                                               |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin/tournaments`               | `TournamentListPage.tsx`                                                                                 | Canonical list and dashboard summary                                                                                                                |
+| `/admin/tournaments/new`           | `TournamentNewPage.tsx`                                                                                  | Creation; `tournament_management` frontend gate and `roomOptions` backend guard                                                                     |
+| `/admin/tournaments/$tournamentId` | `TournamentDetailPage.tsx`                                                                               | Capability gate, `getAdmin`, header, tab composition                                                                                                |
+| `/admin/tournaments/rooms`         | `RoomManagementPage.tsx`                                                                                 | Supporting room workflow                                                                                                                            |
+| `/admin/tournaments/legacy`        | `RoomManagementPage.tsx`                                                                                 | Compatibility alias                                                                                                                                 |
+| `/admin/tournaments/legacy-tools`  | `LegacyRoomToolsPage.tsx` + competitive selection/split workflows + `players/LegacyRoomPlayerActions.ts` | Hidden compatibility route; frontend query owner is gated on `tournament_management`; backend compatibility APIs retain individually audited guards |
 
 The route tree owns URL and composition. `TournamentDetailPage.tsx` owns detail-level
 session/access/query setup; workflows belong under its domain `tabs/` and supporting
@@ -21,8 +21,7 @@ components. Six checkpoints now own Overview, Activity/recovery, Settings/destru
 actions, Matches/standings/score scheduling, Participants/team review, Format workflow,
 and tournament lifecycle controls. Shared DTO, label, field, clipboard, participant-row,
 and format helpers live under `model/`, `components/`, `adapters/`, and focused tab
-folders. Participants orchestration is 416 lines, roster list 289, team readiness/review
-132. Format controls are 347 lines; group review 74, stage timeline 118, bracket preview
+folders. Participants orchestration is 416 lines, roster list 289, team readiness/review 132. Format controls are 347 lines; group review 74, stage timeline 118, bracket preview
 129, qualifier review 161. The lifecycle header is 171 lines. The detail owner is 671
 lines.
 
@@ -45,15 +44,15 @@ registrations and their validators. The architecture contract locks the names, k
 and validators, including the `normalizeAdminManualPlayerInput` helper re-export used by
 existing tests and callers.
 
-| Workflow | Handler owner | Main consumers and data |
-| --- | --- | --- |
-| Public roster reads and substitute choices | `playersQueryHandlers.ts` | Room pages and roster tools; `players`, `rooms`, `bracketMatches` |
-| Public solo/team registration and registered-team identity | `playersRegistrationHandlers.ts` | Room member forms and Team Management; `players`, `rooms`, `teamCatalog`, `mabarSettings`, `auditLogs` |
-| Admin candidate lookup and manual roster add | `playersManualHandlers.ts` | Participant Review and Manual Player Dialog; `profiles`, `memberDatabaseRows`, `players`, `auditLogs` |
-| Roster edits, validity, promotion, and substitution | `playersRosterModerationHandlers.ts` | Tournament Management and Legacy Room Tools; `players`, `rooms`, `bracketMatches` |
+| Workflow                                                   | Handler owner                        | Main consumers and data                                                                                    |
+| ---------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Public roster reads and substitute choices                 | `playersQueryHandlers.ts`            | Room pages and roster tools; `players`, `rooms`, `bracketMatches`                                          |
+| Public solo/team registration and registered-team identity | `playersRegistrationHandlers.ts`     | Room member forms and Team Management; `players`, `rooms`, `teamCatalog`, `mabarSettings`, `auditLogs`     |
+| Admin candidate lookup and manual roster add               | `playersManualHandlers.ts`           | Participant Review and Manual Player Dialog; `profiles`, `memberDatabaseRows`, `players`, `auditLogs`      |
+| Roster edits, validity, promotion, and substitution        | `playersRosterModerationHandlers.ts` | Tournament Management and Legacy Room Tools; `players`, `rooms`, `bracketMatches`                          |
 | Split/reset, move, slot assignment, and reserve operations | `playersRosterAssignmentHandlers.ts` | Tournament Management and Legacy Room Tools; `players`, `rooms`, `brackets`, `bracketMatches`, `auditLogs` |
-| Role/rank/manual-input normalization | `playersInput.ts` | Shared by candidate projection, manual entry, and registration |
-| Duplicate nickname check | `playersSharedHandlers.ts` | Registration and roster editing |
+| Role/rank/manual-input normalization                       | `playersInput.ts`                    | Shared by candidate projection, manual entry, and registration                                             |
+| Duplicate nickname check                                   | `playersSharedHandlers.ts`           | Registration and roster editing                                                                            |
 
 The public form remains anonymous by design and retains the existing room registration
 checks; the room-scoped solo and team submit paths retain the portal maintenance check.
@@ -62,6 +61,32 @@ Admin operations keep their existing `tournament_management` guard. The compatib
 status. Pure capacity, substitution, move, slot, registration, and lock rules remain in
 their existing focused helpers. This extraction changes ownership only; it does not
 change room roster policy or tournament team generation.
+
+## Room lifecycle API ownership
+
+`convex/rooms.ts` remains the stable registration facade for five public queries, fifteen
+public mutations, and the internal `autoCloseRegistrations` cron endpoint. Its captured
+API contract locks endpoint names, kinds, validators, and existing helper exports.
+
+| Workflow                                                  | Handler owner              | Consumers and guards                                                                                                              |
+| --------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Room reads and media URL projection                       | `roomQueryHandlers.ts`     | Public pages, middleware, Jadwal, admin room management; `getRoomByCode` retains optional authenticated-member verification       |
+| Create, update, status, registration, and scheduled close | `roomLifecycleHandlers.ts` | Admin room workflows; every public mutation retains `tournament_management`; cron remains `internal.rooms.autoCloseRegistrations` |
+| Safe and cascade deletion                                 | `roomDeleteHandlers.ts`    | Admin room cleanup; existing capability guard and deletion scope retained                                                         |
+| OG and winner image storage mutations                     | `roomMediaHandlers.ts`     | `RoomMediaFields`; capability guard and replacement/clear behavior retained                                                       |
+| Defaults, sanitizers, sorting, latest selection           | `roomShared.ts`            | Room handlers and existing `rooms.test.ts` helper imports                                                                         |
+
+`getActiveRooms` has no local caller found, and `getLatestActiveRoom` has a wrapper with no
+observed invocation; both remain registered as `UNKNOWN` compatibility surfaces. Production
+cardinality for room and valid-player collection queries is unmeasured. The image upload
+mutations have no focused endpoint integration tests in this repository.
+
+The existing cascade deletes audit logs, bracket matches, brackets, players, then the room.
+Schema review found other room-linked tables (`roomCompetitiveSelections`,
+`roomCompetitiveTeamGenerations`, `tournaments`, `tournamentResponses`, `matchAttendance`,
+and `calendarEngagement`) that it does not address. Deletion behavior was retained during
+this structural split; intended cleanup for those rows and server-side typed-code confirmation
+remain unresolved before changing destructive semantics.
 
 ## Dependency map
 

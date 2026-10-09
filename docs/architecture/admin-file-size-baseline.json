@@ -1,27 +1,102 @@
 {
   "files": [
-    { "path": "src/routes/room.$roomCode.tsx", "maxLines": 2293, "targetLines": 250, "responsibility": "Room member route currently owns public room, RSVP, registration, tournament and profile UI; extract tournament participation without broad room changes.", "status": "UNFINISHED" },
-    { "path": "src/features/landing/LandingPage.tsx", "maxLines": 1392, "targetLines": 500, "responsibility": "Public landing composition and data projection; preserve approved homepage layout and visual contract.", "status": "UNFINISHED" },
-    { "path": "src/components/HomeTab.tsx", "maxLines": 1182, "targetLines": 500, "responsibility": "Member home tab composition and member-facing content; preserve public/member behavior.", "status": "UNFINISHED" },
-    { "path": "convex/playerHistory.ts", "maxLines": 1149, "targetLines": 700, "responsibility": "Player history query and projection API; preserve history compatibility and privacy boundaries.", "status": "UNFINISHED" },
-    { "path": "src/routes/__root.tsx", "maxLines": 1008, "targetLines": 250, "responsibility": "Application root, auth boot, global shell and route error handling; preserve public route startup and hydration behavior.", "status": "UNFINISHED" },
-    { "path": "convex/rooms.ts", "maxLines": 974, "targetLines": 700, "responsibility": "Room public/admin API and lifecycle orchestration; preserve public room reads and admin room mutation contracts.", "status": "UNFINISHED" },
-    { "path": "convex/community.ts", "maxLines": 969, "targetLines": 700, "responsibility": "Community settings and projection API; preserve public consumers and document the reported upload defect.", "status": "UNFINISHED" },
-    { "path": "src/routes/complete-profile.tsx", "maxLines": 889, "targetLines": 250, "responsibility": "Member onboarding route and claim flow; preserve current auth, profile and member-link lifecycle.", "status": "UNFINISHED" },
-    { "path": "src/components/ProfileForm.tsx", "maxLines": 878, "targetLines": 500, "responsibility": "Profile edit form and local submission state; preserve validation, retry and approved visual behavior.", "status": "UNFINISHED" }
+    {
+      "path": "src/routes/room.$roomCode.tsx",
+      "maxLines": 2293,
+      "targetLines": 250,
+      "responsibility": "Room member route currently owns public room, RSVP, registration, tournament and profile UI; extract tournament participation without broad room changes.",
+      "status": "UNFINISHED"
+    },
+    {
+      "path": "src/features/landing/LandingPage.tsx",
+      "maxLines": 1392,
+      "targetLines": 500,
+      "responsibility": "Public landing composition and data projection; preserve approved homepage layout and visual contract.",
+      "status": "UNFINISHED"
+    },
+    {
+      "path": "src/components/HomeTab.tsx",
+      "maxLines": 1182,
+      "targetLines": 500,
+      "responsibility": "Member home tab composition and member-facing content; preserve public/member behavior.",
+      "status": "UNFINISHED"
+    },
+    {
+      "path": "convex/playerHistory.ts",
+      "maxLines": 1149,
+      "targetLines": 700,
+      "responsibility": "Player history query and projection API; preserve history compatibility and privacy boundaries.",
+      "status": "UNFINISHED"
+    },
+    {
+      "path": "src/routes/__root.tsx",
+      "maxLines": 1008,
+      "targetLines": 250,
+      "responsibility": "Application root, auth boot, global shell and route error handling; preserve public route startup and hydration behavior.",
+      "status": "UNFINISHED"
+    },
+    {
+      "path": "convex/community.ts",
+      "maxLines": 969,
+      "targetLines": 700,
+      "responsibility": "Community settings and projection API; preserve public consumers and document the reported upload defect.",
+      "status": "UNFINISHED"
+    },
+    {
+      "path": "src/routes/complete-profile.tsx",
+      "maxLines": 889,
+      "targetLines": 250,
+      "responsibility": "Member onboarding route and claim flow; preserve current auth, profile and member-link lifecycle.",
+      "status": "UNFINISHED"
+    },
+    {
+      "path": "src/components/ProfileForm.tsx",
+      "maxLines": 878,
+      "targetLines": 500,
+      "responsibility": "Profile edit form and local submission state; preserve validation, retry and approved visual behavior.",
+      "status": "UNFINISHED"
+    }
   ],
   "targetOverruns": [
     { "path": "src/components/PushOptInBanner.tsx", "maxLines": 656, "targetLines": 500 },
     { "path": "src/components/bracket/BracketBoardView.tsx", "maxLines": 653, "targetLines": 500 },
-    { "path": "src/components/bracket/TournamentBuilderPanel.tsx", "maxLines": 596, "targetLines": 500 },
+    {
+      "path": "src/components/bracket/TournamentBuilderPanel.tsx",
+      "maxLines": 596,
+      "targetLines": 500
+    },
     { "path": "src/components/share/PlayerShareCard.tsx", "maxLines": 659, "targetLines": 500 },
     { "path": "src/components/ui/sidebar.tsx", "maxLines": 745, "targetLines": 500 },
-    { "path": "src/features/admin/bracket/BracketAdminSection.tsx", "maxLines": 574, "targetLines": 500 },
-    { "path": "src/features/admin/bracket/TournamentBracketPanel.tsx", "maxLines": 650, "targetLines": 500 },
-    { "path": "src/features/admin/community/CommunityForm.tsx", "maxLines": 665, "targetLines": 500 },
-    { "path": "src/features/admin/players/ManualPlayerDialog.tsx", "maxLines": 521, "targetLines": 500 },
-    { "path": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx", "maxLines": 644, "targetLines": 500 },
-    { "path": "src/features/admin/tournaments/TournamentDetailPage.tsx", "maxLines": 672, "targetLines": 500 },
+    {
+      "path": "src/features/admin/bracket/BracketAdminSection.tsx",
+      "maxLines": 574,
+      "targetLines": 500
+    },
+    {
+      "path": "src/features/admin/bracket/TournamentBracketPanel.tsx",
+      "maxLines": 650,
+      "targetLines": 500
+    },
+    {
+      "path": "src/features/admin/community/CommunityForm.tsx",
+      "maxLines": 665,
+      "targetLines": 500
+    },
+    {
+      "path": "src/features/admin/players/ManualPlayerDialog.tsx",
+      "maxLines": 521,
+      "targetLines": 500
+    },
+    {
+      "path": "src/features/admin/tournaments/LegacyRoomToolsPage.tsx",
+      "maxLines": 644,
+      "targetLines": 500
+    },
+    {
+      "path": "src/features/admin/tournaments/TournamentDetailPage.tsx",
+      "maxLines": 672,
+      "targetLines": 500
+    },
     { "path": "src/features/profile/ProfilePage.tsx", "maxLines": 552, "targetLines": 500 },
     { "path": "src/routes/about.tsx", "maxLines": 264, "targetLines": 250 },
     { "path": "src/routes/auth-callback.tsx", "maxLines": 286, "targetLines": 250 },

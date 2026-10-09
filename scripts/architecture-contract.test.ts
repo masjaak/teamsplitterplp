@@ -606,6 +606,56 @@ describe("repository architecture contract", () => {
     }
   });
 
+  it("keeps room lifecycle, media, deletion, and reads behind the stable rooms facade", () => {
+    const facadePath = "convex/rooms.ts";
+    const facade = readFileSync(join(root, facadePath), "utf8");
+    expect(facade.split("\n").length, facadePath).toBeLessThanOrEqual(700);
+    const registrations = [
+      ...facade.matchAll(/^export const (\w+) = (query|mutation|internalMutation)\(/gm),
+    ].map(([, name, kind]) => `${name}:${kind}`);
+    expect(registrations).toEqual([
+      "listRooms:query",
+      "listRoomsWithCounts:query",
+      "getActiveRooms:query",
+      "getLatestActiveRoom:query",
+      "getRoomByCode:query",
+      "createRoom:mutation",
+      "updateRoom:mutation",
+      "openRoom:mutation",
+      "closeRoom:mutation",
+      "openRegistration:mutation",
+      "closeRegistration:mutation",
+      "autoCloseRegistrations:internalMutation",
+      "archiveRoom:mutation",
+      "finishRoom:mutation",
+      "deleteRoom:mutation",
+      "deleteRoomWithCascade:mutation",
+      "generateRoomOgUploadUrl:mutation",
+      "setRoomOgImage:mutation",
+      "clearRoomOgImage:mutation",
+      "setRoomWinnerPhoto:mutation",
+      "clearRoomWinnerPhoto:mutation",
+    ]);
+    expect(facade).toContain('internalMutation, mutation, query } from "./_generated/server"');
+
+    const handlers = sourceFiles("convex").filter(({ path }) =>
+      /^convex\/room(?:Query|Lifecycle|Delete|Media)Handlers\.ts$/.test(path),
+    );
+    expect(handlers.map(({ path }) => path).sort()).toEqual([
+      "convex/roomDeleteHandlers.ts",
+      "convex/roomLifecycleHandlers.ts",
+      "convex/roomMediaHandlers.ts",
+      "convex/roomQueryHandlers.ts",
+    ]);
+    for (const { path, source } of handlers) {
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(
+        /^export const \w+ = (?:internalQuery|internalMutation|internalAction|query|mutation|action)\(/m,
+      );
+      expect(source, path).not.toMatch(/from ["']\.\/rooms["']/);
+    }
+  });
+
   it("keeps Legacy Room Tools workflows in bounded domain owners", () => {
     const page = readFileSync(
       join(root, "src/features/admin/tournaments/LegacyRoomToolsPage.tsx"),

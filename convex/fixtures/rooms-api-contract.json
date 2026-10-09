@@ -1,0 +1,113 @@
+{
+  "registrations": {
+    "listRooms": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "listRoomsWithCounts": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getActiveRooms": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getLatestActiveRoom": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getRoomByCode": {
+      "kind": "query",
+      "args": "{\n    roomCode: v.string(),\n}"
+    },
+    "createRoom": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    title: v.optional(v.string()),\n    matchTime: v.optional(v.string()),\n    registrationDeadline: v.optional(v.string()),\n    maxPlayers: v.optional(v.number()),\n    closedMessage: v.optional(v.string()),\n    customRoomCode: v.optional(v.string()),\n    matchAt: v.optional(v.string()),\n    registrationDeadlineAt: v.optional(v.string()),\n    timezoneLabel: v.optional(v.string()),\n    teamJoinEnabled: v.optional(v.boolean()),\n}"
+    },
+    "updateRoom": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"rooms\"),\n    patch: v.object({\n        title: v.optional(v.string()),\n        matchTime: v.optional(v.string()),\n        registrationDeadline: v.optional(v.string()),\n        maxPlayers: v.optional(v.number()),\n        closedMessage: v.optional(v.string()),\n        status: v.optional(v.string()),\n        matchAt: v.optional(v.string()),\n        registrationDeadlineAt: v.optional(v.string()),\n        timezoneLabel: v.optional(v.string()),\n        teamJoinEnabled: v.optional(v.boolean()),\n    }),\n}"
+    },
+    "openRoom": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"rooms\"),\n}"
+    },
+    "closeRoom": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"rooms\"),\n}"
+    },
+    "openRegistration": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), id: v.id(\"rooms\") }"
+    },
+    "closeRegistration": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), id: v.id(\"rooms\") }"
+    },
+    "autoCloseRegistrations": {
+      "kind": "internalMutation",
+      "args": "{}"
+    },
+    "archiveRoom": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"rooms\"),\n}"
+    },
+    "finishRoom": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"rooms\"),\n}"
+    },
+    "deleteRoom": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), id: v.id(\"rooms\") }"
+    },
+    "deleteRoomWithCascade": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), id: v.id(\"rooms\") }"
+    },
+    "generateRoomOgUploadUrl": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string() }"
+    },
+    "setRoomOgImage": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    storageId: v.id(\"_storage\"),\n}"
+    },
+    "clearRoomOgImage": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n}"
+    },
+    "setRoomWinnerPhoto": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    slot: v.union(v.literal(\"landscape\"), v.literal(\"portrait\")),\n    storageId: v.id(\"_storage\"),\n}"
+    },
+    "clearRoomWinnerPhoto": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    roomCode: v.string(),\n    slot: v.union(v.literal(\"landscape\"), v.literal(\"portrait\")),\n}"
+    }
+  },
+  "exports": [
+    "archiveRoom",
+    "autoCloseRegistrations",
+    "clearRoomOgImage",
+    "clearRoomWinnerPhoto",
+    "closeRegistration",
+    "closeRoom",
+    "createRoom",
+    "deleteRoom",
+    "deleteRoomWithCascade",
+    "finishRoom",
+    "generateRoomOgUploadUrl",
+    "getActiveRooms",
+    "getLatestActiveRoom",
+    "getRoomByCode",
+    "listRooms",
+    "listRoomsWithCounts",
+    "openRegistration",
+    "openRoom",
+    "pickLatestActiveRoom",
+    "setRoomOgImage",
+    "setRoomWinnerPhoto",
+    "sortRoomsByCreatedAtDesc",
+    "updateRoom"
+  ]
+}

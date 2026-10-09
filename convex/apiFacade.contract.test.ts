@@ -14,6 +14,7 @@ for (const module of [
   "brackets",
   "hermesOps",
   "players",
+  "rooms",
 ]) {
   const contract = JSON.parse(readFileSync(`convex/fixtures/${module}-api-contract.json`, "utf8"));
   const source = readFileSync(`convex/${module}.ts`, "utf8");
