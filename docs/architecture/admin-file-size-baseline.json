@@ -8,13 +8,6 @@
       "status": "UNFINISHED"
     },
     {
-      "path": "src/components/HomeTab.tsx",
-      "maxLines": 1182,
-      "targetLines": 500,
-      "responsibility": "Member home tab composition and member-facing content; preserve public/member behavior.",
-      "status": "UNFINISHED"
-    },
-    {
       "path": "src/routes/__root.tsx",
       "maxLines": 1008,
       "targetLines": 250,

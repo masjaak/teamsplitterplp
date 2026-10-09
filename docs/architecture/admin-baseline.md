@@ -1818,3 +1818,35 @@ but never rendered, and `isMountedRef` was only assigned without a read; those d
 references were removed. The route shell is gated at 250 lines and the complex page at
 700. The page remains an explicit 500-line target warning while below the complex-page
 ceiling.
+
+
+## Canonical source and deployment provenance refresh — 2026-10-09
+
+- Working copy: `/Users/masjak/Developer/teamsplitterplp-hermes-release`.
+- Branch: `production/plp-canonical`; no upstream is configured. Local HEAD at this
+  checkpoint: `6b2042becbf7c6583e056ee9f5b995bbe2e3f08e`.
+- GitHub `origin/production/plp-canonical` read through GitHub API:
+  `b20faf12d4fa1787d864b6fec868c3bb4222f4ce`. This remote ref does not replace the
+  local canonical source of truth.
+- The worktree was clean after commit `6b2042b`.
+- Linked Vercel project: `teamsplitterplp` (`prj_q1DQnttZX1oNNRWi8UQlmuhRAZjZ`).
+  Latest listed production deployment: `dpl_FPLKtQpZV3TYdXijYjuB8arTq6Wk`, Ready,
+  created 2026-09-24; canonical domain aliases resolve to this project. Its production
+  build configuration points to Convex `mellow-ermine-742`.
+- No deployment or production data write was made. The production Convex CLI still
+  reports that the selected account lacks access, so real document shapes and the
+  Community Settings upload/save/refresh path remain unverified.
+
+
+## Signed-in Home section decomposition — 2026-10-09
+
+`src/components/HomeTab.tsx` moved from 1,181 to 426 lines. It now composes bounded
+owners for community/social sections (168 lines), Champion Showcase and its legacy detail
+modal (417), Upcoming Event card (82), shared carousel media (82), and Home DTOs (38).
+The existing query owners, carousel shell, section ordering, responsive markup, legacy
+fallback, and dialog state remain in the same mounted flows. No query, API, permission,
+or business rule changed.
+
+The focused Home, public Landing contract, and architecture set passes: **6 files / 99
+tests**. The architecture gate keeps the page below 700 lines and every extracted owner
+below 500.

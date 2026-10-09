@@ -10,6 +10,7 @@ const styles = read("src/features/landing/publicLanding.css");
 const appStyles = read("src/styles.css");
 const homeRoute = read("src/routes/index.tsx");
 const memberHomeSource = read("src/components/HomeTab.tsx");
+const memberHomeEventSource = read("src/components/home/HomeUpcomingEventCard.tsx");
 const publicUpcomingSource = read("src/features/upcoming-events/UpcomingEventCarousel.tsx");
 const heroSource = source.slice(
   source.indexOf("function Hero"),
@@ -122,7 +123,7 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).toContain("<LandingDistributionMap");
     expect(source).toContain("<MerchQuickViewModal");
     expect(memberHomeSource).toContain("landingAssets.listUpcomingEventPublic");
-    expect(memberHomeSource).toContain('data-home-upcoming-card="memberHome"');
+    expect(memberHomeEventSource).toContain('data-home-upcoming-card="memberHome"');
     expect(publicUpcomingSource).toContain("upcoming-carousel-overlay");
     expect(source).not.toContain("UPCOMING_EVENT_ITEMS");
     expect(source).not.toContain("fallbackReviews");

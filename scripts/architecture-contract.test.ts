@@ -977,6 +977,26 @@ describe("repository architecture contract", () => {
     expect(feature).not.toMatch(/from ["']@\/features\/admin\//);
   });
 
+  it("keeps signed-in Home composition and supporting workflows in bounded owners", () => {
+    const pagePath = "src/components/HomeTab.tsx";
+    const page = readFileSync(join(root, pagePath), "utf8");
+    expect(page.split("\n").length, pagePath).toBeLessThanOrEqual(700);
+    for (const path of [
+      "src/components/home/HomeSupportingSections.tsx",
+      "src/components/home/HomeChampionShowcase.tsx",
+      "src/components/home/HomeUpcomingEventCard.tsx",
+      "src/components/home/HomeCarouselMedia.tsx",
+      "src/components/home/homeTypes.ts",
+    ]) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source).not.toMatch(/from ["']@\/routes\//);
+      expect(source).not.toMatch(/from ["']@\/features\/admin\//);
+    }
+    expect(page).toContain("<HomeSupportingSections");
+    expect(page).toContain("<HomeUpcomingEventCard");
+  });
+
   it("keeps Tournament public and bracket projections in a bounded internal module", () => {
     const source = readFileSync(join(root, "convex/tournament_public_projection.ts"), "utf8");
     expect(source.split("\n").length).toBeLessThanOrEqual(500);

@@ -16,6 +16,7 @@ import { getVisibleIndicatorIndices, HomepageAutoCarousel } from "./HomepageAuto
 
 const source = readFileSync(new URL("./HomepageAutoCarousel.tsx", import.meta.url), "utf8");
 const homeSource = readFileSync(new URL("../HomeTab.tsx", import.meta.url), "utf8");
+const championSource = readFileSync(new URL("./HomeChampionShowcase.tsx", import.meta.url), "utf8");
 
 function renderCarousel(slideCount: number) {
   const slides = Array.from({ length: slideCount }, (_, index) => `Slide ${index + 1}`);
@@ -82,7 +83,7 @@ describe("HomepageAutoCarousel indicators", () => {
 
   it("supports member-home event dots inside the poster without changing the default carousel", () => {
     expect(source).toContain('indicatorVariant?: "default" | "memberHomeEvent"');
-    expect(source).toContain('data-home-carousel-variant={indicatorVariant}');
+    expect(source).toContain("data-home-carousel-variant={indicatorVariant}");
     expect(source).toContain("bottom-[60px]");
     expect(source).toContain("h-11 w-11");
     expect(source).toContain("rounded-full bg-[var(--action)]");
@@ -98,7 +99,8 @@ describe("HomepageAutoCarousel indicators", () => {
   });
 
   it("keeps Upcoming Event and Champion Showcase on the same shared carousel shell", () => {
-    expect(homeSource.match(/<HomepageAutoCarousel/g)).toHaveLength(2);
+    expect(homeSource.match(/<HomepageAutoCarousel/g)).toHaveLength(1);
+    expect(championSource.match(/<HomepageAutoCarousel/g)).toHaveLength(1);
     expect(homeSource.match(/indicatorVariant="memberHomeEvent"/g)).toHaveLength(1);
   });
 });
