@@ -119,7 +119,13 @@ async function seedFixture(
         }),
       );
     }
-    return { roomId, tournamentId, playerIds, partyTargetProfileId: profileIds[1] };
+    return {
+      roomId,
+      tournamentId,
+      playerIds,
+      ...(profileIds[0] ? { memberProfileId: profileIds[0] } : {}),
+      partyTargetProfileId: profileIds[1],
+    };
   });
 }
 
@@ -152,6 +158,75 @@ describe("member tournament team projection", () => {
         .first(),
     );
     expect(stored?.catalogIdentity).toEqual(IDENTITY);
+    const selectedTeams = await t.run(async (ctx) =>
+      ctx.db
+        .query("tournamentParticipants")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", fixture.tournamentId))
+        .collect()
+        .then((rows) => rows.filter((row) => row.sourceType === "team" && row.status === "selected")),
+    );
+    const persistedRosterIds = selectedTeams.flatMap((team) =>
+      (team.rosterPlayerIds ?? []).map(String),
+    );
+    const persistedRolePlayerIds = selectedTeams.flatMap((team) =>
+      (
+        team as unknown as {
+          rosterRoleAssignments?: Array<{ playerId: string }>;
+        }
+      ).rosterRoleAssignments?.map((assignment) => assignment.playerId) ?? [],
+    );
+    expect([...persistedRolePlayerIds].sort()).toEqual([...persistedRosterIds].sort());
+    expect(new Set(persistedRolePlayerIds).size).toBe(persistedRolePlayerIds.length);
+    const rosterRoleAssignments = (
+      stored as unknown as {
+        rosterRoleAssignments?: Array<{
+          playerId: string;
+          assignedRole: string;
+          fallbackUsed: boolean;
+        }>;
+      } | null
+    )?.rosterRoleAssignments;
+    expect(rosterRoleAssignments).toHaveLength(5);
+    expect(
+      rosterRoleAssignments?.map((assignment) => assignment.playerId).sort(),
+    ).toEqual(stored?.rosterPlayerIds?.map(String).sort());
+    expect(rosterRoleAssignments?.every((assignment) => assignment.assignedRole.length > 0)).toBe(
+      true,
+    );
+    expect(
+      rosterRoleAssignments?.every((assignment) => typeof assignment.fallbackUsed === "boolean"),
+    ).toBe(true);
+
+    const adminDetail = await t.query(anyApi.tournaments.getAdmin, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+    const adminTeam = adminDetail.teamCandidates.find(
+      (candidate: { participantId: string }) => candidate.participantId === String(stored?._id),
+    );
+    const assignmentByPlayerId = new Map(
+      rosterRoleAssignments?.map((assignment) => [assignment.playerId, assignment]),
+    );
+    const memberNames = await t.run(async (ctx) =>
+      Promise.all(
+        (stored?.rosterPlayerIds ?? []).map(async (playerId) => {
+          const player = await ctx.db.get(playerId);
+          return { playerId: String(playerId), name: player?.name };
+        }),
+      ),
+    );
+    for (const member of memberNames) {
+      expect(
+        adminTeam?.roster.find(
+          (row: { displayName: string }) => row.displayName === member.name,
+        )?.assignedRole,
+      ).toBe(assignmentByPlayerId.get(member.playerId)?.assignedRole);
+      expect(
+        adminTeam?.roster.find(
+          (row: { displayName: string }) => row.displayName === member.name,
+        )?.fallbackUsed,
+      ).toBe(assignmentByPlayerId.get(member.playerId)?.fallbackUsed);
+    }
 
     const after = await member.query(anyApi.tournamentParticipation.getMyTournamentParticipation, {
       clerkUserId: "member-b",
@@ -177,7 +252,26 @@ describe("member tournament team projection", () => {
     ).toMatchObject({
       displayName: "P1",
       isCurrentMember: true,
+      assignedRole: assignmentByPlayerId.get(String(fixture.playerIds[0]))?.assignedRole,
     });
+
+    const profileTournament = await member.query(
+      anyApi.tournamentParticipation.listMyActiveTournamentParticipations,
+      {},
+    );
+    const assignedRole = assignmentByPlayerId.get(String(fixture.playerIds[0]))?.assignedRole;
+    expect(profileTournament[0]?.team?.assignedRole).toBe(assignedRole);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(fixture.memberProfileId!, {
+        mainRole: "Goldlaner",
+        updatedAt: Date.now(),
+      });
+    });
+    const profileAfterPreferenceEdit = await member.query(
+      anyApi.tournamentParticipation.listMyActiveTournamentParticipations,
+      {},
+    );
+    expect(profileAfterPreferenceEdit[0]?.team?.assignedRole).toBe(assignedRole);
     expect(JSON.stringify(after)).not.toMatch(/clerkUserId|profileId|mobileLegendId|email|phone/i);
   }, 30_000);
 

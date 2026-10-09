@@ -36,6 +36,11 @@ describe("Room participation mutation UX", () => {
     expect(source).toContain("Menunggu pembagian tim dari admin.");
   });
 
+  it("shows the persisted tournament role beside each assigned roster member", () => {
+    expect(source).toContain("member.assignedRole");
+    expect(source).toContain("Role belum tersedia");
+  });
+
   it("treats selected teammates as preferences and lets each member register separately", () => {
     expect(source).not.toContain("const unavailable = m.joinedThisTournament === true && !active");
     expect(source).toContain("disabled={busy !== null}");

@@ -270,6 +270,7 @@ export function TournamentParticipationCard({
                 {participationView.team.roster.map((member) => (
                   <li key={`${member.displayName}-${member.isCurrentMember ? "me" : "member"}`}>
                     {member.displayName}
+                    {member.assignedRole ? ` · ${member.assignedRole}` : " · Role belum tersedia"}
                     {member.isCurrentMember && (
                       <span className="ml-2 text-xs font-semibold text-[var(--action)]">Kamu</span>
                     )}

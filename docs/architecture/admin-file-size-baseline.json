@@ -54,8 +54,8 @@
   ],
   "schema": {
     "path": "convex/schema.ts",
-    "maxLines": 2171,
-    "responsibility": "Canonical Convex table and index schema; audited separately from workflow modules because table declarations are one schema contract.",
+    "maxLines": 2182,
+    "responsibility": "Canonical Convex table and index schema; audited separately from workflow modules because table declarations are one schema contract. The 11-line increase adds the optional tournament role snapshot after authorized production shape inspection.",
     "status": "SCHEMA_BOUNDARY"
   }
 }

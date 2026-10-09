@@ -20,9 +20,11 @@ import {
 } from "./room_registration";
 import { registrationProjection } from "./tournament_api_db";
 import {
+  ACTIVE_TOURNAMENT_ORDER,
   assertEditablePlayer,
   assertExpectedLifecycle,
   assertTournamentRegistrationOpen,
+  assignedTournamentRole,
   findOwnedPlayer,
   getTournamentRoom,
   hasAmbiguousNicknameRow,
@@ -37,13 +39,6 @@ import {
 } from "./tournamentParticipationHelpers";
 
 const MAX_PREFERRED_TEAMMATES = 4;
-const ACTIVE_TOURNAMENT_ORDER = [
-  "ongoing",
-  "ready",
-  "registration_closed",
-  "registration_open",
-  "draft",
-] as const;
 
 export const getMyTournamentParticipation = query({
   args: { clerkUserId: v.optional(v.string()), roomId: v.id("rooms") },
@@ -184,7 +179,7 @@ export const listMyActiveTournamentParticipations = query({
           accent: string;
           logoSrc: string;
         } | null;
-        assignedRole: null;
+        assignedRole: string | null;
         rosterCount: number;
         rosterReady: boolean;
       } | null;
@@ -255,7 +250,7 @@ export const listMyActiveTournamentParticipations = query({
               identity?.name ?? team.displayName?.trim() ?? team.sourceTeamName?.trim() ?? "Team",
             logoSrc: identity?.logoSrc ?? null,
             catalogIdentity: identity,
-            assignedRole: null,
+            assignedRole: assignedTournamentRole(team, player._id),
             rosterCount: validRosterCount,
             rosterReady:
               rosterIds.length === tournament.teamSize &&

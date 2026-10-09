@@ -18,6 +18,6 @@ describe("Profile active tournament section", () => {
   it("keeps individual participation free of team details and explains pending team assignment", () => {
     expect(source).toContain('participantMode === "team"');
     expect(source).toContain("Menunggu pembagian tim");
-    expect(source).toContain("assignedRole");
+    expect(source).toContain("Role: {tournament.team.assignedRole ?? \"Belum tersedia\"}");
   });
 });

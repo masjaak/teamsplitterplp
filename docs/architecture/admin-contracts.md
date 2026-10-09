@@ -132,10 +132,15 @@ and lifecycle; tournamentParticipants owns entrant/generated-team identity and r
 Team catalog supplies branded identity, snapshotted atomically as catalogIdentity, including
 logoSrc. Stages/matches own competitive topology/results/locks.
 
-Tournament assigned role must be tournament scoped. Legacy players.assignedRole belongs
-to room Split Team; it cannot represent multiple independent tournament assignments.
-Use generated output in an optional roster snapshot on tournamentParticipants if no stable
-authoritative tournament role exists. Keep old documents readable.
+Tournament assigned role is tournament scoped. Legacy `players.assignedRole` belongs to
+room Split Team; it cannot represent multiple independent tournament assignments.
+Generation stores `rosterRoleAssignments` as an optional snapshot on
+`tournamentParticipants`, keyed by player ID and carrying the generated role and the
+generator's fallback-input marker. `rosterPlayerIds` remains the canonical membership
+list. Admin Team Review, the member room roster, and Profile read the same role snapshot.
+Legacy rows without it remain readable and project the role as unavailable. Profile edits
+do not rewrite generated roles; only an allowed explicit team regeneration creates a new
+snapshot.
 
 Competitive inputs are captured at registration and may refresh through explicit edits
 while registration is open. Closing registration freezes those inputs for generation;
@@ -155,9 +160,9 @@ member's own registrations and tournaments, not full-table scans. Return whiteli
 tournament/room labels and identifiers, a tournament-scoped own assignment role when
 persisted, and safe team identity/readiness;
 never teammate private IDs, contact fields, Clerk IDs or internal profile IDs.
-Do not substitute room-scoped players.assignedRole for the tournament assignment. The
-current assignment role remains unavailable until the compatible snapshot design is
-verified against authorized production document shapes.
+Do not substitute room-scoped `players.assignedRole` for the tournament assignment.
+When an older tournament team has no `rosterRoleAssignments` entry for the current
+member, return a null role without inferring one from profile preferences.
 
 Active participation excludes cancelled/invalid players and completed/archived tournaments.
 Sort deterministically by ongoing, ready, registration_closed, registration_open and actual

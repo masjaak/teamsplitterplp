@@ -189,6 +189,11 @@ export type TeamParticipantProjectionInput = {
   status: string;
   seed?: number;
   rosterPlayerIds?: string[];
+  rosterRoleAssignments?: Array<{
+    playerId: string;
+    assignedRole: string;
+    fallbackUsed: boolean;
+  }>;
 };
 
 export type TeamParticipantProjectionRow = TeamParticipantProjectionInput & {

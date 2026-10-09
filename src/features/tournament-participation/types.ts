@@ -52,7 +52,12 @@ export type TournamentTeamAssignmentView = {
   rosterCount: number;
   teamSize: number;
   rosterReady: boolean;
-  roster: Array<{ displayName: string; isCurrentMember: boolean }>;
+  roster: Array<{
+    displayName: string;
+    isCurrentMember: boolean;
+    assignedRole?: string | null;
+    fallbackUsed?: boolean;
+  }>;
 };
 
 export type MemberPickerOption = {

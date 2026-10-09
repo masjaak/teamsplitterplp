@@ -264,3 +264,24 @@ auth callback/app-launch cases fail because the production Clerk key rejects loc
 origins with HTTP 400. Generated assigned-role persistence remains deferred until
 authorized read-only inspection of production document shapes on `mellow-ermine-742`;
 no production data or deployment was changed.
+
+## Generated tournament role snapshot — 2026-10-09
+
+Read-only access was restored for the exact production deployment
+`mellow-ermine-742`. A bounded sample of the 100 newest team participant documents
+contained `rosterPlayerIds` and some `catalogIdentity` values, but none of the sampled
+documents contained an assigned-role snapshot. No document values containing member
+identifiers or contact data were returned.
+
+`tournamentParticipants.rosterRoleAssignments` is now an optional roster-role snapshot
+written from the existing generator output. It stores the player ID, assigned competitive
+role, and existing fallback-input marker. The team participant's `rosterPlayerIds` remains
+the membership source. Admin Team Review, the room member roster, and the active Profile
+projection read the same snapshot. Legacy documents without it continue to validate and
+return a null/unavailable role; profile preference edits do not change it.
+
+The focused projection/generation and member UI regression set passes (**6 files / 34 tests**), and
+`npm run typecheck` plus the generated Convex API contract pass. No schema was deployed and
+no production data was changed. Community metadata readback confirmed the Season 3 showcase
+record exists without desktop or mobile image storage IDs; authenticated upload, save,
+refresh, and render proof remains outstanding.

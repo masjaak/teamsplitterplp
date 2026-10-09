@@ -20,6 +20,7 @@ export type TeamRosterMember = {
   displayName: string;
   nickname: string;
   assignedRole?: string | null;
+  fallbackUsed?: boolean;
   primaryRole: string;
   secondaryRole: string;
   rank: string;

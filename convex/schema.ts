@@ -259,6 +259,17 @@ export default defineSchema({
     // Tournament-scoped roster snapshot. Legacy room player assignments stay
     // readable, but new tournament generation does not depend on them.
     rosterPlayerIds: v.optional(v.array(v.id("players"))),
+    // Optional, tournament-scoped role output from the canonical team generator.
+    // Older production team rows remain valid and project a null role.
+    rosterRoleAssignments: v.optional(
+      v.array(
+        v.object({
+          playerId: v.id("players"),
+          assignedRole: v.string(),
+          fallbackUsed: v.boolean(),
+        }),
+      ),
+    ),
     status: v.string(), // "selected" | "reserve" | "invalid"
     seed: v.optional(v.number()),
     group: v.optional(v.string()),

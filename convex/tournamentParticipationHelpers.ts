@@ -7,6 +7,14 @@ import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
 import { registrationProjection } from "./tournament_api_db";
 import { resolveTournamentTeamIdentity } from "./tournamentTeamIdentity";
 
+export const ACTIVE_TOURNAMENT_ORDER = [
+  "ongoing",
+  "ready",
+  "registration_closed",
+  "registration_open",
+  "draft",
+] as const;
+
 export function memberProfileProjection(profile: any) {
   return {
     whatsappName: profile.whatsappName,
@@ -148,6 +156,14 @@ export async function latestTournamentForRoom(ctx: any, roomId: string) {
     .sort((a: any, b: any) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
 }
 
+export function assignedTournamentRole(team: any, playerId: any): string | null {
+  return (
+    team.rosterRoleAssignments?.find(
+      (assignment: any) => String(assignment.playerId) === String(playerId),
+    )?.assignedRole ?? null
+  );
+}
+
 export async function projectMyTournamentTeam(ctx: any, room: any, tournament: any, player: any) {
   if (!tournament || tournament.participantMode !== "team" || !player) return null;
   const participants = await ctx.db
@@ -164,6 +180,14 @@ export async function projectMyTournamentTeam(ctx: any, room: any, tournament: a
   );
   if (!team) return null;
 
+  const roleAssignments = (team.rosterRoleAssignments ?? []) as Array<{
+    playerId: unknown;
+    assignedRole: string;
+    fallbackUsed: boolean;
+  }>;
+  const roleAssignmentsByPlayerId = new Map(
+    roleAssignments.map((assignment) => [String(assignment.playerId), assignment] as const),
+  );
   const roster = (
     await Promise.all(
       (team.rosterPlayerIds ?? []).map(async (playerId: any) => {
@@ -172,12 +196,17 @@ export async function projectMyTournamentTeam(ctx: any, room: any, tournament: a
         if (rosterPlayer.roomId !== room._id && rosterPlayer.roomCode !== room.roomCode) {
           return null;
         }
+        const roleAssignment = roleAssignmentsByPlayerId.get(String(rosterPlayer._id));
         return {
           displayName: resolvePublicDisplayName({
             approvedNickname: rosterPlayer.nickname,
             legacyDisplayName: rosterPlayer.name,
           }),
           isCurrentMember: String(rosterPlayer._id) === String(player._id),
+          assignedRole: roleAssignment?.assignedRole ?? null,
+          ...(roleAssignment
+            ? { fallbackUsed: roleAssignment.fallbackUsed ?? false }
+            : {}),
         };
       }),
     )

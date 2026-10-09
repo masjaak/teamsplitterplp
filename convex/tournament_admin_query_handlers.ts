@@ -142,6 +142,11 @@ export async function getAdminTournamentHandler(ctx: QueryCtx, args: AdminTourna
         status: participant.status,
         seed: participant.seed,
         rosterPlayerIds: participant.rosterPlayerIds?.map(String),
+        rosterRoleAssignments: participant.rosterRoleAssignments?.map((assignment: any) => ({
+          playerId: String(assignment.playerId),
+          assignedRole: assignment.assignedRole,
+          fallbackUsed: assignment.fallbackUsed,
+        })),
       })),
     roomPlayers: roomPlayers.map((player: any) => ({
       id: String(player._id),
@@ -170,7 +175,7 @@ export async function getAdminTournamentHandler(ctx: QueryCtx, args: AdminTourna
         !["Batal", "No-show", "Cadangan"].includes(player.status) &&
         !selectedRosterPlayerIds.has(String(player._id)),
     )
-    .map(safeTournamentRosterMember);
+    .map((player) => safeTournamentRosterMember(player));
   const teamIdentityByParticipantId = new Map(
     participants.map((participant: any) => [
       String(participant._id),
@@ -288,6 +293,12 @@ export async function getAdminTournamentHandler(ctx: QueryCtx, args: AdminTourna
       teamRows.length > 0
         ? teamRows.map((row) => {
             const catalogIdentity = teamIdentityByParticipantId.get(row.id);
+            const roleAssignmentsByPlayerId = new Map(
+              (row.rosterRoleAssignments ?? []).map((assignment) => [
+                assignment.playerId,
+                assignment,
+              ]),
+            );
             return {
               participantId: row.id,
               name: row.displayName,
@@ -295,7 +306,14 @@ export async function getAdminTournamentHandler(ctx: QueryCtx, args: AdminTourna
               memberCount: row.rosterCount,
               roster: row.rosterPlayerIds.flatMap((playerId) => {
                 const player = roomPlayerById.get(String(playerId));
-                return player ? [safeTournamentRosterMember(player)] : [];
+                return player
+                  ? [
+                      safeTournamentRosterMember(
+                        player,
+                        roleAssignmentsByPlayerId.get(String(player._id)),
+                      ),
+                    ]
+                  : [];
               }),
               readiness: row.readiness,
               status: row.status,

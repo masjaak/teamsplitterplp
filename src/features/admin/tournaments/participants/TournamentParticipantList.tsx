@@ -276,6 +276,7 @@ function TeamRoster({ id, roster }: { id?: string; roster: TeamRosterMember[] })
                 : ""}
               <span className="mt-1 block text-[var(--ink-muted)]">
                 Role tim: {member.assignedRole ?? "Belum tersedia"}
+                {member.fallbackUsed ? " · fallback role input" : ""}
               </span>
               <span className="block text-xs text-[var(--ink-muted)]">
                 Main: {member.primaryRole || "—"} · Secondary: {member.secondaryRole || "—"} · Rank:{" "}

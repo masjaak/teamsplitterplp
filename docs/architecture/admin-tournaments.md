@@ -284,8 +284,10 @@ Remaining evidence-backed behavior limits:
 - The direct fallback generator now uses a valid secondary role when the primary role
   is not competitive. The core generator still prioritizes the primary role for players
   with two valid roles; full alternate-role optimization remains future work.
-- Generated tournament assigned roles are returned by the generator but not persisted
-  on the canonical tournament roster; `players.assignedRole` is the separate room split
+- Generated tournament roles are persisted in the optional
+  `tournamentParticipants.rosterRoleAssignments` snapshot. Admin, room-member, and Profile
+  projections read that source; legacy team rows without the snapshot remain readable and
+  display the role as unavailable. `players.assignedRole` remains a separate room split
   field and is not a valid substitute.
 - The Profile projection excludes cancelled players and completed/archived tournaments,
   and updates reactively from indexed member player rows and tournament participant rows.

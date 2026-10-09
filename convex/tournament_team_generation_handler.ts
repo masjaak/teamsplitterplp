@@ -197,6 +197,11 @@ export async function generateTeamsHandler(ctx: MutationCtx, args: GenerateTeams
       status: "selected",
       seed: team.teamIndex,
       rosterPlayerIds: team.players.map((player) => player.playerId as Id<"players">),
+      rosterRoleAssignments: team.players.map((player) => ({
+        playerId: player.playerId as Id<"players">,
+        assignedRole: player.assignedCompetitiveRole,
+        fallbackUsed: player.fallbackUsed,
+      })),
       updatedAt: now,
     };
     const current = existingBySource.get(key);

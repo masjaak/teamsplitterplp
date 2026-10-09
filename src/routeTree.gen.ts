@@ -9,142 +9,142 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as UpcomingEventRouteImport } from './routes/upcoming-event'
-import { Route as TurnamenMlbbKomunitasRouteImport } from './routes/turnamen-mlbb-komunitas'
-import { Route as TurnamenRouteImport } from './routes/turnamen'
-import { Route as TRouteImport } from './routes/t'
-import { Route as SponsorKomunitasGamingRouteImport } from './routes/sponsor-komunitas-gaming'
-import { Route as SpaShellRouteImport } from './routes/spa-shell'
-import { Route as SignUpRouteImport } from './routes/sign-up'
-import { Route as SignInRouteImport } from './routes/sign-in'
-import { Route as RoomRouteImport } from './routes/room_'
-import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as MerchRouteImport } from './routes/merch'
-import { Route as MembersRouteImport } from './routes/members'
-import { Route as MapRouteImport } from './routes/map'
-import { Route as MabarMlbbMalamRouteImport } from './routes/mabar-mlbb-malam'
-import { Route as KomunitasMobileLegendsBapakBapakRouteImport } from './routes/komunitas-mobile-legends-bapak-bapak'
-import { Route as KomunitasMlbbIndonesiaRouteImport } from './routes/komunitas-mlbb-indonesia'
-import { Route as JadwalTurnamenRouteImport } from './routes/jadwal-turnamen'
-import { Route as JadwalRouteImport } from './routes/jadwal'
-import { Route as InboxRouteImport } from './routes/inbox'
-import { Route as HomeRouteImport } from './routes/home'
-import { Route as HistoryRouteImport } from './routes/history'
-import { Route as FaqRouteImport } from './routes/faq'
-import { Route as DistributionMapRouteImport } from './routes/distribution-map'
-import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
-import { Route as AuthCallbackRouteImport } from './routes/auth-callback'
-import { Route as AppLaunchRouteImport } from './routes/app-launch'
-import { Route as AdminRouteImport } from './routes/admin'
-import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as TournamentTournamentIdRouteImport } from './routes/tournament.$tournamentId'
-import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
-import { Route as MerchOrderSuccessRouteImport } from './routes/merch.order-success'
-import { Route as MerchCheckoutRouteImport } from './routes/merch.checkout'
-import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
-import { Route as InboxNotificationIdRouteImport } from './routes/inbox_.$notificationId'
-import { Route as CommunityInviteNotificationIdRouteImport } from './routes/community-invite.$notificationId'
-import { Route as AdminTournamentsRouteImport } from './routes/admin_.tournaments'
-import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
-import { Route as AdminTeamManagementRouteImport } from './routes/admin_.team-management'
-import { Route as AdminReviewApprovalRouteImport } from './routes/admin_.review-approval'
-import { Route as AdminPlayerBadgesRouteImport } from './routes/admin_.player-badges'
-import { Route as AdminMerchRouteImport } from './routes/admin_.merch'
-import { Route as AdminMemberVerificationRouteImport } from './routes/admin_.member-verification'
-import { Route as AdminLandingAssetsRouteImport } from './routes/admin_.landing-assets'
-import { Route as AdminInboxRouteImport } from './routes/admin_.inbox'
-import { Route as AdminHermesRouteImport } from './routes/admin_.hermes'
-import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
-import { Route as AdminDatabaseMemberRouteImport } from './routes/admin_.database-member'
-import { Route as AdminCommunitySettingsRouteImport } from './routes/admin_.community-settings'
-import { Route as AdminCommunityRouteImport } from './routes/admin_.community'
-import { Route as AdminBracketMatchRouteImport } from './routes/admin_.bracket-match'
-import { Route as AdminBadgesRouteImport } from './routes/admin_.badges'
-import { Route as AdminBackupRouteImport } from './routes/admin_.backup'
-import { Route as AdminAnnouncementsRouteImport } from './routes/admin_.announcements'
-import { Route as AdminAnalyticsRouteImport } from './routes/admin_.analytics'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AppLaunchRouteImport } from './routes/app-launch'
+import { Route as AuthCallbackRouteImport } from './routes/auth-callback'
+import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
+import { Route as DistributionMapRouteImport } from './routes/distribution-map'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as HistoryRouteImport } from './routes/history'
+import { Route as HomeRouteImport } from './routes/home'
+import { Route as InboxRouteImport } from './routes/inbox'
+import { Route as JadwalRouteImport } from './routes/jadwal'
+import { Route as JadwalTurnamenRouteImport } from './routes/jadwal-turnamen'
+import { Route as KomunitasMlbbIndonesiaRouteImport } from './routes/komunitas-mlbb-indonesia'
+import { Route as KomunitasMobileLegendsBapakBapakRouteImport } from './routes/komunitas-mobile-legends-bapak-bapak'
+import { Route as MabarMlbbMalamRouteImport } from './routes/mabar-mlbb-malam'
+import { Route as MapRouteImport } from './routes/map'
+import { Route as MembersRouteImport } from './routes/members'
+import { Route as MerchRouteImport } from './routes/merch'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as RoomRouteImport } from './routes/room_'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as SpaShellRouteImport } from './routes/spa-shell'
+import { Route as SponsorKomunitasGamingRouteImport } from './routes/sponsor-komunitas-gaming'
+import { Route as TRouteImport } from './routes/t'
+import { Route as TurnamenRouteImport } from './routes/turnamen'
+import { Route as TurnamenMlbbKomunitasRouteImport } from './routes/turnamen-mlbb-komunitas'
+import { Route as UpcomingEventRouteImport } from './routes/upcoming-event'
 import { Route as AdminAdminsRouteImport } from './routes/admin_.admins'
-import { Route as AdminTournamentsIndexRouteImport } from './routes/admin_.tournaments.index'
-import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
-import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
-import { Route as MerchOrderSuccessOrderNumberRouteImport } from './routes/merch.order-success.$orderNumber'
-import { Route as AdminTournamentsRoomsRouteImport } from './routes/admin_.tournaments.rooms'
-import { Route as AdminTournamentsNewRouteImport } from './routes/admin_.tournaments.new'
-import { Route as AdminTournamentsLegacyToolsRouteImport } from './routes/admin_.tournaments.legacy-tools'
-import { Route as AdminTournamentsLegacyRouteImport } from './routes/admin_.tournaments.legacy'
-import { Route as AdminTournamentsTournamentIdRouteImport } from './routes/admin_.tournaments.$tournamentId'
+import { Route as AdminAnalyticsRouteImport } from './routes/admin_.analytics'
+import { Route as AdminAnnouncementsRouteImport } from './routes/admin_.announcements'
+import { Route as AdminBackupRouteImport } from './routes/admin_.backup'
+import { Route as AdminBadgesRouteImport } from './routes/admin_.badges'
+import { Route as AdminBracketMatchRouteImport } from './routes/admin_.bracket-match'
+import { Route as AdminCommunityRouteImport } from './routes/admin_.community'
+import { Route as AdminCommunitySettingsRouteImport } from './routes/admin_.community-settings'
+import { Route as AdminDatabaseMemberRouteImport } from './routes/admin_.database-member'
+import { Route as AdminDistributionRouteImport } from './routes/admin_.distribution'
+import { Route as AdminHermesRouteImport } from './routes/admin_.hermes'
+import { Route as AdminInboxRouteImport } from './routes/admin_.inbox'
+import { Route as AdminLandingAssetsRouteImport } from './routes/admin_.landing-assets'
+import { Route as AdminMemberVerificationRouteImport } from './routes/admin_.member-verification'
+import { Route as AdminMerchRouteImport } from './routes/admin_.merch'
+import { Route as AdminPlayerBadgesRouteImport } from './routes/admin_.player-badges'
+import { Route as AdminReviewApprovalRouteImport } from './routes/admin_.review-approval'
+import { Route as AdminTeamManagementRouteImport } from './routes/admin_.team-management'
+import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
+import { Route as AdminTournamentsRouteImport } from './routes/admin_.tournaments'
+import { Route as CommunityInviteNotificationIdRouteImport } from './routes/community-invite.$notificationId'
+import { Route as InboxNotificationIdRouteImport } from './routes/inbox_.$notificationId'
+import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
+import { Route as MerchCheckoutRouteImport } from './routes/merch.checkout'
+import { Route as MerchOrderSuccessRouteImport } from './routes/merch.order-success'
+import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
+import { Route as TournamentTournamentIdRouteImport } from './routes/tournament.$tournamentId'
 import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracket.$roomCode'
+import { Route as AdminTournamentsIndexRouteImport } from './routes/admin_.tournaments.index'
+import { Route as AdminTournamentsTournamentIdRouteImport } from './routes/admin_.tournaments.$tournamentId'
+import { Route as AdminTournamentsLegacyRouteImport } from './routes/admin_.tournaments.legacy'
+import { Route as AdminTournamentsLegacyToolsRouteImport } from './routes/admin_.tournaments.legacy-tools'
+import { Route as AdminTournamentsNewRouteImport } from './routes/admin_.tournaments.new'
+import { Route as AdminTournamentsRoomsRouteImport } from './routes/admin_.tournaments.rooms'
+import { Route as MerchOrderSuccessOrderNumberRouteImport } from './routes/merch.order-success.$orderNumber'
+import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
+import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
 import { Route as TournamentTournamentIdPlayerParticipantIdRouteImport } from './routes/tournament.$tournamentId.player.$participantId'
 
-const UpcomingEventRoute = UpcomingEventRouteImport.update({
-  id: '/upcoming-event',
-  path: '/upcoming-event',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TurnamenMlbbKomunitasRoute = TurnamenMlbbKomunitasRouteImport.update({
-  id: '/turnamen-mlbb-komunitas',
-  path: '/turnamen-mlbb-komunitas',
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TurnamenRoute = TurnamenRouteImport.update({
-  id: '/turnamen',
-  path: '/turnamen',
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TRoute = TRouteImport.update({
-  id: '/t',
-  path: '/t',
+const AppLaunchRoute = AppLaunchRouteImport.update({
+  id: '/app-launch',
+  path: '/app-launch',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SponsorKomunitasGamingRoute = SponsorKomunitasGamingRouteImport.update({
-  id: '/sponsor-komunitas-gaming',
-  path: '/sponsor-komunitas-gaming',
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth-callback',
+  path: '/auth-callback',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SpaShellRoute = SpaShellRouteImport.update({
-  id: '/spa-shell',
-  path: '/spa-shell',
+const CompleteProfileRoute = CompleteProfileRouteImport.update({
+  id: '/complete-profile',
+  path: '/complete-profile',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SignUpRoute = SignUpRouteImport.update({
-  id: '/sign-up',
-  path: '/sign-up',
+const DistributionMapRoute = DistributionMapRouteImport.update({
+  id: '/distribution-map',
+  path: '/distribution-map',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SignInRoute = SignInRouteImport.update({
-  id: '/sign-in',
-  path: '/sign-in',
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RoomRoute = RoomRouteImport.update({
-  id: '/room_',
-  path: '/room',
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProfileRoute = ProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
+const HomeRoute = HomeRouteImport.update({
+  id: '/home',
+  path: '/home',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MerchRoute = MerchRouteImport.update({
-  id: '/merch',
-  path: '/merch',
+const InboxRoute = InboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MembersRoute = MembersRouteImport.update({
-  id: '/members',
-  path: '/members',
+const JadwalRoute = JadwalRouteImport.update({
+  id: '/jadwal',
+  path: '/jadwal',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MapRoute = MapRouteImport.update({
-  id: '/map',
-  path: '/map',
+const JadwalTurnamenRoute = JadwalTurnamenRouteImport.update({
+  id: '/jadwal-turnamen',
+  path: '/jadwal-turnamen',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MabarMlbbMalamRoute = MabarMlbbMalamRouteImport.update({
-  id: '/mabar-mlbb-malam',
-  path: '/mabar-mlbb-malam',
+const KomunitasMlbbIndonesiaRoute = KomunitasMlbbIndonesiaRouteImport.update({
+  id: '/komunitas-mlbb-indonesia',
+  path: '/komunitas-mlbb-indonesia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KomunitasMobileLegendsBapakBapakRoute =
@@ -153,104 +153,174 @@ const KomunitasMobileLegendsBapakBapakRoute =
     path: '/komunitas-mobile-legends-bapak-bapak',
     getParentRoute: () => rootRouteImport,
   } as any)
-const KomunitasMlbbIndonesiaRoute = KomunitasMlbbIndonesiaRouteImport.update({
-  id: '/komunitas-mlbb-indonesia',
-  path: '/komunitas-mlbb-indonesia',
+const MabarMlbbMalamRoute = MabarMlbbMalamRouteImport.update({
+  id: '/mabar-mlbb-malam',
+  path: '/mabar-mlbb-malam',
   getParentRoute: () => rootRouteImport,
 } as any)
-const JadwalTurnamenRoute = JadwalTurnamenRouteImport.update({
-  id: '/jadwal-turnamen',
-  path: '/jadwal-turnamen',
+const MapRoute = MapRouteImport.update({
+  id: '/map',
+  path: '/map',
   getParentRoute: () => rootRouteImport,
 } as any)
-const JadwalRoute = JadwalRouteImport.update({
-  id: '/jadwal',
-  path: '/jadwal',
+const MembersRoute = MembersRouteImport.update({
+  id: '/members',
+  path: '/members',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InboxRoute = InboxRouteImport.update({
-  id: '/inbox',
-  path: '/inbox',
+const MerchRoute = MerchRouteImport.update({
+  id: '/merch',
+  path: '/merch',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HomeRoute = HomeRouteImport.update({
-  id: '/home',
-  path: '/home',
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HistoryRoute = HistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
+const RoomRoute = RoomRouteImport.update({
+  id: '/room_',
+  path: '/room',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FaqRoute = FaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DistributionMapRoute = DistributionMapRouteImport.update({
-  id: '/distribution-map',
-  path: '/distribution-map',
+const SignUpRoute = SignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CompleteProfileRoute = CompleteProfileRouteImport.update({
-  id: '/complete-profile',
-  path: '/complete-profile',
+const SpaShellRoute = SpaShellRouteImport.update({
+  id: '/spa-shell',
+  path: '/spa-shell',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthCallbackRoute = AuthCallbackRouteImport.update({
-  id: '/auth-callback',
-  path: '/auth-callback',
+const SponsorKomunitasGamingRoute = SponsorKomunitasGamingRouteImport.update({
+  id: '/sponsor-komunitas-gaming',
+  path: '/sponsor-komunitas-gaming',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppLaunchRoute = AppLaunchRouteImport.update({
-  id: '/app-launch',
-  path: '/app-launch',
+const TRoute = TRouteImport.update({
+  id: '/t',
+  path: '/t',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+const TurnamenRoute = TurnamenRouteImport.update({
+  id: '/turnamen',
+  path: '/turnamen',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AboutRoute = AboutRouteImport.update({
-  id: '/about',
-  path: '/about',
+const TurnamenMlbbKomunitasRoute = TurnamenMlbbKomunitasRouteImport.update({
+  id: '/turnamen-mlbb-komunitas',
+  path: '/turnamen-mlbb-komunitas',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const UpcomingEventRoute = UpcomingEventRouteImport.update({
+  id: '/upcoming-event',
+  path: '/upcoming-event',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TournamentTournamentIdRoute = TournamentTournamentIdRouteImport.update({
-  id: '/tournament/$tournamentId',
-  path: '/tournament/$tournamentId',
+const AdminAdminsRoute = AdminAdminsRouteImport.update({
+  id: '/admin_/admins',
+  path: '/admin/admins',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
-  id: '/room/$roomCode',
-  path: '/room/$roomCode',
+const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
+  id: '/admin_/analytics',
+  path: '/admin/analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MerchOrderSuccessRoute = MerchOrderSuccessRouteImport.update({
-  id: '/order-success',
-  path: '/order-success',
-  getParentRoute: () => MerchRoute,
+const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
+  id: '/admin_/announcements',
+  path: '/admin/announcements',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const MerchCheckoutRoute = MerchCheckoutRouteImport.update({
-  id: '/checkout',
-  path: '/checkout',
-  getParentRoute: () => MerchRoute,
+const AdminBackupRoute = AdminBackupRouteImport.update({
+  id: '/admin_/backup',
+  path: '/admin/backup',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const MerchSlugRoute = MerchSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => MerchRoute,
+const AdminBadgesRoute = AdminBadgesRouteImport.update({
+  id: '/admin_/badges',
+  path: '/admin/badges',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const InboxNotificationIdRoute = InboxNotificationIdRouteImport.update({
-  id: '/inbox_/$notificationId',
-  path: '/inbox/$notificationId',
+const AdminBracketMatchRoute = AdminBracketMatchRouteImport.update({
+  id: '/admin_/bracket-match',
+  path: '/admin/bracket-match',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCommunityRoute = AdminCommunityRouteImport.update({
+  id: '/admin_/community',
+  path: '/admin/community',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCommunitySettingsRoute = AdminCommunitySettingsRouteImport.update({
+  id: '/admin_/community-settings',
+  path: '/admin/community-settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminDatabaseMemberRoute = AdminDatabaseMemberRouteImport.update({
+  id: '/admin_/database-member',
+  path: '/admin/database-member',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminDistributionRoute = AdminDistributionRouteImport.update({
+  id: '/admin_/distribution',
+  path: '/admin/distribution',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminHermesRoute = AdminHermesRouteImport.update({
+  id: '/admin_/hermes',
+  path: '/admin/hermes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminInboxRoute = AdminInboxRouteImport.update({
+  id: '/admin_/inbox',
+  path: '/admin/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLandingAssetsRoute = AdminLandingAssetsRouteImport.update({
+  id: '/admin_/landing-assets',
+  path: '/admin/landing-assets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminMemberVerificationRoute = AdminMemberVerificationRouteImport.update({
+  id: '/admin_/member-verification',
+  path: '/admin/member-verification',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminMerchRoute = AdminMerchRouteImport.update({
+  id: '/admin_/merch',
+  path: '/admin/merch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPlayerBadgesRoute = AdminPlayerBadgesRouteImport.update({
+  id: '/admin_/player-badges',
+  path: '/admin/player-badges',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminReviewApprovalRoute = AdminReviewApprovalRouteImport.update({
+  id: '/admin_/review-approval',
+  path: '/admin/review-approval',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminTeamManagementRoute = AdminTeamManagementRouteImport.update({
+  id: '/admin_/team-management',
+  path: '/admin/team-management',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminTeamsRoute = AdminTeamsRouteImport.update({
+  id: '/admin_/teams',
+  path: '/admin/teams',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminTournamentsRoute = AdminTournamentsRouteImport.update({
+  id: '/admin_/tournaments',
+  path: '/admin/tournaments',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommunityInviteNotificationIdRoute =
@@ -259,146 +329,44 @@ const CommunityInviteNotificationIdRoute =
     path: '/community-invite/$notificationId',
     getParentRoute: () => rootRouteImport,
   } as any)
-const AdminTournamentsRoute = AdminTournamentsRouteImport.update({
-  id: '/admin_/tournaments',
-  path: '/admin/tournaments',
+const InboxNotificationIdRoute = InboxNotificationIdRouteImport.update({
+  id: '/inbox_/$notificationId',
+  path: '/inbox/$notificationId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminTeamsRoute = AdminTeamsRouteImport.update({
-  id: '/admin_/teams',
-  path: '/admin/teams',
+const MerchSlugRoute = MerchSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => MerchRoute,
+} as any)
+const MerchCheckoutRoute = MerchCheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => MerchRoute,
+} as any)
+const MerchOrderSuccessRoute = MerchOrderSuccessRouteImport.update({
+  id: '/order-success',
+  path: '/order-success',
+  getParentRoute: () => MerchRoute,
+} as any)
+const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
+  id: '/room/$roomCode',
+  path: '/room/$roomCode',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminTeamManagementRoute = AdminTeamManagementRouteImport.update({
-  id: '/admin_/team-management',
-  path: '/admin/team-management',
+const TournamentTournamentIdRoute = TournamentTournamentIdRouteImport.update({
+  id: '/tournament/$tournamentId',
+  path: '/tournament/$tournamentId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminReviewApprovalRoute = AdminReviewApprovalRouteImport.update({
-  id: '/admin_/review-approval',
-  path: '/admin/review-approval',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminPlayerBadgesRoute = AdminPlayerBadgesRouteImport.update({
-  id: '/admin_/player-badges',
-  path: '/admin/player-badges',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminMerchRoute = AdminMerchRouteImport.update({
-  id: '/admin_/merch',
-  path: '/admin/merch',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminMemberVerificationRoute = AdminMemberVerificationRouteImport.update({
-  id: '/admin_/member-verification',
-  path: '/admin/member-verification',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminLandingAssetsRoute = AdminLandingAssetsRouteImport.update({
-  id: '/admin_/landing-assets',
-  path: '/admin/landing-assets',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminInboxRoute = AdminInboxRouteImport.update({
-  id: '/admin_/inbox',
-  path: '/admin/inbox',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminHermesRoute = AdminHermesRouteImport.update({
-  id: '/admin_/hermes',
-  path: '/admin/hermes',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminDistributionRoute = AdminDistributionRouteImport.update({
-  id: '/admin_/distribution',
-  path: '/admin/distribution',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminDatabaseMemberRoute = AdminDatabaseMemberRouteImport.update({
-  id: '/admin_/database-member',
-  path: '/admin/database-member',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminCommunitySettingsRoute = AdminCommunitySettingsRouteImport.update({
-  id: '/admin_/community-settings',
-  path: '/admin/community-settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminCommunityRoute = AdminCommunityRouteImport.update({
-  id: '/admin_/community',
-  path: '/admin/community',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminBracketMatchRoute = AdminBracketMatchRouteImport.update({
-  id: '/admin_/bracket-match',
-  path: '/admin/bracket-match',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminBadgesRoute = AdminBadgesRouteImport.update({
-  id: '/admin_/badges',
-  path: '/admin/badges',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminBackupRoute = AdminBackupRouteImport.update({
-  id: '/admin_/backup',
-  path: '/admin/backup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
-  id: '/admin_/announcements',
-  path: '/admin/announcements',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
-  id: '/admin_/analytics',
-  path: '/admin/analytics',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminAdminsRoute = AdminAdminsRouteImport.update({
-  id: '/admin_/admins',
-  path: '/admin/admins',
+const AdminBracketRoomCodeRoute = AdminBracketRoomCodeRouteImport.update({
+  id: '/admin_/bracket/$roomCode',
+  path: '/admin/bracket/$roomCode',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminTournamentsIndexRoute = AdminTournamentsIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AdminTournamentsRoute,
-} as any)
-const TeamRoomCodeTeamSlugRoute = TeamRoomCodeTeamSlugRouteImport.update({
-  id: '/team/$roomCode/$teamSlug',
-  path: '/team/$roomCode/$teamSlug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RoomRoomCodeBracketRoute = RoomRoomCodeBracketRouteImport.update({
-  id: '/bracket',
-  path: '/bracket',
-  getParentRoute: () => RoomRoomCodeRoute,
-} as any)
-const MerchOrderSuccessOrderNumberRoute =
-  MerchOrderSuccessOrderNumberRouteImport.update({
-    id: '/$orderNumber',
-    path: '/$orderNumber',
-    getParentRoute: () => MerchOrderSuccessRoute,
-  } as any)
-const AdminTournamentsRoomsRoute = AdminTournamentsRoomsRouteImport.update({
-  id: '/rooms',
-  path: '/rooms',
-  getParentRoute: () => AdminTournamentsRoute,
-} as any)
-const AdminTournamentsNewRoute = AdminTournamentsNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => AdminTournamentsRoute,
-} as any)
-const AdminTournamentsLegacyToolsRoute =
-  AdminTournamentsLegacyToolsRouteImport.update({
-    id: '/legacy-tools',
-    path: '/legacy-tools',
-    getParentRoute: () => AdminTournamentsRoute,
-  } as any)
-const AdminTournamentsLegacyRoute = AdminTournamentsLegacyRouteImport.update({
-  id: '/legacy',
-  path: '/legacy',
   getParentRoute: () => AdminTournamentsRoute,
 } as any)
 const AdminTournamentsTournamentIdRoute =
@@ -407,9 +375,41 @@ const AdminTournamentsTournamentIdRoute =
     path: '/$tournamentId',
     getParentRoute: () => AdminTournamentsRoute,
   } as any)
-const AdminBracketRoomCodeRoute = AdminBracketRoomCodeRouteImport.update({
-  id: '/admin_/bracket/$roomCode',
-  path: '/admin/bracket/$roomCode',
+const AdminTournamentsLegacyRoute = AdminTournamentsLegacyRouteImport.update({
+  id: '/legacy',
+  path: '/legacy',
+  getParentRoute: () => AdminTournamentsRoute,
+} as any)
+const AdminTournamentsLegacyToolsRoute =
+  AdminTournamentsLegacyToolsRouteImport.update({
+    id: '/legacy-tools',
+    path: '/legacy-tools',
+    getParentRoute: () => AdminTournamentsRoute,
+  } as any)
+const AdminTournamentsNewRoute = AdminTournamentsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AdminTournamentsRoute,
+} as any)
+const AdminTournamentsRoomsRoute = AdminTournamentsRoomsRouteImport.update({
+  id: '/rooms',
+  path: '/rooms',
+  getParentRoute: () => AdminTournamentsRoute,
+} as any)
+const MerchOrderSuccessOrderNumberRoute =
+  MerchOrderSuccessOrderNumberRouteImport.update({
+    id: '/$orderNumber',
+    path: '/$orderNumber',
+    getParentRoute: () => MerchOrderSuccessRoute,
+  } as any)
+const RoomRoomCodeBracketRoute = RoomRoomCodeBracketRouteImport.update({
+  id: '/bracket',
+  path: '/bracket',
+  getParentRoute: () => RoomRoomCodeRoute,
+} as any)
+const TeamRoomCodeTeamSlugRoute = TeamRoomCodeTeamSlugRouteImport.update({
+  id: '/team/$roomCode/$teamSlug',
+  path: '/team/$roomCode/$teamSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TournamentTournamentIdPlayerParticipantIdRoute =
@@ -895,193 +895,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/upcoming-event': {
-      id: '/upcoming-event'
-      path: '/upcoming-event'
-      fullPath: '/upcoming-event'
-      preLoaderRoute: typeof UpcomingEventRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/turnamen-mlbb-komunitas': {
-      id: '/turnamen-mlbb-komunitas'
-      path: '/turnamen-mlbb-komunitas'
-      fullPath: '/turnamen-mlbb-komunitas'
-      preLoaderRoute: typeof TurnamenMlbbKomunitasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/turnamen': {
-      id: '/turnamen'
-      path: '/turnamen'
-      fullPath: '/turnamen'
-      preLoaderRoute: typeof TurnamenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/t': {
-      id: '/t'
-      path: '/t'
-      fullPath: '/t'
-      preLoaderRoute: typeof TRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sponsor-komunitas-gaming': {
-      id: '/sponsor-komunitas-gaming'
-      path: '/sponsor-komunitas-gaming'
-      fullPath: '/sponsor-komunitas-gaming'
-      preLoaderRoute: typeof SponsorKomunitasGamingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/spa-shell': {
-      id: '/spa-shell'
-      path: '/spa-shell'
-      fullPath: '/spa-shell'
-      preLoaderRoute: typeof SpaShellRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sign-up': {
-      id: '/sign-up'
-      path: '/sign-up'
-      fullPath: '/sign-up'
-      preLoaderRoute: typeof SignUpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sign-in': {
-      id: '/sign-in'
-      path: '/sign-in'
-      fullPath: '/sign-in'
-      preLoaderRoute: typeof SignInRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/room_': {
-      id: '/room_'
-      path: '/room'
-      fullPath: '/room'
-      preLoaderRoute: typeof RoomRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/profile': {
-      id: '/profile'
-      path: '/profile'
-      fullPath: '/profile'
-      preLoaderRoute: typeof ProfileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/merch': {
-      id: '/merch'
-      path: '/merch'
-      fullPath: '/merch'
-      preLoaderRoute: typeof MerchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/members': {
-      id: '/members'
-      path: '/members'
-      fullPath: '/members'
-      preLoaderRoute: typeof MembersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/map': {
-      id: '/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof MapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/mabar-mlbb-malam': {
-      id: '/mabar-mlbb-malam'
-      path: '/mabar-mlbb-malam'
-      fullPath: '/mabar-mlbb-malam'
-      preLoaderRoute: typeof MabarMlbbMalamRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/komunitas-mobile-legends-bapak-bapak': {
-      id: '/komunitas-mobile-legends-bapak-bapak'
-      path: '/komunitas-mobile-legends-bapak-bapak'
-      fullPath: '/komunitas-mobile-legends-bapak-bapak'
-      preLoaderRoute: typeof KomunitasMobileLegendsBapakBapakRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/komunitas-mlbb-indonesia': {
-      id: '/komunitas-mlbb-indonesia'
-      path: '/komunitas-mlbb-indonesia'
-      fullPath: '/komunitas-mlbb-indonesia'
-      preLoaderRoute: typeof KomunitasMlbbIndonesiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/jadwal-turnamen': {
-      id: '/jadwal-turnamen'
-      path: '/jadwal-turnamen'
-      fullPath: '/jadwal-turnamen'
-      preLoaderRoute: typeof JadwalTurnamenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/jadwal': {
-      id: '/jadwal'
-      path: '/jadwal'
-      fullPath: '/jadwal'
-      preLoaderRoute: typeof JadwalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/inbox': {
-      id: '/inbox'
-      path: '/inbox'
-      fullPath: '/inbox'
-      preLoaderRoute: typeof InboxRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/home': {
-      id: '/home'
-      path: '/home'
-      fullPath: '/home'
-      preLoaderRoute: typeof HomeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/history': {
-      id: '/history'
-      path: '/history'
-      fullPath: '/history'
-      preLoaderRoute: typeof HistoryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/faq': {
-      id: '/faq'
-      path: '/faq'
-      fullPath: '/faq'
-      preLoaderRoute: typeof FaqRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/distribution-map': {
-      id: '/distribution-map'
-      path: '/distribution-map'
-      fullPath: '/distribution-map'
-      preLoaderRoute: typeof DistributionMapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/complete-profile': {
-      id: '/complete-profile'
-      path: '/complete-profile'
-      fullPath: '/complete-profile'
-      preLoaderRoute: typeof CompleteProfileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth-callback': {
-      id: '/auth-callback'
-      path: '/auth-callback'
-      fullPath: '/auth-callback'
-      preLoaderRoute: typeof AuthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/app-launch': {
-      id: '/app-launch'
-      path: '/app-launch'
-      fullPath: '/app-launch'
-      preLoaderRoute: typeof AppLaunchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -1091,193 +909,193 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tournament/$tournamentId': {
-      id: '/tournament/$tournamentId'
-      path: '/tournament/$tournamentId'
-      fullPath: '/tournament/$tournamentId'
-      preLoaderRoute: typeof TournamentTournamentIdRouteImport
+    '/app-launch': {
+      id: '/app-launch'
+      path: '/app-launch'
+      fullPath: '/app-launch'
+      preLoaderRoute: typeof AppLaunchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/room/$roomCode': {
-      id: '/room/$roomCode'
-      path: '/room/$roomCode'
-      fullPath: '/room/$roomCode'
-      preLoaderRoute: typeof RoomRoomCodeRouteImport
+    '/auth-callback': {
+      id: '/auth-callback'
+      path: '/auth-callback'
+      fullPath: '/auth-callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/merch/order-success': {
-      id: '/merch/order-success'
-      path: '/order-success'
-      fullPath: '/merch/order-success'
-      preLoaderRoute: typeof MerchOrderSuccessRouteImport
-      parentRoute: typeof MerchRoute
-    }
-    '/merch/checkout': {
-      id: '/merch/checkout'
-      path: '/checkout'
-      fullPath: '/merch/checkout'
-      preLoaderRoute: typeof MerchCheckoutRouteImport
-      parentRoute: typeof MerchRoute
-    }
-    '/merch/$slug': {
-      id: '/merch/$slug'
-      path: '/$slug'
-      fullPath: '/merch/$slug'
-      preLoaderRoute: typeof MerchSlugRouteImport
-      parentRoute: typeof MerchRoute
-    }
-    '/inbox_/$notificationId': {
-      id: '/inbox_/$notificationId'
-      path: '/inbox/$notificationId'
-      fullPath: '/inbox/$notificationId'
-      preLoaderRoute: typeof InboxNotificationIdRouteImport
+    '/complete-profile': {
+      id: '/complete-profile'
+      path: '/complete-profile'
+      fullPath: '/complete-profile'
+      preLoaderRoute: typeof CompleteProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/community-invite/$notificationId': {
-      id: '/community-invite/$notificationId'
-      path: '/community-invite/$notificationId'
-      fullPath: '/community-invite/$notificationId'
-      preLoaderRoute: typeof CommunityInviteNotificationIdRouteImport
+    '/distribution-map': {
+      id: '/distribution-map'
+      path: '/distribution-map'
+      fullPath: '/distribution-map'
+      preLoaderRoute: typeof DistributionMapRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/tournaments': {
-      id: '/admin_/tournaments'
-      path: '/admin/tournaments'
-      fullPath: '/admin/tournaments'
-      preLoaderRoute: typeof AdminTournamentsRouteImport
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/teams': {
-      id: '/admin_/teams'
-      path: '/admin/teams'
-      fullPath: '/admin/teams'
-      preLoaderRoute: typeof AdminTeamsRouteImport
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/team-management': {
-      id: '/admin_/team-management'
-      path: '/admin/team-management'
-      fullPath: '/admin/team-management'
-      preLoaderRoute: typeof AdminTeamManagementRouteImport
+    '/home': {
+      id: '/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof HomeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/review-approval': {
-      id: '/admin_/review-approval'
-      path: '/admin/review-approval'
-      fullPath: '/admin/review-approval'
-      preLoaderRoute: typeof AdminReviewApprovalRouteImport
+    '/inbox': {
+      id: '/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof InboxRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/player-badges': {
-      id: '/admin_/player-badges'
-      path: '/admin/player-badges'
-      fullPath: '/admin/player-badges'
-      preLoaderRoute: typeof AdminPlayerBadgesRouteImport
+    '/jadwal': {
+      id: '/jadwal'
+      path: '/jadwal'
+      fullPath: '/jadwal'
+      preLoaderRoute: typeof JadwalRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/merch': {
-      id: '/admin_/merch'
-      path: '/admin/merch'
-      fullPath: '/admin/merch'
-      preLoaderRoute: typeof AdminMerchRouteImport
+    '/jadwal-turnamen': {
+      id: '/jadwal-turnamen'
+      path: '/jadwal-turnamen'
+      fullPath: '/jadwal-turnamen'
+      preLoaderRoute: typeof JadwalTurnamenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/member-verification': {
-      id: '/admin_/member-verification'
-      path: '/admin/member-verification'
-      fullPath: '/admin/member-verification'
-      preLoaderRoute: typeof AdminMemberVerificationRouteImport
+    '/komunitas-mlbb-indonesia': {
+      id: '/komunitas-mlbb-indonesia'
+      path: '/komunitas-mlbb-indonesia'
+      fullPath: '/komunitas-mlbb-indonesia'
+      preLoaderRoute: typeof KomunitasMlbbIndonesiaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/landing-assets': {
-      id: '/admin_/landing-assets'
-      path: '/admin/landing-assets'
-      fullPath: '/admin/landing-assets'
-      preLoaderRoute: typeof AdminLandingAssetsRouteImport
+    '/komunitas-mobile-legends-bapak-bapak': {
+      id: '/komunitas-mobile-legends-bapak-bapak'
+      path: '/komunitas-mobile-legends-bapak-bapak'
+      fullPath: '/komunitas-mobile-legends-bapak-bapak'
+      preLoaderRoute: typeof KomunitasMobileLegendsBapakBapakRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/inbox': {
-      id: '/admin_/inbox'
-      path: '/admin/inbox'
-      fullPath: '/admin/inbox'
-      preLoaderRoute: typeof AdminInboxRouteImport
+    '/mabar-mlbb-malam': {
+      id: '/mabar-mlbb-malam'
+      path: '/mabar-mlbb-malam'
+      fullPath: '/mabar-mlbb-malam'
+      preLoaderRoute: typeof MabarMlbbMalamRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/hermes': {
-      id: '/admin_/hermes'
-      path: '/admin/hermes'
-      fullPath: '/admin/hermes'
-      preLoaderRoute: typeof AdminHermesRouteImport
+    '/map': {
+      id: '/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof MapRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/distribution': {
-      id: '/admin_/distribution'
-      path: '/admin/distribution'
-      fullPath: '/admin/distribution'
-      preLoaderRoute: typeof AdminDistributionRouteImport
+    '/members': {
+      id: '/members'
+      path: '/members'
+      fullPath: '/members'
+      preLoaderRoute: typeof MembersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/database-member': {
-      id: '/admin_/database-member'
-      path: '/admin/database-member'
-      fullPath: '/admin/database-member'
-      preLoaderRoute: typeof AdminDatabaseMemberRouteImport
+    '/merch': {
+      id: '/merch'
+      path: '/merch'
+      fullPath: '/merch'
+      preLoaderRoute: typeof MerchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/community-settings': {
-      id: '/admin_/community-settings'
-      path: '/admin/community-settings'
-      fullPath: '/admin/community-settings'
-      preLoaderRoute: typeof AdminCommunitySettingsRouteImport
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/community': {
-      id: '/admin_/community'
-      path: '/admin/community'
-      fullPath: '/admin/community'
-      preLoaderRoute: typeof AdminCommunityRouteImport
+    '/room_': {
+      id: '/room_'
+      path: '/room'
+      fullPath: '/room'
+      preLoaderRoute: typeof RoomRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/bracket-match': {
-      id: '/admin_/bracket-match'
-      path: '/admin/bracket-match'
-      fullPath: '/admin/bracket-match'
-      preLoaderRoute: typeof AdminBracketMatchRouteImport
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/badges': {
-      id: '/admin_/badges'
-      path: '/admin/badges'
-      fullPath: '/admin/badges'
-      preLoaderRoute: typeof AdminBadgesRouteImport
+    '/sign-up': {
+      id: '/sign-up'
+      path: '/sign-up'
+      fullPath: '/sign-up'
+      preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/backup': {
-      id: '/admin_/backup'
-      path: '/admin/backup'
-      fullPath: '/admin/backup'
-      preLoaderRoute: typeof AdminBackupRouteImport
+    '/spa-shell': {
+      id: '/spa-shell'
+      path: '/spa-shell'
+      fullPath: '/spa-shell'
+      preLoaderRoute: typeof SpaShellRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/announcements': {
-      id: '/admin_/announcements'
-      path: '/admin/announcements'
-      fullPath: '/admin/announcements'
-      preLoaderRoute: typeof AdminAnnouncementsRouteImport
+    '/sponsor-komunitas-gaming': {
+      id: '/sponsor-komunitas-gaming'
+      path: '/sponsor-komunitas-gaming'
+      fullPath: '/sponsor-komunitas-gaming'
+      preLoaderRoute: typeof SponsorKomunitasGamingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/analytics': {
-      id: '/admin_/analytics'
-      path: '/admin/analytics'
-      fullPath: '/admin/analytics'
-      preLoaderRoute: typeof AdminAnalyticsRouteImport
+    '/t': {
+      id: '/t'
+      path: '/t'
+      fullPath: '/t'
+      preLoaderRoute: typeof TRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/turnamen': {
+      id: '/turnamen'
+      path: '/turnamen'
+      fullPath: '/turnamen'
+      preLoaderRoute: typeof TurnamenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/turnamen-mlbb-komunitas': {
+      id: '/turnamen-mlbb-komunitas'
+      path: '/turnamen-mlbb-komunitas'
+      fullPath: '/turnamen-mlbb-komunitas'
+      preLoaderRoute: typeof TurnamenMlbbKomunitasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/upcoming-event': {
+      id: '/upcoming-event'
+      path: '/upcoming-event'
+      fullPath: '/upcoming-event'
+      preLoaderRoute: typeof UpcomingEventRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/admins': {
@@ -1287,60 +1105,200 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/analytics': {
+      id: '/admin_/analytics'
+      path: '/admin/analytics'
+      fullPath: '/admin/analytics'
+      preLoaderRoute: typeof AdminAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/announcements': {
+      id: '/admin_/announcements'
+      path: '/admin/announcements'
+      fullPath: '/admin/announcements'
+      preLoaderRoute: typeof AdminAnnouncementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/backup': {
+      id: '/admin_/backup'
+      path: '/admin/backup'
+      fullPath: '/admin/backup'
+      preLoaderRoute: typeof AdminBackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/badges': {
+      id: '/admin_/badges'
+      path: '/admin/badges'
+      fullPath: '/admin/badges'
+      preLoaderRoute: typeof AdminBadgesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/bracket-match': {
+      id: '/admin_/bracket-match'
+      path: '/admin/bracket-match'
+      fullPath: '/admin/bracket-match'
+      preLoaderRoute: typeof AdminBracketMatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/community': {
+      id: '/admin_/community'
+      path: '/admin/community'
+      fullPath: '/admin/community'
+      preLoaderRoute: typeof AdminCommunityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/community-settings': {
+      id: '/admin_/community-settings'
+      path: '/admin/community-settings'
+      fullPath: '/admin/community-settings'
+      preLoaderRoute: typeof AdminCommunitySettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/database-member': {
+      id: '/admin_/database-member'
+      path: '/admin/database-member'
+      fullPath: '/admin/database-member'
+      preLoaderRoute: typeof AdminDatabaseMemberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/distribution': {
+      id: '/admin_/distribution'
+      path: '/admin/distribution'
+      fullPath: '/admin/distribution'
+      preLoaderRoute: typeof AdminDistributionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/hermes': {
+      id: '/admin_/hermes'
+      path: '/admin/hermes'
+      fullPath: '/admin/hermes'
+      preLoaderRoute: typeof AdminHermesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/inbox': {
+      id: '/admin_/inbox'
+      path: '/admin/inbox'
+      fullPath: '/admin/inbox'
+      preLoaderRoute: typeof AdminInboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/landing-assets': {
+      id: '/admin_/landing-assets'
+      path: '/admin/landing-assets'
+      fullPath: '/admin/landing-assets'
+      preLoaderRoute: typeof AdminLandingAssetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/member-verification': {
+      id: '/admin_/member-verification'
+      path: '/admin/member-verification'
+      fullPath: '/admin/member-verification'
+      preLoaderRoute: typeof AdminMemberVerificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/merch': {
+      id: '/admin_/merch'
+      path: '/admin/merch'
+      fullPath: '/admin/merch'
+      preLoaderRoute: typeof AdminMerchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/player-badges': {
+      id: '/admin_/player-badges'
+      path: '/admin/player-badges'
+      fullPath: '/admin/player-badges'
+      preLoaderRoute: typeof AdminPlayerBadgesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/review-approval': {
+      id: '/admin_/review-approval'
+      path: '/admin/review-approval'
+      fullPath: '/admin/review-approval'
+      preLoaderRoute: typeof AdminReviewApprovalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/team-management': {
+      id: '/admin_/team-management'
+      path: '/admin/team-management'
+      fullPath: '/admin/team-management'
+      preLoaderRoute: typeof AdminTeamManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/teams': {
+      id: '/admin_/teams'
+      path: '/admin/teams'
+      fullPath: '/admin/teams'
+      preLoaderRoute: typeof AdminTeamsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/tournaments': {
+      id: '/admin_/tournaments'
+      path: '/admin/tournaments'
+      fullPath: '/admin/tournaments'
+      preLoaderRoute: typeof AdminTournamentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/community-invite/$notificationId': {
+      id: '/community-invite/$notificationId'
+      path: '/community-invite/$notificationId'
+      fullPath: '/community-invite/$notificationId'
+      preLoaderRoute: typeof CommunityInviteNotificationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inbox_/$notificationId': {
+      id: '/inbox_/$notificationId'
+      path: '/inbox/$notificationId'
+      fullPath: '/inbox/$notificationId'
+      preLoaderRoute: typeof InboxNotificationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/merch/$slug': {
+      id: '/merch/$slug'
+      path: '/$slug'
+      fullPath: '/merch/$slug'
+      preLoaderRoute: typeof MerchSlugRouteImport
+      parentRoute: typeof MerchRoute
+    }
+    '/merch/checkout': {
+      id: '/merch/checkout'
+      path: '/checkout'
+      fullPath: '/merch/checkout'
+      preLoaderRoute: typeof MerchCheckoutRouteImport
+      parentRoute: typeof MerchRoute
+    }
+    '/merch/order-success': {
+      id: '/merch/order-success'
+      path: '/order-success'
+      fullPath: '/merch/order-success'
+      preLoaderRoute: typeof MerchOrderSuccessRouteImport
+      parentRoute: typeof MerchRoute
+    }
+    '/room/$roomCode': {
+      id: '/room/$roomCode'
+      path: '/room/$roomCode'
+      fullPath: '/room/$roomCode'
+      preLoaderRoute: typeof RoomRoomCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournament/$tournamentId': {
+      id: '/tournament/$tournamentId'
+      path: '/tournament/$tournamentId'
+      fullPath: '/tournament/$tournamentId'
+      preLoaderRoute: typeof TournamentTournamentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/bracket/$roomCode': {
+      id: '/admin_/bracket/$roomCode'
+      path: '/admin/bracket/$roomCode'
+      fullPath: '/admin/bracket/$roomCode'
+      preLoaderRoute: typeof AdminBracketRoomCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/tournaments/': {
       id: '/admin_/tournaments/'
       path: '/'
       fullPath: '/admin/tournaments/'
       preLoaderRoute: typeof AdminTournamentsIndexRouteImport
-      parentRoute: typeof AdminTournamentsRoute
-    }
-    '/team/$roomCode/$teamSlug': {
-      id: '/team/$roomCode/$teamSlug'
-      path: '/team/$roomCode/$teamSlug'
-      fullPath: '/team/$roomCode/$teamSlug'
-      preLoaderRoute: typeof TeamRoomCodeTeamSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/room/$roomCode/bracket': {
-      id: '/room/$roomCode/bracket'
-      path: '/bracket'
-      fullPath: '/room/$roomCode/bracket'
-      preLoaderRoute: typeof RoomRoomCodeBracketRouteImport
-      parentRoute: typeof RoomRoomCodeRoute
-    }
-    '/merch/order-success/$orderNumber': {
-      id: '/merch/order-success/$orderNumber'
-      path: '/$orderNumber'
-      fullPath: '/merch/order-success/$orderNumber'
-      preLoaderRoute: typeof MerchOrderSuccessOrderNumberRouteImport
-      parentRoute: typeof MerchOrderSuccessRoute
-    }
-    '/admin_/tournaments/rooms': {
-      id: '/admin_/tournaments/rooms'
-      path: '/rooms'
-      fullPath: '/admin/tournaments/rooms'
-      preLoaderRoute: typeof AdminTournamentsRoomsRouteImport
-      parentRoute: typeof AdminTournamentsRoute
-    }
-    '/admin_/tournaments/new': {
-      id: '/admin_/tournaments/new'
-      path: '/new'
-      fullPath: '/admin/tournaments/new'
-      preLoaderRoute: typeof AdminTournamentsNewRouteImport
-      parentRoute: typeof AdminTournamentsRoute
-    }
-    '/admin_/tournaments/legacy-tools': {
-      id: '/admin_/tournaments/legacy-tools'
-      path: '/legacy-tools'
-      fullPath: '/admin/tournaments/legacy-tools'
-      preLoaderRoute: typeof AdminTournamentsLegacyToolsRouteImport
-      parentRoute: typeof AdminTournamentsRoute
-    }
-    '/admin_/tournaments/legacy': {
-      id: '/admin_/tournaments/legacy'
-      path: '/legacy'
-      fullPath: '/admin/tournaments/legacy'
-      preLoaderRoute: typeof AdminTournamentsLegacyRouteImport
       parentRoute: typeof AdminTournamentsRoute
     }
     '/admin_/tournaments/$tournamentId': {
@@ -1350,11 +1308,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTournamentsTournamentIdRouteImport
       parentRoute: typeof AdminTournamentsRoute
     }
-    '/admin_/bracket/$roomCode': {
-      id: '/admin_/bracket/$roomCode'
-      path: '/admin/bracket/$roomCode'
-      fullPath: '/admin/bracket/$roomCode'
-      preLoaderRoute: typeof AdminBracketRoomCodeRouteImport
+    '/admin_/tournaments/legacy': {
+      id: '/admin_/tournaments/legacy'
+      path: '/legacy'
+      fullPath: '/admin/tournaments/legacy'
+      preLoaderRoute: typeof AdminTournamentsLegacyRouteImport
+      parentRoute: typeof AdminTournamentsRoute
+    }
+    '/admin_/tournaments/legacy-tools': {
+      id: '/admin_/tournaments/legacy-tools'
+      path: '/legacy-tools'
+      fullPath: '/admin/tournaments/legacy-tools'
+      preLoaderRoute: typeof AdminTournamentsLegacyToolsRouteImport
+      parentRoute: typeof AdminTournamentsRoute
+    }
+    '/admin_/tournaments/new': {
+      id: '/admin_/tournaments/new'
+      path: '/new'
+      fullPath: '/admin/tournaments/new'
+      preLoaderRoute: typeof AdminTournamentsNewRouteImport
+      parentRoute: typeof AdminTournamentsRoute
+    }
+    '/admin_/tournaments/rooms': {
+      id: '/admin_/tournaments/rooms'
+      path: '/rooms'
+      fullPath: '/admin/tournaments/rooms'
+      preLoaderRoute: typeof AdminTournamentsRoomsRouteImport
+      parentRoute: typeof AdminTournamentsRoute
+    }
+    '/merch/order-success/$orderNumber': {
+      id: '/merch/order-success/$orderNumber'
+      path: '/$orderNumber'
+      fullPath: '/merch/order-success/$orderNumber'
+      preLoaderRoute: typeof MerchOrderSuccessOrderNumberRouteImport
+      parentRoute: typeof MerchOrderSuccessRoute
+    }
+    '/room/$roomCode/bracket': {
+      id: '/room/$roomCode/bracket'
+      path: '/bracket'
+      fullPath: '/room/$roomCode/bracket'
+      preLoaderRoute: typeof RoomRoomCodeBracketRouteImport
+      parentRoute: typeof RoomRoomCodeRoute
+    }
+    '/team/$roomCode/$teamSlug': {
+      id: '/team/$roomCode/$teamSlug'
+      path: '/team/$roomCode/$teamSlug'
+      fullPath: '/team/$roomCode/$teamSlug'
+      preLoaderRoute: typeof TeamRoomCodeTeamSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tournament/$tournamentId/player/$participantId': {

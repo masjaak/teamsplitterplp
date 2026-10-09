@@ -10,11 +10,17 @@ import { listParticipants, listRoomPlayers, type DbCtx } from "./tournament_api_
 export function activeRoomTeamName(player: any): string | undefined {
   return player.teamName?.trim() || player.registeredTeamName?.trim() || undefined;
 }
-export function safeTournamentRosterMember(player: any) {
+export function safeTournamentRosterMember(
+  player: any,
+  roleAssignment?: { assignedRole?: string; fallbackUsed?: boolean },
+) {
   return {
     displayName: player.name?.trim() || player.nickname?.trim() || "Member PLP",
     nickname: player.nickname?.trim() || "",
-    assignedRole: null,
+    assignedRole: roleAssignment?.assignedRole ?? null,
+    ...(roleAssignment
+      ? { fallbackUsed: roleAssignment.fallbackUsed ?? false }
+      : {}),
     primaryRole: player.mainRole?.trim() || "",
     secondaryRole: player.secondaryRole?.trim() || "",
     rank: player.rank?.trim() || "",
