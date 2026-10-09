@@ -1,13 +1,6 @@
 {
   "files": [
     {
-      "path": "src/routes/room.$roomCode.tsx",
-      "maxLines": 2293,
-      "targetLines": 250,
-      "responsibility": "Room member route currently owns public room, RSVP, registration, tournament and profile UI; extract tournament participation without broad room changes.",
-      "status": "UNFINISHED"
-    },
-    {
       "path": "src/features/landing/LandingPage.tsx",
       "maxLines": 1392,
       "targetLines": 500,
@@ -44,6 +37,11 @@
     }
   ],
   "targetOverruns": [
+    {
+      "path": "src/features/room/RoomRegistrationPage.tsx",
+      "maxLines": 685,
+      "targetLines": 500
+    },
     { "path": "src/components/PushOptInBanner.tsx", "maxLines": 656, "targetLines": 500 },
     { "path": "src/components/bracket/BracketBoardView.tsx", "maxLines": 653, "targetLines": 500 },
     {

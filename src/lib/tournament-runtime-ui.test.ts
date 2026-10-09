@@ -94,7 +94,7 @@ describe("tournament runtime UI contract", () => {
   });
 
   it("subscribes the member room to the typed canonical bracket query", () => {
-    const route = readFileSync("src/routes/room.$roomCode.tsx", "utf8");
+    const route = readFileSync("src/features/room/RoomRegistrationPage.tsx", "utf8");
     const bracketSection = readFileSync(
       "src/features/tournament-participation/TournamentMemberBracketSection.tsx",
       "utf8",

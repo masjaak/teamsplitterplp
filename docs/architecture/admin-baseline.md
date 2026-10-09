@@ -1779,3 +1779,42 @@ Architecture, route, tournament runtime, roster clamp, participation, summary, a
 toggle tests pass: **7 files / 76 tests**. Typecheck and generated Convex API checks
 pass. The route still needs registration/share and public participant-list extraction
 before it can be reduced to a thin route composition.
+
+## Public room participant list extraction — 2026-10-09
+
+The public `Daftar Player` roster moved into
+`src/features/room-participants/PublicParticipantList.tsx` (342 lines). Its opponent
+name lookup is a pure helper in `src/lib/room-match-utils.ts`, shared with the member
+confirmation/share flow. At this checkpoint the room route was 1,087 lines. The
+extraction preserves the current roster rendering and copy-lineup action.
+
+Focused room route, tournament runtime, roster, share, participation, and architecture
+checks pass: **9 files / 100 tests**. Typecheck and the 183-reference Convex API
+contract pass.
+
+## Room confirmation and share extraction — 2026-10-09
+
+`SubmittedConfirmationCard` now owns the room's submitted-member summary and its
+copy/download share-card actions in
+`src/features/room-confirmation/SubmittedConfirmationCard.tsx` (357 lines). The route
+still passes the same room lock, player list, matches, title, and bracket readiness.
+No confirmation state, share text, image-export behavior, or rendered branch changed.
+The route was 712 lines at this checkpoint and still had its registration data and UI orchestration to
+move into a feature page.
+
+## Room route and registration page extraction — 2026-10-09
+
+`src/routes/room.$roomCode.tsx` is now a 20-line route and metadata shell. It resolves
+`roomCode` and passes it to `src/features/room/RoomRegistrationPage.tsx` (685 lines by
+the architecture counter), a bounded complex page owner. It preserves the existing
+queries, access gates, registration submission, per-device lock, visual composition,
+`PlayerBadgesProvider`, and public feature composition. Focused owners now hold the
+public participant list, submitted confirmation/share card, persisted bracket, and
+published tournament bracket.
+
+Read-only reference checks proved the room page's `regMode` state was never read or
+updated, the team catalog settings result was never consumed, `RsvpCard` was imported
+but never rendered, and `isMountedRef` was only assigned without a read; those dead
+references were removed. The route shell is gated at 250 lines and the complex page at
+700. The page remains an explicit 500-line target warning while below the complex-page
+ceiling.

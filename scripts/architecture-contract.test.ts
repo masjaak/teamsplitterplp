@@ -909,15 +909,15 @@ describe("repository architecture contract", () => {
   });
 
   it("keeps room tournament participation in a bounded feature owner", () => {
-    const route = readFileSync(join(root, "src/routes/room.$roomCode.tsx"), "utf8");
+    const page = readFileSync(join(root, "src/features/room/RoomRegistrationPage.tsx"), "utf8");
     const featurePath = "src/features/tournament-participation/TournamentParticipationCard.tsx";
     const feature = readFileSync(join(root, featurePath), "utf8");
     const bracketPath = "src/features/tournament-participation/TournamentMemberBracketSection.tsx";
     const bracket = readFileSync(join(root, bracketPath), "utf8");
-    expect(route).toContain("<TournamentParticipationCard");
-    expect(route).not.toContain("function TournamentParticipationCard(");
-    expect(route).toContain("<TournamentMemberBracketSection");
-    expect(route).not.toContain("function TournamentMemberBracketSection(");
+    expect(page).toContain("<TournamentParticipationCard");
+    expect(page).not.toContain("function TournamentParticipationCard(");
+    expect(page).toContain("<TournamentMemberBracketSection");
+    expect(page).not.toContain("function TournamentMemberBracketSection(");
     expect(feature.split("\n").length, featurePath).toBeLessThanOrEqual(500);
     expect(feature).not.toMatch(/from ["']@\/features\/admin\//);
     expect(feature).not.toMatch(/from ["']@\/routes\//);
@@ -927,8 +927,8 @@ describe("repository architecture contract", () => {
   });
 
   it("keeps public room bracket workflows in bounded feature owners", () => {
-    const route = readFileSync(join(root, "src/routes/room.$roomCode.tsx"), "utf8");
-    expect(route).toContain('from "@/features/room-bracket/PublicRoomBracketSection"');
+    const page = readFileSync(join(root, "src/features/room/RoomRegistrationPage.tsx"), "utf8");
+    expect(page).toContain('from "@/features/room-bracket/PublicRoomBracketSection"');
     for (const [path, limit] of [
       ["src/features/room-bracket/PublicRoomBracketSection.tsx", 500],
       ["src/features/room-bracket/RoundRobinEmbeddedPublic.tsx", 500],
@@ -939,6 +939,42 @@ describe("repository architecture contract", () => {
       expect(source, path).not.toMatch(/from ["']@\/routes\//);
       expect(source, path).not.toMatch(/from ["']@\/features\/admin\//);
     }
+  });
+
+  it("keeps public room participant rendering in a bounded feature owner", () => {
+    const page = readFileSync(join(root, "src/features/room/RoomRegistrationPage.tsx"), "utf8");
+    const path = "src/features/room-participants/PublicParticipantList.tsx";
+    const source = readFileSync(join(root, path), "utf8");
+    expect(page).toContain("<PublicParticipantList");
+    expect(page).not.toContain("function PublicParticipantListImpl(");
+    expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+    expect(source).not.toMatch(/from ["']@\/routes\//);
+    expect(source).not.toMatch(/from ["']@\/features\/admin\//);
+  });
+
+  it("keeps submitted room confirmation and share actions in a bounded feature owner", () => {
+    const page = readFileSync(join(root, "src/features/room/RoomRegistrationPage.tsx"), "utf8");
+    const path = "src/features/room-confirmation/SubmittedConfirmationCard.tsx";
+    const source = readFileSync(join(root, path), "utf8");
+    expect(page).toContain("<SubmittedConfirmationCard");
+    expect(page).not.toContain("function ShareMyTeamButton(");
+    expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+    expect(source).not.toMatch(/from ["']@\/routes\//);
+    expect(source).not.toMatch(/from ["']@\/features\/admin\//);
+  });
+
+  it("keeps the room URL as a thin route over a bounded registration page", () => {
+    const routePath = "src/routes/room.$roomCode.tsx";
+    const route = readFileSync(join(root, routePath), "utf8");
+    const featurePath = "src/features/room/RoomRegistrationPage.tsx";
+    const feature = readFileSync(join(root, featurePath), "utf8");
+    expect(route.split("\n").length, routePath).toBeLessThanOrEqual(250);
+    expect(route).toContain('createFileRoute("/room/$roomCode")');
+    expect(route).toContain("Route.useParams()");
+    expect(route).toContain("<RoomRegistrationPage roomCode={roomCode} />");
+    expect(feature.split("\n").length, featurePath).toBeLessThanOrEqual(700);
+    expect(feature).not.toMatch(/from ["']@\/routes\//);
+    expect(feature).not.toMatch(/from ["']@\/features\/admin\//);
   });
 
   it("keeps Tournament public and bracket projections in a bounded internal module", () => {

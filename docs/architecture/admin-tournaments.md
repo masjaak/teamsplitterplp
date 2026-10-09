@@ -212,15 +212,26 @@ registration to be closed. Draft tournaments must pass registration close before
 
 Published member brackets are rendered by
 `src/features/tournament-participation/TournamentMemberBracketSection.tsx`. The room
-route retains the canonical `getPublishedBracketForRoom` subscription and owns the
+page retains the canonical `getPublishedBracketForRoom` subscription and owns the
 loading/published/unpublished and legacy fallback precedence; the component owns stage
 selection and bracket projection for the selected published stage.
 
 The persisted room bracket display lives in `src/features/room-bracket/`: the outer
 section owns public state and board/list selection, `RoomMatchList` owns the expanded
 match list and roster presentation, and `RoundRobinEmbeddedPublic` owns standings and
-round rows. The route retains the room/player/bracket subscriptions and composes these
-features under `PlayerBadgesProvider`.
+round rows. `RoomRegistrationPage` retains the room/player/bracket subscriptions and
+composes these features under `PlayerBadgesProvider`.
+
+The public `Daftar Player` roster is owned by
+`src/features/room-participants/PublicParticipantList.tsx`. Its shared opponent lookup
+is the pure helper `src/lib/room-match-utils.ts`, also used by the member confirmation
+and share card.
+
+The `/room/$roomCode` route is a thin URL and metadata shell. It passes the path code to
+`src/features/room/RoomRegistrationPage.tsx`, which owns the existing public room
+queries, registration form, member access gate, attendance/calendar content, and
+composition of the focused room features. The page is bounded at 700 lines as a complex
+orchestration owner; the route is bounded at 250.
 
 ## Capability audit
 
