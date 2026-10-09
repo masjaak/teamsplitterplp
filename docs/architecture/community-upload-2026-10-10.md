@@ -116,3 +116,29 @@ that requires deployment and post-deployment verification.
 
 The Community repair itself changes no Convex API, schema or storage contract.
 Production status remains pending deployment proof of the corrected frontend.
+
+## Backend and deployed preview checkpoint
+
+Compatible Convex deployment completed on `mellow-ermine-742`. Post-deployment
+metadata contains 471 functions: all 468 previous names, function types and argument
+validators are unchanged. The three additions are `memberDatabase.markMemberImportFailed`,
+`roomTournamentSummary.getForRoom` and
+`tournamentParticipation.listMyActiveTournamentParticipations`. The schema extension
+is optional roster role snapshots; no indexes or existing records were removed or migrated.
+An actual production Clerk member session successfully called the new participation
+query (HTTP 200, empty active list). This member does not exercise assigned-team UI.
+
+The deployed preview at commit `3f2912873a45270b2fa3ca08eea419a3d7da966a`,
+deployment `dpl_F7XceGmrw8WSGQdrkxhh4et32LKS`, uses the staging Clerk public key
+and production Convex for read-only QA. Authenticated Dashboard, Tournament Management,
+Team Management and Hermes readback passed. Community showed the same four images,
+and the target input remained connected after focus recovery.
+
+Deployed route smoke passed 47 of 49 routes, with React hydration error 418 on
+`/room/__route_smoke_invalid__` and `/room/turney17agus`. HTTP inspection proved that
+Edge middleware returned prerendered homepage body on those routes, instead of SPA
+startup body. Local static smoke does not run Edge middleware. The minimal repair
+changes only its two HTML fetch paths to `/_shell.html`, retaining metadata logic,
+queries and cache policy. Seven isolated middleware regressions reproduced five
+failures before the repair and then passed; the SEO contract also passed. Main remains
+unadvanced pending full gates and deployed verification of this additional repair.

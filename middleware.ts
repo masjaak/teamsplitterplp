@@ -2,14 +2,14 @@
 //
 // WHY THIS EXISTS
 //
-// The app ships as a Vite SPA: every URL serves the same prerendered
-// `dist/client/index.html`, which carries the global OG meta from
+// The homepage is prerendered in index.html; application routes use
+// `dist/client/_shell.html`, which carries the global OG meta from
 // `src/routes/__root.tsx`. WhatsApp / Discord / Twitter crawlers
 // don't execute JS, so they only ever see the homepage's OG when a
 // user shares a `/room/<code>` link.
 //
 // This middleware intercepts `/room/<code>` (and `/room/<code>/...`)
-// requests at the Edge, fetches the static `index.html`, queries
+// requests at the Edge, fetches the static `_shell.html`, queries
 // Convex for the actual room state, and rewrites the OG-related
 // meta tags before returning the response. Crawlers see room-
 // specific previews; humans get the same SPA shell as before, just
@@ -19,13 +19,13 @@
 //
 //   matcher       : "/room/:path*" (Vercel-style)
 //   runtime       : Edge (V8 isolate, fetch-only)
-//   side effects  : 1 internal fetch of /index.html, 1-3 Convex
+//   side effects  : 1 internal fetch of /_shell.html, 1-3 Convex
 //                   queries (cached on Vercel's Edge for 60s).
 //   data sources  : Convex via ConvexHttpClient, server-side env
 //                   var CONVEX_URL (NOT VITE_CONVEX_URL — that
 //                   only exists in the browser bundle).
 //   failure mode  : on ANY error, returns the unmodified
-//                   index.html. Never blocks the user.
+//                   SPA shell. Never blocks the user.
 //
 // WHATSAPP CACHING
 //
@@ -202,7 +202,7 @@ function setTitle(html: string, title: string): string {
 }
 
 /**
- * Inject `<meta property="og:url">` if absent — index.html doesn't
+ * Inject `<meta property="og:url">` if absent — the shell doesn't
  * ship one today. Insertion site: just before the closing </head>.
  */
 function ensureOgUrl(html: string, url: string): string {
@@ -224,7 +224,7 @@ export default async function middleware(request: Request) {
   // narrows requests; we just look up by exact pathname.
   const staticOg = STATIC_PAGE_OG[url.pathname.toLowerCase()];
   if (staticOg) {
-    const shellRes = await fetch(new URL("/index.html", url.origin), {
+    const shellRes = await fetch(new URL("/_shell.html", url.origin), {
       headers: { "user-agent": request.headers.get("user-agent") ?? "" },
     });
     if (!shellRes.ok) return; // serve fallback silently
@@ -276,10 +276,10 @@ export default async function middleware(request: Request) {
   if (!m) return; // not our concern; let SPA serve normally
   const roomCode = decodeURIComponent(m[1]);
 
-  // 1) Fetch the static index.html that the SPA shell is built into.
+  // 1) Fetch the SPA startup shell, not prerendered homepage markup.
   // We re-fetch it from the same origin so we always see the latest
   // build's HTML (no need to hard-code paths from this code).
-  const shellRes = await fetch(new URL("/index.html", url.origin), {
+  const shellRes = await fetch(new URL("/_shell.html", url.origin), {
     headers: { "user-agent": request.headers.get("user-agent") ?? "" },
   });
   if (!shellRes.ok) return; // serve fallback silently

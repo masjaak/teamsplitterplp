@@ -22,6 +22,11 @@ The split preserves route paths, metadata, provider choice, Clerk tasks and redi
 service-worker startup, profile query gates, push subscription lifecycle, error boundary
 count and member verification behavior.
 
+Edge metadata middleware for application routes must enrich `_shell.html`, not the
+prerendered homepage `index.html`. Preserve the SPA startup body while changing head
+metadata. Local static route smoke does not execute Vercel middleware; deployed route
+smoke is required to verify that boundary.
+
 ## Decomposition checkpoint — 2026-10-09
 
 The root route moved from 1,007 lines to 79. Its largest owner is `RootApp.tsx` at 289
