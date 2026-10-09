@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -54,25 +55,62 @@ function readConvexFile(file: string) {
   return readFileSync(resolve(HERE, file), "utf-8");
 }
 
-function extractExportedFunction(src: string, target: MemberOwnedFunction): string {
-  const lines = src.split("\n");
-  const start = lines.findIndex((line) =>
-    new RegExp(`^export\\s+const\\s+${target.name}\\s*=\\s*${target.kind}\\s*\\(`).test(line),
-  );
-  if (start < 0) throw new Error(`Missing ${target.file}:${target.name}`);
-
-  let depth = 0;
-  const body: string[] = [];
-  for (let i = start; i < lines.length; i++) {
-    const line = lines[i];
-    body.push(line);
-    for (const ch of line) {
-      if (ch === "{") depth++;
-      if (ch === "}") depth--;
-    }
-    if (depth === 0 && i > start && /^}\s*\)\s*;?\s*$/.test(line)) break;
+function extractExportedFunction(target: MemberOwnedFunction): string {
+  const facadePath = resolve(HERE, target.file);
+  const facade = readFileSync(facadePath, "utf-8");
+  const sourceFile = ts.createSourceFile(target.file, facade, ts.ScriptTarget.Latest, true);
+  const endpoint = sourceFile.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .find((declaration) => declaration.name.getText(sourceFile) === target.name);
+  if (!endpoint?.initializer || !ts.isCallExpression(endpoint.initializer)) {
+    throw new Error(`Missing ${target.file}:${target.name}`);
   }
-  return body.join("\n");
+  expect(endpoint.initializer.expression.getText(sourceFile)).toBe(target.kind);
+
+  const definition = endpoint.initializer.arguments[0];
+  if (!definition || !ts.isObjectLiteralExpression(definition)) {
+    throw new Error(`Missing definition for ${target.file}:${target.name}`);
+  }
+  const handlerProperty = definition.properties.find(
+    (property) => property.name?.getText(sourceFile) === "handler",
+  );
+  if (!handlerProperty || !ts.isPropertyAssignment(handlerProperty)) {
+    throw new Error(`Missing handler for ${target.file}:${target.name}`);
+  }
+  if (ts.isArrowFunction(handlerProperty.initializer)) {
+    return handlerProperty.initializer.getText(sourceFile);
+  }
+  if (!ts.isIdentifier(handlerProperty.initializer)) {
+    throw new Error(`Unsupported handler reference for ${target.file}:${target.name}`);
+  }
+
+  const localHandlerName = handlerProperty.initializer.text;
+  let handlerModule: string | undefined;
+  for (const statement of sourceFile.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    const imported = bindings.elements.find((element) => element.name.text === localHandlerName);
+    if (imported) {
+      handlerModule = statement.moduleSpecifier.text;
+      break;
+    }
+  }
+  if (!handlerModule) throw new Error(`Cannot resolve ${target.file}:${localHandlerName}`);
+
+  const handlerPath = resolve(dirname(facadePath), `${handlerModule}.ts`);
+  const handlerSource = readFileSync(handlerPath, "utf-8");
+  const handlerFile = ts.createSourceFile(handlerPath, handlerSource, ts.ScriptTarget.Latest, true);
+  const handlerDeclaration = handlerFile.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .find((declaration) => declaration.name.getText(handlerFile) === localHandlerName);
+  if (!handlerDeclaration?.initializer || !ts.isArrowFunction(handlerDeclaration.initializer)) {
+    throw new Error(`Missing handler owner ${handlerModule}:${localHandlerName}`);
+  }
+  return handlerDeclaration.initializer.getText(handlerFile);
 }
 
 describe("member-owned Convex functions derive identity server-side", () => {
@@ -97,15 +135,14 @@ describe("member-owned Convex functions derive identity server-side", () => {
   });
 
   it.each(MEMBER_OWNED_FUNCTIONS)("$file:$name requires server-derived identity", (target) => {
-    const body = extractExportedFunction(readConvexFile(target.file), target);
-    const guard =
-      VERIFIED_MEMBER_FUNCTIONS.some(
-        (verified) => verified.file === target.file && verified.name === target.name,
-      )
-        ? target.file === "playerHistory.ts"
-          ? "requireVerifiedMember(ctx, { allowMissing: true })"
-          : "requireVerifiedMember(ctx)"
-        : target.file === "tournamentParticipation.ts"
+    const body = extractExportedFunction(target);
+    const guard = VERIFIED_MEMBER_FUNCTIONS.some(
+      (verified) => verified.file === target.file && verified.name === target.name,
+    )
+      ? target.file === "playerHistory.ts"
+        ? "requireVerifiedMember(ctx, { allowMissing: true })"
+        : "requireVerifiedMember(ctx)"
+      : target.file === "tournamentParticipation.ts"
         ? "requireRoomEligibleMemberProfile(ctx)"
         : "requireCurrentClerkUserId(ctx)";
 
@@ -113,7 +150,7 @@ describe("member-owned Convex functions derive identity server-side", () => {
   });
 
   it.each(VERIFIED_MEMBER_FUNCTIONS)("$file:$name requires a verified member", (target) => {
-    expect(extractExportedFunction(readConvexFile(target.file), target)).toContain(
+    expect(extractExportedFunction(target)).toContain(
       target.file === "playerHistory.ts"
         ? "requireVerifiedMember(ctx, { allowMissing: true })"
         : "requireVerifiedMember(ctx)",

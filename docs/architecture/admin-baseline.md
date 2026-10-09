@@ -1726,3 +1726,27 @@ readback → refresh proof.
 The assigned tournament role is still not stored/projected; do not add a schema field
 until authorized read-only document-shape inspection of `mellow-ermine-742` is available.
 Current Vercel deployment and production data health remain `UNKNOWN`.
+
+## Player History architecture checkpoint — 2026-10-09
+
+`convex/playerHistory.ts` was decomposed from 1,148 lines to a 76-line public API
+facade. Calendar/member operations, paginated query orchestration, projection/cursor
+logic, and admin backfill/review handlers now have separate owners; the largest owner
+is 488 lines. All eight endpoint names, kinds, validators, and exported compatibility
+helpers are frozen by `playerHistory-api-contract.json`. Static guard tests now resolve
+facade handler imports before checking the existing member/admin guards. The
+`/history` route and active Profile tournament projection remain separate consumers.
+
+The read-only audit found no static frontend caller for admin calendar summary,
+backfill, unmatched listing/link/ignore, or the legacy aggregate query. Those APIs were
+retained because runtime reachability is not proven absent. Existing full-table reads
+in calendar summary, profile listing/backfill, and manual match linking are recorded as
+performance debt; the split did not change query behavior or indexes. No code was
+deleted as dead. Completed team history without a direct source-profile relation keeps
+its existing room-level fallback.
+
+Focused player-history, member/admin guard, API facade, route safety, and architecture
+checks pass: **8 files / 160 tests**. Typecheck and the 183-reference Convex API
+contract pass. The production Community Settings upload path, production document
+shapes, and deployment provenance remain unverified; no production data or deployment
+was accessed or changed.

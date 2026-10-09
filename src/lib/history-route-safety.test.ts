@@ -8,6 +8,18 @@ const classifierSrc = readFileSync(resolve(ROOT, "src/lib/history-response.ts"),
 const rootSrc = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf-8");
 const memberShellSrc = readFileSync(resolve(ROOT, "src/lib/member-shell.ts"), "utf-8");
 const playerHistorySrc = readFileSync(resolve(ROOT, "convex/playerHistory.ts"), "utf-8");
+const playerHistoryMemberSrc = readFileSync(
+  resolve(ROOT, "convex/playerHistoryMemberHandlers.ts"),
+  "utf-8",
+);
+const playerHistoryPageSrc = readFileSync(
+  resolve(ROOT, "convex/playerHistoryPageHandlers.ts"),
+  "utf-8",
+);
+const playerHistoryProjectionSrc = readFileSync(
+  resolve(ROOT, "convex/playerHistoryProjection.ts"),
+  "utf-8",
+);
 const historyDateSrc = readFileSync(resolve(ROOT, "src/lib/history-date.ts"), "utf-8");
 const profileSrc = readFileSync(resolve(ROOT, "src/routes/profile.tsx"), "utf-8");
 
@@ -94,15 +106,9 @@ describe("/history route safety", () => {
 describe("/history query stability", () => {
   it("uses a bounded paginated path while preserving the legacy query", () => {
     expect(playerHistorySrc).toContain("export const getPlayerHistoryPage");
-    expect(playerHistorySrc).toContain("DEFAULT_HISTORY_PAGE_SIZE = 20");
-    expect(playerHistorySrc).toContain("MAX_HISTORY_PAGE_SIZE = 50");
-    const paginatedPath = playerHistorySrc.slice(
-      playerHistorySrc.indexOf("export const getPlayerHistoryPage"),
-      playerHistorySrc.indexOf(
-        "// ---------------------------------------------------------------------------\n// Phase 10 — Backfill",
-      ),
-    );
-    expect(paginatedPath).not.toContain(".collect()");
+    expect(playerHistoryProjectionSrc).toContain("DEFAULT_HISTORY_PAGE_SIZE = 20");
+    expect(playerHistoryProjectionSrc).toContain("MAX_HISTORY_PAGE_SIZE = 50");
+    expect(playerHistoryPageSrc).not.toContain(".collect()");
     expect(playerHistorySrc).toContain("export const getPlayerHistory = query");
     expect(profileSrc).not.toContain("anyApi.playerHistory.getPlayerHistory,");
   });
@@ -116,22 +122,22 @@ describe("/history query stability", () => {
   });
 
   it("getPlayerHistory returns empty tournamentHistory and matchHistory arrays when profile is missing", () => {
-    expect(playerHistorySrc).toContain("tournamentHistory: []");
-    expect(playerHistorySrc).toContain("matchHistory: []");
+    expect(playerHistoryMemberSrc).toContain("tournamentHistory: []");
+    expect(playerHistoryMemberSrc).toContain("matchHistory: []");
   });
 
   it("getPlayerHistory returns tournamentsParticipated/tournamentsWon even when profile is missing", () => {
-    expect(playerHistorySrc).toContain("tournamentsParticipated: 0");
-    expect(playerHistorySrc).toContain("tournamentsWon: 0");
+    expect(playerHistoryMemberSrc).toContain("tournamentsParticipated: 0");
+    expect(playerHistoryMemberSrc).toContain("tournamentsWon: 0");
   });
 
   it("getPlayerHistory does not throw raw Error for missing profile — returns empty arrays instead", () => {
-    expect(playerHistorySrc).toContain("requireCurrentClerkUserId(ctx)");
-    expect(playerHistorySrc).toContain("tournamentHistory: []");
-    expect(playerHistorySrc).toContain("matchHistory: []");
+    expect(playerHistoryMemberSrc).toContain("requireVerifiedMember(ctx, { allowMissing: true })");
+    expect(playerHistoryMemberSrc).toContain("tournamentHistory: []");
+    expect(playerHistoryMemberSrc).toContain("matchHistory: []");
     // profile-absent case returns empty shape, does not throw
-    expect(playerHistorySrc).toContain("if (!profile) {");
-    expect(playerHistorySrc).toContain("mostPlayedRole: null");
+    expect(playerHistoryMemberSrc).toContain("if (!profile) {");
+    expect(playerHistoryMemberSrc).toContain("mostPlayedRole: null");
   });
 });
 

@@ -1,0 +1,488 @@
+import { ConvexError } from "convex/values";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { requireAdmin } from "./admin_auth";
+import { SEED_DATA } from "./seedData";
+import type {
+  AdminTokenArgs,
+  BackfillTournamentHistoryArgs,
+  IgnoreUnmatchedPlayerArgs,
+  LinkUnmatchedPlayerArgs,
+} from "./playerHistoryHandlerTypes";
+
+const getTournamentSourceData = async (ctx: any, roomCode: string) => {
+  const dbRoom = await ctx.db
+    .query("rooms")
+    .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+    .first();
+  const dbBracket = dbRoom
+    ? await ctx.db
+        .query("brackets")
+        .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+        .first()
+    : null;
+  const dbPlayers = dbRoom
+    ? await ctx.db
+        .query("players")
+        .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+        .collect()
+    : [];
+  const dbMatches = dbRoom
+    ? await ctx.db
+        .query("bracketMatches")
+        .withIndex("by_roomCode", (q: any) => q.eq("roomCode", roomCode))
+        .collect()
+    : [];
+
+  const seedRoom = SEED_DATA.rooms.find((r) => r.roomCode === roomCode);
+  const seedBracket = SEED_DATA.brackets.find((b) => b.roomCode === roomCode);
+  const seedPlayers = SEED_DATA.players.filter((p) => p.roomCode === roomCode);
+  const seedMatches = SEED_DATA.matches.filter((m) => m.roomCode === roomCode);
+
+  const dbIsFinished = dbRoom?.status === "Finished" && dbBracket?.status === "Finished";
+  const seedIsFinished = seedRoom?.status === "Finished" && seedBracket?.status === "Finished";
+
+  if (dbRoom && (dbIsFinished || !seedIsFinished)) {
+    return {
+      room: dbRoom,
+      bracket: dbBracket,
+      players: dbPlayers,
+      matches: dbMatches,
+      source: "database",
+    };
+  } else if (seedRoom) {
+    return {
+      room: seedRoom,
+      bracket: seedBracket,
+      players: seedPlayers,
+      matches: seedMatches,
+      source: "seed",
+    };
+  }
+  return null;
+};
+
+interface TeamPlacement {
+  placement?: number | string;
+  resultLabel?: string;
+  achievementLabels: string[];
+}
+
+function calculatePlacements(matches: any[], bracket: any): Record<string, TeamPlacement> {
+  const placements: Record<string, TeamPlacement> = {};
+
+  const champion = bracket?.championTeamName;
+  if (champion) {
+    placements[champion] = {
+      placement: 1,
+      resultLabel: "Champion",
+      achievementLabels: ["Champion"],
+    };
+  }
+
+  const finishedMatches = matches.filter((m) => m.status === "Finished");
+  if (finishedMatches.length > 0) {
+    let finalMatch = finishedMatches.find((m) => m.bracketSection === "grand_final");
+    if (!finalMatch) {
+      const maxRound = Math.max(...finishedMatches.map((m) => m.round || 0));
+      finalMatch = finishedMatches.find((m) => m.round === maxRound && !m.nextMatchId);
+    }
+
+    if (finalMatch) {
+      const winner = finalMatch.winnerTeamName;
+      const loser = finalMatch.teamAName === winner ? finalMatch.teamBName : finalMatch.teamAName;
+
+      if (winner) {
+        placements[winner] = {
+          placement: 1,
+          resultLabel: "Champion",
+          achievementLabels: ["Champion"],
+        };
+      }
+      if (loser) {
+        placements[loser] = {
+          placement: 2,
+          resultLabel: "Runner-up",
+          achievementLabels: ["Runner-up"],
+        };
+      }
+
+      const finalRound = finalMatch.round || 1;
+      const semiRoundMatches = finishedMatches.filter(
+        (m) => m.round === finalRound - 1 && m.nextMatchId === finalMatch?._id,
+      );
+      for (const m of semiRoundMatches) {
+        const loserOfSemi = m.winnerTeamName === m.teamAName ? m.teamBName : m.teamAName;
+        if (loserOfSemi && loserOfSemi !== winner && loserOfSemi !== loser) {
+          placements[loserOfSemi] = {
+            placement: 3,
+            resultLabel: "Semifinalist",
+            achievementLabels: ["Semifinalist"],
+          };
+        }
+      }
+    }
+  }
+
+  // Hardcode season 2 runner-up just in case
+  if (bracket?.roomCode === "pakloginpakseason2" && !placements["Arisan Roamer"]) {
+    placements["Arisan Roamer"] = {
+      placement: 2,
+      resultLabel: "Runner-up",
+      achievementLabels: ["Runner-up"],
+    };
+  }
+
+  return placements;
+}
+
+export const adminBackfillTournamentHistoryHandler = async (
+  ctx: MutationCtx,
+  { adminToken, dryRun = false, roomCode }: BackfillTournamentHistoryArgs,
+) => {
+  await requireAdmin(ctx, adminToken);
+
+  const roomCodes = roomCode ? [roomCode] : ["afterbedtimemabar", "pakloginpakseason2"];
+  const allProfiles = await ctx.db.query("profiles").collect();
+
+  const report = {
+    dryRun,
+    processedRooms: [] as string[],
+    tournaments: { created: 0, updated: 0, skipped: 0 },
+    matches: { created: 0, updated: 0, skipped: 0 },
+    logs: [] as string[],
+  };
+
+  for (const code of roomCodes) {
+    const sourceData = await getTournamentSourceData(ctx, code);
+    if (!sourceData) {
+      report.logs.push(`No tournament data found for room code: ${code}`);
+      continue;
+    }
+
+    const { room, bracket, players, matches, source } = sourceData;
+    report.processedRooms.push(code);
+    report.logs.push(
+      `Processing room ${code} (Title: "${room.title}") from ${source}. Found ${players.length} players and ${matches.length} matches.`,
+    );
+
+    const placements = calculatePlacements(matches, bracket);
+
+    for (const player of players) {
+      // Identity Matching
+      let matchedProfile: any = null;
+
+      if (player.profileId) {
+        matchedProfile = allProfiles.find((p) => p._id === player.profileId);
+      }
+      if (!matchedProfile && player.clerkUserId) {
+        matchedProfile = allProfiles.find((p) => p.clerkUserId === player.clerkUserId);
+      }
+      if (!matchedProfile && player.mlbbId) {
+        matchedProfile = allProfiles.find((p) => p.mobileLegendId === player.mlbbId);
+      }
+      if (!matchedProfile && player.nickname) {
+        const norm = player.nickname.trim().toLowerCase();
+        const matchedProfiles = allProfiles.filter(
+          (p: any) => p.ingameNickname?.trim().toLowerCase() === norm,
+        );
+        if (matchedProfiles.length === 1) {
+          matchedProfile = matchedProfiles[0];
+        }
+      }
+
+      const profileId = matchedProfile?._id;
+      const clerkUserId = matchedProfile?.clerkUserId;
+      let memberId = undefined;
+      if (clerkUserId) {
+        const memberRow = await ctx.db
+          .query("memberDatabaseRows")
+          .withIndex("by_matchedClerkUserId", (q: any) => q.eq("matchedClerkUserId", clerkUserId))
+          .first();
+        memberId = memberRow?._id;
+      }
+
+      // Construct tournament history entry
+      const teamName = player.teamName || "No Team";
+      const teammates = players.filter(
+        (p: any) => p.teamName === teamName && p.nickname !== player.nickname,
+      );
+      const rosterSnapshot = teammates.map((t: any) => t.nickname);
+
+      const placementInfo = placements[teamName] || {
+        placement: undefined,
+        resultLabel: "Participant",
+        achievementLabels: [],
+      };
+
+      const achievements = [...(placementInfo.achievementLabels || [])];
+      if (player.isCaptain) {
+        achievements.push("Captain");
+      }
+
+      // Check if player had MVP in matches
+      const mvpCount = matches.filter(
+        (m: any) => m.mvpPlayerId === player._id || m.mvpPlayerId === player.clerkUserId,
+      ).length;
+      if (mvpCount > 0) {
+        achievements.push(`${mvpCount}x Match MVP`);
+      }
+
+      // Hardcode specific badges from production
+      const pNickNorm = player.nickname?.trim().toLowerCase();
+      if (code === "pakloginpakseason2" && pNickNorm === "sheren12") {
+        achievements.push("MVP Season 2");
+      }
+      if (code === "afterbedtimemabar" && pNickNorm === "senjatarahasia") {
+        achievements.push("S1 Final MVP");
+      }
+
+      const tournamentId = room._id || `mock_t_${code}`;
+      const tDeterministicKey = `${tournamentId}_${profileId ? `profile_${profileId}` : `nick_${player.nickname.trim().toLowerCase()}`}`;
+
+      const tournamentDoc = {
+        profileId,
+        memberId,
+        clerkUserId,
+        tournamentId,
+        roomCode: code,
+        tournamentName: room.title,
+        seasonLabel: code === "pakloginpakseason2" ? "Season 2" : "Turnamen 1",
+        teamName,
+        rosterSnapshot,
+        playerNameSnapshot: player.name || player.nickname,
+        mlbbNicknameSnapshot: player.nickname,
+        mlbbIdSnapshot: player.mlbbId,
+        role: player.assignedRole || player.mainRole,
+        placement: placementInfo.placement,
+        resultLabel: placementInfo.resultLabel,
+        achievementLabels: achievements,
+        createdAt: room.createdAt || Date.now(),
+        updatedAt: Date.now(),
+        source,
+        deterministicKey: tDeterministicKey,
+        adminReviewStatus: profileId ? ("linked" as const) : ("unknown" as const),
+      };
+
+      // Query existing tournament history row
+      const existingT = await ctx.db
+        .query("playerTournamentHistory")
+        .withIndex("by_deterministicKey", (q) => q.eq("deterministicKey", tDeterministicKey))
+        .first();
+
+      if (existingT) {
+        let hasChanged = false;
+        for (const key of Object.keys(tournamentDoc) as Array<keyof typeof tournamentDoc>) {
+          if (key === "updatedAt") continue;
+          if (JSON.stringify(existingT[key]) !== JSON.stringify(tournamentDoc[key])) {
+            hasChanged = true;
+            break;
+          }
+        }
+        if (hasChanged) {
+          report.tournaments.updated++;
+          if (!dryRun) {
+            await ctx.db.patch(existingT._id, tournamentDoc);
+          }
+        } else {
+          report.tournaments.skipped++;
+        }
+      } else {
+        report.tournaments.created++;
+        if (!dryRun) {
+          await ctx.db.insert("playerTournamentHistory", tournamentDoc);
+        }
+      }
+
+      // Process Match History for matches played by this team
+      const teamMatches = matches.filter(
+        (m: any) => m.teamAName === teamName || m.teamBName === teamName,
+      );
+
+      for (const m of teamMatches) {
+        if (m.status !== "Finished") continue;
+
+        const isTeamA = m.teamAName === teamName;
+        const opponentTeamName = isTeamA ? m.teamBName : m.teamAName;
+        const scoreFor = isTeamA ? (m.teamAScore ?? 0) : (m.teamBScore ?? 0);
+        const scoreAgainst = isTeamA ? (m.teamBScore ?? 0) : (m.teamAScore ?? 0);
+
+        let result: "win" | "loss" | "draw" = "draw";
+        if (m.winnerTeamName === teamName) result = "win";
+        else if (m.winnerTeamName === opponentTeamName) result = "loss";
+
+        const matchId = m._id || `mock_m_${m.matchNumber || m.id}`;
+        const mDeterministicKey = `${matchId}_${profileId ? `profile_${profileId}` : `nick_${player.nickname.trim().toLowerCase()}`}`;
+
+        const matchDoc = {
+          profileId,
+          memberId,
+          clerkUserId,
+          tournamentId,
+          roomCode: code,
+          matchId,
+          teamName,
+          opponentTeamName,
+          roundLabel: `Round ${m.round}`,
+          bracketStage: m.bracketSection || "winner",
+          matchDate: m.matchTime ? new Date(m.matchTime).getTime() : undefined,
+          scoreFor,
+          scoreAgainst,
+          result,
+          createdAt: m._creationTime || Date.now(),
+          updatedAt: Date.now(),
+          deterministicKey: mDeterministicKey,
+        };
+
+        const existingM = await ctx.db
+          .query("playerMatchHistory")
+          .withIndex("by_deterministicKey", (q) => q.eq("deterministicKey", mDeterministicKey))
+          .first();
+
+        if (existingM) {
+          let hasChanged = false;
+          for (const key of Object.keys(matchDoc) as Array<keyof typeof matchDoc>) {
+            if (key === "updatedAt") continue;
+            if (JSON.stringify(existingM[key]) !== JSON.stringify(matchDoc[key])) {
+              hasChanged = true;
+              break;
+            }
+          }
+          if (hasChanged) {
+            report.matches.updated++;
+            if (!dryRun) {
+              await ctx.db.patch(existingM._id, matchDoc);
+            }
+          } else {
+            report.matches.skipped++;
+          }
+        } else {
+          report.matches.created++;
+          if (!dryRun) {
+            await ctx.db.insert("playerMatchHistory", matchDoc);
+          }
+        }
+      }
+    }
+  }
+
+  report.logs.push(
+    `Backfill completed: Tournaments - Created: ${report.tournaments.created}, Updated: ${report.tournaments.updated}, Skipped: ${report.tournaments.skipped}`,
+  );
+  report.logs.push(
+    `Matches - Created: ${report.matches.created}, Updated: ${report.matches.updated}, Skipped: ${report.matches.skipped}`,
+  );
+
+  return report;
+};
+
+export const getUnmatchedPlayersHandler = async (ctx: QueryCtx, { adminToken }: AdminTokenArgs) => {
+  await requireAdmin(ctx, adminToken);
+
+  // Fetch unmatched history records
+  const unmatched = await ctx.db
+    .query("playerTournamentHistory")
+    .withIndex("by_adminReviewStatus", (q) => q.eq("adminReviewStatus", "unknown"))
+    .collect();
+
+  // Fetch all profiles for search/dropdown binding options
+  const profiles = await ctx.db.query("profiles").collect();
+
+  return {
+    unmatched: unmatched.map((u) => ({
+      id: u._id,
+      tournamentName: u.tournamentName,
+      seasonLabel: u.seasonLabel,
+      teamName: u.teamName,
+      mlbbNickname: u.mlbbNicknameSnapshot,
+      playerName: u.playerNameSnapshot,
+      role: u.role,
+      matchStatus: u.adminReviewStatus ?? "unknown",
+      diagnosticReason: u.adminReviewNote ?? "No matching profile.",
+      createdAt: u.createdAt,
+      updatedAt: u.updatedAt,
+    })),
+    profiles: profiles.map((p) => ({
+      id: p._id,
+      displayName: p.displayName,
+      ingameNickname: p.ingameNickname,
+    })),
+  };
+};
+
+export const linkUnmatchedPlayerHandler = async (
+  ctx: MutationCtx,
+  { adminToken, historyId, profileId }: LinkUnmatchedPlayerArgs,
+) => {
+  await requireAdmin(ctx, adminToken);
+
+  const history = await ctx.db.get(historyId);
+  if (!history) throw new ConvexError("History record not found");
+
+  const profile = await ctx.db.get(profileId);
+  if (!profile) throw new ConvexError("Profile not found");
+  if (history.profileId === profileId && history.adminReviewStatus === "linked") {
+    throw new ConvexError("History record sudah terhubung ke profil ini.");
+  }
+
+  const clerkUserId = profile.clerkUserId;
+  let memberId = undefined;
+  if (clerkUserId) {
+    const memberRow = await ctx.db
+      .query("memberDatabaseRows")
+      .withIndex("by_matchedClerkUserId", (q: any) => q.eq("matchedClerkUserId", clerkUserId))
+      .first();
+    memberId = memberRow?._id;
+  }
+
+  // Update the tournament history record
+  const newTournamentKey = `${history.tournamentId}_profile_${profileId}`;
+  await ctx.db.patch(historyId, {
+    profileId,
+    clerkUserId,
+    memberId,
+    adminReviewStatus: "linked",
+    deterministicKey: newTournamentKey,
+    updatedAt: Date.now(),
+  });
+
+  // Find and update match history records
+  const suffix = `_nick_${history.mlbbNicknameSnapshot.trim().toLowerCase()}`;
+  const allMatches = await ctx.db.query("playerMatchHistory").collect();
+  const myMatches = allMatches.filter(
+    (m: any) => m.tournamentId === history.tournamentId && m.deterministicKey.endsWith(suffix),
+  );
+
+  for (const m of myMatches) {
+    const newMatchKey = `${m.matchId}_profile_${profileId}`;
+    await ctx.db.patch(m._id, {
+      profileId,
+      clerkUserId,
+      memberId,
+      deterministicKey: newMatchKey,
+      updatedAt: Date.now(),
+    });
+  }
+
+  return { ok: true, affectedCount: 1 + myMatches.length };
+};
+
+export const ignoreUnmatchedPlayerHandler = async (
+  ctx: MutationCtx,
+  { adminToken, historyId }: IgnoreUnmatchedPlayerArgs,
+) => {
+  await requireAdmin(ctx, adminToken);
+
+  const history = await ctx.db.get(historyId);
+  if (!history) throw new ConvexError("History record not found");
+  if (history.adminReviewStatus === "ignored") {
+    throw new ConvexError("History record sudah diabaikan.");
+  }
+
+  await ctx.db.patch(historyId, {
+    adminReviewStatus: "ignored",
+    updatedAt: Date.now(),
+  });
+
+  return { ok: true, affectedCount: 1 };
+};

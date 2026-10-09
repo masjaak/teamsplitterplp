@@ -714,6 +714,33 @@ describe("repository architecture contract", () => {
     }
   });
 
+  it("keeps Player History API registrations in a bounded facade over focused handlers", () => {
+    const facadePath = "convex/playerHistory.ts";
+    const facade = readFileSync(join(root, facadePath), "utf8");
+    expect(facade.split("\n").length, facadePath).toBeLessThanOrEqual(250);
+    expect(facade).toContain('from "./playerHistoryMemberHandlers"');
+    expect(facade).toContain('from "./playerHistoryPageHandlers"');
+    expect(facade).toContain('from "./playerHistoryAdminHandlers"');
+    expect(facade).toContain('from "./playerHistoryProjection"');
+
+    const expectedOwners = [
+      "convex/playerHistoryAdminHandlers.ts",
+      "convex/playerHistoryMemberHandlers.ts",
+      "convex/playerHistoryPageHandlers.ts",
+      "convex/playerHistoryProjection.ts",
+    ];
+    for (const path of expectedOwners) {
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toMatch(
+        /^export const \w+ = (?:internalQuery|internalMutation|internalAction|query|mutation|action)\(/m,
+      );
+      expect(source, path).not.toMatch(/from ["']\.\/playerHistory["']/);
+    }
+    const types = readFileSync(join(root, "convex/playerHistoryHandlerTypes.ts"), "utf8");
+    expect(types.split("\n").length).toBeLessThanOrEqual(250);
+  });
+
   it("keeps Legacy Room Tools workflows in bounded domain owners", () => {
     const page = readFileSync(
       join(root, "src/features/admin/tournaments/LegacyRoomToolsPage.tsx"),

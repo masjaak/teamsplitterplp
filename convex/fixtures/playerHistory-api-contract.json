@@ -1,0 +1,48 @@
+{
+  "registrations": {
+    "logCalendarEngagement": {
+      "kind": "mutation",
+      "args": "{\n    roomId: v.id(\"rooms\"),\n    format: v.union(v.literal(\"google\"), v.literal(\"ics\")),\n}"
+    },
+    "getCalendarEngagementSummary": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "getPlayerHistory": {
+      "kind": "query",
+      "args": "{}"
+    },
+    "getPlayerHistoryPage": {
+      "kind": "query",
+      "args": "{\n    cursor: v.optional(v.string()),\n    limit: v.optional(v.number()),\n    clerkUserId: v.optional(v.string()),\n}"
+    },
+    "adminBackfillTournamentHistory": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    dryRun: v.optional(v.boolean()),\n    roomCode: v.optional(v.string()),\n}"
+    },
+    "getUnmatchedPlayers": {
+      "kind": "query",
+      "args": "{ adminToken: v.string() }"
+    },
+    "linkUnmatchedPlayer": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    historyId: v.id(\"playerTournamentHistory\"),\n    profileId: v.id(\"profiles\"),\n}"
+    },
+    "ignoreUnmatchedPlayer": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    historyId: v.id(\"playerTournamentHistory\"),\n}"
+    }
+  },
+  "exports": [
+    "DEFAULT_HISTORY_PAGE_SIZE",
+    "MAX_HISTORY_PAGE_SIZE",
+    "adminBackfillTournamentHistory",
+    "getCalendarEngagementSummary",
+    "getPlayerHistory",
+    "getPlayerHistoryPage",
+    "getUnmatchedPlayers",
+    "ignoreUnmatchedPlayer",
+    "linkUnmatchedPlayer",
+    "logCalendarEngagement"
+  ]
+}

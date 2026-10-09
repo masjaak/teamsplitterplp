@@ -22,13 +22,6 @@
       "status": "UNFINISHED"
     },
     {
-      "path": "convex/playerHistory.ts",
-      "maxLines": 1149,
-      "targetLines": 700,
-      "responsibility": "Player history query and projection API; preserve history compatibility and privacy boundaries.",
-      "status": "UNFINISHED"
-    },
-    {
       "path": "src/routes/__root.tsx",
       "maxLines": 1008,
       "targetLines": 250,
