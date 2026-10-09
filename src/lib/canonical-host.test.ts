@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { rootApplicationSource } from "./__tests__/root-source";
 
 const ROOT = resolve(__dirname, "../..");
 const vercelConfig = JSON.parse(readFileSync(resolve(ROOT, "vercel.json"), "utf8")) as {
@@ -41,11 +42,7 @@ describe("canonical production host", () => {
 
   it("preserves the query string", () => {
     expect(
-      applyCanonicalRedirect(
-        "www.pakloginpak.web.id",
-        "/sign-in",
-        "?redirectTo=/home&source=test",
-      ),
+      applyCanonicalRedirect("www.pakloginpak.web.id", "/sign-in", "?redirectTo=/home&source=test"),
     ).toBe("https://pakloginpak.web.id/sign-in?redirectTo=/home&source=test");
   });
 
@@ -55,9 +52,8 @@ describe("canonical production host", () => {
   });
 
   it("does not defer canonicalization to Clerk application code", () => {
-    const rootSource = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf8");
     expect(redirect?.has[0]?.type).toBe("host");
-    expect(rootSource).not.toContain("window.location.hostname");
-    expect(rootSource).not.toContain("www.pakloginpak.web.id");
+    expect(rootApplicationSource).not.toContain("window.location.hostname");
+    expect(rootApplicationSource).not.toContain("www.pakloginpak.web.id");
   });
 });

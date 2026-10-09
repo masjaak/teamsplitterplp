@@ -1,9 +1,7 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { rootApplicationSource } from "./__tests__/root-source";
 
-const ROOT = resolve(__dirname, "../..");
-const source = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf8");
+const source = rootApplicationSource;
 
 describe("root Clerk boot UI", () => {
   it("renders controlled visible loading and terminal copy", () => {
@@ -16,7 +14,9 @@ describe("root Clerk boot UI", () => {
 
   it("uses the resolver without nesting slow/error states under the expired hold", () => {
     expect(source).toContain("getRootBootState({");
-    expect(source).not.toContain("hydrationPhase === \"neutral\" && !isAppLaunchRoute && !bootHoldElapsed");
+    expect(source).not.toContain(
+      'hydrationPhase === "neutral" && !isAppLaunchRoute && !bootHoldElapsed',
+    );
   });
 
   it("keeps app-launch inside the shared neutral hydration branch", () => {

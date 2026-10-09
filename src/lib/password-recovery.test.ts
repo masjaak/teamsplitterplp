@@ -9,12 +9,13 @@ import {
   type PasswordRecoveryEvent,
   type PasswordRecoveryStep,
 } from "./password-recovery";
+import { rootApplicationSource } from "./__tests__/root-source";
 
 const componentSource = readFileSync(
   new URL("../components/auth/PasswordRecovery.tsx", import.meta.url),
   "utf8",
 );
-const rootSource = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
+const rootSource = rootApplicationSource;
 
 describe("password recovery state machine", () => {
   const transitions: Array<{
@@ -62,9 +63,7 @@ describe("password recovery input and errors", () => {
     expect(getRecoveryErrorMessage("too_many_requests", "resend")).toContain(
       "Terlalu banyak percobaan",
     );
-    expect(getRecoveryErrorMessage("form_password_pwned", "password")).toContain(
-      "aturan keamanan",
-    );
+    expect(getRecoveryErrorMessage("form_password_pwned", "password")).toContain("aturan keamanan");
     expect(getRecoveryErrorMessage("private_raw_provider_message", "password")).not.toContain(
       "private_raw_provider_message",
     );
@@ -113,8 +112,6 @@ describe("password recovery UI contract", () => {
   });
 
   it("does not apply the Clerk username DOM patch to the recovery email field", () => {
-    expect(rootSource).toContain(
-      "{!showPasswordRecovery && <ClerkIdentifierInputPatch />}",
-    );
+    expect(rootSource).toContain("{!showPasswordRecovery && <ClerkIdentifierInputPatch />}");
   });
 });

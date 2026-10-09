@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { rootApplicationSource } from "./__tests__/root-source";
 
 const lifecycle = readFileSync("src/components/PushSubscriptionLifecycle.tsx", "utf8");
-const root = readFileSync("src/routes/__root.tsx", "utf8");
-const adminAnnouncements = readFileSync("src/features/admin/announcements/AnnouncementsPanel.tsx", "utf8");
+const root = rootApplicationSource;
+const adminAnnouncements = readFileSync(
+  "src/features/admin/announcements/AnnouncementsPanel.tsx",
+  "utf8",
+);
 
 describe("global push subscription lifecycle", () => {
   it("mounts for every completed signed-in session, including admin and pending routes", () => {

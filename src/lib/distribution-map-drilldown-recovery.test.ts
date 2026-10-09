@@ -1,18 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { rootApplicationSource } from "./__tests__/root-source";
 
-const drawerSource = readFileSync(
-  "src/components/distribution-map/RegionDrawer.tsx",
-  "utf8",
-);
-const mapRouteSource = readFileSync(
-  "src/routes/distribution-map.tsx",
-  "utf8",
-);
-const backendSource = readFileSync(
-  "convex/distributionSnapshots.ts",
-  "utf8",
-);
+const drawerSource = readFileSync("src/components/distribution-map/RegionDrawer.tsx", "utf8");
+const mapRouteSource = readFileSync("src/routes/distribution-map.tsx", "utf8");
+const backendSource = readFileSync("convex/distributionSnapshots.ts", "utf8");
 
 describe("PLP Community Analytics Member Drilldown Production Recovery", () => {
   describe("Typed API & Redundant Scan Elimination", () => {
@@ -45,7 +37,9 @@ describe("PLP Community Analytics Member Drilldown Production Recovery", () => {
     });
 
     it("includes slow-loading watchdog in RegionDrawer to eliminate infinite spinners", () => {
-      expect(drawerSource).toContain("Daftar member membutuhkan waktu lebih lama dari biasanya. Coba lagi.");
+      expect(drawerSource).toContain(
+        "Daftar member membutuhkan waktu lebih lama dari biasanya. Coba lagi.",
+      );
     });
   });
 
@@ -57,14 +51,15 @@ describe("PLP Community Analytics Member Drilldown Production Recovery", () => {
     });
 
     it("enforces non-drift aggregateCount = visibleMemberCount + unresolvedMemberCount", () => {
-      expect(backendSource).toContain("const unresolvedMemberCount = Math.max(0, aggregateCount - visibleMemberCount)");
+      expect(backendSource).toContain(
+        "const unresolvedMemberCount = Math.max(0, aggregateCount - visibleMemberCount)",
+      );
     });
   });
 
   describe("Global Regression Prevention", () => {
     it("getCityMembers query is only called in RegionDrawer, not in shared layouts or root", () => {
-      const rootSource = readFileSync("src/routes/__root.tsx", "utf8");
-      expect(rootSource).not.toContain("getCityMembers");
+      expect(rootApplicationSource).not.toContain("getCityMembers");
     });
 
     it("RegionDrawer does not import anyApi from convex/server", () => {

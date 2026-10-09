@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { resolveSessionGateState } from "./auth-session-lifecycle";
+import { rootApplicationSource } from "./__tests__/root-source";
 
-const rootSource = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
+const rootSource = rootApplicationSource;
 
 // Clerk session gate transition table:
 // waiting_for_clerk -> signed_out | session_task_pending | session_ready
@@ -46,7 +46,7 @@ describe("email signup session gate", () => {
 
 describe("signup activation and navigation ownership", () => {
   it("does not classify Clerk pending sessions as signed out", () => {
-    expect(rootSource).toContain('treatPendingAsSignedOut={false}');
+    expect(rootSource).toContain("treatPendingAsSignedOut={false}");
   });
 
   it("renders every installed Clerk session task before Convex/Profile work", () => {

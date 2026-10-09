@@ -1,0 +1,289 @@
+import { ClerkLoaded, Show, useAuth } from "@clerk/tanstack-react-start";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { ConvexProvider } from "convex/react";
+import { Outlet, useRouter } from "@tanstack/react-router";
+import { ConvexProviderWithClerk } from "convex/react-clerk";
+import { Toaster } from "sonner";
+import { PlpLoadingScreen, PlpSplash } from "../PlpLoadingScreen";
+import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "@/lib/convex";
+import {
+  isAdminPath,
+  isAppLaunchPath,
+  isAuthCallbackPath,
+  isAuthPath,
+  isPublicMarketingPath,
+  captureRedirectTarget,
+  buildOnboardingPath,
+  getAuthRedirectUrls,
+  getClerkAuthPathProps,
+} from "@/lib/auth-view";
+import { registerPlpServiceWorker } from "@/lib/pwa-update-manager";
+import { readStandaloneRootLaunchTarget } from "@/lib/pwa-launch";
+import { getRootBootState, getRootHydrationPhase } from "@/lib/root-hydration-state";
+import { GlobalPortalGate } from "../PortalGate";
+import { RouteErrorBoundary } from "../RouteErrorBoundary";
+import { PushSubscriptionLifecycle } from "../PushSubscriptionLifecycle";
+import { AuthPage, PendingSessionGate } from "./AuthFlowComponents";
+import { SignedInWithProfileGate } from "./SignedInWithProfileGate";
+import { ClerkBootErrorScreen } from "./RootShell";
+
+export function RootApp({ queryClient }: { queryClient: QueryClient }) {
+  const convex = getConvexClient();
+  const [clientMounted, setClientMounted] = useState(false);
+
+  useEffect(() => {
+    setClientMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (!clientMounted) return;
+    document.documentElement.dataset.plpHydrated = "true";
+    try {
+      window.sessionStorage.removeItem("plp-sw-recovered");
+    } catch {
+      // Non-fatal: recovery only needs best-effort session storage.
+    }
+  }, [clientMounted]);
+
+  useEffect(() => {
+    return registerPlpServiceWorker();
+  }, []);
+
+  // Detect path so the sign-up URL renders <SignUp /> instead of
+  // <SignIn />. Both components run in the same auth-gated container
+  // — only the visible Clerk card differs.
+  const router = useRouter();
+  const pathname = router.state.location.pathname;
+  const clerkAuthPathProps = getClerkAuthPathProps(pathname);
+  const authView = clerkAuthPathProps.authView;
+  // The exact alias must mount its client-router <Navigate>; running
+  // this redirect in beforeLoad would turn a direct request into HTTP 307.
+  const isPublicRoomRoute = pathname === "/room" || pathname.startsWith("/room/");
+  // Admin routes own their auth via AdminLoginGate (server-side
+  // adminToken). Treat them like public-room paths in this Clerk
+  // gate — admin must reach the page without being forced through
+  // Clerk first. See `auth-view.test.ts → isAdminPath` for the
+  // state machine guard.
+  const isAdminRoute = isAdminPath(pathname);
+  const isAuthCallbackRoute = isAuthCallbackPath(pathname);
+  // Public marketing / public-safe pages (landing, /about, /turnamen,
+  // /faq, /distribution-map) render for SIGNED-OUT visitors too — no Clerk wall.
+  const isAppLaunchRoute = isAppLaunchPath(pathname);
+  const isPublicMarketingRoute = isPublicMarketingPath(pathname);
+  // Preserve where a signed-out visitor wanted to go: after sign-up →
+  // onboarding (carrying the target), after sign-in → straight there.
+  const authRedirectTarget = captureRedirectTarget(
+    pathname,
+    typeof window !== "undefined" ? window.location.search : "",
+  );
+  const authRedirectUrls = getAuthRedirectUrls(authRedirectTarget);
+
+  // Detect Clerk's OAuth callback step ("/sign-up#/sso-callback" or
+  // "/#/sso-callback") so we can paint our PLP-branded overlay instead
+  // of Clerk's empty white card while the handshake completes. The
+  // hash isn't reactive in TanStack Router (it lives outside the
+  // router's location), so we listen to `hashchange` directly.
+  const [hash, setHash] = useState<string>(() =>
+    typeof window === "undefined" ? "" : window.location.hash,
+  );
+  // Minimum splash duration so the pop animation has time to finish
+  // even when Clerk SDK loads instantly (cached / fast network).
+  // Reduced to 800ms — gives the pop animation enough time without
+  // dragging boot perceived latency.
+  const [bootHoldElapsed, setBootHoldElapsed] = useState(false);
+  const [bootSlow, setBootSlow] = useState(false);
+  const [bootTimedOut, setBootTimedOut] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setBootHoldElapsed(true), 800);
+    return () => clearTimeout(t);
+  }, []);
+  // Combined splash condition — single render path so the pop
+  // animation only plays once. Was bug: ClerkLoading <PlpSplash/>
+  // and the bootHoldElapsed gate used to render two SEPARATE
+  // splash instances; when ClerkLoaded fired before bootHold
+  // elapsed, the inner unmounted+remounted causing the pop to
+  // restart, looking like "two splashes".
+  const { isLoaded: clerkLoaded, isSignedIn } = useAuth();
+  const showPublicRoomShell = isSignedIn && pathname.startsWith("/room/");
+  useEffect(() => {
+    if (!clientMounted) return;
+    const target = readStandaloneRootLaunchTarget(pathname);
+    if (!target) return;
+    void router.navigate({ href: target, replace: true });
+  }, [clientMounted, pathname, router]);
+  const isSsoCallback = hash.includes("sso-callback") || hash.includes("verify");
+  // Public marketing, public room, and admin routes render WITHOUT Clerk
+  // on the first pass. Admin owns auth via adminSessions, so routing it
+  // through ClerkLoaded leaves the server tree nearly empty and causes
+  // client hydration to diverge once the real admin UI mounts.
+  const canRenderWithoutAuth =
+    isAppLaunchRoute || isPublicMarketingRoute || isPublicRoomRoute || isAdminRoute;
+  const renderPublicImmediately = pathname === "/";
+  const usePublicConvexProvider =
+    isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute);
+  const hydrationPhase = getRootHydrationPhase({
+    clientMounted,
+    clerkLoaded,
+    canRenderWithoutAuth,
+    renderPublicImmediately,
+  });
+  const bootState = getRootBootState({
+    clientMounted,
+    clerkLoaded,
+    clerkFailed: false,
+    bootHoldElapsed,
+    slowElapsed: bootSlow,
+    terminalElapsed: bootTimedOut,
+  });
+  useEffect(() => {
+    if (hydrationPhase !== "neutral") return;
+    const slow = window.setTimeout(() => setBootSlow(true), 2200);
+    const timeout = window.setTimeout(() => setBootTimedOut(true), 8000);
+    return () => {
+      window.clearTimeout(slow);
+      window.clearTimeout(timeout);
+    };
+  }, [hydrationPhase]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const update = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", update);
+    window.addEventListener("popstate", update);
+    // Hash can also change without a hashchange event (Clerk pushes
+    // history state directly during the OAuth flow). Poll quickly only
+    // during callback verification, then back off while the app is idle.
+    let cancelled = false;
+    let t: number | undefined;
+    const poll = () => {
+      if (cancelled) return;
+      update();
+      const activeAuthHash =
+        window.location.hash.includes("sso-callback") || window.location.hash.includes("verify");
+      t = window.setTimeout(poll, activeAuthHash ? 200 : 1000);
+    };
+    t = window.setTimeout(poll, 200);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("hashchange", update);
+      window.removeEventListener("popstate", update);
+      if (t !== undefined) window.clearTimeout(t);
+    };
+  }, []);
+  if (!convex) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="max-w-md rounded-xl border border-border bg-card p-6 text-center">
+          <h1 className="text-lg font-semibold text-foreground">
+            App belum terhubung ke database.
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">{MISSING_CONVEX_URL_MESSAGE}</p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Set <code className="rounded bg-secondary px-1.5 py-0.5">VITE_CONVEX_URL</code> di
+            environment variables, lalu redeploy.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  const publicRouteOutlet = (
+    <RouteErrorBoundary key={pathname}>
+      <Outlet />
+    </RouteErrorBoundary>
+  );
+  const appContent = (
+    <>
+      {hydrationPhase !== "public" && bootState === "initial_splash" && <PlpSplash />}
+      {hydrationPhase !== "public" &&
+        (bootState === "clerk_loading" || bootState === "clerk_slow") && (
+          <PlpLoadingScreen
+            title="Menyiapkan sesi login..."
+            message="Tunggu sebentar, Pak. Sistem sedang menyambungkan akun."
+          />
+        )}
+      {hydrationPhase !== "public" && bootState === "clerk_error" && <ClerkBootErrorScreen />}
+      {hydrationPhase === "public" &&
+        (showPublicRoomShell ? (
+          <SignedInWithProfileGate />
+        ) : isAdminRoute ? (
+          <PushSubscriptionLifecycle>{publicRouteOutlet}</PushSubscriptionLifecycle>
+        ) : (
+          publicRouteOutlet
+        ))}
+      {hydrationPhase === "auth-ready" && bootState === "auth_ready" && (
+        <ClerkLoaded>
+          {isAuthPath(pathname) && !isAuthCallbackRoute ? (
+            <AuthPage
+              authView={authView}
+              routing={clerkAuthPathProps.routing}
+              path={clerkAuthPathProps.path}
+              signInRedirect={authRedirectUrls.signIn.fallbackRedirectUrl}
+              signUpRedirect={authRedirectUrls.signUp.fallbackRedirectUrl}
+              isSsoCallback={isSsoCallback}
+              initiallySignedIn={Boolean(isSignedIn)}
+            />
+          ) : (
+            <>
+              <Show when="signed-in" treatPendingAsSignedOut={false}>
+                <PendingSessionGate>
+                  {isPublicMarketingRoute || isAdminRoute || isAuthCallbackRoute ? (
+                    <RouteErrorBoundary key={pathname}>
+                      <Outlet />
+                    </RouteErrorBoundary>
+                  ) : (
+                    <GlobalPortalGate pathname={pathname}>
+                      <RouteErrorBoundary key={pathname}>
+                        <SignedInWithProfileGate />
+                      </RouteErrorBoundary>
+                    </GlobalPortalGate>
+                  )}
+                </PendingSessionGate>
+              </Show>
+              <Show when="signed-out" treatPendingAsSignedOut={false}>
+                {isPublicRoomRoute ||
+                isAdminRoute ||
+                isPublicMarketingRoute ||
+                isAuthCallbackRoute ? (
+                  <RouteErrorBoundary key={pathname}>
+                    {isPublicMarketingRoute ? (
+                      <Outlet />
+                    ) : (
+                      <GlobalPortalGate pathname={pathname}>
+                        <Outlet />
+                      </GlobalPortalGate>
+                    )}
+                  </RouteErrorBoundary>
+                ) : (
+                  <AuthPage
+                    authView={authView}
+                    routing={clerkAuthPathProps.routing}
+                    path={clerkAuthPathProps.path}
+                    signInRedirect={authRedirectUrls.signIn.fallbackRedirectUrl}
+                    signUpRedirect={authRedirectUrls.signUp.fallbackRedirectUrl}
+                    isSsoCallback={isSsoCallback}
+                    initiallySignedIn={false}
+                  />
+                )}
+              </Show>
+            </>
+          )}
+        </ClerkLoaded>
+      )}
+      <Toaster position="top-center" richColors />
+    </>
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      {usePublicConvexProvider ? (
+        <ConvexProvider client={convex}>{appContent}</ConvexProvider>
+      ) : (
+        <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+          {appContent}
+        </ConvexProviderWithClerk>
+      )}
+    </QueryClientProvider>
+  );
+}

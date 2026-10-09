@@ -1,5 +1,4 @@
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
-import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,8 +6,9 @@ import {
   AdminTransientErrorCard,
   RouteErrorBoundary,
 } from "./RouteErrorBoundary";
+import { rootApplicationSource } from "../lib/__tests__/root-source";
 
-const rootSource = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
+const rootSource = rootApplicationSource;
 
 afterEach(() => vi.unstubAllGlobals());
 

@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { rootApplicationSource } from "./__tests__/root-source";
 
-const rootRouteSource = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
+const rootRouteSource = rootApplicationSource;
 
 describe("root public route error boundaries", () => {
   it("keeps public marketing routes inside an error boundary without the portal gate", () => {

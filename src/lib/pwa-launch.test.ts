@@ -7,11 +7,12 @@ import {
   sanitizeLaunchDestination,
   shouldAttemptLaunchRedirect,
 } from "./pwa-launch";
+import { rootApplicationSource } from "./__tests__/root-source";
 
 const manifest = JSON.parse(
   readFileSync(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8"),
 ) as Record<string, unknown>;
-const rootRouteSource = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
+const rootRouteSource = rootApplicationSource;
 const appLaunchRouteSource = readFileSync(
   new URL("../routes/app-launch.tsx", import.meta.url),
   "utf8",

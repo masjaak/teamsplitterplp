@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { rootApplicationSource } from "./__tests__/root-source";
 
 const ROOT = resolve(__dirname, "..", "..");
 const historySrc = readFileSync(resolve(ROOT, "src/routes/history.tsx"), "utf-8");
 const classifierSrc = readFileSync(resolve(ROOT, "src/lib/history-response.ts"), "utf-8");
-const rootSrc = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf-8");
+const rootSrc = rootApplicationSource;
 const memberShellSrc = readFileSync(resolve(ROOT, "src/lib/member-shell.ts"), "utf-8");
 const playerHistorySrc = readFileSync(resolve(ROOT, "convex/playerHistory.ts"), "utf-8");
 const playerHistoryMemberSrc = readFileSync(

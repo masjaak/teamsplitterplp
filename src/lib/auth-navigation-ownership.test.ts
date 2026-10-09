@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { rootApplicationSource } from "./__tests__/root-source";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const root = read("../routes/__root.tsx");
+const root = rootApplicationSource;
 const callback = read("../routes/auth-callback.tsx");
 const appLaunch = read("../routes/app-launch.tsx");
 const onboarding = read("../routes/complete-profile.tsx");

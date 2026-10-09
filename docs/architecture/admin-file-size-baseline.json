@@ -1,13 +1,6 @@
 {
   "files": [
     {
-      "path": "src/routes/__root.tsx",
-      "maxLines": 1008,
-      "targetLines": 250,
-      "responsibility": "Application root, auth boot, global shell and route error handling; preserve public route startup and hydration behavior.",
-      "status": "UNFINISHED"
-    },
-    {
       "path": "src/routes/complete-profile.tsx",
       "maxLines": 889,
       "targetLines": 250,

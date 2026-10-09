@@ -296,6 +296,29 @@ describe("architecture contract fixtures", () => {
 });
 
 describe("repository architecture contract", () => {
+  it("keeps the root route as a thin shell over bounded application owners", () => {
+    const routePath = "src/routes/__root.tsx";
+    const route = readFileSync(join(root, routePath), "utf8");
+    expect(route.split("\n").length, routePath).toBeLessThanOrEqual(250);
+    expect(route).toContain("createRootRouteWithContext");
+    expect(route).toContain("component: RootRouteComponent");
+    expect(route).toContain("<RootApp queryClient={queryClient} />");
+
+    for (const name of [
+      "RootApp",
+      "RootShell",
+      "RootRouteFallbacks",
+      "AuthFlowComponents",
+      "SignedInWithProfileGate",
+      "MemberAccessScreens",
+    ]) {
+      const path = `src/components/root/${name}.tsx`;
+      const source = readFileSync(join(root, path), "utf8");
+      expect(source.split("\n").length, path).toBeLessThanOrEqual(500);
+      expect(source, path).not.toContain("@/routes/");
+    }
+  });
+
   it("keeps Admin Management route as a thin access and feature composition shell", () => {
     const routePath = "src/routes/admin_.admins.tsx";
     const route = readFileSync(join(root, routePath), "utf8");
