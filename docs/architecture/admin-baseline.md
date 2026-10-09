@@ -1866,3 +1866,37 @@ visual (desktop 0.045%, mobile 0.000%, six viewports), Profile responsive fixtur
 Hermes isolation pass. Route smoke hydrated all other covered routes; four auth callback /
 app-launch entries still fail because the production Clerk key rejects localhost origins.
 No visual baseline, schema, production data, or deployment changed.
+
+## Tournament Management format workflow checkpoint — 2026-10-09
+
+At baseline commit `4af9697`, the 671-line Tournament Detail page still owned the
+Format tab state and orchestration. The format workflow now lives in
+`src/features/admin/tournaments/tabs/TournamentFormatTab.tsx` (499 lines), with count
+summary rendering in `TournamentFormatSummary.tsx` (37 lines). The detail coordinator is
+159 physical lines (160 by the source-size counter). Preview/save, group assignment,
+stage generation/publication, advancement, confirmation copy, and API paths were moved
+without changing their behavior. The full suite initially caught three static
+assertions pinned to the old source owner; the assertions now inspect the format workflow.
+
+The bounded checkpoint is commit `dcd1cfe` on `production/plp-canonical`; the worktree
+was clean after commit. Focused tournament/architecture tests pass (**8 files / 121
+tests** before the full suite); all local tests pass (**353 files / 4,034 tests**),
+typecheck and the 183-reference Convex API plus 18-reference Landing Assets checks pass,
+and the production-targeted build succeeds for `mellow-ermine-742`. The 29-route catalog,
+184-file public artifact, public desktop/mobile visual checks (0.045% / 0.000%), six
+homepage viewport checks, five Profile responsive checks, and Hermes isolation pass.
+Route smoke hydrates all covered non-auth routes; the four auth callback/app-launch
+cases receive HTTP 400 because the production Clerk key rejects localhost Origin. The
+`ADMIN_FEATURE_FIX` release guard passes on `dcd1cfe`.
+
+The current size audit finds no handwritten source at 800 lines or above; 22 reviewed
+target-overrun records remain bounded below their frozen ceilings. The tournament
+member/Profile flow has a separate 15-file / 149-test regression pass. Its only proven
+feature gap is the generated per-member role: the team generator returns it but the
+canonical tournament roster does not persist it. A read-only request for up to three
+`tournamentParticipants` documents on `mellow-ermine-742` returned “You don't have access
+to the selected project”; the pipeline emitted no document values. Schema work remains
+deferred until authorized production-shape inspection. Community Settings image upload
+also remains `ACTIVE_BROKEN` pending authenticated production upload/save/refresh proof.
+Current production deployment provenance remains `UNKNOWN`; no production data or
+deployment was changed.

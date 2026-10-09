@@ -37,7 +37,7 @@ roster composition now delegates its desktop/mobile list to `PlayerRosterList` a
 edit/substitution workflows to `EditPlayerDialog` and `SubstitutePlayerDialog`; the
 shared dialog field wrapper stays within the players domain. The former 778-line
 `PlayerRosterSection` is now a 148-line coordinator, and the largest extracted owner is
-276 lines. The 638-line page remains a named complex compatibility composition for room
+276 lines. The 644-line page remains a named complex compatibility composition for room
 selection, reactive room/player fallback reads, and cross-panel wiring. Query arguments,
 callbacks, UI state reset, and error/toast behavior remain unchanged.
 
@@ -309,11 +309,14 @@ separate behavior changes with focused regression tests.
 - Do not alter schema, lifecycle, permissions, team generation, identity, or member
   display while moving files.
 - Current detail extraction baseline at `592e33a`: 3,225 lines before and 2,925 after
-  moving Overview and its DTO types. The Participants, Format, and lifecycle
-  checkpoints bring the detail owner to 671 lines. Target owners are 500 lines, with a
-  700-line orchestration ceiling and no new handwritten files at 1,000 lines. The player admin
-  feature now exposes `ManualPlayerDialog` from its domain entrypoint for Tournament
-  consumers; consumers do not import that feature's component file directly.
+  moving Overview and its DTO types. The Participants, Format, lifecycle, and final
+  format-tab extraction leave `TournamentDetailPage.tsx` at 159 lines and
+  `tabs/TournamentFormatTab.tsx` at 499. The page coordinator owns access, query, header,
+  and tab composition; the format tab owns draft state and its complete workflow. The
+  tournament API facade and public registrations remain unchanged. Feature owners target
+  500 lines, with a 700-line orchestration ceiling and no handwritten files at 1,000
+  lines. The player admin feature exposes `ManualPlayerDialog` from its domain entrypoint
+  for Tournament consumers; consumers do not import that feature's component file directly.
 
 ## Verification
 

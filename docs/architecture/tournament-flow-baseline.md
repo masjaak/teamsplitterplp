@@ -14,7 +14,7 @@ changes, or deployments were performed.
 | Member auth → registration snapshot     | `requireRoomEligibleMemberProfile` resolves the authenticated profile; the existing room `players` row stores nickname, roles, rank/stars, participation mode, and optional preferred profile IDs.                                                                      |
 | Tournament admin → generated team       | `/admin/tournament-management` composes `TournamentDetailPage`; `tournaments.generateTeams` delegates to `tournament_team_generation_handler.ts`, reads eligible room players and saved competitive selections, then writes selected teams to `tournamentParticipants`. |
 | Generated team → room member projection | `getMyTournamentParticipation` reads `tournamentParticipants.by_tournamentId`, matches `rosterPlayerIds`, resolves persisted `catalogIdentity`, and derives JOINED → ASSIGNED reactively.                                                                               |
-| Profile                                 | `/profile` reads `profiles.getMyProfile`; it has no tournament participation query or section.                                                                                                                                                                          |
+| Profile                                 | `/profile` composes `ProfileActiveTournaments`, which subscribes to authenticated `tournamentParticipation.listMyActiveTournamentParticipations` alongside the existing profile query.                                                                                                                                           |
 
 ## Observations
 
@@ -25,10 +25,10 @@ changes, or deployments were performed.
   persistence currently stores only the team's player IDs and catalog identity;
   it discards per-player assigned roles. `players.assignedRole` belongs to the
   room Split Team workflow and is not tournament-scoped.
-- Registration stores preferred teammate profile IDs, but team generation does
-  not consume them. The current registration path also reserves selected profiles
-  from independent registration. This is a flow mismatch to resolve under the
-  documented best-effort party policy, without weakening eligibility or uniqueness.
+- Registration stores preferred teammate profile IDs and team generation consumes
+  them as a deterministic best-effort preference. Teammates register independently;
+  a preference never reserves or creates another participant and cannot weaken
+  eligibility, identity uniqueness, team-size, role-coverage, or rank-balance rules.
 - Current team identity is persisted in `tournamentParticipants.catalogIdentity`
   and is the correct logo source for both admin and member projections.
 - The current room projection chooses one latest non-archived tournament. A
@@ -195,3 +195,52 @@ room/Profile registration projection, generation gate, secondary-role fallback,
 and the backend audit-log capabilities. Generated assigned-role persistence still
 requires production document-shape inspection on `mellow-ermine-742`; no schema
 change, deployment, or production write was made in this checkpoint.
+
+## Resume audit — 2026-10-09
+
+The admin format workflow is isolated in
+`src/features/admin/tournaments/tabs/TournamentFormatTab.tsx`; the detail page is a
+159-line access/query/tab coordinator. The 499-line format owner retains the existing
+preview, save, group assignment, stage, publish, and advancement behavior. Its
+architecture contract and format-model tests pass. No tournament API path, schema,
+permission, visual, or business rule changed in this extraction.
+
+The active Profile projection is implemented. It queries the member's indexed
+`players.by_clerkUserId` and `players.by_profileId` rows, resolves room IDs (using
+`rooms.by_roomCode` only for legacy players without `roomId`), reads each room's
+tournaments through `tournaments.by_roomId`, and reads selected team participants
+through `tournamentParticipants.by_tournamentId`. Its expected cardinality is the
+authenticated member's registration rows, those rows' rooms, the active tournaments
+attached to those rooms, and the selected tournament rosters. It performs no full-table
+scan and returns no teammate IDs or private profile/contact/Clerk fields. Profile cards
+support multiple tournaments, sort by lifecycle relevance, exclude canceled/no-show/
+reserve members and completed/archived tournaments, and update reactively when team
+participants change.
+
+Snapshot policy: `playerPatchFromProfile` snapshots the approved display name, main and
+secondary role, rank, rank stars, participation mode, and profile/member linkage into the
+room `players` registration when the member joins or edits registration. Once room and
+tournament registration close, member registration mutations are rejected and team
+generation uses the stored player and competitive-selection snapshots. Profile edits do
+not mutate the active room registration or rebalance a generated team. Catalog logo/name
+comes from `tournamentParticipants.catalogIdentity`; stage and match state remains owned
+by tournament stages and matches.
+
+The generator returns `assignedCompetitiveRole` and fallback metadata for each team
+member, but `generateTeamsHandler` persists only `rosterPlayerIds` and catalog identity.
+The member Profile and Admin Review therefore expose the role as unavailable;
+`players.assignedRole` and current saved-selection roles are not stable replacements. A
+production read-only shape attempt explicitly targeted `mellow-ermine-742`, limited the
+read to three `tournamentParticipants`, and printed no record values. Convex returned
+“You don't have access to the selected project.” No document was read, no schema change
+was made, and no other deployment was selected. Do not add the role snapshot until
+authorized production shape inspection is available.
+
+Current member-flow regression set: **15 files / 149 tests PASS**. The full suite passes
+**353 files / 4,034 tests**; typecheck plus 183 frontend Convex API references and 18
+Landing Assets references pass. The production-targeted build uses
+`mellow-ermine-742`. Profile responsive and public visual checks pass; route smoke
+hydrates all covered non-auth routes, while the four auth callback/app-launch cases
+remain blocked by the production Clerk key rejecting localhost origins. The
+`ADMIN_FEATURE_FIX` release guard passes on `dcd1cfe`. No production data or deployment
+was changed.
