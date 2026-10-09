@@ -210,6 +210,12 @@ Lifecycle controls now use `tournaments.transition`, which writes room registrat
 tournament state together. Team generation requires both tournament and room
 registration to be closed. Draft tournaments must pass registration close before Ready.
 
+Published member brackets are rendered by
+`src/features/tournament-participation/TournamentMemberBracketSection.tsx`. The room
+route retains the canonical `getPublishedBracketForRoom` subscription and owns the
+loading/published/unpublished and legacy fallback precedence; the component owns stage
+selection and bracket projection for the selected published stage.
+
 ## Capability audit
 
 `requireAdmin` proves the session and active access row, but it does not prove that the

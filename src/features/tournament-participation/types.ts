@@ -1,3 +1,8 @@
+import type {
+  TournamentMatchProjection,
+  TournamentParticipantProjection,
+} from "@/lib/tournament-bridge";
+
 export type RoomTournamentSummary = {
   tournamentName: string;
   tournamentStatus: string;
@@ -56,4 +61,25 @@ export type MemberPickerOption = {
   mainRole: string;
   currentRank: string;
   joinedThisTournament?: boolean;
+};
+
+export type MemberTournamentBracket = {
+  state: "published";
+  activeRevision?: number;
+  tournament: {
+    _id: string;
+    name: string;
+    status: string;
+    participantMode: "individual" | "team";
+    activeStageId?: string;
+  };
+  stages: Array<{
+    _id: string;
+    order: number;
+    type: string;
+    name: string;
+    status: string;
+  }>;
+  participants: TournamentParticipantProjection[];
+  matches: TournamentMatchProjection[];
 };

@@ -912,11 +912,18 @@ describe("repository architecture contract", () => {
     const route = readFileSync(join(root, "src/routes/room.$roomCode.tsx"), "utf8");
     const featurePath = "src/features/tournament-participation/TournamentParticipationCard.tsx";
     const feature = readFileSync(join(root, featurePath), "utf8");
+    const bracketPath = "src/features/tournament-participation/TournamentMemberBracketSection.tsx";
+    const bracket = readFileSync(join(root, bracketPath), "utf8");
     expect(route).toContain("<TournamentParticipationCard");
     expect(route).not.toContain("function TournamentParticipationCard(");
+    expect(route).toContain("<TournamentMemberBracketSection");
+    expect(route).not.toContain("function TournamentMemberBracketSection(");
     expect(feature.split("\n").length, featurePath).toBeLessThanOrEqual(500);
     expect(feature).not.toMatch(/from ["']@\/features\/admin\//);
     expect(feature).not.toMatch(/from ["']@\/routes\//);
+    expect(bracket.split("\n").length, bracketPath).toBeLessThanOrEqual(500);
+    expect(bracket).not.toMatch(/from ["']@\/features\/admin\//);
+    expect(bracket).not.toMatch(/from ["']@\/routes\//);
   });
 
   it("keeps Tournament public and bracket projections in a bounded internal module", () => {

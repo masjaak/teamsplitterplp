@@ -95,20 +95,30 @@ describe("tournament runtime UI contract", () => {
 
   it("subscribes the member room to the typed canonical bracket query", () => {
     const route = readFileSync("src/routes/room.$roomCode.tsx", "utf8");
+    const bracketSection = readFileSync(
+      "src/features/tournament-participation/TournamentMemberBracketSection.tsx",
+      "utf8",
+    );
     expect(route).toContain("api.tournaments.getPublishedBracketForRoom");
     expect(route).toContain("Bracket belum dipublikasikan oleh admin.");
-    expect(route).toContain("tournamentMatchesToBracketRows");
+    expect(bracketSection).toContain("tournamentMatchesToBracketRows");
   });
 
   it("shows the server-owned reason for disabled score controls", () => {
-    const matches = readFileSync("src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx", "utf8");
+    const matches = readFileSync(
+      "src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx",
+      "utf8",
+    );
     expect(matches).toContain("match.scoreCapability.canEditScore");
     expect(matches).toContain("match.scoreCapability.reason");
     expect(matches).toContain("Mulai tournament terlebih dahulu untuk mengisi score.");
   });
 
   it("exposes direct correction controls for finished matches", () => {
-    const matches = readFileSync("src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx", "utf8");
+    const matches = readFileSync(
+      "src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx",
+      "utf8",
+    );
     expect(matches).toContain("correctTournamentMatchResult");
     expect(matches).toContain("Edit Hasil");
     expect(matches).toContain("Simpan Perubahan");

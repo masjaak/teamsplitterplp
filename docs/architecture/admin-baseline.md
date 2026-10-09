@@ -1750,3 +1750,17 @@ checks pass: **8 files / 160 tests**. Typecheck and the 183-reference Convex API
 contract pass. The production Community Settings upload path, production document
 shapes, and deployment provenance remain unverified; no production data or deployment
 was accessed or changed.
+
+## Room tournament bracket extraction — 2026-10-09
+
+`TournamentMemberBracketSection` and its published bracket DTO moved out of
+`src/routes/room.$roomCode.tsx` into the tournament participation feature. The route
+still owns `getPublishedBracketForRoom` and the existing loading, published,
+unpublished, and legacy bracket selection. This extraction reduced the route from
+2,293 to 2,154 lines; the new renderer is 121 lines. It changes ownership only and
+does not change the query, fallback order, or rendered markup.
+
+Focused architecture, tournament runtime, participation, summary, and room toggle
+checks pass: **5 files / 64 tests**. Typecheck and the 183-reference Convex API
+contract pass. The room route remains an oversized unfinished module and is the next
+structural target.
