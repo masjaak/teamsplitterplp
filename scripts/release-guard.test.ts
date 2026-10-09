@@ -120,13 +120,31 @@ describe("PLP release guard", () => {
     ).toThrow("canonical PublicLanding");
   });
 
+  it("checks public markers across the composed landing owners", () => {
+    expect(() =>
+      assertPublicSourceContract({
+        routeSource:
+          'import { PublicLanding } from "@/components/PublicLanding"; return <PublicLanding />',
+        componentSource:
+          'data-landing-v3-structure="true" plp-opening-frame plp-team-strip plp-community-section',
+        componentSources: [
+          'plp-map-stage plp-public-cta "Tempat mabar yang santai, rapi, dan solid."',
+          '"Sebaran member, tanpa buka data pribadi." "Yang sering ditanya sebelum login." "Siap login bareng PLP?"',
+        ],
+        stylesheet: ".plp-public .plp-team-strip @keyframes plp-hero-team-orbit {}",
+        legacyPaths: [],
+      }),
+    ).not.toThrow();
+  });
+
   it("accepts a complete frontend, backend, schema, and generated API feature chain", () => {
     const files = {
       "src/features/community/CommunityForm.tsx":
         "CommunityForm api.community.getAdminCommunitySettings api.community.generateCommunityImageUploadUrl api.community.updateChampionShowcaseSlide",
       "src/lib/community-image-upload.ts": "uploadCommunityImage",
       "src/routes/community-settings.tsx": "CommunitySettingsPage",
-      "src/features/community/CommunitySettingsPage.tsx": "CommunitySettingsPage CommunitySettingsAccessGate CommunityForm",
+      "src/features/community/CommunitySettingsPage.tsx":
+        "CommunitySettingsPage CommunitySettingsAccessGate CommunityForm",
       "convex/community.ts":
         "export const getAdminCommunitySettings = export const generateCommunityImageUploadUrl = export const updateChampionShowcaseSlide = ctx.storage.generateUploadUrl ctx.storage.getUrl",
       "convex/schema.ts": "communitySettings championShowcases imageStorageId",
@@ -170,11 +188,13 @@ describe("PLP release guard", () => {
       assertFeatureDependencyContract({
         registry: {
           version: 1,
-          features: [{
-            id: "community-season-image",
-            routeFile: "src/routes/community-settings.tsx",
-            pageEntry: "src/features/community/CommunitySettingsPage.tsx#CommunitySettingsPage",
-          }],
+          features: [
+            {
+              id: "community-season-image",
+              routeFile: "src/routes/community-settings.tsx",
+              pageEntry: "src/features/community/CommunitySettingsPage.tsx#CommunitySettingsPage",
+            },
+          ],
         },
         read: () => "",
         exists: () => true,
@@ -208,13 +228,13 @@ describe("PLP release guard", () => {
               ? "CommunitySettingsPage"
               : path === "src/features/community/CommunitySettingsPage.tsx"
                 ? "CommunitySettingsPage CommunitySettingsAccessGate CommunityForm"
-              : path === "src/lib/community-image-upload.ts"
-                ? "uploadCommunityImage"
-                : path === "convex/community.ts"
-                  ? "ctx.storage"
-                  : path === "convex/schema.ts"
-                    ? "communitySettings championShowcases imageStorageId"
-                    : 'import type * as community from "../community.js"',
+                : path === "src/lib/community-image-upload.ts"
+                  ? "uploadCommunityImage"
+                  : path === "convex/community.ts"
+                    ? "ctx.storage"
+                    : path === "convex/schema.ts"
+                      ? "communitySettings championShowcases imageStorageId"
+                      : 'import type * as community from "../community.js"',
         exists: () => true,
       }),
     ).toThrow("backend function is missing");

@@ -56,6 +56,7 @@ export function assertDeploymentIdentity({ cwd, contract, remote, branch, projec
 export function assertPublicSourceContract({
   routeSource,
   componentSource,
+  componentSources = [],
   stylesheet,
   legacyPaths,
 }) {
@@ -65,6 +66,7 @@ export function assertPublicSourceContract({
   if (!routeSource.includes("return <PublicLanding />")) {
     fail("FAIL CLOSED: / does not render the canonical PublicLanding route component");
   }
+  const composedComponentSource = [componentSource, ...componentSources].join("\n");
   for (const marker of [
     'data-landing-v3-structure="true"',
     "plp-opening-frame",
@@ -77,7 +79,9 @@ export function assertPublicSourceContract({
     "Yang sering ditanya sebelum login.",
     "Siap login bareng PLP?",
   ]) {
-    if (!componentSource.includes(marker)) fail(`FAIL CLOSED: missing public marker ${marker}`);
+    if (!composedComponentSource.includes(marker)) {
+      fail(`FAIL CLOSED: missing public marker ${marker}`);
+    }
   }
   for (const marker of [".plp-public", ".plp-team-strip", "@keyframes plp-hero-team-orbit"]) {
     if (!stylesheet.includes(marker))
@@ -132,7 +136,9 @@ export function assertFeatureDependencyContract({ registry, read, exists }) {
       const routeSource = read(feature.routeFile);
       const [pagePath, pageSymbol] = (feature.pageEntry ?? "").split("#");
       if (!pagePath || !pageSymbol || !exists(pagePath) || !routeSource.includes(pageSymbol)) {
-        fail(`FAIL CLOSED: feature ${feature.id} route is not wired to its page: ${feature.pageEntry}`);
+        fail(
+          `FAIL CLOSED: feature ${feature.id} route is not wired to its page: ${feature.pageEntry}`,
+        );
       }
       const pageSource = read(pagePath);
       for (const marker of ["CommunitySettingsAccessGate", "CommunityForm"]) {

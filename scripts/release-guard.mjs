@@ -42,11 +42,18 @@ try {
 
   const routeSource = read(contract.public.route);
   const componentSource = read(contract.public.component);
+  const componentSources = (contract.public.componentSources ?? []).map(read);
   const stylesheet = read(contract.public.stylesheet);
   const legacyPaths = contract.public.forbiddenPaths.filter((path) =>
     existsSync(resolve(cwd, path)),
   );
-  assertPublicSourceContract({ routeSource, componentSource, stylesheet, legacyPaths });
+  assertPublicSourceContract({
+    routeSource,
+    componentSource,
+    componentSources,
+    stylesheet,
+    legacyPaths,
+  });
   assertSingleRootRoute({
     routeTreeSource: read("src/routeTree.gen.ts"),
     routeFiles: ["src/routes/index.tsx"],

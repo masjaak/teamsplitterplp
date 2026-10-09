@@ -11,6 +11,10 @@
   "public": {
     "route": "src/routes/index.tsx",
     "component": "src/features/landing/LandingPage.tsx",
+    "componentSources": [
+      "src/features/landing/LandingPageContent.tsx",
+      "src/features/landing/LandingSections.tsx"
+    ],
     "stylesheet": "src/features/landing/publicLanding.css",
     "requiredMarkers": [
       "data-landing-v3-structure=\"true\"",
@@ -24,11 +28,7 @@
       "Yang sering ditanya sebelum login.",
       "Siap login bareng PLP?"
     ],
-    "artifactMarkers": [
-      "data-landing-v3-structure",
-      "plp-public",
-      "Mabar rapi, turnamen jalan."
-    ],
+    "artifactMarkers": ["data-landing-v3-structure", "plp-public", "Mabar rapi, turnamen jalan."],
     "forbiddenLegacyTokens": [
       "landing-shell",
       "landing-hero-grid",
