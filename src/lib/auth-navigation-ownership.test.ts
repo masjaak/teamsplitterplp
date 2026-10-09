@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { profileFormSource } from "../features/profile-form/__tests__/profile-form-source";
 import { rootApplicationSource } from "./__tests__/root-source";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -7,7 +8,7 @@ const root = rootApplicationSource;
 const callback = read("../routes/auth-callback.tsx");
 const appLaunch = read("../routes/app-launch.tsx");
 const onboarding = read("../features/onboarding/CompleteProfilePage.tsx");
-const profileForm = read("../components/ProfileForm.tsx");
+const profileForm = profileFormSource;
 
 describe("auth redirect ownership", () => {
   it("keeps callback and app-launch ownership out of the root gate", () => {

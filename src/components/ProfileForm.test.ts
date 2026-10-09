@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-
-const source = readFileSync(new URL("./ProfileForm.tsx", import.meta.url), "utf8");
+import { profileFormSource as source } from "../features/profile-form/__tests__/profile-form-source";
 
 describe("ProfileForm simplified member identity fields", () => {
   it("collects and validates a numeric WhatsApp number", () => {

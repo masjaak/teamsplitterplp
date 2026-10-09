@@ -1,13 +1,5 @@
 {
-  "files": [
-    {
-      "path": "src/components/ProfileForm.tsx",
-      "maxLines": 878,
-      "targetLines": 500,
-      "responsibility": "Profile edit form and local submission state; preserve validation, retry and approved visual behavior.",
-      "status": "UNFINISHED"
-    }
-  ],
+  "files": [],
   "targetOverruns": [
     {
       "path": "src/features/room/RoomRegistrationPage.tsx",

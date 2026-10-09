@@ -296,6 +296,23 @@ describe("architecture contract fixtures", () => {
 });
 
 describe("repository architecture contract", () => {
+  it("keeps the shared profile form behind a compatibility facade and bounded workflow owners", () => {
+    const facadePath = "src/components/ProfileForm.tsx";
+    const facade = readFileSync(join(root, facadePath), "utf8");
+    expect(facade.split("\n").length, facadePath).toBeLessThanOrEqual(250);
+    expect(facade).toContain("@/features/profile-form/ProfileForm");
+
+    const featureFiles = sourceFiles("src/features/profile-form").filter(
+      ({ path }) => !path.includes("/__tests__/"),
+    );
+    expect(featureFiles.length).toBeGreaterThan(0);
+    for (const file of featureFiles) {
+      expect(file.source.split("\n").length, file.path).toBeLessThanOrEqual(500);
+      expect(file.source).not.toMatch(/from ["']@\/routes\//);
+      expect(file.source).not.toMatch(/from ["']@\/features\/admin\//);
+    }
+  });
+
   it("keeps complete-profile route and onboarding owners bounded", () => {
     const routePath = "src/routes/complete-profile.tsx";
     const route = readFileSync(join(root, routePath), "utf8");
