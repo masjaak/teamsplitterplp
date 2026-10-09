@@ -15,6 +15,56 @@ async function storeImage(t: ReturnType<typeof createTest>, value: string) {
 }
 
 describe("Community Settings image lifecycle", () => {
+  it("serializes concurrent creations without losing IDs or duplicating the settings singleton", async () => {
+    const t = createTest();
+    const adminToken = await t.run((ctx) => createTestSuperadmin(ctx, "concurrent-showcase-create"));
+    // convex-test serializes top-level transactions; production uses OCC retries.
+    const created = await Promise.all(Array.from({ length: 4 }, (_, index) =>
+      t.mutation(anyApi.community.createChampionShowcaseSlide, {
+        adminToken, seasonLabel: `Season ${index + 1}`, championTeamName: `Winner ${index + 1}`,
+      }),
+    ));
+    const rows = await t.run((ctx) => ctx.db.query("communitySettings").collect());
+    expect(rows).toHaveLength(1);
+    expect(new Set(created.map((row) => row.id)).size).toBe(4);
+    expect(new Set(rows[0].championShowcases?.map((row) => row.id))).toEqual(new Set(created.map((row) => row.id)));
+    const readback = await t.query(anyApi.community.getAdminCommunitySettings, { adminToken });
+    expect(new Set(readback.championShowcases.map((row) => row.id))).toEqual(new Set(created.map((row) => row.id)));
+  });
+
+  it.each(["update", "reorder", "toggle", "base-settings"] as const)(
+    "preserves new creations during concurrent %s operations in either commit order",
+    async (operation) => {
+      for (const createFirst of [true, false]) {
+        const t = createTest();
+        const adminToken = await t.run((ctx) => createTestSuperadmin(ctx, `concurrent-${operation}`));
+        const existing = await t.mutation(anyApi.community.createChampionShowcaseSlide, {
+          adminToken, seasonLabel: "Season 3", championTeamName: "Protected Winner",
+        });
+        const image = await storeImage(t, "protected-season-3-image");
+        await t.mutation(anyApi.community.updateChampionShowcaseSlide, { adminToken, id: existing.id, imageStorageId: image });
+        const create = () => t.mutation(anyApi.community.createChampionShowcaseSlide, {
+          adminToken, seasonLabel: "New Season", championTeamName: "New Winner",
+        });
+        const modify = () => operation === "update"
+          ? t.mutation(anyApi.community.updateChampionShowcaseSlide, { adminToken, id: existing.id, subtitle: "Edited" })
+          : operation === "reorder"
+            ? t.mutation(anyApi.community.reorderChampionShowcaseSlides, { adminToken, ids: [existing.id] })
+            : operation === "toggle"
+              ? t.mutation(anyApi.community.toggleChampionShowcaseSlide, { adminToken, id: existing.id, isActive: false })
+              : t.mutation(anyApi.community.upsertCommunitySettings, { adminToken, introText: "Updated intro" });
+        const results = await Promise.all(createFirst ? [create(), modify()] : [modify(), create()]);
+        const created = results[createFirst ? 0 : 1] as { id: string };
+        const readback = await t.query(anyApi.community.getAdminCommunitySettings, { adminToken });
+        expect(readback.championShowcases).toHaveLength(2);
+        expect(readback.championShowcases.find((row) => row.id === created.id)).toMatchObject({ seasonLabel: "New Season", hasImageStorageId: false });
+        const rows = await t.run((ctx) => ctx.db.query("communitySettings").collect());
+        expect(rows).toHaveLength(1);
+        expect(rows[0].championShowcases?.find((row) => row.id === existing.id)?.imageStorageId).toBe(image);
+      }
+    },
+  );
+
   it("persists a showcase image, reads it back, and replaces it", async () => {
     const t = createTest();
     const adminToken = await t.run((ctx) =>

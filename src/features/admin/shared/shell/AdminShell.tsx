@@ -97,10 +97,11 @@ export function AdminShell({
   subtitle,
   children,
 }: AdminShellProps) {
-  const { revision } = useAdminSessionLifecycle();
+  const { token, revision } = useAdminSessionLifecycle();
   return (
     <AdminShellFrame
-      key={revision}
+      key={token}
+      revision={revision}
       currentPath={currentPath}
       selectedRoomCode={selectedRoomCode}
       adminName={adminName}
@@ -114,6 +115,7 @@ export function AdminShell({
 }
 
 function AdminShellFrame({
+  revision,
   currentPath,
   selectedRoomCode,
   adminName,
@@ -121,14 +123,14 @@ function AdminShellFrame({
   title,
   subtitle,
   children,
-}: AdminShellProps) {
+}: AdminShellProps & { revision: number }) {
   const copy = PAGE_COPY[currentPath] ?? PAGE_COPY["/admin"];
   const capability = getAdminRouteCapability(currentPath);
   const [notifications, setNotifications] = useState<AdminNotificationCounts>({});
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
-      <RouteErrorBoundary fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}>
+      <RouteErrorBoundary key={revision} fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}>
         <AdminNotificationDataBridge currentPath={currentPath} onChange={setNotifications} />
       </RouteErrorBoundary>
       <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
@@ -144,6 +146,7 @@ function AdminShellFrame({
 
         <section className="min-w-0">
           <AdminHeaderBoundary
+            key={revision}
             currentPath={currentPath}
             selectedRoomCode={selectedRoomCode}
             adminName={adminName}
@@ -157,7 +160,7 @@ function AdminShellFrame({
               <AdminSessionExpiredCard onRetry={() => setNotifications({})} />
             ) : (
               capability ? (
-                <RouteErrorBoundary label="Verifikasi kapabilitas admin">
+                <RouteErrorBoundary resetKey={revision} label="Verifikasi kapabilitas admin">
                   <AdminCapabilityGate capability={capability}>{children}</AdminCapabilityGate>
                 </RouteErrorBoundary>
               ) : children

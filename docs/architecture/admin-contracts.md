@@ -14,6 +14,10 @@ capability; the review pending count is private to `review_approval`.
 Dashboard's query ownership and capability-aware Legacy Tools reuse are tracked in
 `admin-dashboard.md`; a shared component must not mount a private child query unless the
 active route grants that query's backend capability.
+Session focus, visibility resume and online recovery revalidate admin access without
+remounting healthy feature editors or file inputs. Only a changed session identity
+resets feature drafts. Recovery may restart header/notification reads and retry failed
+capability boundaries; expiry and revoked capabilities still remove protected content.
 Review moderation rows, counts and filters derive from the reactive query. A mutation
 acknowledgment is validated before success feedback; it must not install a permanent
 local override that can mask later hide/reject/block readback.

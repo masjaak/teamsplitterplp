@@ -6,7 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const useQueryMock = vi.fn();
-const useAdminMutationMock = vi.fn((_fn?: unknown) => vi.fn(async () => ({ ok: true })));
+const useAdminMutationMock = vi.fn(
+  (_fn?: unknown): ((...args: unknown[]) => Promise<unknown>) => async () => ({ ok: true }),
+);
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (config: unknown) => config,
@@ -83,7 +85,10 @@ beforeEach(() => {
   useAdminMutationMock.mockImplementation(() => vi.fn(async () => ({ ok: true })));
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function renderCommunityForm(
   settings: unknown,
@@ -326,6 +331,32 @@ describe("new champion showcase image persistence", () => {
     expect(onFileSelected).toHaveBeenCalledWith(file, slide.id, false, slide.updatedAt);
   });
 
+  it("allows selecting the same filename again after the first upload completes", async () => {
+    const onUpload = vi.fn(async () => "storageId-A");
+    render(
+      <ChampionShowcaseSlideEditor
+        slide={slide}
+        isFirst
+        isLast
+        onSave={vi.fn(async () => ({ ok: true }))}
+        onDelete={vi.fn(async () => ({ ok: true }))}
+        onUpload={onUpload}
+        onToggle={vi.fn(async () => ({ ok: true }))}
+        onMove={vi.fn(async () => ({ ok: true }))}
+      />,
+    );
+    const banner = screen.getByLabelText("Banner") as HTMLInputElement;
+    const file = new File(["image-a"], "same-name.png", { type: "image/png" });
+
+    fireEvent.change(banner, { target: { files: [file] } });
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(banner.disabled).toBe(false));
+    expect(banner.value).toBe("");
+
+    fireEvent.change(banner, { target: { files: [file] } });
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(2));
+  });
+
   it("sends the replacement storage ID in the save payload", async () => {
     const onSave = vi.fn(async () => ({ ok: true }));
     const onUpload = vi
@@ -435,5 +466,55 @@ describe("new champion showcase image persistence", () => {
 
     expect(screen.getByRole("img").getAttribute("src")).toBe("https://storage.example/image-a");
     expect(screen.queryByText("Image belum diisi")).toBeNull();
+  });
+
+  it("uploads a new row to its own ID without creating another showcase", async () => {
+    const settings = {
+      heroImageUrl: null,
+      introText: null,
+      sosmedLinks: [],
+      adminWhatsappNumber: null,
+      championPhotoUrl: null,
+      championTeamName: null,
+      championCaption: null,
+      upcomingEvents: [],
+      championShowcases: [
+        { ...slide, id: "existing-season-1", seasonLabel: "Season 1", championTeamName: "Winner 1" },
+        { ...slide, id: "new-showcase-2", seasonLabel: "Season Baru", championTeamName: "Tim Juara" },
+      ],
+    };
+    useQueryMock.mockReturnValue(settings);
+    const update = vi.fn(async () => ({ ok: true }));
+    const create = vi.fn(async () => ({ id: "unexpected-showcase" }));
+    const generateUploadUrl = vi.fn(async () => "https://storage.example/signed-upload");
+    useAdminMutationMock.mockImplementation((reference) => {
+      if (reference === "community:updateChampionShowcaseSlide") return update;
+      if (reference === "community:createChampionShowcaseSlide") return create;
+      if (reference === "community:generateCommunityImageUploadUrl") return generateUploadUrl;
+      return vi.fn(async () => ({ ok: true }));
+    });
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ storageId: "new-row-storage-id" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CommunityForm />);
+
+    const bannerInputs = screen.getAllByLabelText("Banner");
+    fireEvent.change(bannerInputs[1]!, {
+      target: { files: [new File(["image-b"], "new-row.png", { type: "image/png" })] },
+    });
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({
+        id: "new-showcase-2",
+        imageStorageId: "new-row-storage-id",
+      }),
+    );
+    expect(generateUploadUrl).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: "existing-season-1" }),
+    );
   });
 });

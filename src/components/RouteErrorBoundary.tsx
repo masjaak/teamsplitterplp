@@ -23,6 +23,8 @@ import {
 
 type Props = {
   children: ReactNode;
+  /** Retry failed reads on session resume without remounting healthy page inputs. */
+  resetKey?: string | number;
   /** Optional label shown in the default fallback, e.g. "Halaman Map". */
   label?: string;
   /**
@@ -56,6 +58,10 @@ export class RouteErrorBoundary extends Component<Props, State> {
         actionContext: getLastAdminActionContext(),
       }),
     );
+  }
+
+  componentDidUpdate(previousProps: Props) {
+    if (previousProps.resetKey !== this.props.resetKey) this.handleRetry();
   }
 
   private handleRetry = () => {
