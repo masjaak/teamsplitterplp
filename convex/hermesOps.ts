@@ -32,11 +32,14 @@ import {
 import { readOpsDashboard } from "./hermesOpsReadModel";
 import { reconcileHermesHumanReply, recordHermesInteraction } from "./hermesOpsLearning";
 import { getHermesOpsReport, recordHermesOpsReportDelivery } from "./hermesOpsReports";
+import { runtimeFeatureAction, runtimeFeatureQuery } from "./hermesRuntimeFeature";
 
 declare const process: { env: Record<string, string | undefined> };
 
 export { constantTimeEqual } from "./hermesOpsUtils";
 export { enqueueHermesOperationalEvent, type HermesOperationalEventType } from "./hermesOpsOutbound";
+export const _getFeatureState = internalQuery(runtimeFeatureQuery);
+export const getFeatureState = action(runtimeFeatureAction);
 
 const opsHealthValidator = v.object({
   mainGroupReachable: v.optional(v.boolean()),
