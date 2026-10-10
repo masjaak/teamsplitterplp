@@ -38,7 +38,13 @@ try {
   const base = process.env.RELEASE_BASE_SHA || "HEAD^";
   const changedFiles = git("diff", "--name-only", `${base}..HEAD`).split("\n").filter(Boolean);
   const scope = process.env.RELEASE_SCOPE;
-  assertReleaseScope(scope, changedFiles);
+  const configChange = changedFiles.includes("vercel.json")
+    ? {
+        beforeConfig: JSON.parse(git("show", `${base}:vercel.json`)),
+        afterConfig: JSON.parse(read("vercel.json")),
+      }
+    : undefined;
+  assertReleaseScope(scope, changedFiles, configChange);
 
   const routeSource = read(contract.public.route);
   const componentSource = read(contract.public.component);

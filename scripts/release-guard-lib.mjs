@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 export const RELEASE_SCOPES = new Set(["HERMES_ONLY", "ADMIN_FEATURE_FIX", "PUBLIC_UI_CHANGE"]);
 
 export const PUBLIC_VISUAL_FILES = [
@@ -20,14 +22,49 @@ export function isPublicVisualFile(file) {
   return PUBLIC_VISUAL_FILES.some((entry) => file === entry || file.startsWith(entry));
 }
 
-export function assertReleaseScope(scope, changedFiles = []) {
+function isVerifiedAnalyticsCspChange({ beforeConfig, afterConfig } = {}) {
+  if (!beforeConfig || !afterConfig) return false;
+  const copy = structuredClone(afterConfig);
+  const policies = (config) =>
+    (config.headers ?? []).flatMap((rule) =>
+      (rule.headers ?? []).filter((header) => header.key === "Content-Security-Policy"),
+    );
+  const before = policies(beforeConfig);
+  const after = policies(copy);
+  if (before.length !== 1 || after.length !== 1) return false;
+  if (typeof before[0].value !== "string" || typeof after[0].value !== "string") return false;
+  const additions = {
+    "script-src": "https://static.cloudflareinsights.com",
+    "connect-src": "https://cloudflareinsights.com",
+  };
+  const policy = (value, extend) =>
+    value.split(";").map((part) => {
+      const [name, ...sources] = part.trim().split(/\s+/);
+      if (extend && additions[name]) sources.push(additions[name]);
+      return [name, ...sources.sort()];
+    });
+  if (!isDeepStrictEqual(policy(before[0].value, true), policy(after[0].value, false)))
+    return false;
+  after[0].value = before[0].value;
+  return isDeepStrictEqual(beforeConfig, copy);
+}
+
+export function assertReleaseScope(scope, changedFiles = [], configChange) {
   if (!RELEASE_SCOPES.has(scope)) {
     fail(
       `RELEASE_SCOPE must be HERMES_ONLY, ADMIN_FEATURE_FIX, or PUBLIC_UI_CHANGE; received ${scope || "(missing)"}`,
     );
   }
 
-  const publicChanges = changedFiles.filter(isPublicVisualFile);
+  const publicChanges = changedFiles.filter(
+    (file) =>
+      isPublicVisualFile(file) &&
+      !(
+        file === "vercel.json" &&
+        scope === "ADMIN_FEATURE_FIX" &&
+        isVerifiedAnalyticsCspChange(configChange)
+      ),
+  );
   if (scope !== "PUBLIC_UI_CHANGE" && publicChanges.length > 0) {
     const label = scope === "HERMES_ONLY" ? "Hermes-only" : "non-public-UI";
     fail(`ERROR: ${label} release modifies public homepage surface: ${publicChanges.join(", ")}`);

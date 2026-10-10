@@ -20,6 +20,73 @@ const contract = {
 };
 
 describe("PLP release guard", () => {
+  const beforeConfig = {
+    rewrites: [{ source: "/", destination: "/index.html" }],
+    headers: [
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'",
+          },
+        ],
+      },
+    ],
+  };
+  const afterConfig = {
+    ...beforeConfig,
+    headers: [
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; object-src 'none'",
+          },
+        ],
+      },
+    ],
+  };
+
+  it("admits only the verified analytics CSP additions for the authorized infrastructure fix", () => {
+    expect(() =>
+      assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig }),
+    ).not.toThrow();
+    expect(() =>
+      assertReleaseScope("HERMES_ONLY", ["vercel.json"], { beforeConfig, afterConfig }),
+    ).toThrow();
+    expect(() =>
+      assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json", "src/styles.css"], {
+        beforeConfig,
+        afterConfig,
+      }),
+    ).toThrow();
+  });
+
+  it.each(["rewrite", "arbitrary-origin", "weaken-policy", "unverified"])(
+    "rejects CSP exception misuse: %s",
+    (change) => {
+      const altered = structuredClone(afterConfig);
+      if (change === "rewrite") altered.rewrites[0].destination = "/different.html";
+      if (change === "arbitrary-origin")
+        altered.headers[0].headers[0].value += "; frame-src https://untrusted.example";
+      if (change === "weaken-policy")
+        altered.headers[0].headers[0].value = altered.headers[0].headers[0].value.replace(
+          "object-src 'none'",
+          "object-src *",
+        );
+      expect(() =>
+        assertReleaseScope(
+          "ADMIN_FEATURE_FIX",
+          ["vercel.json"],
+          change === "unverified" ? undefined : { beforeConfig, afterConfig: altered },
+        ),
+      ).toThrow();
+    },
+  );
+
   it("A: permits exactly one generated root route", () => {
     expect(() =>
       assertSingleRootRoute({
