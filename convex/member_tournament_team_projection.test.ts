@@ -499,6 +499,13 @@ describe("member tournament team projection", () => {
     );
     expect(projection.team).toMatchObject({ teamName: "Historical Team" });
     expect(projection.team.catalogIdentity).toBeUndefined();
+    const before = await t.run((ctx) => ctx.db.query("tournamentParticipants").collect());
+    const active = await member.query(anyApi.tournamentParticipation.listMyActiveTournamentParticipations, {});
+    expect(active[0]?.team?.assignedRole).toBeNull();
+    const after = await t.run((ctx) => ctx.db.query("tournamentParticipants").collect());
+    expect(after).toEqual(before);
+    await t.run((ctx) => ctx.db.patch(fixture.tournamentId, { status: "completed" }));
+    expect(await member.query(anyApi.tournamentParticipation.listMyActiveTournamentParticipations, {})).toEqual([]);
   }, 30_000);
 
   it("passes stored party intent through the fallback pool when role and rank constraints permit", async () => {
