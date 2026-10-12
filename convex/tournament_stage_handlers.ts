@@ -114,7 +114,7 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
 }
 
 export async function previewAdvancementHandler(ctx: QueryCtx, args: PreviewAdvancementArgs) {
-  await requireAdminCapability(ctx, args.adminToken, "tournament_management");
+  await requireAdminAnyCapability(ctx, args.adminToken, ["tournament_management", "bracket_match"]);
   const tournament = await getTournament(ctx, args.tournamentId);
   if (tournament.revision !== args.expectedRevision) {
     throw new ConvexError("Standings stale. Muat ulang data terbaru.");
@@ -127,7 +127,10 @@ export async function previewAdvancementHandler(ctx: QueryCtx, args: PreviewAdva
 }
 
 export async function confirmAdvancementHandler(ctx: MutationCtx, args: ConfirmAdvancementArgs) {
-  const { session } = await requireAdminCapability(ctx, args.adminToken, "tournament_management");
+  const { session } = await requireAdminAnyCapability(ctx, args.adminToken, [
+    "tournament_management",
+    "bracket_match",
+  ]);
   const tournament = await getTournament(ctx, args.tournamentId);
   if (tournament.revision !== args.expectedRevision) {
     throw new ConvexError("Standings stale. Muat ulang sebelum confirm.");

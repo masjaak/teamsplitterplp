@@ -1,9 +1,11 @@
 import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
+import type { Id } from "./_generated/dataModel";
 import { describe, expect, it, vi } from "vitest";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
 import { createTestSuperadmin } from "./test_admin_helpers";
+import { buildDoubleEliminationStructure } from "./double_elim_builder";
 import {
   resolveMatchScoreCapability,
   resolveTournamentStartReadiness,
@@ -146,6 +148,119 @@ async function seedPublishedTournament(t: ReturnType<typeof createTest>) {
   });
 }
 
+async function seedDoubleEliminationResetTournament(t: ReturnType<typeof createTest>) {
+  return await t.run(async (ctx) => {
+    const now = Date.now();
+    await createTestSuperadmin(ctx, ADMIN_TOKEN, { now });
+    const roomId = await ctx.db.insert("rooms", {
+      roomCode: "runtime-grand-final-reset",
+      title: "Grand Final Reset Runtime Test",
+      status: "Open",
+      registrationState: "closed",
+      registrationClosedReason: "manual",
+      matchTime: "20.00",
+      registrationDeadline: "16.00",
+      maxPlayers: 20,
+      closedMessage: "Registration ditutup.",
+      timezoneLabel: "WIB",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const tournamentId = await ctx.db.insert("tournaments", {
+      roomId,
+      name: "Grand Final Reset Runtime Test",
+      participantMode: "team",
+      teamSize: 5,
+      formatPreset: "double_elimination",
+      status: "ongoing",
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: "Runtime QA Admin",
+      updatedBy: "Runtime QA Admin",
+    });
+    const participantIds = [];
+    for (let index = 1; index <= 4; index++) {
+      participantIds.push(
+        await ctx.db.insert("tournamentParticipants", {
+          tournamentId,
+          sourceType: "team",
+          sourceTeamName: `Team ${index}`,
+          displayName: `Team ${index}`,
+          status: "selected",
+          seed: index,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+    }
+    const stageId = await ctx.db.insert("tournamentStages", {
+      tournamentId,
+      order: 1,
+      type: "double_elimination",
+      name: "Double Elimination",
+      status: "active",
+      config: JSON.stringify({
+        groupCount: 1,
+        bestOf: 1,
+        finalBestOf: 3,
+        pointsWin: 3,
+        pointsLoss: 0,
+        grandFinalReset: true,
+      }),
+      participantIds,
+      appliedRevision: 1,
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const structure = buildDoubleEliminationStructure(participantIds.map(String), true);
+    const keyByNumber = new Map(
+      structure.matches.map((match) => [
+        match.matchNumber,
+        match.isGrandFinalReset ? "de-gf-reset" : `de-m${match.matchNumber}`,
+      ]),
+    );
+    const participantIdByString = new Map(participantIds.map((id) => [String(id), id]));
+    const matchIds: Record<string, Id<"tournamentMatches">> = {};
+    for (const match of structure.matches) {
+      const matchKey = keyByNumber.get(match.matchNumber)!;
+      matchIds[matchKey] = await ctx.db.insert("tournamentMatches", {
+        tournamentId,
+        stageId,
+        matchKey,
+        bracketSection: match.section,
+        round: match.round,
+        matchNumber: match.matchNumber,
+        participantAId: match.teamA ? participantIdByString.get(match.teamA) : undefined,
+        participantBId: match.teamB ? participantIdByString.get(match.teamB) : undefined,
+        status: match.isGrandFinalReset ? "conditional" : "scheduled",
+        scheduledAt: undefined,
+        nextMatchKey:
+          match.nextMatchNumber === undefined ? undefined : keyByNumber.get(match.nextMatchNumber),
+        nextSlot: match.nextSlot,
+        loserNextMatchKey:
+          match.loserNextMatchNumber === undefined
+            ? undefined
+            : keyByNumber.get(match.loserNextMatchNumber),
+        loserNextSlot: match.loserNextSlot,
+        bestOf: match.section === "grand_final" ? 3 : 1,
+        revision: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    return {
+      roomId,
+      tournamentId,
+      stageId,
+      participantIds,
+      matchIds,
+      resetScheduledAt: now + 3_600_000,
+    };
+  });
+}
+
 async function seedRoundRobinTournament(t: ReturnType<typeof createTest>) {
   const seeded = await seedPublishedTournament(t);
   const stage2Id = await t.run(async (ctx) => {
@@ -250,6 +365,102 @@ describe("tournament runtime lifecycle recovery", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("archives with prior lifecycle state and restores without changing results or entrants", async () => {
+    const t = createTest();
+    const seeded = await seedPublishedTournament(t);
+    await t.run((ctx) =>
+      ctx.db.patch(seeded.tournamentId, { registrationPolicy: "solo_v2", status: "draft" }),
+    );
+    const before = await t.run(async (ctx) => ({
+      participants: await ctx.db.query("tournamentParticipants").collect(),
+      matches: await ctx.db.query("tournamentMatches").collect(),
+    }));
+    await expect(
+      t.mutation(anyApi.tournaments.transition, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: seeded.tournamentId,
+        event: "archive",
+      }),
+    ).resolves.toMatchObject({ status: "archived" });
+    await expect(t.run((ctx) => ctx.db.get(seeded.tournamentId))).resolves.toMatchObject({
+      status: "archived",
+      archivedFromStatus: "draft",
+    });
+    await expect(
+      t.mutation(anyApi.tournaments.transition, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: seeded.tournamentId,
+        event: "restore",
+      }),
+    ).resolves.toMatchObject({ status: "draft" });
+    const after = await t.run(async (ctx) => ({
+      tournament: await ctx.db.get(seeded.tournamentId),
+      participants: await ctx.db.query("tournamentParticipants").collect(),
+      matches: await ctx.db.query("tournamentMatches").collect(),
+    }));
+    expect(after.tournament).toMatchObject({ status: "draft" });
+    expect(after.tournament?.archivedAt).toBeUndefined();
+    expect(after.tournament?.archivedFromStatus).toBeUndefined();
+    expect(after.participants).toEqual(before.participants);
+    expect(after.matches).toEqual(before.matches);
+  });
+
+  it("fails closed when an archived legacy tournament has no recorded restore state", async () => {
+    const t = createTest();
+    const seeded = await seedPublishedTournament(t);
+    await t.run((ctx) => ctx.db.patch(seeded.tournamentId, { status: "archived" }));
+    await expect(
+      t.mutation(anyApi.tournaments.transition, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: seeded.tournamentId,
+        event: "restore",
+      }),
+    ).rejects.toThrow("Status asal sebelum archive tidak tersedia");
+  });
+
+  it("requires a current result revision for a solo_v2 score editor and rejects stale submissions", async () => {
+    const t = createTest();
+    const seeded = await seedPublishedTournament(t);
+    await t.run((ctx) => ctx.db.patch(seeded.tournamentId, { registrationPolicy: "solo_v2" }));
+    await t.mutation(anyApi.tournaments.transition, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: seeded.tournamentId,
+      event: "start",
+      confirmEarlyStart: true,
+    });
+    await expect(
+      t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.match1,
+        scoreA: 1,
+        scoreB: 0,
+      }),
+    ).rejects.toThrow("Revision hasil match wajib");
+    await t.mutation(anyApi.tournaments.updateMatchResult, {
+      adminToken: ADMIN_TOKEN,
+      matchId: seeded.match1,
+      scoreA: 1,
+      scoreB: 0,
+      expectedResultRevision: 0,
+    });
+    const finalBefore = await t.run((ctx) => ctx.db.get(seeded.finalMatch));
+    await expect(
+      t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.match1,
+        scoreA: 0,
+        scoreB: 1,
+        expectedResultRevision: 0,
+      }),
+    ).rejects.toThrow("Hasil match berubah");
+    await expect(t.run((ctx) => ctx.db.get(seeded.match1))).resolves.toMatchObject({
+      scoreA: 1,
+      scoreB: 0,
+      resultRevision: 1,
+    });
+    await expect(t.run((ctx) => ctx.db.get(seeded.finalMatch))).resolves.toEqual(finalBefore);
   });
 
   it("starts atomically, preserves bracket/participants, and is idempotent", async () => {
@@ -438,6 +649,377 @@ describe("tournament runtime lifecycle recovery", () => {
       status: "completed",
       championParticipantId: seeded.participantIds[0],
       completedAt: expect.any(Number),
+    });
+  });
+
+  describe("Double Elimination Grand Final Reset transitions", () => {
+    async function playToGrandFinal(
+      t: ReturnType<typeof createTest>,
+      matchIds: Record<string, Id<"tournamentMatches">>,
+    ) {
+      for (const matchKey of ["de-m1", "de-m2", "de-m3", "de-m4", "de-m5"]) {
+        await t.mutation(anyApi.tournaments.updateMatchResult, {
+          adminToken: ADMIN_TOKEN,
+          matchId: matchIds[matchKey],
+          scoreA: 1,
+          scoreB: 0,
+        });
+      }
+    }
+
+    it("completes after an Upper Champion win and keeps the reset as not required", async () => {
+      const t = createTest();
+      const seeded = await seedDoubleEliminationResetTournament(t);
+      await playToGrandFinal(t, seeded.matchIds);
+
+      const result = await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-m6"],
+        scoreA: 2,
+        scoreB: 0,
+      });
+      const state = await t.run(async (ctx) => ({
+        tournament: await ctx.db.get(seeded.tournamentId),
+        stage: await ctx.db.get(seeded.stageId),
+        final: await ctx.db.get(seeded.matchIds["de-m6"]),
+        reset: await ctx.db.get(seeded.matchIds["de-gf-reset"]),
+        matches: await ctx.db
+          .query("tournamentMatches")
+          .withIndex("by_stageId", (q) => q.eq("stageId", seeded.stageId))
+          .collect(),
+      }));
+
+      await expect(
+        t.mutation(anyApi.tournaments.updateMatchResult, {
+          adminToken: ADMIN_TOKEN,
+          matchId: seeded.matchIds["de-gf-reset"],
+          scoreA: 0,
+          scoreB: 2,
+          confirmEarlyStart: true,
+        }),
+      ).rejects.toThrow("Grand Final Reset tidak diperlukan");
+      expect(result).toMatchObject({
+        completed: true,
+        tournamentCompleted: true,
+        idempotent: false,
+      });
+      expect(state.tournament).toMatchObject({
+        status: "completed",
+        championParticipantId: seeded.participantIds[0],
+      });
+      expect(state.stage?.status).toBe("completed");
+      expect(state.final).toMatchObject({ scoreA: 2, scoreB: 0, status: "finished" });
+      expect(state.reset?.status).toBe("not_required");
+      expect(state.reset?.scheduledAt).toBeUndefined();
+      expect(state.reset?.scoreA).toBeUndefined();
+      expect(state.matches).toHaveLength(7);
+    });
+
+    it("activates the mandatory reset after a Lower Champion win and only completes on the reset result", async () => {
+      const t = createTest();
+      const seeded = await seedDoubleEliminationResetTournament(t);
+      await t.mutation(anyApi.tournaments.setTournamentMatchSchedule, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: seeded.tournamentId,
+        matchId: seeded.matchIds["de-gf-reset"],
+        scheduledAt: seeded.resetScheduledAt,
+      });
+      await expect(
+        t.mutation(anyApi.tournaments.updateMatchResult, {
+          adminToken: ADMIN_TOKEN,
+          matchId: seeded.matchIds["de-gf-reset"],
+          scoreA: 2,
+          scoreB: 0,
+          confirmEarlyStart: true,
+        }),
+      ).rejects.toThrow("Grand Final Reset belum diaktifkan");
+      await playToGrandFinal(t, seeded.matchIds);
+
+      const grandFinal1 = await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-m6"],
+        scoreA: 0,
+        scoreB: 2,
+      });
+      let state = await t.run(async (ctx) => ({
+        tournament: await ctx.db.get(seeded.tournamentId),
+        stage: await ctx.db.get(seeded.stageId),
+        final: await ctx.db.get(seeded.matchIds["de-m6"]),
+        reset: await ctx.db.get(seeded.matchIds["de-gf-reset"]),
+        latestAudit: await ctx.db
+          .query("auditLogs")
+          .withIndex("by_roomId_createdAt", (q) => q.eq("roomId", seeded.roomId))
+          .order("desc")
+          .first(),
+      }));
+
+      expect(grandFinal1).toMatchObject({ completed: false, tournamentCompleted: false });
+      expect(state.tournament?.status).toBe("ongoing");
+      expect(state.tournament?.championParticipantId).toBeUndefined();
+      expect(state.stage?.status).toBe("active");
+      expect(state.final).toMatchObject({ scoreA: 0, scoreB: 2, status: "finished" });
+      expect(state.reset).toMatchObject({
+        status: "scheduled",
+        scheduledAt: seeded.resetScheduledAt,
+      });
+      expect(JSON.parse(state.latestAudit?.after ?? "{}")).toMatchObject({
+        matchKey: "de-m6",
+        grandFinalResetStatus: "activated",
+      });
+      expect(new Set([state.reset?.participantAId, state.reset?.participantBId])).toEqual(
+        new Set([seeded.participantIds[0], seeded.participantIds[1]]),
+      );
+
+      await expect(
+        t.mutation(anyApi.tournaments.transition, {
+          adminToken: ADMIN_TOKEN,
+          tournamentId: seeded.tournamentId,
+          event: "complete",
+        }),
+      ).rejects.toThrow("Semua stage harus selesai");
+      await expect(
+        t.mutation(anyApi.tournaments.updateMatchResult, {
+          adminToken: ADMIN_TOKEN,
+          matchId: seeded.matchIds["de-gf-reset"],
+          scoreA: 1,
+          scoreB: 0,
+          confirmEarlyStart: true,
+        }),
+      ).rejects.toThrow("best-of-3 harus mencapai 2");
+
+      const resetResult = await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-gf-reset"],
+        scoreA: 2,
+        scoreB: 0,
+        confirmEarlyStart: true,
+      });
+      state = await t.run(async (ctx) => ({
+        tournament: await ctx.db.get(seeded.tournamentId),
+        stage: await ctx.db.get(seeded.stageId),
+        final: await ctx.db.get(seeded.matchIds["de-m6"]),
+        reset: await ctx.db.get(seeded.matchIds["de-gf-reset"]),
+        matches: await ctx.db
+          .query("tournamentMatches")
+          .withIndex("by_stageId", (q) => q.eq("stageId", seeded.stageId))
+          .collect(),
+        latestAudit: await ctx.db
+          .query("auditLogs")
+          .withIndex("by_roomId_createdAt", (q) => q.eq("roomId", seeded.roomId))
+          .order("desc")
+          .first(),
+      }));
+
+      expect(resetResult).toMatchObject({ completed: true, tournamentCompleted: true });
+      expect(state.tournament).toMatchObject({
+        status: "completed",
+        championParticipantId: seeded.participantIds[1],
+      });
+      expect(state.stage?.status).toBe("completed");
+      expect(state.final).toMatchObject({ scoreA: 0, scoreB: 2, status: "finished" });
+      expect(state.reset).toMatchObject({
+        scoreA: 2,
+        scoreB: 0,
+        status: "finished",
+        scheduledAt: seeded.resetScheduledAt,
+      });
+      expect(state.matches).toHaveLength(7);
+    });
+
+    it("previews and confirms a GF1 correction that activates reset without erasing final or schedule", async () => {
+      const t = createTest();
+      const seeded = await seedDoubleEliminationResetTournament(t);
+      await t.run((ctx) =>
+        ctx.db.patch(seeded.matchIds["de-gf-reset"], {
+          scheduledAt: seeded.resetScheduledAt,
+          scheduleSource: "manual",
+          scheduleRevision: 1,
+        }),
+      );
+      await playToGrandFinal(t, seeded.matchIds);
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-m6"],
+        scoreA: 2,
+        scoreB: 0,
+      });
+      const args = {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-m6"],
+        scoreA: 0,
+        scoreB: 2,
+      };
+      const before = await t.run((ctx) => ctx.db.get(seeded.matchIds["de-gf-reset"]));
+      const preview = await t.query(anyApi.tournaments.previewMatchCorrection, args);
+      expect(preview).toMatchObject({
+        canApply: true,
+        resetImpact: "activate",
+        tournamentStatusAfter: "ongoing",
+      });
+      await expect(t.run((ctx) => ctx.db.get(seeded.matchIds["de-gf-reset"]))).resolves.toEqual(
+        before,
+      );
+      await t.mutation(anyApi.tournaments.correctMatchResult, {
+        ...args,
+        reason: "Score verified by referee",
+        confirmResetImpact: true,
+        expectedRevision: preview.expectedRevision,
+        previewFingerprint: preview.fingerprint,
+      });
+      const after = await t.run(async (ctx) => ({
+        tournament: await ctx.db.get(seeded.tournamentId),
+        stage: await ctx.db.get(seeded.stageId),
+        final: await ctx.db.get(seeded.matchIds["de-m6"]),
+        reset: await ctx.db.get(seeded.matchIds["de-gf-reset"]),
+      }));
+      expect(after.tournament).toMatchObject({ status: "ongoing" });
+      expect(after.tournament?.championParticipantId).toBeUndefined();
+      expect(after.stage?.status).toBe("active");
+      expect(after.final).toMatchObject({ status: "finished", scoreA: 0, scoreB: 2 });
+      expect(after.reset).toMatchObject({
+        status: "scheduled",
+        scheduledAt: seeded.resetScheduledAt,
+        participantAId: after.final?.winnerParticipantId,
+        participantBId: after.final?.loserParticipantId,
+      });
+    });
+    it("confirms an unplayed reset is not required after correcting GF1 to Upper champion win", async () => {
+      const t = createTest();
+      const seeded = await seedDoubleEliminationResetTournament(t);
+      await t.run((ctx) =>
+        ctx.db.patch(seeded.matchIds["de-gf-reset"], {
+          scheduledAt: seeded.resetScheduledAt,
+          scheduleSource: "manual",
+          scheduleRevision: 1,
+        }),
+      );
+      await playToGrandFinal(t, seeded.matchIds);
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-m6"],
+        scoreA: 0,
+        scoreB: 2,
+      });
+      const args = {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-m6"],
+        scoreA: 2,
+        scoreB: 0,
+      };
+      const preview = await t.query(anyApi.tournaments.previewMatchCorrection, args);
+      expect(preview.resetImpact).toBe("not_required");
+      await t.mutation(anyApi.tournaments.correctMatchResult, {
+        ...args,
+        reason: "Referee correction",
+        confirmResetImpact: true,
+        expectedRevision: preview.expectedRevision,
+        previewFingerprint: preview.fingerprint,
+      });
+      const after = await t.run(async (ctx) => ({
+        tournament: await ctx.db.get(seeded.tournamentId),
+        final: await ctx.db.get(seeded.matchIds["de-m6"]),
+        reset: await ctx.db.get(seeded.matchIds["de-gf-reset"]),
+      }));
+      expect(after.tournament).toMatchObject({
+        status: "completed",
+        championParticipantId: after.final?.winnerParticipantId,
+      });
+      expect(after.reset).toMatchObject({
+        status: "not_required",
+        scheduledAt: seeded.resetScheduledAt,
+      });
+    });
+    it("blocks stale impact confirmations and preserves an already played reset", async () => {
+      const t = createTest();
+      const seeded = await seedDoubleEliminationResetTournament(t);
+      await playToGrandFinal(t, seeded.matchIds);
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-m6"],
+        scoreA: 0,
+        scoreB: 2,
+      });
+      const args = {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-m6"],
+        scoreA: 2,
+        scoreB: 0,
+      };
+      const preview = await t.query(anyApi.tournaments.previewMatchCorrection, args);
+      await t.run((ctx) =>
+        ctx.db.patch(seeded.matchIds["de-gf-reset"], {
+          scheduledAt: seeded.resetScheduledAt + 3600000,
+        }),
+      );
+      await expect(
+        t.mutation(anyApi.tournaments.correctMatchResult, {
+          ...args,
+          reason: "Correction",
+          confirmResetImpact: true,
+          expectedRevision: preview.expectedRevision,
+          previewFingerprint: preview.fingerprint,
+        }),
+      ).rejects.toThrow("Preview dampak sudah berubah");
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-gf-reset"],
+        scoreA: 2,
+        scoreB: 0,
+        confirmEarlyStart: true,
+      });
+      const played = await t.query(anyApi.tournaments.previewMatchCorrection, args);
+      expect(played).toMatchObject({ canApply: false });
+      await expect(
+        t.mutation(anyApi.tournaments.correctMatchResult, {
+          ...args,
+          reason: "Correction",
+          confirmResetImpact: true,
+          expectedRevision: played.expectedRevision,
+          previewFingerprint: played.fingerprint,
+        }),
+      ).rejects.toThrow("Reset sudah memiliki hasil");
+    });
+    it("blocks a correction that would change reset state until an impact-preview flow exists", async () => {
+      const t = createTest();
+      const seeded = await seedDoubleEliminationResetTournament(t);
+      await playToGrandFinal(t, seeded.matchIds);
+      await t.mutation(anyApi.tournaments.updateMatchResult, {
+        adminToken: ADMIN_TOKEN,
+        matchId: seeded.matchIds["de-m6"],
+        scoreA: 2,
+        scoreB: 0,
+      });
+
+      const before = await t.run(async (ctx) => ({
+        tournament: await ctx.db.get(seeded.tournamentId),
+        stage: await ctx.db.get(seeded.stageId),
+        final: await ctx.db.get(seeded.matchIds["de-m6"]),
+        reset: await ctx.db.get(seeded.matchIds["de-gf-reset"]),
+        audit: await ctx.db
+          .query("auditLogs")
+          .withIndex("by_roomId_createdAt", (q) => q.eq("roomId", seeded.roomId))
+          .collect(),
+      }));
+      await expect(
+        t.mutation(anyApi.tournaments.correctMatchResult, {
+          adminToken: ADMIN_TOKEN,
+          matchId: seeded.matchIds["de-m6"],
+          scoreA: 0,
+          scoreB: 2,
+          reason: "Corrected Grand Final 1 result",
+        }),
+      ).rejects.toThrow("Grand Final Reset result correction memerlukan preview dampak.");
+      const after = await t.run(async (ctx) => ({
+        tournament: await ctx.db.get(seeded.tournamentId),
+        stage: await ctx.db.get(seeded.stageId),
+        final: await ctx.db.get(seeded.matchIds["de-m6"]),
+        reset: await ctx.db.get(seeded.matchIds["de-gf-reset"]),
+        audit: await ctx.db
+          .query("auditLogs")
+          .withIndex("by_roomId_createdAt", (q) => q.eq("roomId", seeded.roomId))
+          .collect(),
+      }));
+      expect(after).toEqual(before);
     });
   });
 
