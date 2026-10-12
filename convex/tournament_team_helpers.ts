@@ -2,6 +2,8 @@ import { ConvexError } from "convex/values";
 import { findBrandedTeamByName } from "../src/lib/branded-teams";
 import {
   COMPETITIVE_CORE_ROLES,
+  cleanRankStars,
+  getFinalCompetitiveRankScore,
   getCompetitiveRankScore,
   type CompetitiveTeamSourcePlayer,
 } from "./competitive_selection";
@@ -18,12 +20,11 @@ export function safeTournamentRosterMember(
     displayName: player.name?.trim() || player.nickname?.trim() || "Member PLP",
     nickname: player.nickname?.trim() || "",
     assignedRole: roleAssignment?.assignedRole ?? null,
-    ...(roleAssignment
-      ? { fallbackUsed: roleAssignment.fallbackUsed ?? false }
-      : {}),
+    ...(roleAssignment ? { fallbackUsed: roleAssignment.fallbackUsed ?? false } : {}),
     primaryRole: player.mainRole?.trim() || "",
     secondaryRole: player.secondaryRole?.trim() || "",
     rank: player.rank?.trim() || "",
+    ...(typeof player.rankStars === "number" ? { rankStars: player.rankStars } : {}),
   };
 }
 export function teamRoster(roomPlayers: any[], sourceTeamName: string): any[] {
@@ -120,7 +121,8 @@ export function fallbackCompetitivePlayers(roomPlayers: any[]): CompetitiveTeamS
           ? secondaryRole
           : "Flex";
       const rank = typeof player.rank === "string" ? player.rank.trim().slice(0, 80) : "";
-      const rankScore = getCompetitiveRankScore(rank) ?? 0;
+      const rankStars = cleanRankStars(player.rankStars, rank || null);
+      const rankScore = getFinalCompetitiveRankScore(getCompetitiveRankScore(rank) ?? 0, rankStars);
       return {
         playerId: String(player._id),
         profileId: player.profileId ? String(player.profileId) : undefined,
@@ -135,7 +137,7 @@ export function fallbackCompetitivePlayers(roomPlayers: any[]): CompetitiveTeamS
         mainRoleSnapshot: mainRole || null,
         secondaryRoleSnapshot: player.secondaryRole?.trim() || null,
         rank,
-        rankStars: Number.isInteger(player.rankStars) ? Math.max(0, player.rankStars) : 0,
+        rankStars,
         rankScore,
         createdAt:
           typeof player.createdAt === "number" ? player.createdAt : Number.MAX_SAFE_INTEGER,

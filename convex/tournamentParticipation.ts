@@ -27,7 +27,6 @@ import {
   assignedTournamentRole,
   findOwnedPlayer,
   getTournamentRoom,
-  hasAmbiguousNicknameRow,
   hydratePreferredTeammates,
   latestTournamentForRoom,
   memberProfileProjection,
@@ -37,6 +36,11 @@ import {
   projectMyTournamentTeam,
   tournamentRegistrationOpen,
 } from "./tournamentParticipationHelpers";
+
+import {
+  joinTournamentSoloHandler,
+  leaveTournamentHandler,
+} from "./tournament_participation_handlers";
 
 const MAX_PREFERRED_TEAMMATES = 4;
 
@@ -51,7 +55,9 @@ export const getMyTournamentParticipation = query({
       tournament?.participantMode === "team" || tournament?.participantMode === "individual"
         ? tournament.participantMode
         : null;
-    const canRegister = tournamentRegistrationOpen(tournament, room);
+    const rosterLocked =
+      tournament?.registrationPolicy === "solo_v2" && tournament.rosterStatus === "locked";
+    const canRegister = !rosterLocked && tournamentRegistrationOpen(tournament, room);
 
     const participant = await findOwnedPlayer(ctx, roomId, profile.clerkUserId, profile._id);
     if (!participant) {
@@ -67,6 +73,10 @@ export const getMyTournamentParticipation = query({
         tournamentMode,
         participationMode: null,
         status: "not_joined",
+        registrationPolicy: tournament?.registrationPolicy,
+        rosterStatus: tournament?.rosterStatus,
+        registrationState: "none",
+        queueOrder: undefined,
         canEdit: canRegister,
         canLeave: false,
         // Legacy room toggles may default ON, but party mode also requires a team tournament.
@@ -88,10 +98,19 @@ export const getMyTournamentParticipation = query({
       participant.preferredTeammateProfileIds,
     );
     const mode = teamMode && participant.participationMode === "party" ? "party" : "solo";
+    const registrationState = participant.tournamentRegistrationState ?? "main";
+    const waitlisted =
+      tournament?.registrationPolicy === "solo_v2" &&
+      participant.tournamentRegistrationState === "waitlist" &&
+      active;
     return {
       isLoggedIn: true,
       memberProfile,
-      participant: { isValid: participant.isValid },
+      participant: {
+        isValid: participant.isValid,
+        registrationState,
+        queueOrder: participant.tournamentQueueOrder,
+      },
       preferredTeammates,
       assignedTeam,
       team,
@@ -99,9 +118,19 @@ export const getMyTournamentParticipation = query({
       tournamentId: tournament ? String(tournament._id) : undefined,
       tournamentMode,
       participationMode: mode,
-      status: assignedTeam ? "assigned" : active ? "joined" : "cancelled",
+      status: waitlisted
+        ? "waitlisted"
+        : assignedTeam
+          ? "assigned"
+          : active
+            ? "joined"
+            : "cancelled",
+      registrationPolicy: tournament?.registrationPolicy,
+      rosterStatus: tournament?.rosterStatus,
+      registrationState,
+      queueOrder: participant.tournamentQueueOrder,
       canEdit: canRegister && !assignedTeam && !legacyRoomTeamLocked,
-      canLeave: active && !assignedTeam && !legacyRoomTeamLocked,
+      canLeave: !rosterLocked && active && !assignedTeam && !legacyRoomTeamLocked,
       // Legacy room toggles may default ON, but party mode also requires a team tournament.
       teamJoinEnabled: partyAllowed(tournamentMode, room, canRegister),
     };
@@ -167,7 +196,8 @@ export const listMyActiveTournamentParticipations = query({
       registrationStatus: string;
       registrationDeadline: string | null;
       teamAssignmentState: "not_applicable" | "waiting" | "assigned";
-      status: "joined" | "assigned";
+      status: "joined" | "assigned" | "waitlisted";
+      queueOrder?: number;
       team: {
         teamId: string;
         teamName: string;
@@ -201,7 +231,16 @@ export const listMyActiveTournamentParticipations = query({
         if (!participantMode) continue;
 
         let team: Doc<"tournamentParticipants"> | null = null;
-        if (participantMode === "team") {
+        const waiting =
+          tournament.registrationPolicy === "solo_v2" &&
+          player.tournamentRegistrationState === "waitlist";
+        if (tournament.registrationPolicy === "solo_v2" && player.tournamentId !== tournament._id)
+          continue;
+        if (
+          participantMode === "team" &&
+          !waiting &&
+          (tournament.registrationPolicy !== "solo_v2" || tournament.rosterStatus === "locked")
+        ) {
           const participants = await ctx.db
             .query("tournamentParticipants")
             .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournament._id))
@@ -277,7 +316,8 @@ export const listMyActiveTournamentParticipations = query({
           registrationDeadline: registration.autoCloseAt ?? room.registrationDeadlineAt ?? null,
           teamAssignmentState:
             participantMode === "individual" ? "not_applicable" : team ? "assigned" : "waiting",
-          status: team ? "assigned" : "joined",
+          status: waiting ? "waitlisted" : team ? "assigned" : "joined",
+          queueOrder: waiting ? player.tournamentQueueOrder : undefined,
           team: teamProjection,
         });
       }
@@ -349,44 +389,7 @@ export const joinTournamentSolo = mutation({
     roomId: v.id("rooms"),
     expectedActive: v.optional(v.boolean()),
   },
-  handler: async (ctx, { roomId, expectedActive }) => {
-    const profile = await requireRoomEligibleMemberProfile(ctx);
-    const tournament = await latestTournamentForRoom(ctx, roomId);
-    const existing = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
-    assertExpectedLifecycle(existing, expectedActive);
-    if (existing) await assertEditablePlayer(ctx, roomId, existing);
-    const transition = resolveOwnedRegistrationTransition(existing, "solo");
-    if (!transition.allowed) {
-      throw new ConvexError("Team lu sudah dibentuk. Kalau mau ubah, hubungi admin.");
-    }
-    assertTournamentRegistrationOpen(tournament);
-    const registration = await assertRoomRegistrationAllowed(ctx, {
-      roomId,
-      requestedSlots: 1,
-      nicknames: [profile.ingameNickname],
-      clerkUserId: profile.clerkUserId,
-      profileId: profile._id,
-      existingPlayerId: existing?._id,
-    });
-    const now = Date.now();
-
-    if (existing) {
-      await ctx.db.patch(existing._id, {
-        ...playerPatchFromProfile(profile, "solo"),
-        preferredTeammateProfileIds: undefined,
-      });
-      return { id: existing._id, action: transition.action };
-    }
-
-    const id = await ctx.db.insert("players", {
-      ...playerPatchFromProfile(profile, "solo"),
-      roomId,
-      roomCode: registration.room.roomCode,
-      createdAt: now,
-      updatedAt: now,
-    });
-    return { id, action: transition.action };
-  },
+  handler: joinTournamentSoloHandler,
 });
 
 export const joinTournamentWithParty = mutation({
@@ -400,6 +403,12 @@ export const joinTournamentWithParty = mutation({
     const profile = await requireRoomEligibleMemberProfile(ctx);
     await getTournamentRoom(ctx, roomId);
     const tournament = await latestTournamentForRoom(ctx, roomId);
+    if (tournament?.registrationPolicy === "solo_v2") {
+      registrationError(
+        "TOURNAMENT_PARTY_NOT_ALLOWED",
+        "Pendaftaran tournament ini hanya menerima member satu per satu.",
+      );
+    }
     if (tournament?.participantMode !== "team") {
       registrationError(
         "TOURNAMENT_PARTY_NOT_ALLOWED",
@@ -447,7 +456,6 @@ export const joinTournamentWithParty = mutation({
       joinMode: "party",
     });
     const now = Date.now();
-
     if (existing) {
       await ctx.db.patch(existing._id, {
         ...playerPatchFromProfile(profile, "party"),
@@ -470,25 +478,5 @@ export const joinTournamentWithParty = mutation({
 
 export const leaveTournament = mutation({
   args: { clerkUserId: v.string(), roomId: v.id("rooms") },
-  handler: async (ctx, { roomId }) => {
-    const profile = await requireRoomEligibleMemberProfile(ctx);
-    await getTournamentRoom(ctx, roomId);
-    const existing = await findOwnedPlayer(ctx, roomId, profile.clerkUserId);
-    if (!existing) {
-      if (await hasAmbiguousNicknameRow(ctx, roomId, profile.ingameNickname)) {
-        throw new ConvexError(
-          "Kepemilikan participant belum terverifikasi. Hubungi admin PLP untuk rekonsiliasi.",
-        );
-      }
-      return { action: "noop" as const };
-    }
-    await assertEditablePlayer(ctx, roomId, existing);
-    await ctx.db.patch(existing._id, {
-      isValid: false,
-      status: "Batal",
-      preferredTeammateProfileIds: undefined,
-      updatedAt: Date.now(),
-    });
-    return { id: existing._id, action: "cancelled" as const };
-  },
+  handler: leaveTournamentHandler,
 });

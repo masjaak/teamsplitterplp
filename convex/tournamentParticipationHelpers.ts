@@ -45,7 +45,7 @@ export function mapProfileRole(role?: string): string {
   }
 }
 
-function isMythicRank(rank?: string): boolean {
+export function isMythicRank(rank?: string): boolean {
   return (
     rank === "Mythic" ||
     rank === "Mythical Honor" ||
@@ -93,9 +93,14 @@ export async function assertEditablePlayer(
 }
 
 export function tournamentRegistrationOpen(tournament: any, room: any) {
+  const registrationStartsAt = room?.registrationStartsAt
+    ? new Date(room.registrationStartsAt).getTime()
+    : Number.NaN;
   return (
     Boolean(room) &&
     room.status === "Open" &&
+    (room.registrationStartsAt === undefined ||
+      (Number.isFinite(registrationStartsAt) && registrationStartsAt <= Date.now())) &&
     (!tournament || tournament.status === "registration_open") &&
     registrationProjection(room).state === "open"
   );
@@ -166,6 +171,9 @@ export function assignedTournamentRole(team: any, playerId: any): string | null 
 
 export async function projectMyTournamentTeam(ctx: any, room: any, tournament: any, player: any) {
   if (!tournament || tournament.participantMode !== "team" || !player) return null;
+  if (tournament.registrationPolicy === "solo_v2" && tournament.rosterStatus !== "locked") {
+    return null;
+  }
   const participants = await ctx.db
     .query("tournamentParticipants")
     .withIndex("by_tournamentId", (q: any) => q.eq("tournamentId", tournament._id))
@@ -188,6 +196,12 @@ export async function projectMyTournamentTeam(ctx: any, room: any, tournament: a
   const roleAssignmentsByPlayerId = new Map(
     roleAssignments.map((assignment) => [String(assignment.playerId), assignment] as const),
   );
+  type RosterSnapshot = NonNullable<Doc<"tournamentParticipants">["rosterSnapshots"]>[number];
+  const rosterSnapshotsByPlayerId = new Map<string, RosterSnapshot>(
+    (team.rosterSnapshots ?? []).map(
+      (snapshot: RosterSnapshot) => [String(snapshot.playerId), snapshot] as const,
+    ),
+  );
   const roster = (
     await Promise.all(
       (team.rosterPlayerIds ?? []).map(async (playerId: any) => {
@@ -196,17 +210,31 @@ export async function projectMyTournamentTeam(ctx: any, room: any, tournament: a
         if (rosterPlayer.roomId !== room._id && rosterPlayer.roomCode !== room.roomCode) {
           return null;
         }
+        const snapshot = rosterSnapshotsByPlayerId.get(String(rosterPlayer._id));
         const roleAssignment = roleAssignmentsByPlayerId.get(String(rosterPlayer._id));
+        if (snapshot) {
+          return {
+            playerId: String(snapshot.playerId),
+            displayName: snapshot.nickname || snapshot.displayName,
+            nickname: snapshot.nickname,
+            primaryRole: snapshot.primaryRole,
+            secondaryRole: snapshot.secondaryRole,
+            rank: snapshot.rank,
+            rankStars: snapshot.rankStars,
+            assignedRole: snapshot.assignedRole,
+            fallbackUsed: snapshot.fallbackUsed,
+            isCurrentMember: String(rosterPlayer._id) === String(player._id),
+          };
+        }
         return {
+          playerId: String(rosterPlayer._id),
           displayName: resolvePublicDisplayName({
             approvedNickname: rosterPlayer.nickname,
             legacyDisplayName: rosterPlayer.name,
           }),
           isCurrentMember: String(rosterPlayer._id) === String(player._id),
           assignedRole: roleAssignment?.assignedRole ?? null,
-          ...(roleAssignment
-            ? { fallbackUsed: roleAssignment.fallbackUsed ?? false }
-            : {}),
+          ...(roleAssignment ? { fallbackUsed: roleAssignment.fallbackUsed ?? false } : {}),
         };
       }),
     )

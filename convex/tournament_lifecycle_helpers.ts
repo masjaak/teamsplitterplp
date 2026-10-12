@@ -41,6 +41,9 @@ export function startReadiness(
           .filter((match) => match.stageId === firstStage._id)
           .map((match) => ({
             id: String(match._id),
+            matchKey: match.matchKey,
+            nextMatchKey: match.nextMatchKey,
+            loserNextMatchKey: match.loserNextMatchKey,
             round: match.round,
             status: match.status,
             participantAId: match.participantAId ? String(match.participantAId) : undefined,

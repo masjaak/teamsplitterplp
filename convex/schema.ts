@@ -1,3 +1,4 @@
+import { tournamentTables } from "./tournament_schema";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { notificationAction, notificationAttachment } from "./notificationContract";
@@ -31,6 +32,8 @@ export default defineSchema({
     registrationClosedAt: v.optional(v.number()),
     registrationClosedReason: v.optional(v.string()), // "manual" | "deadline" | "capacity"
     registrationAutoCloseAt: v.optional(v.string()),
+    // V2 planned registration opening time. Optional so legacy rooms are unchanged.
+    registrationStartsAt: v.optional(v.string()),
     // Per-room Open Graph image (admin uploads via Convex storage).
     // Optional + additive; rooms without one fall through to the
     // global /og-image.png. Resolved to a public URL by
@@ -102,6 +105,13 @@ export default defineSchema({
     mlbbId: v.optional(v.string()),
     manualEntrySource: v.optional(v.string()), // "profile" | "member_database" | "admin_manual"
     manualNote: v.optional(v.string()),
+    // Tournament-scoped V2 registration allocation. Legacy room rows omit these fields.
+    tournamentId: v.optional(v.id("tournaments")),
+    tournamentRegistrationState: v.optional(
+      v.union(v.literal("main"), v.literal("waitlist"), v.literal("cancelled")),
+    ),
+    tournamentQueueOrder: v.optional(v.number()),
+    tournamentNicknameKey: v.optional(v.string()),
   })
     .index("by_nickname", ["nickname"])
     .index("by_status", ["status"])
@@ -111,6 +121,16 @@ export default defineSchema({
     .index("by_clerkUserId", ["clerkUserId"])
     .index("by_profileId", ["profileId"])
     .index("by_roomId_clerkUserId", ["roomId", "clerkUserId"])
+    .index("by_tournamentId_registrationState", ["tournamentId", "tournamentRegistrationState"])
+    .index("by_tournamentId_registrationState_queueOrder", [
+      "tournamentId",
+      "tournamentRegistrationState",
+      "tournamentQueueOrder",
+    ])
+    .index("by_tournamentId_clerkUserId", ["tournamentId", "clerkUserId"])
+    .index("by_tournamentId_profileId", ["tournamentId", "profileId"])
+    .index("by_tournamentId_nickname", ["tournamentId", "nickname"])
+    .index("by_tournamentId_nicknameKey", ["tournamentId", "tournamentNicknameKey"])
     .index("by_registeredTeam", ["roomCode", "registeredTeamName"]),
 
   roomCompetitiveSelections: defineTable({
@@ -190,126 +210,7 @@ export default defineSchema({
   // replace the legacy room-scoped brackets/bracketMatches tables. Existing
   // room, player, team assignment, bracket, and match rows remain untouched
   // until an admin explicitly creates and applies a new tournament draft.
-  tournaments: defineTable({
-    roomId: v.id("rooms"),
-    name: v.string(),
-    participantMode: v.string(), // "individual" | "team"
-    teamSize: v.number(),
-    formatPreset: v.string(),
-    status: v.string(),
-    activeStageId: v.optional(v.id("tournamentStages")),
-    revision: v.number(),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-    createdBy: v.string(),
-    updatedBy: v.string(),
-    startedAt: v.optional(v.number()),
-    completedAt: v.optional(v.number()),
-    championParticipantId: v.optional(v.id("tournamentParticipants")),
-    archivedAt: v.optional(v.number()),
-  })
-    .index("by_roomId", ["roomId"])
-    .index("by_status", ["status"])
-    .index("by_updatedAt", ["updatedAt"]),
-
-  tournamentStages: defineTable({
-    tournamentId: v.id("tournaments"),
-    order: v.number(),
-    type: v.string(),
-    name: v.string(),
-    status: v.string(),
-    config: v.string(),
-    sourceStageId: v.optional(v.id("tournamentStages")),
-    participantIds: v.optional(v.array(v.id("tournamentParticipants"))),
-    groupAssignmentSource: v.optional(v.string()), // "auto" | "admin"
-    // Additive roster fingerprint. Team-mode bracket publication/start must
-    // detect a room roster change after the bracket was generated.
-    teamRosterFingerprint: v.optional(v.string()),
-    appliedRevision: v.optional(v.number()),
-    previewToken: v.optional(v.string()),
-    revision: v.number(),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_tournamentId", ["tournamentId"])
-    .index("by_tournamentId_order", ["tournamentId", "order"]),
-
-  tournamentParticipants: defineTable({
-    tournamentId: v.id("tournaments"),
-    sourceType: v.string(), // "player" | "team"
-    sourcePlayerId: v.optional(v.id("players")),
-    sourceProfileId: v.optional(v.id("profiles")),
-    sourceTeamName: v.optional(v.string()),
-    displayName: v.string(),
-    profileUsername: v.optional(v.string()),
-    avatarUrl: v.optional(v.string()),
-    identityStatus: v.optional(v.string()),
-    nameSource: v.optional(v.string()), // "registered" | "admin" | "generated"
-    // Atomic team identity snapshot for new canonical team participants.
-    // Legacy rows may omit it and remain readable through a safe fallback.
-    catalogIdentity: v.optional(
-      v.object({
-        key: v.string(),
-        name: v.string(),
-        code: v.string(),
-        accent: v.string(),
-        logoSrc: v.string(),
-      }),
-    ),
-    // Tournament-scoped roster snapshot. Legacy room player assignments stay
-    // readable, but new tournament generation does not depend on them.
-    rosterPlayerIds: v.optional(v.array(v.id("players"))),
-    // Optional, tournament-scoped role output from the canonical team generator.
-    // Older production team rows remain valid and project a null role.
-    rosterRoleAssignments: v.optional(
-      v.array(
-        v.object({
-          playerId: v.id("players"),
-          assignedRole: v.string(),
-          fallbackUsed: v.boolean(),
-        }),
-      ),
-    ),
-    status: v.string(), // "selected" | "reserve" | "invalid"
-    seed: v.optional(v.number()),
-    group: v.optional(v.string()),
-    qualifyingRank: v.optional(v.number()),
-    eliminatedAt: v.optional(v.number()),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_tournamentId", ["tournamentId"])
-    .index("by_sourceProfileId", ["sourceProfileId"])
-    .index("by_tournamentId_sourcePlayerId", ["tournamentId", "sourcePlayerId"]),
-
-  tournamentMatches: defineTable({
-    tournamentId: v.id("tournaments"),
-    stageId: v.id("tournamentStages"),
-    matchKey: v.string(),
-    group: v.optional(v.string()),
-    bracketSection: v.optional(v.string()),
-    round: v.number(),
-    matchNumber: v.number(),
-    participantAId: v.optional(v.id("tournamentParticipants")),
-    participantBId: v.optional(v.id("tournamentParticipants")),
-    scoreA: v.optional(v.number()),
-    scoreB: v.optional(v.number()),
-    winnerParticipantId: v.optional(v.id("tournamentParticipants")),
-    loserParticipantId: v.optional(v.id("tournamentParticipants")),
-    status: v.string(), // "scheduled" | "finished" | "bye"
-    scheduledAt: v.optional(v.number()), // ms epoch; owned by tournamentMatches, edited by admins
-    nextMatchKey: v.optional(v.string()),
-    nextSlot: v.optional(v.string()),
-    loserNextMatchKey: v.optional(v.string()),
-    loserNextSlot: v.optional(v.string()),
-    bestOf: v.number(),
-    revision: v.number(),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_tournamentId", ["tournamentId"])
-    .index("by_stageId", ["stageId"])
-    .index("by_stageId_matchKey", ["stageId", "matchKey"]),
+  ...tournamentTables,
 
   // Legacy global settings table. Kept in the schema for backward compat with
   // any rows already in the DB; new code paths read settings from rooms.
@@ -621,30 +522,34 @@ export default defineSchema({
         convexReachable: v.optional(v.boolean()),
         connectedWhatsAppAccount: v.optional(v.string()),
         whatsappIdentityMatch: v.optional(v.boolean()),
-        welcomeGuard: v.optional(v.object({
-          status: v.union(v.literal("Active"), v.literal("Disabled"), v.literal("Error")),
-          listenerRegistered: v.boolean(),
-          groupId: v.optional(v.string()),
-          pendingParticipants: v.optional(v.number()),
-          lastEventAt: v.optional(v.number()),
-          lastWelcomeSentAt: v.optional(v.number()),
-          lastError: v.optional(v.string()),
-        })),
-        communitySummary: v.optional(v.object({
-          registered: v.boolean(),
-          enabled: v.boolean(),
-          status: v.union(v.literal("Active"), v.literal("Disabled"), v.literal("Error")),
-          schedule: v.optional(v.string()),
-          timezone: v.optional(v.string()),
-          sourceGroupId: v.optional(v.string()),
-          deliveryTarget: v.optional(v.string()),
-          lastScheduledRunAt: v.optional(v.number()),
-          lastGeneratedAt: v.optional(v.number()),
-          lastDeliveredAt: v.optional(v.number()),
-          lastDeliveryError: v.optional(v.string()),
-          nextRunAt: v.optional(v.number()),
-          error: v.optional(v.string()),
-        })),
+        welcomeGuard: v.optional(
+          v.object({
+            status: v.union(v.literal("Active"), v.literal("Disabled"), v.literal("Error")),
+            listenerRegistered: v.boolean(),
+            groupId: v.optional(v.string()),
+            pendingParticipants: v.optional(v.number()),
+            lastEventAt: v.optional(v.number()),
+            lastWelcomeSentAt: v.optional(v.number()),
+            lastError: v.optional(v.string()),
+          }),
+        ),
+        communitySummary: v.optional(
+          v.object({
+            registered: v.boolean(),
+            enabled: v.boolean(),
+            status: v.union(v.literal("Active"), v.literal("Disabled"), v.literal("Error")),
+            schedule: v.optional(v.string()),
+            timezone: v.optional(v.string()),
+            sourceGroupId: v.optional(v.string()),
+            deliveryTarget: v.optional(v.string()),
+            lastScheduledRunAt: v.optional(v.number()),
+            lastGeneratedAt: v.optional(v.number()),
+            lastDeliveredAt: v.optional(v.number()),
+            lastDeliveryError: v.optional(v.string()),
+            nextRunAt: v.optional(v.number()),
+            error: v.optional(v.string()),
+          }),
+        ),
         cleanup: v.optional(v.any()),
         healthObservedAt: v.optional(v.number()),
         lastCommunitySummaryAt: v.optional(v.number()),
@@ -676,49 +581,53 @@ export default defineSchema({
         memberReminderSequence: v.optional(v.any()),
         membershipHygiene: v.optional(v.any()),
         runtimeVersion: v.optional(v.string()),
-        reconciliation: v.optional(v.object({
-          lastScanAt: v.optional(v.number()),
-          dryRun: v.optional(v.boolean()),
-          websitePending: v.optional(v.number()),
-          whatsappPendingRequests: v.optional(v.number()),
-          readyForOnboarding: v.optional(v.number()),
-          waitingForMember: v.optional(v.number()),
-          waitingEligibility: v.optional(v.number()),
-          safeJoinMatch: v.optional(v.number()),
-          alreadyJoinedWebStale: v.optional(v.number()),
-          alreadyJoinedWebSyncRequired: v.optional(v.number()),
-          unknownJoinRequest: v.optional(v.number()),
-          phoneMismatch: v.optional(v.number()),
-          duplicateBlock: v.optional(v.number()),
-          invalidAccount: v.optional(v.number()),
-          manualReview: v.optional(v.number()),
-          evaluated: v.optional(v.number()),
-          wouldUpdate: v.optional(v.number()),
-          updated: v.optional(v.number()),
-          held: v.optional(v.number()),
-          errors: v.optional(v.number()),
-          eligibleBacklog: v.optional(v.number()),
-          processedThisRun: v.optional(v.number()),
-          remaining: v.optional(v.number()),
-          ordinaryParticipantsChecked: v.optional(v.number()),
-          websiteMatched: v.optional(v.number()),
-          unauthorizedOrdinaryParticipants: v.optional(v.number()),
-          wouldRemove: v.optional(v.number()),
-          removed: v.optional(v.number()),
-          privilegedExcluded: v.optional(v.number()),
-          ambiguousHeld: v.optional(v.number()),
-          ambiguousTag: v.optional(v.number()),
-          cleanupManualReview: v.optional(v.number()),
-          noWebIdentity: v.optional(v.number()),
-          phoneMismatchTagMatch: v.optional(v.number()),
-          tagUpdateRequired: v.optional(v.number()),
-        })),
-        dmPipelineStatus: v.optional(v.union(
-          v.literal("Healthy"),
-          v.literal("Idle"),
-          v.literal("Degraded"),
-          v.literal("Error"),
-        )),
+        reconciliation: v.optional(
+          v.object({
+            lastScanAt: v.optional(v.number()),
+            dryRun: v.optional(v.boolean()),
+            websitePending: v.optional(v.number()),
+            whatsappPendingRequests: v.optional(v.number()),
+            readyForOnboarding: v.optional(v.number()),
+            waitingForMember: v.optional(v.number()),
+            waitingEligibility: v.optional(v.number()),
+            safeJoinMatch: v.optional(v.number()),
+            alreadyJoinedWebStale: v.optional(v.number()),
+            alreadyJoinedWebSyncRequired: v.optional(v.number()),
+            unknownJoinRequest: v.optional(v.number()),
+            phoneMismatch: v.optional(v.number()),
+            duplicateBlock: v.optional(v.number()),
+            invalidAccount: v.optional(v.number()),
+            manualReview: v.optional(v.number()),
+            evaluated: v.optional(v.number()),
+            wouldUpdate: v.optional(v.number()),
+            updated: v.optional(v.number()),
+            held: v.optional(v.number()),
+            errors: v.optional(v.number()),
+            eligibleBacklog: v.optional(v.number()),
+            processedThisRun: v.optional(v.number()),
+            remaining: v.optional(v.number()),
+            ordinaryParticipantsChecked: v.optional(v.number()),
+            websiteMatched: v.optional(v.number()),
+            unauthorizedOrdinaryParticipants: v.optional(v.number()),
+            wouldRemove: v.optional(v.number()),
+            removed: v.optional(v.number()),
+            privilegedExcluded: v.optional(v.number()),
+            ambiguousHeld: v.optional(v.number()),
+            ambiguousTag: v.optional(v.number()),
+            cleanupManualReview: v.optional(v.number()),
+            noWebIdentity: v.optional(v.number()),
+            phoneMismatchTagMatch: v.optional(v.number()),
+            tagUpdateRequired: v.optional(v.number()),
+          }),
+        ),
+        dmPipelineStatus: v.optional(
+          v.union(
+            v.literal("Healthy"),
+            v.literal("Idle"),
+            v.literal("Degraded"),
+            v.literal("Error"),
+          ),
+        ),
         whatsappBridge: v.optional(v.any()),
       }),
     ),
@@ -825,11 +734,7 @@ export default defineSchema({
     repeatedQuestion: v.boolean(),
     humanHandoff: v.boolean(),
     confusedFollowup: v.boolean(),
-    handledBy: v.optional(v.union(
-      v.literal("BOT"),
-      v.literal("HUMAN"),
-      v.literal("HANDOFF"),
-    )),
+    handledBy: v.optional(v.union(v.literal("BOT"), v.literal("HUMAN"), v.literal("HANDOFF"))),
     botReplySuppressed: v.optional(v.boolean()),
     humanHandledAt: v.optional(v.number()),
     botResponseAt: v.optional(v.number()),
@@ -1004,10 +909,7 @@ export default defineSchema({
     afterStatus: v.optional(v.string()),
     reason: v.optional(v.string()),
     approvalSourceType: v.optional(
-      v.union(
-        v.literal("community_invite_join_claim"),
-        v.literal("MANUAL_ADMIN_APPROVAL"),
-      ),
+      v.union(v.literal("community_invite_join_claim"), v.literal("MANUAL_ADMIN_APPROVAL")),
     ),
     approvalSourceId: v.optional(v.string()),
     campaignRecipientId: v.optional(v.id("notificationCampaignRecipients")),

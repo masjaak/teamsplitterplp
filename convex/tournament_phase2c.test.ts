@@ -84,7 +84,8 @@ describe("Phase 2C — public and player realtime bracket experience", () => {
     });
     it("public projection includes bracket connection fields", () => {
       const publicFn = projection.indexOf("export async function publicProjection");
-      const block = projection.slice(publicFn, publicFn + 3000);
+      const nextExport = projection.indexOf("\nexport ", publicFn + 1);
+      const block = projection.slice(publicFn, nextExport > publicFn ? nextExport : undefined);
       expect(block).toContain("nextMatchKey");
       expect(block).toContain("nextSlot");
       expect(block).toContain("loserNextMatchKey");

@@ -55,6 +55,13 @@ export const createRoomHandler = async (ctx: MutationCtx, args: CreateRoomArgs) 
     args.registrationDeadlineAt && args.registrationDeadlineAt.trim() !== ""
       ? args.registrationDeadlineAt.trim()
       : fallback.registrationDeadlineAt;
+  const registrationStartsAt = args.registrationStartsAt?.trim();
+  if (
+    args.registrationStartsAt !== undefined &&
+    (!registrationStartsAt || Number.isNaN(new Date(registrationStartsAt).getTime()))
+  ) {
+    throw new ConvexError("Tanggal mulai pendaftaran tidak valid.");
+  }
 
   const id = await ctx.db.insert("rooms", {
     roomCode,
@@ -69,6 +76,7 @@ export const createRoomHandler = async (ctx: MutationCtx, args: CreateRoomArgs) 
     closedMessage: sanitizeText(args.closedMessage, ROOM_DEFAULTS.closedMessage),
     matchAt,
     registrationDeadlineAt,
+    registrationStartsAt,
     registrationState: "open",
     registrationOpenedAt: now,
     registrationAutoCloseAt: registrationDeadlineAt,
@@ -126,6 +134,7 @@ export const updateRoomHandler = async (
     status: string;
     matchAt: string;
     registrationDeadlineAt: string;
+    registrationStartsAt: string;
     registrationAutoCloseAt: string;
     timezoneLabel: string;
     teamJoinEnabled: boolean;
@@ -149,6 +158,13 @@ export const updateRoomHandler = async (
   if (patch.registrationDeadlineAt !== undefined) {
     next.registrationDeadlineAt = patch.registrationDeadlineAt.trim();
     next.registrationAutoCloseAt = patch.registrationDeadlineAt.trim();
+  }
+  if (patch.registrationStartsAt !== undefined) {
+    const startsAt = patch.registrationStartsAt.trim();
+    if (!startsAt || Number.isNaN(new Date(startsAt).getTime())) {
+      throw new ConvexError("Tanggal mulai pendaftaran tidak valid.");
+    }
+    next.registrationStartsAt = startsAt;
   }
   if (patch.timezoneLabel !== undefined) next.timezoneLabel = patch.timezoneLabel;
 

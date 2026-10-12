@@ -103,6 +103,11 @@ function extractExportedFunction(target: MemberOwnedFunction): string {
   const handlerPath = resolve(dirname(facadePath), `${handlerModule}.ts`);
   const handlerSource = readFileSync(handlerPath, "utf-8");
   const handlerFile = ts.createSourceFile(handlerPath, handlerSource, ts.ScriptTarget.Latest, true);
+  const namedHandler = handlerFile.statements.find(
+    (statement): statement is ts.FunctionDeclaration =>
+      ts.isFunctionDeclaration(statement) && statement.name?.text === localHandlerName,
+  );
+  if (namedHandler?.body) return namedHandler.body.getText(handlerFile);
   const handlerDeclaration = handlerFile.statements
     .filter(ts.isVariableStatement)
     .flatMap((statement) => [...statement.declarationList.declarations])

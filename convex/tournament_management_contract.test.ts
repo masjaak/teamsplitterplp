@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 describe("tournament management persistence contract", () => {
-  const schema = readFileSync("convex/schema.ts", "utf8");
+  const schema =
+    readFileSync("convex/schema.ts", "utf8") + readFileSync("convex/tournament_schema.ts", "utf8");
   const server = readFileSync("convex/tournaments.ts", "utf8");
   const stageManagement = readFileSync("convex/tournament_stage_management_handlers.ts", "utf8");
 

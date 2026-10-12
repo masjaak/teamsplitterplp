@@ -15,8 +15,8 @@ describe("Phase 2B — live match operations and automatic progression", () => {
     const correct = handlers.slice(
       handlers.indexOf("export async function correctMatchResultHandler"),
     );
-    expect(correct).toContain(
-      'await requireAdminCapability(ctx, args.adminToken, "tournament_management")',
+    expect(correct).toMatch(
+      /await requireAdminAnyCapability\(\s*ctx,\s*args.adminToken,\s*\[\s*"tournament_management",\s*"bracket_match",?\s*\]\s*\)/,
     );
     expect(correct).toContain("reason");
   });

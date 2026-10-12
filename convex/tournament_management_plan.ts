@@ -71,7 +71,7 @@ export function createPresetStages(
       ...defaultConfig(),
       bestOf,
       seedingMethod: order === 1 ? "manual" : "standings",
-      grandFinalReset: type === "double_elimination" ? false : undefined,
+      grandFinalReset: type === "double_elimination" ? true : undefined,
     });
   const roundRobin = (followedByElimination: boolean) =>
     stage(1, "round_robin", "tournament", {

@@ -87,7 +87,7 @@ export async function listParticipants(
       a.displayName.localeCompare(b.displayName),
   );
 }
-export async function listRoomPlayers(ctx: DbCtx, room: any): Promise<any[]> {
+export async function listRoomPlayers(ctx: DbCtx, room: Doc<"rooms">): Promise<Doc<"players">[]> {
   const [byRoomId, byRoomCode] = await Promise.all([
     ctx.db
       .query("players")
@@ -99,7 +99,7 @@ export async function listRoomPlayers(ctx: DbCtx, room: any): Promise<any[]> {
       .collect(),
   ]);
   const seen = new Set<string>();
-  return [...byRoomId, ...byRoomCode].filter((player: any) => {
+  return [...byRoomId, ...byRoomCode].filter((player: Doc<"players">) => {
     const id = String(player._id);
     if (seen.has(id)) return false;
     seen.add(id);
@@ -109,10 +109,29 @@ export async function listRoomPlayers(ctx: DbCtx, room: any): Promise<any[]> {
 export function registrationProjection(room: any, now = Date.now()) {
   const closeAt = room.registrationAutoCloseAt ?? room.registrationDeadlineAt;
   const closeTime = closeAt ? new Date(closeAt).getTime() : Number.NaN;
+  const registrationStartsAt = room.registrationStartsAt
+    ? new Date(room.registrationStartsAt).getTime()
+    : Number.NaN;
   if (room.status === "Archived")
     return { state: "closed", reason: "archived", autoCloseAt: closeAt };
   if (room.status === "Finished")
     return { state: "closed", reason: "finished", autoCloseAt: closeAt };
+  if (room.registrationStartsAt !== undefined && Number.isNaN(registrationStartsAt)) {
+    return {
+      state: "closed",
+      reason: "invalid_start",
+      startsAt: room.registrationStartsAt,
+      autoCloseAt: closeAt,
+    };
+  }
+  if (Number.isFinite(registrationStartsAt) && registrationStartsAt > now) {
+    return {
+      state: "closed",
+      reason: "not_started",
+      startsAt: room.registrationStartsAt,
+      autoCloseAt: closeAt,
+    };
+  }
   if (room.registrationState === "closed") {
     return {
       state: "closed",

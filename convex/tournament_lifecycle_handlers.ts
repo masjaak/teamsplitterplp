@@ -31,6 +31,44 @@ export async function transitionHandler(ctx: MutationCtx, args: TransitionArgs) 
   if (!TOURNAMENT_EVENTS.includes(args.event as any)) {
     throw new ConvexError("Tournament event tidak valid.");
   }
+  if (args.event === "restore") {
+    if (tournament.status !== "archived")
+      throw new ConvexError("Tournament tidak sedang diarsipkan.");
+    if (!tournament.archivedFromStatus)
+      throw new ConvexError(
+        "Status asal sebelum archive tidak tersedia untuk tournament historis.",
+      );
+    const restored = tournamentTransition(
+      "archived",
+      "restore",
+      tournament.archivedFromStatus as TournamentStatus,
+    );
+    if (!restored.ok) throw new ConvexError(restored.reason);
+    const now = Date.now();
+    const actor = await canonicalActor(ctx, session);
+    await ctx.db.patch(tournament._id, {
+      status: restored.state,
+      archivedAt: undefined,
+      archivedFromStatus: undefined,
+      revision: tournament.revision + 1,
+      updatedAt: now,
+      updatedBy: actor,
+    });
+    await writeAudit(ctx, {
+      roomId: tournament.roomId,
+      tournamentId: tournament._id,
+      actor,
+      action: "tournament.restore",
+      before: "archived",
+      after: restored.state,
+    });
+    return {
+      status: restored.state,
+      idempotent: false,
+      activeStageId: tournament.activeStageId,
+      startedAt: tournament.startedAt,
+    };
+  }
   if (args.event === "start" && tournament.status === "ongoing") {
     return {
       status: "ongoing",
@@ -63,6 +101,15 @@ export async function transitionHandler(ctx: MutationCtx, args: TransitionArgs) 
     const now = Date.now();
     const actor = await canonicalActor(ctx, session);
     if (args.event === "open_registration") {
+      const startsAt = room.registrationStartsAt
+        ? new Date(room.registrationStartsAt).getTime()
+        : Number.NaN;
+      if (room.registrationStartsAt && Number.isNaN(startsAt)) {
+        throw new ConvexError("Tanggal mulai pendaftaran tidak valid.");
+      }
+      if (!Number.isNaN(startsAt) && startsAt > now) {
+        throw new ConvexError("Tanggal mulai pendaftaran belum tiba.");
+      }
       const closeAt = room.registrationAutoCloseAt ?? room.registrationDeadlineAt;
       const closeTime = closeAt ? new Date(closeAt).getTime() : Number.NaN;
       if (!Number.isNaN(closeTime) && closeTime <= now) {
@@ -118,6 +165,9 @@ export async function transitionHandler(ctx: MutationCtx, args: TransitionArgs) 
   );
   let activeStageId = tournament.activeStageId;
   if (args.event === "mark_ready") {
+    if (tournament.registrationPolicy === "solo_v2" && tournament.rosterStatus !== "locked") {
+      throw new ConvexError("Kunci roster sebelum menyiapkan bracket tournament.");
+    }
     if (participants.length < 2 || stages.length === 0 || stages[0].status !== "ready") {
       throw new ConvexError("Participant dan stage pertama harus valid sebelum Ready.");
     }
@@ -150,6 +200,7 @@ export async function transitionHandler(ctx: MutationCtx, args: TransitionArgs) 
   const now = Date.now();
   await ctx.db.patch(tournament._id, {
     status: verdict.state,
+    ...(args.event === "archive" ? { archivedFromStatus: tournament.status } : {}),
     activeStageId,
     startedAt: args.event === "start" ? (tournament.startedAt ?? now) : tournament.startedAt,
     archivedAt: verdict.state === "archived" ? now : tournament.archivedAt,

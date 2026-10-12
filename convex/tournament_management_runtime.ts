@@ -45,6 +45,9 @@ export function resolveTournamentStartReadiness(input: {
   }>;
   matches: Array<{
     id: string;
+    matchKey?: string;
+    nextMatchKey?: string;
+    loserNextMatchKey?: string;
     round: number;
     status: string;
     participantAId?: string;
@@ -57,8 +60,15 @@ export function resolveTournamentStartReadiness(input: {
   const warnings: string[] = [];
   const selected = input.participants.filter((participant) => participant.status === "selected");
   const stageParticipantIds = input.firstStage?.participantIds ?? [];
+  // DE numbers each section's rounds independently. Opening Lower/GF slots
+  // depend on Upper results, so only graph roots are admission checkpoints.
+  const fedKeys = new Set(
+    input.matches.flatMap((match) => [match.nextMatchKey, match.loserNextMatchKey].filter(Boolean)),
+  );
   const firstRound = input.matches.filter(
-    (match) => match.round === Math.min(...input.matches.map((candidate) => candidate.round)),
+    (match) =>
+      match.round === Math.min(...input.matches.map((candidate) => candidate.round)) &&
+      (!match.matchKey || !fedKeys.has(match.matchKey)),
   );
   const playableMatchCount = firstRound.filter(
     (match) => match.status === "scheduled" && match.participantAId && match.participantBId,
@@ -159,6 +169,10 @@ export function resolveMatchScoreCapability(
     reason = "Mulai tournament terlebih dahulu untuk mengisi score.";
   } else if (stageState !== "active") {
     reason = "Score hanya dapat diisi pada stage aktif.";
+  } else if (match.status === "conditional") {
+    reason = "Grand Final Reset belum diaktifkan.";
+  } else if (match.status === "not_required") {
+    reason = "Grand Final Reset tidak diperlukan.";
   } else if (match.status === "bye") {
     reason = "Match BYE tidak memerlukan score.";
   } else if (match.status === "finished") {
@@ -199,13 +213,25 @@ const TOURNAMENT_TRANSITIONS: Record<
   ready: { start: "ongoing", archive: "archived" },
   ongoing: { complete: "completed" },
   completed: { archive: "archived" },
-  archived: {},
+  archived: { restore: "registration_closed" },
 };
 
 export function tournamentTransition(
   state: TournamentStatus,
   event: TournamentEvent,
+  restoreTo?: TournamentStatus,
 ): { ok: true; state: TournamentStatus } | { ok: false; reason: string } {
+  if (state === "archived" && event === "restore") {
+    if (
+      !["draft", "registration_open", "registration_closed", "completed"].includes(restoreTo ?? "")
+    ) {
+      return {
+        ok: false,
+        reason: "Status asal sebelum archive tidak tersedia atau tidak dapat dipulihkan.",
+      };
+    }
+    return { ok: true, state: restoreTo! };
+  }
   const next = TOURNAMENT_TRANSITIONS[state][event];
   return next
     ? { ok: true, state: next }
@@ -264,7 +290,7 @@ export function resolveMatchScheduleEditPolicy(input: {
   if (input.matchStatus === "finished") {
     return { ok: false, reason: "Match sudah selesai. Jadwal sudah tidak bisa diubah." };
   }
-  if (input.matchStatus !== "scheduled") {
+  if (input.matchStatus !== "scheduled" && input.matchStatus !== "conditional") {
     return {
       ok: false,
       reason: `Status match '${input.matchStatus}' tidak mendukung penjadwalan.`,

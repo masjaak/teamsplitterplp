@@ -1,8 +1,10 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { createTestAdmin, createTestSuperadmin } from "./test_admin_helpers";
 
 function createTest() {
   return convexTest(schema, convexModules);
@@ -53,7 +55,11 @@ async function seedTournament(
   });
 }
 
-async function seedProfile(t: ReturnType<typeof createTest>, clerkUserId: string) {
+async function seedProfile(
+  t: ReturnType<typeof createTest>,
+  clerkUserId: string,
+  overrides: Record<string, unknown> = {},
+) {
   return await t.run(async (ctx) => {
     const now = Date.now();
     return await ctx.db.insert("profiles", {
@@ -78,6 +84,7 @@ async function seedProfile(t: ReturnType<typeof createTest>, clerkUserId: string
       registrationMode: "solo",
       createdAt: now,
       updatedAt: now,
+      ...overrides,
     });
   });
 }
@@ -197,6 +204,354 @@ describe("tournament participation mode boundaries", () => {
     await expect(t.run(async (ctx) => await ctx.db.query("players").collect())).resolves.toEqual(
       [],
     );
+  });
+
+  it("keeps solo V2 registration closed before its scheduled opening time", async () => {
+    const t = createTest();
+    const roomId = await seedRoom(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("tournaments", {
+        roomId,
+        name: "Scheduled V2 Opening",
+        participantMode: "individual",
+        teamSize: 1,
+        formatPreset: "single_elimination",
+        status: "registration_open",
+        registrationPolicy: "solo_v2",
+        revision: 1,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        createdBy: "Fixture",
+        updatedBy: "Fixture",
+      });
+      await ctx.db.patch(roomId, {
+        registrationState: "open",
+        registrationStartsAt: new Date(Date.now() + 60_000).toISOString(),
+      });
+    });
+    await seedProfile(t, "before-v2-open", { currentRankStars: 5 });
+    const member = t.withIdentity({ subject: "before-v2-open", issuer: "https://clerk.test" });
+
+    await expect(
+      member.query(api.tournamentParticipation.getMyTournamentParticipation, { roomId }),
+    ).resolves.toMatchObject({ canEdit: false, status: "not_joined" });
+    await expect(
+      member.mutation(api.tournamentParticipation.joinTournamentSolo, {
+        clerkUserId: "ignored-client-identity",
+        roomId,
+      }),
+    ).rejects.toMatchObject({ data: { code: "REGISTRATION_CLOSED" } });
+    await expect(t.run((ctx) => ctx.db.query("players").collect())).resolves.toEqual([]);
+  });
+
+  it("fills the exact individual quota, places the next solo member on waitlist, and does not auto-promote", async () => {
+    const t = createTest();
+    const roomId = await seedRoom(t);
+    const tournamentId = await seedTournament(t, roomId, { participantMode: "individual" });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(roomId, { maxPlayers: 4, teamJoinEnabled: false });
+      await ctx.db.patch(tournamentId, { registrationPolicy: "solo_v2" });
+    });
+    for (let index = 1; index <= 5; index++) {
+      await seedProfile(t, `quota-member-${index}`, { currentRankStars: 5 });
+    }
+
+    const mainAdmissions = [];
+    for (let index = 1; index <= 4; index++) {
+      const member = t.withIdentity({
+        subject: `quota-member-${index}`,
+        issuer: "https://clerk.test",
+      });
+      mainAdmissions.push(
+        await member.mutation(api.tournamentParticipation.joinTournamentSolo, {
+          clerkUserId: "ignored-client-identity",
+          roomId,
+        }),
+      );
+    }
+    const waitlistedMember = t.withIdentity({
+      subject: "quota-member-5",
+      issuer: "https://clerk.test",
+    });
+    const waitlistAdmission = await waitlistedMember.mutation(
+      api.tournamentParticipation.joinTournamentSolo,
+      { clerkUserId: "ignored-client-identity", roomId },
+    );
+    const waitlistView = await waitlistedMember.query(
+      api.tournamentParticipation.getMyTournamentParticipation,
+      { roomId },
+    );
+    const beforeLeave = await t.run(async (ctx) => ({
+      tournament: await ctx.db.get(tournamentId),
+      main: await ctx.db
+        .query("players")
+        .withIndex("by_tournamentId_registrationState", (q) =>
+          q.eq("tournamentId", tournamentId).eq("tournamentRegistrationState", "main"),
+        )
+        .collect(),
+      waitlist: await ctx.db
+        .query("players")
+        .withIndex("by_tournamentId_registrationState", (q) =>
+          q.eq("tournamentId", tournamentId).eq("tournamentRegistrationState", "waitlist"),
+        )
+        .collect(),
+      entrants: await ctx.db
+        .query("tournamentParticipants")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournamentId))
+        .collect(),
+    }));
+
+    expect(mainAdmissions).toHaveLength(4);
+    expect(waitlistAdmission).toMatchObject({ registrationState: "waitlist", queueOrder: 1 });
+    expect(waitlistView).toMatchObject({ status: "waitlisted", registrationState: "waitlist" });
+    expect(beforeLeave.main).toHaveLength(4);
+    expect(beforeLeave.tournament?.revision).toBe(6);
+    expect(beforeLeave.waitlist).toHaveLength(1);
+    expect(beforeLeave.entrants).toHaveLength(4);
+    expect(
+      beforeLeave.entrants.every(
+        (entry) => entry.sourceType === "player" && entry.status === "selected",
+      ),
+    ).toBe(true);
+
+    const mainMember = t.withIdentity({ subject: "quota-member-1", issuer: "https://clerk.test" });
+    await mainMember.mutation(api.tournamentParticipation.leaveTournament, {
+      clerkUserId: "ignored-client-identity",
+      roomId,
+    });
+    await expect(t.run((ctx) => ctx.db.get(tournamentId))).resolves.toMatchObject({ revision: 7 });
+    await expect(
+      waitlistedMember.query(api.tournamentParticipation.getMyTournamentParticipation, { roomId }),
+    ).resolves.toMatchObject({
+      status: "waitlisted",
+      registrationState: "waitlist",
+    });
+    await expect(
+      t.run(async (ctx) => ({
+        main: await ctx.db
+          .query("players")
+          .withIndex("by_tournamentId_registrationState", (q) =>
+            q.eq("tournamentId", tournamentId).eq("tournamentRegistrationState", "main"),
+          )
+          .collect(),
+        waitlist: await ctx.db
+          .query("players")
+          .withIndex("by_tournamentId_registrationState", (q) =>
+            q.eq("tournamentId", tournamentId).eq("tournamentRegistrationState", "waitlist"),
+          )
+          .collect(),
+      })),
+    ).resolves.toMatchObject({ main: expect.any(Array), waitlist: expect.any(Array) });
+  });
+
+  it("requires an audited reason to bypass the waitlist order and promotes only the selected member", async () => {
+    const t = createTest();
+    const roomId = await seedRoom(t);
+    const tournamentId = await seedTournament(t, roomId, { participantMode: "individual" });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(roomId, { maxPlayers: 2, teamJoinEnabled: false });
+      await ctx.db.patch(tournamentId, { registrationPolicy: "solo_v2" });
+      await createTestSuperadmin(ctx, "waitlist-promotion-admin", { label: "Waitlist Admin" });
+    });
+    for (let index = 1; index <= 4; index++) {
+      await seedProfile(t, `promote-member-${index}`, { currentRankStars: 5 });
+    }
+    const admissions = [];
+    for (let index = 1; index <= 4; index++) {
+      const member = t.withIdentity({
+        subject: `promote-member-${index}`,
+        issuer: "https://clerk.test",
+      });
+      admissions.push(
+        await member.mutation(api.tournamentParticipation.joinTournamentSolo, {
+          clerkUserId: "ignored-client-identity",
+          roomId,
+        }),
+      );
+    }
+    const firstWaiter = admissions[2];
+    const secondWaiter = admissions[3];
+    const fullTournament = await t.run((ctx) => ctx.db.get(tournamentId));
+    await expect(
+      t.mutation(api.tournaments.promoteWaitlistEntry, {
+        adminToken: "waitlist-promotion-admin",
+        tournamentId,
+        playerId: firstWaiter.id,
+        expectedRevision: fullTournament!.revision,
+      }),
+    ).rejects.toThrow("Belum ada slot kosong pada kuota utama.");
+    await t
+      .withIdentity({ subject: "promote-member-1", issuer: "https://clerk.test" })
+      .mutation(api.tournamentParticipation.leaveTournament, {
+        clerkUserId: "ignored-client-identity",
+        roomId,
+      });
+    const tournament = await t.run((ctx) => ctx.db.get(tournamentId));
+    const promotionArgs = {
+      adminToken: "waitlist-promotion-admin",
+      tournamentId,
+      playerId: secondWaiter.id,
+      expectedRevision: tournament!.revision,
+    };
+
+    await expect(t.mutation(api.tournaments.promoteWaitlistEntry, promotionArgs)).rejects.toThrow(
+      "Alasan diperlukan untuk melewati urutan waitlist.",
+    );
+    await t.mutation(api.tournaments.promoteWaitlistEntry, {
+      ...promotionArgs,
+      reason: "Mengisi vacancy untuk jadwal hari ini",
+    });
+    const state = await t.run(async (ctx) => ({
+      tournament: await ctx.db.get(tournamentId),
+      firstWaiter: await ctx.db.get(firstWaiter.id),
+      secondWaiter: await ctx.db.get(secondWaiter.id),
+      participants: await ctx.db
+        .query("tournamentParticipants")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournamentId))
+        .collect(),
+      audit: await ctx.db
+        .query("auditLogs")
+        .withIndex("by_roomId_createdAt", (q) => q.eq("roomId", roomId))
+        .order("desc")
+        .first(),
+    }));
+
+    expect(state.tournament?.revision).toBe(tournament!.revision + 1);
+    expect(state.firstWaiter).toMatchObject({
+      isValid: true,
+      tournamentRegistrationState: "waitlist",
+    });
+    expect(state.secondWaiter).toMatchObject({
+      isValid: true,
+      tournamentRegistrationState: "main",
+    });
+    const selectedParticipants = state.participants.filter(
+      (participant) => participant.status === "selected",
+    );
+    expect(selectedParticipants).toHaveLength(2);
+    expect(
+      selectedParticipants.some(
+        (participant) => String(participant.sourcePlayerId) === String(secondWaiter.id),
+      ),
+    ).toBe(true);
+    expect(JSON.parse(state.audit?.after ?? "{}")).toMatchObject({
+      queueBypass: true,
+      reason: "Mengisi vacancy untuk jadwal hari ini",
+    });
+  });
+
+  it("locks an exact 1vs1 main quota and blocks member cancellation afterward", async () => {
+    const t = createTest();
+    const roomId = await seedRoom(t);
+    const tournamentId = await seedTournament(t, roomId, {
+      participantMode: "individual",
+      status: "registration_open",
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(roomId, { maxPlayers: 2, teamJoinEnabled: false });
+      await ctx.db.patch(tournamentId, { registrationPolicy: "solo_v2", rosterStatus: "pending" });
+      await createTestSuperadmin(ctx, "individual-roster-lock-admin");
+    });
+    for (let index = 1; index <= 3; index++) {
+      await seedProfile(t, `individual-lock-${index}`, { currentRankStars: 5 });
+    }
+    for (let index = 1; index <= 3; index++) {
+      await t
+        .withIdentity({
+          subject: `individual-lock-${index}`,
+          issuer: "https://clerk.test",
+        })
+        .mutation(api.tournamentParticipation.joinTournamentSolo, {
+          clerkUserId: "ignored-client-identity",
+          roomId,
+        });
+    }
+    await t.run(async (ctx) => {
+      await ctx.db.patch(roomId, {
+        status: "Closed",
+        registrationState: "closed",
+        registrationClosedAt: Date.now(),
+        registrationClosedReason: "manual",
+      });
+      await ctx.db.patch(tournamentId, { status: "registration_closed" });
+    });
+    const beforeLock = await t.run(async (ctx) => ({
+      tournament: await ctx.db.get(tournamentId),
+      participants: await ctx.db
+        .query("tournamentParticipants")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournamentId))
+        .collect(),
+    }));
+
+    await expect(
+      t.mutation(api.tournaments.lockRoster, {
+        adminToken: "individual-roster-lock-admin",
+        tournamentId,
+        expectedRevision: beforeLock.tournament!.revision,
+      }),
+    ).resolves.toMatchObject({ rosterStatus: "locked" });
+    expect(
+      beforeLock.participants.filter((participant) => participant.status === "selected"),
+    ).toHaveLength(2);
+    expect(beforeLock.participants).toHaveLength(2);
+    await expect(
+      t
+        .withIdentity({ subject: "individual-lock-1", issuer: "https://clerk.test" })
+        .query(api.tournamentParticipation.getMyTournamentParticipation, { roomId }),
+    ).resolves.toMatchObject({ rosterStatus: "locked", canEdit: false, canLeave: false });
+    await expect(
+      t
+        .withIdentity({ subject: "individual-lock-1", issuer: "https://clerk.test" })
+        .mutation(api.tournamentParticipation.leaveTournament, {
+          clerkUserId: "ignored-client-identity",
+          roomId,
+        }),
+    ).rejects.toThrow("Roster tournament sudah dikunci. Hubungi admin untuk substitusi.");
+  });
+
+  it("requires tournament management capability for waitlist promotion", async () => {
+    const t = createTest();
+    const roomId = await seedRoom(t);
+    const tournamentId = await seedTournament(t, roomId, { participantMode: "individual" });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(roomId, { maxPlayers: 2, teamJoinEnabled: false });
+      await ctx.db.patch(tournamentId, { registrationPolicy: "solo_v2" });
+      await createTestAdmin(ctx, "bracket-only-waitlist-admin", ["bracket_match"]);
+    });
+    for (let index = 1; index <= 3; index++) {
+      await seedProfile(t, `bracket-only-member-${index}`, { currentRankStars: 5 });
+    }
+    let waitlistPlayerId: Id<"players"> | undefined;
+    for (let index = 1; index <= 3; index++) {
+      const member = t.withIdentity({
+        subject: `bracket-only-member-${index}`,
+        issuer: "https://clerk.test",
+      });
+      const result = await member.mutation(api.tournamentParticipation.joinTournamentSolo, {
+        clerkUserId: "ignored-client-identity",
+        roomId,
+      });
+      if (result.registrationState === "waitlist") waitlistPlayerId = result.id;
+    }
+    await t
+      .withIdentity({ subject: "bracket-only-member-1", issuer: "https://clerk.test" })
+      .mutation(api.tournamentParticipation.leaveTournament, {
+        clerkUserId: "ignored-client-identity",
+        roomId,
+      });
+    const tournament = await t.run((ctx) => ctx.db.get(tournamentId));
+
+    await expect(
+      t.mutation(api.tournaments.promoteWaitlistEntry, {
+        adminToken: "bracket-only-waitlist-admin",
+        tournamentId,
+        playerId: waitlistPlayerId!,
+        expectedRevision: tournament!.revision,
+      }),
+    ).rejects.toThrow("Tidak memiliki izin 'tournament_management'.");
+    await expect(t.run((ctx) => ctx.db.get(waitlistPlayerId!))).resolves.toMatchObject({
+      tournamentRegistrationState: "waitlist",
+    });
   });
 
   it.each(["draft", "registration_closed", "ready", "ongoing", "completed"] as const)(
