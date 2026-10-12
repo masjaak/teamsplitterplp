@@ -1,3 +1,4 @@
+import { guestTournamentParticipation } from "./types";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
@@ -8,6 +9,7 @@ import { TeamLogo } from "@/components/ui/team-badge";
 import { extractErrorMessage, getDomainErrorCode } from "@/lib/errors";
 import type { BracketMatchRow } from "@/lib/brackets";
 
+import { TournamentSoloRegistrationStatus } from "./TournamentSoloRegistrationStatus";
 import { RoomTournamentSummaryCard } from "./RoomTournamentSummaryCard";
 import type {
   MemberPickerOption,
@@ -43,22 +45,7 @@ export function TournamentParticipationCard({
         }
       : "skip",
   ) as TournamentParticipationView | undefined;
-  const guestParticipation: TournamentParticipationView = {
-    isLoggedIn: false,
-    memberProfile: null,
-    participant: null,
-    preferredTeammates: [],
-    assignedTeam: null,
-    team: null,
-    legacyRoomTeamLocked: false,
-    tournamentMode: null,
-    participationMode: null,
-    status: "guest",
-    canEdit: false,
-    canLeave: false,
-    teamJoinEnabled: false,
-  };
-  const participationView = user ? participation : guestParticipation;
+  const participationView = user ? participation : guestTournamentParticipation;
 
   const [partyOpen, setPartyOpen] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
@@ -98,14 +85,20 @@ export function TournamentParticipationCard({
     busyRef.current = true;
     setBusy("solo");
     try {
-      await joinSolo({
+      const result = await joinSolo({
         clerkUserId: user.id,
         roomId: room.id as never,
         ...lifecycleExpectation,
       });
       setPartyOpen(false);
       setSelected([]);
-      toast.success("Siap pak, lu masuk pool solo. Nanti tinggal tunggu pembagian team.");
+      toast.success(
+        result?.registrationState === "waitlist"
+          ? `Pendaftaran masuk waiting list · antrean ${result.queueOrder ?? "—"}.`
+          : participationView?.tournamentMode === "individual"
+            ? "Pendaftaran individu berhasil. Pantau jadwal pertandingan."
+            : "Siap pak, lu masuk pool solo. Nanti tinggal tunggu pembagian team.",
+      );
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal masuk pool solo."));
     } finally {
@@ -289,6 +282,19 @@ export function TournamentParticipationCard({
           </Link>
         </div>
       </section>
+    );
+  }
+
+  if (participationView.registrationPolicy === "solo_v2") {
+    return (
+      <TournamentSoloRegistrationStatus
+        participation={participationView}
+        summary={tournamentSummary}
+        busy={busy !== null}
+        onRegister={submitSolo}
+        onCancel={leave}
+        hasMatches={matches.length > 0}
+      />
     );
   }
 

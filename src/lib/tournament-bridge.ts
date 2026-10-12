@@ -17,6 +17,9 @@ export type TournamentMatchProjection = {
   winnerParticipantId?: string;
   status: string;
   bestOf?: number;
+  scheduledAt?: number;
+  scheduleSource?: "manual" | "auto";
+  scheduleRevision?: number;
   nextMatchKey?: string;
   nextSlot?: string;
   loserNextMatchKey?: string;
@@ -33,6 +36,17 @@ export type TournamentParticipantProjection = {
   profileUsername?: string;
   identityStatus?: string;
   teamIdentity?: TeamIdentity;
+  roster?: Array<{
+    playerId: string;
+    displayName: string;
+    nickname: string;
+    primaryRole: string;
+    secondaryRole: string;
+    rank: string;
+    rankStars: number;
+    assignedRole: string;
+    fallbackUsed: boolean;
+  }>;
 };
 
 export function tournamentMatchesToBracketRows(
@@ -50,7 +64,8 @@ export function tournamentMatchesToBracketRows(
     const teamBIdentity = m.participantBId
       ? participantIdentityMap.get(m.participantBId)
       : undefined;
-    const isBye = !m.participantAId || !m.participantBId;
+    const isGrandFinalReset = m.matchKey === "de-gf-reset";
+    const isBye = !isGrandFinalReset && m.status === "bye";
     const advancingName = isBye ? teamAName || teamBName || "Pemain belum ditentukan" : "";
     const byeTeamIdentity = isBye ? (m.participantAId ? teamAIdentity : teamBIdentity) : undefined;
     const winnerTeamName = m.winnerParticipantId
@@ -65,10 +80,18 @@ export function tournamentMatchesToBracketRows(
       _id: m._id,
       bracketId: m.stageId,
       roomCode: "",
+      matchKey: m.matchKey,
+      tournamentMatchStatus: m.status,
+      scheduleSource: m.scheduleSource,
+      matchTime: Number.isFinite(m.scheduledAt)
+        ? new Date(m.scheduledAt!).toISOString()
+        : undefined,
       round: m.round,
       matchNumber: m.matchNumber,
       teamAName,
       teamBName,
+      teamAParticipantId: m.participantAId,
+      teamBParticipantId: m.participantBId,
       teamAIdentity,
       teamBIdentity,
       teamAScore: m.scoreA,

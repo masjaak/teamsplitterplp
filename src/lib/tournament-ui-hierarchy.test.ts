@@ -5,12 +5,21 @@ const read = (path: string) => readFileSync(path, "utf8");
 const button = read("src/components/ui/button.tsx");
 const badge = read("src/components/ui/badge.tsx");
 const list = read("src/features/admin/tournaments/TournamentListPage.tsx");
+const workspaces = read("src/features/admin/tournaments/TournamentWorkspaceNavigation.tsx");
+const eventList = read("src/features/admin/tournaments/TournamentListComponents.tsx");
 const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
 const lifecycle = read("src/features/admin/tournaments/components/TournamentLifecycleHeader.tsx");
-const formatControls = read("src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx");
-const stageTimeline = read("src/features/admin/tournaments/tabs/format/TournamentStageTimeline.tsx");
-const bracketPreview = read("src/features/admin/tournaments/tabs/format/TournamentBracketPreview.tsx");
+const lifecycleActions = read("src/features/admin/tournaments/components/lifecycle-actions.ts");
+const formatControls = read(
+  "src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx",
+);
+const stageTimeline = read(
+  "src/features/admin/tournaments/tabs/format/TournamentStageTimeline.tsx",
+);
+const bracketPreview = read(
+  "src/features/admin/tournaments/tabs/format/TournamentBracketPreview.tsx",
+);
 
 describe("Tournament Admin action hierarchy", () => {
   it("uses PLP action tokens with distinct pressed, focus, and disabled states", () => {
@@ -27,10 +36,11 @@ describe("Tournament Admin action hierarchy", () => {
   });
 
   it("marks the canonical Tournament section and detail tabs with active semantics", () => {
-    expect(list).toContain('data-ui-role="tournament-section-nav"');
-    expect(list).toContain('data-ui-state="active"');
-    expect(detail).toContain('aria-current={tab === item.key ? "page" : undefined}');
-    expect(detail).toContain('variant={tab === item.key ? "default" : "ghost"}');
+    expect(list).toContain('aria-label="Cari dan filter event"');
+    expect(list).toContain('aria-label="Event"');
+    expect(workspaces).toContain('data-ui-role="tournament-workspaces"');
+    expect(workspaces).toContain('aria-current={active ? "page" : undefined}');
+    expect(workspaces).toContain('variant={active ? "default" : "outline"}');
   });
 
   it("gives every Room card one predictable primary-to-tertiary footer", () => {
@@ -42,7 +52,11 @@ describe("Tournament Admin action hierarchy", () => {
   });
 
   it("keeps lifecycle hierarchy and derived controls explicit", () => {
-    expect(lifecycle).toContain('variant={action ? "outline" : "default"}');
+    expect(lifecycle).toContain(
+      'variant={data.registration.state === "open" ? "default" : "outline"}',
+    );
+    expect(lifecycleActions).toContain('firstStage?.status !== "ready"');
+    expect(lifecycleActions).toContain('data.tournament.rosterStatus !== "locked"');
     expect(stageTimeline).toContain("const stageAvailableNow =");
     expect(stageTimeline).toContain("!stageAvailableNow");
     expect(formatControls).toContain("readOnly={balancedGroups}");

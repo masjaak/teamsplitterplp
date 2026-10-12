@@ -1,22 +1,29 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useTournamentRosterActions } from "../participants/useTournamentRosterActions";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Download, Plus, Save } from "lucide-react";
 import { ManualPlayerDialog } from "@/features/admin/players";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { extractErrorMessage } from "@/lib/errors";
 import { toCsv } from "@/lib/member-admin";
 import { buildTournamentTeamExportCsv } from "@/lib/tournament-participant-export";
 import { rowToRoom } from "@/lib/rooms";
-import { generateTournamentTeams, syncTournamentParticipants } from "@/lib/tournaments";
+import { syncTournamentParticipants } from "@/lib/tournaments";
 import { TournamentParticipantList } from "../participants/TournamentParticipantList";
 import { TournamentTeamReviewSection } from "../participants/TournamentTeamReviewSection";
+import { TournamentSubstitutionPanel } from "../participants/TournamentSubstitutionPanel";
+import {
+  TournamentWaitlistSection,
+  IndividualRosterLockSection,
+} from "../participants/TournamentRegistrationSections";
 import type { TournamentParticipantRow } from "../participants/types";
 import type { TournamentData } from "../model/types";
 
 export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
   const participantMode = data.tournament.participantMode;
+  const isV2 = data.tournament.registrationPolicy === "solo_v2";
   const hasGeneratedTeams =
     participantMode === "team" &&
     data.participants.some(
@@ -26,6 +33,7 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
   const canRegenerateTeams =
     teamReview &&
     ["draft", "registration_open", "registration_closed"].includes(data.tournament.status) &&
+    data.tournament.rosterStatus !== "locked" &&
     data.matches.length === 0 &&
     !data.stages.some((stage) => ["ready", "active", "completed", "locked"].includes(stage.status));
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -35,6 +43,23 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
   const [manualOpen, setManualOpen] = useState(false);
   const [selectionEdited, setSelectionEdited] = useState(false);
   const [expandedTeams, setExpandedTeams] = useState<Set<string>>(new Set());
+  const {
+    generationPreview,
+    previewLoading,
+    generateTeams,
+    regenerateTeams,
+    approveGeneration,
+    swapPreviewPlayers,
+    handleLockRoster,
+    promoteWaitlist,
+    cancelGenerationPreview,
+  } = useTournamentRosterActions({
+    data,
+    isV2,
+    hasGeneratedTeams,
+    canRegenerateTeams,
+    setSaving,
+  });
 
   useEffect(() => {
     const sourceIds = data.participants
@@ -139,6 +164,20 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
     ]),
   );
   const selectedTeamCount = data.teamCandidates.filter((team) => team.status === "selected").length;
+  const waitlistRows = (data.waitlistCandidates ?? [])
+    .slice()
+    .sort(
+      (a, b) =>
+        (a.tournamentQueueOrder ?? Number.MAX_SAFE_INTEGER) -
+        (b.tournamentQueueOrder ?? Number.MAX_SAFE_INTEGER),
+    );
+  const mainRegistrationCount = data.playerCandidates.filter(
+    (player) =>
+      player.tournamentRegistrationState === "main" && player.isValid && player.eligible !== false,
+  ).length;
+  const selectedIndividualCount = data.participants.filter(
+    (participant) => participant.sourceType === "player" && participant.status === "selected",
+  ).length;
   const persistedSelectionKeys = new Set(
     participantMode === "individual"
       ? data.participants
@@ -197,41 +236,6 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
     }
   }
 
-  async function generateTeams() {
-    if (participantMode !== "team" || hasGeneratedTeams) return;
-    setSaving(true);
-    try {
-      const result = (await generateTournamentTeams(data.tournament._id)) as { teamCount: number };
-      toast.success(`${result.teamCount} team berhasil digenerate.`);
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Gagal generate team."));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function regenerateTeams() {
-    if (!canRegenerateTeams) return;
-    if (
-      !window.confirm(
-        "Regenerate Team? Assignment player dan team dapat berubah. Bracket draft belum boleh memiliki match.",
-      )
-    ) {
-      return;
-    }
-    setSaving(true);
-    try {
-      const result = (await generateTournamentTeams(data.tournament._id, true)) as {
-        teamCount: number;
-      };
-      toast.success(`${result.teamCount} team berhasil diregenerate.`);
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Gagal regenerate team."));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   function exportRows() {
     const csv = teamReview
       ? buildTournamentTeamExportCsv(
@@ -285,7 +289,7 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            {participantMode === "individual" && (
+            {participantMode === "individual" && !isV2 && (
               <Button variant="outline" onClick={() => setManualOpen(true)}>
                 <Plus /> Manual Participant
               </Button>
@@ -319,27 +323,26 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
               </button>
             )}
           </div>
-          <select
+          <SoftSelect
             value={eligibility}
-            onChange={(event) => setEligibility(event.target.value)}
-            className="min-h-11 rounded-xl border border-input bg-background px-3 text-sm"
-            aria-label="Filter participant"
+            onValueChange={setEligibility}
+            ariaLabel="Filter participant"
           >
-            <option value="all">Semua</option>
+            <SoftSelectItem value="all">Semua</SoftSelectItem>
             {teamReview ? (
               <>
-                <option value="complete">Complete</option>
-                <option value="incomplete">Incomplete</option>
+                <SoftSelectItem value="complete">Complete</SoftSelectItem>
+                <SoftSelectItem value="incomplete">Incomplete</SoftSelectItem>
               </>
             ) : (
               <>
-                <option value="eligible">Eligible</option>
-                <option value="invalid">Invalid</option>
-                <option value="selected">Selected</option>
-                <option value="reserve">Reserve</option>
+                <SoftSelectItem value="eligible">Eligible</SoftSelectItem>
+                <SoftSelectItem value="invalid">Invalid</SoftSelectItem>
+                <SoftSelectItem value="selected">Selected</SoftSelectItem>
+                <SoftSelectItem value="reserve">Reserve</SoftSelectItem>
               </>
             )}
-          </select>
+          </SoftSelect>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {(participantMode === "individual" || hasGeneratedTeams) && (
@@ -369,6 +372,18 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
         </div>
       </section>
 
+      {isV2 && (
+        <TournamentWaitlistSection
+          rows={waitlistRows}
+          mainCount={mainRegistrationCount}
+          capacity={data.room.maxPlayers}
+          tournamentStatus={data.tournament.status}
+          rosterStatus={data.tournament.rosterStatus}
+          saving={saving}
+          onPromote={promoteWaitlist}
+        />
+      )}
+
       <TournamentParticipantList
         data={data}
         rows={rows}
@@ -382,6 +397,17 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
         setExpandedTeams={setExpandedTeams}
       />
 
+      {isV2 && participantMode === "individual" && (
+        <IndividualRosterLockSection
+          selectedCount={selectedIndividualCount}
+          capacity={data.room.maxPlayers}
+          rosterStatus={data.tournament.rosterStatus ?? "pending"}
+          tournamentStatus={data.tournament.status}
+          saving={saving}
+          onLock={handleLockRoster}
+        />
+      )}
+
       <TournamentTeamReviewSection
         data={data}
         participantMode={participantMode}
@@ -393,7 +419,16 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
         saving={saving}
         regenerateTeams={regenerateTeams}
         generateTeams={generateTeams}
+        isV2={isV2}
+        rosterStatus={data.tournament.rosterStatus ?? "pending"}
+        generationPreview={generationPreview}
+        previewLoading={previewLoading}
+        approveGeneration={approveGeneration}
+        cancelGenerationPreview={cancelGenerationPreview}
+        onSwapPlayers={swapPreviewPlayers}
+        onLockRoster={handleLockRoster}
       />
+      <TournamentSubstitutionPanel data={data} />
 
       {manualOpen && participantMode === "individual" && (
         <ManualPlayerDialog

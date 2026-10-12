@@ -3,7 +3,15 @@ import { createRootRouteWithContext } from "@tanstack/react-router";
 import { RootApp } from "@/components/root/RootApp";
 import { RootShell } from "@/components/root/RootShell";
 import { ErrorComponent, NotFoundComponent } from "@/components/root/RootRouteFallbacks";
+import { getRootResourceHints, getRouteSmokeModeMeta } from "@/lib/root-resource-hints";
 import appCss from "../styles.css?url";
+
+const routeSmokeMode = import.meta.env.VITE_ROUTE_SMOKE_MODE as string | undefined;
+const rootResourceHints = getRootResourceHints({
+  routeSmokeMode,
+  convexUrl: import.meta.env.VITE_CONVEX_URL as string | undefined,
+  clerkPublishableKey: import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined,
+});
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -38,6 +46,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image:alt", content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
+      ...getRouteSmokeModeMeta(routeSmokeMode),
       {
         name: "twitter:description",
         content:
@@ -59,12 +68,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", sizes: "512x512", href: "/icons/plp-icon-512-v3.png?v=5" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png?v=5" },
       { rel: "manifest", href: "/manifest.webmanifest?v=6" },
-      // Resource hints — open TCP / TLS to third-party origins early
-      // so first request from React+Clerk doesn't pay full handshake.
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "preconnect", href: "https://clerk.pakloginpak.web.id" },
-      { rel: "dns-prefetch", href: "https://mellow-ermine-742.convex.cloud" },
+      ...rootResourceHints,
     ],
   }),
   shellComponent: RootShell,

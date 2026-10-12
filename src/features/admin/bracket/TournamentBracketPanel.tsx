@@ -1,30 +1,22 @@
+import { useTournamentBracketBuilder } from "./useTournamentBracketBuilder";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { Trophy, Swords, AlertCircle, RefreshCw, FileCheck, Play } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Trophy, Swords, AlertCircle, RefreshCw } from "lucide-react";
 import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
-import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogAction,
-  AlertDialogCancel,
-} from "@/components/ui/alert-dialog";
+import { api } from "../../../../convex/_generated/api";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getAdminToken } from "@/lib/admin-auth";
-import { extractErrorMessage } from "@/lib/errors";
-import {
-  previewTournamentStage,
-  applyTournamentStage,
-  publishTournamentStage,
-  startTournamentStage,
-} from "@/lib/tournaments";
 import { renderActiveBoard, renderRoundRobinWarning } from "./TournamentBracketBoard";
+import { TournamentSchedulePanel } from "./TournamentSchedulePanel";
+import {
+  TournamentTeamRosterDialog,
+  type TournamentRosterTeam,
+} from "@/components/bracket/TournamentTeamRosterDialog";
+import { TournamentMatchResultEditor } from "./TournamentMatchResultEditor";
+import { TournamentStageBuilder } from "./TournamentStageBuilder";
+import type { ResultEditorMatch } from "./useTournamentMatchResult";
 
 function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
@@ -40,6 +32,25 @@ function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => voi
     </section>
   );
 }
+
+type BracketRosterMember = {
+  playerId?: string;
+  displayName: string;
+  nickname: string;
+  primaryRole: string;
+  secondaryRole: string;
+  rank: string;
+  rankStars?: number;
+  assignedRole?: string | null;
+  fallbackUsed?: boolean;
+};
+
+type BracketTeamCandidate = {
+  participantId?: string;
+  name: string;
+  teamIdentity?: TournamentRosterTeam["teamIdentity"];
+  roster?: BracketRosterMember[];
+};
 
 export function TournamentPanel({
   rows,
@@ -59,33 +70,33 @@ export function TournamentPanel({
   onSelectStage: (id: string | null) => void;
 }) {
   const adminToken = getAdminToken() ?? "";
-
-  // Builder state
-  const [preview, setPreview] = useState<any>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [generating, setGenerating] = useState(false);
-  const [publishing, setPublishing] = useState(false);
-  const [activating, setActivating] = useState(false);
-  const [confirmGenerateOpen, setConfirmGenerateOpen] = useState(false);
-  const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
-  const [publishMode, setPublishMode] = useState<"activate" | "publishOnly">("activate");
-  const [builderError, setBuilderError] = useState<string | null>(null);
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
 
   // Full tournament detail for builder
   const detail = useQuery(
-    anyApi.tournaments.getAdmin,
-    selectedId ? { adminToken, tournamentId: selectedId } : "skip",
-  ) as any;
+    api.tournaments.getAdmin,
+    selectedId ? { adminToken, tournamentId: selectedId as Id<"tournaments"> } : "skip",
+  );
+  useEffect(() => {
+    setSelectedTeamId(null);
+    setSelectedMatchId(null);
+  }, [selectedId]);
 
-  const allStages = detail?.stages ?? [];
-  const allParticipants = detail?.participants ?? [];
+  const allStages = useMemo(() => detail?.stages ?? [], [detail?.stages]);
   const detailRevision = detail?.tournament?.revision ?? 0;
 
-  const stageOptions = allStages.filter((s: any) =>
-    ["draft", "configured", "ready", "published", "active", "completed"].includes(s.status),
+  const stageOptions = useMemo(
+    () =>
+      allStages.filter((stage) =>
+        ["draft", "configured", "ready", "published", "active", "completed"].includes(stage.status),
+      ),
+    [allStages],
   );
-  const activeStage =
-    stageOptions.find((s: any) => s._id === selectedStageId) ?? stageOptions[0] ?? null;
+  const activeStage = useMemo(
+    () => stageOptions.find((stage) => stage._id === selectedStageId) ?? stageOptions[0] ?? null,
+    [selectedStageId, stageOptions],
+  );
   const activeStageId = activeStage?._id ?? null;
 
   // Sync selectedStageId to first available stage on tournament change
@@ -93,163 +104,66 @@ export function TournamentPanel({
     if (selectedId && activeStage && !selectedStageId) {
       onSelectStage(activeStage._id);
     }
-  }, [selectedId, activeStage?._id]);
+  }, [activeStage, onSelectStage, selectedId, selectedStageId]);
 
   const stageConfig = useMemo(() => {
     if (!activeStage?.config) return null;
     try {
-      return JSON.parse(activeStage.config);
+      return typeof activeStage.config === "string"
+        ? JSON.parse(activeStage.config)
+        : activeStage.config;
     } catch {
       return null;
     }
   }, [activeStage?.config]);
 
+  const canEditMatch = useCallback(
+    (matchId: string) => {
+      const match = detail?.matches?.find((candidate) => candidate._id === matchId);
+      if (!match || ["conditional", "not_required", "bye"].includes(match.status)) return false;
+      return match.status === "finished"
+        ? Boolean(match.scoreCapability?.canCorrectScore)
+        : Boolean(match.scoreCapability?.canEditScore);
+    },
+    [detail?.matches],
+  );
+  const selectedResultMatch = detail?.matches?.find(
+    (candidate) => candidate._id === selectedMatchId,
+  );
+  useEffect(() => {
+    if (selectedMatchId && detail !== undefined && !canEditMatch(selectedMatchId)) {
+      setSelectedMatchId(null);
+    }
+  }, [canEditMatch, detail, selectedMatchId]);
+
   // Derived lifecycle states
-  const isStageDraft = activeStage && ["draft", "configured"].includes(activeStage.status);
+  const isStageDraft = Boolean(activeStage && ["draft", "configured"].includes(activeStage.status));
 
   const isStageReady = activeStage?.status === "ready";
 
   const isStagePublished = activeStage?.status === "published";
 
-  const isStageActive = activeStage && ["active", "completed"].includes(activeStage.status);
+  const isStageActive = Boolean(
+    activeStage && ["active", "completed"].includes(activeStage.status),
+  );
 
   // Hybrid lock check
   const hasHybridLock = useMemo(() => {
     if (!activeStage || activeStage.order <= 1) return false;
-    const previousStage = allStages.find((s: any) => s.order === activeStage.order - 1);
-    return previousStage && previousStage.status !== "completed";
+    const previousStage = allStages.find((s) => s.order === activeStage.order - 1);
+    return Boolean(previousStage && previousStage.status !== "completed");
   }, [activeStage, allStages]);
 
-  const isPreviewValid = preview && !preview.error;
-
-  // Automatic preview — runs debounced whenever a draft/configured stage is
-  // selected. Non-mutating; keeps Preview out of the mandatory path.
-  useEffect(() => {
-    if (!isStageDraft || hasHybridLock || !selectedId || !activeStageId || detail === undefined) {
-      setPreviewLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setPreviewLoading(true);
-    const timer = setTimeout(async () => {
-      try {
-        const result = await previewTournamentStage({
-          tournamentId: selectedId,
-          stageId: activeStageId,
-          expectedRevision: detailRevision,
-        });
-        if (!cancelled) {
-          setPreview(result);
-          setBuilderError(null);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setPreview(null);
-          setBuilderError(extractErrorMessage(err, "Preview sementara gagal dimuat."));
-        }
-      } finally {
-        if (!cancelled) setPreviewLoading(false);
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [
+  const builder = useTournamentBracketBuilder({
     selectedId,
     activeStageId,
     detailRevision,
+    detailLoading: detail === undefined,
     isStageDraft,
     hasHybridLock,
-    detail === undefined,
-  ]);
-
-  // ── Builder actions ──
-
-  async function handlePreview() {
-    if (!selectedId || !activeStageId) return;
-    setPreviewLoading(true);
-    setBuilderError(null);
-    try {
-      const result = await previewTournamentStage({
-        tournamentId: selectedId,
-        stageId: activeStageId,
-        expectedRevision: detailRevision,
-      });
-      setPreview(result);
-    } catch (err) {
-      setBuilderError(extractErrorMessage(err, "Gagal membuat preview."));
-    } finally {
-      setPreviewLoading(false);
-    }
-  }
-
-  async function generateCurrentStage() {
-    if (!selectedId || !activeStageId || !isPreviewValid) return;
-    setGenerating(true);
-    setBuilderError(null);
-    try {
-      await applyTournamentStage({
-        tournamentId: selectedId,
-        stageId: activeStageId,
-        expectedRevision: preview.revision,
-        previewToken: preview.previewToken,
-      });
-      setPreview(null);
-      setConfirmGenerateOpen(false);
-      toast.success("Stage berhasil digenerate.");
-    } catch (err) {
-      setBuilderError(extractErrorMessage(err, "Gagal generate stage."));
-    } finally {
-      setGenerating(false);
-    }
-  }
-
-  async function handlePublish(mode: "activate" | "publishOnly") {
-    if (!selectedId || !activeStageId) return;
-    setPublishing(true);
-    setBuilderError(null);
-    try {
-      await publishTournamentStage(selectedId, activeStageId, detailRevision);
-      setConfirmPublishOpen(false);
-      if (mode === "activate") {
-        try {
-          await startTournamentStage(selectedId, activeStageId);
-          toast.success("Stage berhasil dipublikasikan dan diaktifkan.");
-        } catch {
-          toast.success(
-            "Stage berhasil dipublikasikan. Aktifkan Stage untuk memulai pertandingan.",
-          );
-        }
-      } else {
-        toast.success("Stage berhasil dipublikasikan.");
-      }
-    } catch (err) {
-      setBuilderError(extractErrorMessage(err, "Gagal publish stage."));
-    } finally {
-      setPublishing(false);
-    }
-  }
-
-  async function handleActivateStage() {
-    if (!selectedId || !activeStageId) return;
-    setActivating(true);
-    setBuilderError(null);
-    try {
-      await startTournamentStage(selectedId, activeStageId);
-      toast.success("Stage berhasil diaktifkan.");
-    } catch (err) {
-      setBuilderError(extractErrorMessage(err, "Gagal mengaktifkan stage."));
-    } finally {
-      setActivating(false);
-    }
-  }
-
-  function handleStageSwitch(stageId: string) {
-    onSelectStage(stageId);
-    setPreview(null);
-    setBuilderError(null);
-  }
+    onSelectStage,
+  });
+  const { builderError, setBuilderError, handleStageSwitch } = builder;
 
   // ── Loading states ──
 
@@ -278,265 +192,53 @@ export function TournamentPanel({
     );
   }
 
-  const boardContext = { bracket, detail, activeStage, activeStageId, selectedTournament, stageConfig };
-
-  // ── Inline sub-renderers ──
-
-  function renderConfigSummary() {
-    if (!stageConfig) return null;
-    const formatMap: Record<string, string> = {
-      round_robin: "Round Robin",
-      single_elimination: "Single Elimination",
-      double_elimination: "Double Elimination",
-    };
-    return (
-      <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm space-y-1">
-        <p>
-          <span className="font-medium">Format:</span>{" "}
-          {formatMap[activeStage.type] ?? activeStage.type}
-        </p>
-        <p>
-          <span className="font-medium">Stage:</span> {activeStage.order}. {activeStage.name}
-        </p>
-        <p>
-          <span className="font-medium">Best of:</span> {stageConfig.bestOf ?? "—"}
-        </p>
-        {stageConfig.groupCount > 1 && (
-          <p>
-            <span className="font-medium">Group:</span> {stageConfig.groupCount}
-          </p>
-        )}
-        {stageConfig.topN != null && stageConfig.topN > 0 && (
-          <p>
-            <span className="font-medium">Top N:</span> {stageConfig.topN}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  function previewErrorNode() {
-    if (isPreviewValid) return null;
-    return (
-      <div className="space-y-2">
-        {preview?.error ? (
-          <div className="flex items-start gap-2 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-sm">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <p className="font-medium">Preview tidak valid.</p>
-              <p className="text-[var(--ink-muted)]">{preview.error}</p>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-sm">
-            {builderError && <p className="text-[var(--danger)]">{builderError}</p>}
-            {!builderError && (
-              <p className="text-[var(--ink-muted)]">Preview otomatis sedang dimuat…</p>
-            )}
-            <Button variant="outline" size="sm" onClick={handlePreview} disabled={previewLoading}>
-              <RefreshCw /> Refresh Preview
-            </Button>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  function renderPreviewResult() {
-    if (!isPreviewValid) return null;
-    const matchCount = preview.matches?.length ?? 0;
-    const byeCount = preview.byeCount ?? 0;
-    const participantCount = preview.participantCount ?? 0;
-    return (
-      <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-4 text-sm space-y-2">
-        <p>
-          <span className="font-medium">Preview valid.</span> Stage siap digenerate.
-        </p>
-        <p>Peserta: {participantCount}</p>
-        <p>Pertandingan: {matchCount}</p>
-        {byeCount > 0 && <p>BYE: {byeCount}</p>}
-        {preview.warnings?.length > 0 && (
-          <div className="mt-2 text-[var(--warning)]">
-            {preview.warnings.map((w: string) => (
-              <p key={w}>⚠ {w}</p>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  function renderBuilderContent() {
-    if (!activeStage) {
-      return (
-        <div className="mt-4 space-y-3">
-          <p className="text-sm text-[var(--ink-muted)]">
-            Stage ini belum memiliki konfigurasi yang siap dibuat.
-          </p>
-          <Button asChild size="sm">
-            <Link
-              to="/admin/tournaments/$tournamentId"
-              params={{ tournamentId: selectedTournament._id }}
-              search={{ tab: "format" }}
-            >
-              Buka Format & Bracket
-            </Link>
-          </Button>
-        </div>
-      );
-    }
-
-    // Hybrid lock
-    if (hasHybridLock) {
-      return (
-        <div className="mt-4 space-y-3">
-          <p className="text-sm text-[var(--ink-muted)]">
-            Stage ini menunggu hasil dan qualifier dari stage sebelumnya.
-          </p>
-        </div>
-      );
-    }
-
-    // Draft/configured — builder mode
-    if (isStageDraft) {
-      return (
-        <div className="mt-4 space-y-4">
-          {renderConfigSummary()}
-
-          <div className="text-sm text-[var(--ink-muted)]">
-            {selectedTournament.participantCount} participant · {selectedTournament.participantMode}
-            {selectedTournament.participantMode === "individual" && (
-              <span> · Individual player slot</span>
-            )}
-          </div>
-
-          {previewErrorNode()}
-
-          {isPreviewValid && (
-            <>
-              {renderRoundRobinWarning(boardContext, preview.matches?.length ?? 0)}
-              {renderPreviewResult()}
-              <div className="flex gap-2">
-                <Button onClick={() => setConfirmGenerateOpen(true)} disabled={generating}>
-                  <FileCheck /> Generate Struktur
-                </Button>
-                <Button variant="outline" onClick={handlePreview} disabled={previewLoading}>
-                  <RefreshCw /> Refresh Preview
-                </Button>
-              </div>
-
-              <AlertDialog open={confirmGenerateOpen} onOpenChange={setConfirmGenerateOpen}>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Generate Struktur</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Tournament: {selectedTournament.name} · Stage {activeStage.order}:{" "}
-                      {activeStage.name}
-                      <br />
-                      Mode: {selectedTournament.participantMode} · Match:{" "}
-                      {preview.matches?.length ?? 0} · BYE: {preview.byeCount ?? 0}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Batal</AlertDialogCancel>
-                    <AlertDialogAction onClick={generateCurrentStage} disabled={generating}>
-                      Ya, Generate
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </>
-          )}
-        </div>
-      );
-    }
-
-    // Ready — show generated board + Publish & Aktifkan
-    if (isStageReady) {
-      return (
-        <div className="mt-4 space-y-4">
-          {bracket === undefined ? (
-            <p className="text-sm text-[var(--ink-muted)]">Memuat bracket…</p>
-          ) : (
-            <>
-              {renderRoundRobinWarning(boardContext, bracket.matches?.length ?? 0)}
-              {renderActiveBoard(boardContext)}
-              <div className="flex gap-2">
-                <Button
-                  onClick={() => {
-                    setPublishMode("activate");
-                    setConfirmPublishOpen(true);
-                  }}
-                  disabled={publishing}
-                >
-                  <Play /> Publish & Aktifkan
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setPublishMode("publishOnly");
-                    setConfirmPublishOpen(true);
-                  }}
-                  disabled={publishing}
-                >
-                  <FileCheck /> Publish Saja
-                </Button>
-              </div>
-
-              <AlertDialog open={confirmPublishOpen} onOpenChange={setConfirmPublishOpen}>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      {publishMode === "activate" ? "Publish & Aktifkan Stage" : "Publish Stage"}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Stage {activeStage.order}: {activeStage.name} ·{" "}
-                      {bracket?.matches?.length ?? 0} match · {bracket?.participants?.length ?? 0}{" "}
-                      participant
-                      <br />
-                      {publishMode === "activate"
-                        ? "Match akan terlihat oleh publik dan stage langsung aktif untuk pertandingan."
-                        : "Match akan terlihat oleh publik. Aktifkan stage nanti untuk mulai pertandingan."}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Batal</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() => handlePublish(publishMode)}
-                      disabled={publishing}
-                    >
-                      {publishing ? "Memproses…" : "Ya, Lanjutkan"}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </>
-          )}
-        </div>
-      );
-    }
-
-    // Published — board + activation recovery
-    if (isStagePublished) {
-      return (
-        <div className="mt-4 space-y-4">
-          {renderActiveBoard(boardContext)}
-          <div className="flex gap-2">
-            <Button onClick={handleActivateStage} disabled={activating}>
-              <Play /> Aktifkan Stage
-            </Button>
-          </div>
-        </div>
-      );
-    }
-
-    // Active/completed — show board
-    if (isStageActive) {
-      return <div className="mt-4">{renderActiveBoard(boardContext)}</div>;
-    }
-
-    return null;
-  }
+  const selectedTeam = ((detail?.teamCandidates ?? []) as BracketTeamCandidate[]).find(
+    (candidate) => candidate.participantId === selectedTeamId,
+  );
+  const selectedRosterTeam: TournamentRosterTeam | null = selectedTeam?.participantId
+    ? {
+        participantId: selectedTeam.participantId,
+        name: selectedTeam.name,
+        teamIdentity: selectedTeam.teamIdentity,
+        roster: selectedTeam.roster?.flatMap((member) => {
+          if (!member.playerId || !member.assignedRole || member.rankStars === undefined) return [];
+          return [
+            {
+              playerId: member.playerId,
+              displayName: member.displayName,
+              nickname: member.nickname,
+              primaryRole: member.primaryRole,
+              secondaryRole: member.secondaryRole,
+              rank: member.rank,
+              rankStars: member.rankStars,
+              assignedRole: member.assignedRole,
+              fallbackUsed: member.fallbackUsed ?? false,
+            },
+          ];
+        }),
+      }
+    : null;
+  const participantNames = new Map<string, string>(
+    (detail?.participants ?? []).map(
+      (participant) =>
+        [String(participant._id), String(participant.displayName)] as [string, string],
+    ),
+  );
+  const handleEditMatch = (matchId: string) => {
+    if (canEditMatch(matchId)) setSelectedMatchId(matchId);
+  };
+  const boardContext = {
+    bracket,
+    detail,
+    activeStage,
+    activeStageId,
+    selectedTournament,
+    stageConfig,
+    onParticipantClick:
+      selectedTournament?.participantMode === "team" ? setSelectedTeamId : undefined,
+    onEditMatch: handleEditMatch,
+    canEditMatch,
+  };
 
   // ── Main render ──
 
@@ -584,9 +286,11 @@ export function TournamentPanel({
       {selectedTournament && (
         <section className="soft-card p-4 sm:p-5">
           {/* Header */}
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-semibold">{selectedTournament.name}</span>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
+              <span className="min-w-0 text-sm font-semibold leading-snug">
+                {selectedTournament.name}
+              </span>
               <Badge variant="outline" className="shrink-0">
                 {selectedTournament.participantMode}
               </Badge>
@@ -594,7 +298,7 @@ export function TournamentPanel({
                 {selectedTournament.status}
               </Badge>
               {stageOptions.length > 1 && (
-                <div className="flex gap-1">
+                <div className="flex max-w-full flex-wrap gap-1">
                   {stageOptions.map((s: any) => (
                     <button
                       key={s._id}
@@ -612,7 +316,7 @@ export function TournamentPanel({
                 </div>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 self-start sm:shrink-0 sm:self-auto">
               <Button asChild variant="outline" size="sm">
                 <Link
                   to="/admin/tournaments/$tournamentId"
@@ -641,8 +345,56 @@ export function TournamentPanel({
           )}
 
           {/* Builder content */}
-          {detail !== undefined && <div className="mt-4">{renderBuilderContent()}</div>}
+          {detail !== undefined && (
+            <TournamentStageBuilder
+              activeStage={activeStage}
+              selectedTournament={selectedTournament}
+              stageConfig={stageConfig}
+              isStageDraft={isStageDraft}
+              isStageReady={isStageReady}
+              isStagePublished={isStagePublished}
+              isStageActive={isStageActive}
+              hasHybridLock={hasHybridLock}
+              bracketLoading={bracket === undefined}
+              bracketMatchCount={bracket?.matches?.length ?? 0}
+              bracketParticipantCount={bracket?.participants?.length ?? 0}
+              renderActiveBoard={() => renderActiveBoard(boardContext)}
+              renderRoundRobinWarning={(matchCount) =>
+                renderRoundRobinWarning(boardContext, matchCount)
+              }
+              builder={builder}
+            />
+          )}
+          {detail && activeStageId && (
+            <TournamentSchedulePanel
+              key={`${detail.tournament._id}-${activeStageId}`}
+              data={detail}
+              stageId={activeStageId}
+            />
+          )}
         </section>
+      )}
+      <TournamentTeamRosterDialog
+        team={selectedRosterTeam}
+        open={selectedTeamId !== null && selectedRosterTeam !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTeamId(null);
+        }}
+      />
+      {selectedResultMatch && (
+        <TournamentMatchResultEditor
+          match={selectedResultMatch as ResultEditorMatch}
+          names={{
+            a: participantNames.get(String(selectedResultMatch.participantAId)) ?? "TBD / BYE",
+            b: participantNames.get(String(selectedResultMatch.participantBId)) ?? "TBD / BYE",
+          }}
+          history={detail?.matchHistory ?? []}
+          timezoneLabel={detail?.room?.timezoneLabel}
+          open={canEditMatch(selectedResultMatch._id)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedMatchId(null);
+          }}
+        />
       )}
     </div>
   );

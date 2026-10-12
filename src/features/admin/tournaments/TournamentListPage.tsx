@@ -4,39 +4,29 @@ import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
-import { AdminCapabilityGate } from "@/features/admin/shared/shell/AdminCapabilityGate";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
+import { AdminCapabilityGate } from "@/features/admin/shared/shell/AdminCapabilityGate";
 import { getAdminToken } from "@/lib/admin-auth";
-import { CalendarDays, CircleAlert, FilePenLine, Plus, Radio, Trophy } from "lucide-react";
-
-type TournamentListRow = {
-  _id: string;
-  roomId: string;
-  name: string;
-  participantMode: "individual" | "team";
-  formatPreset: string;
-  status: string;
-  participantCount: number;
-  room: {
-    roomCode: string;
-    title: string;
-    status: string;
-    matchAt?: string;
-    matchTime?: string;
-    registrationDeadlineAt?: string;
-  } | null;
-  registration: { state: "open" | "closed"; reason?: string; autoCloseAt?: string } | null;
-  currentStage?: { name: string; status: string };
-};
-
-const formatLabel = (value: string) =>
-  value
-    .replaceAll("_to_", " → ")
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+import { Plus, Search, X } from "lucide-react";
+import type { TournamentTab } from "./TournamentWorkspaceNavigation";
+import {
+  ALL,
+  STATUS_OPTIONS,
+  FORMAT_OPTIONS,
+  statusLabel,
+  formatLabel,
+} from "./TournamentListModel";
+import type { TournamentListRow } from "./TournamentListModel";
+import {
+  FilterField,
+  FilterChip,
+  TournamentTableRow,
+  TournamentEventCard,
+  LoadingTableRow,
+  LoadingEventCards,
+} from "./TournamentListComponents";
 
 export function TournamentListPage() {
   const [adminToken, setAdminToken] = useState<string | null>(() =>
@@ -65,60 +55,35 @@ export function TournamentListPage() {
 function TournamentListContent({ adminToken }: { adminToken: string }) {
   const rows = useQuery(anyApi.tournaments.list, { adminToken }) as TournamentListRow[] | undefined;
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const [mode, setMode] = useState("all");
-  const [format, setFormat] = useState("all");
-  const [date, setDate] = useState("");
-  const [archive, setArchive] = useState("active");
+  const [status, setStatus] = useState(ALL);
+  const [mode, setMode] = useState(ALL);
+  const [format, setFormat] = useState(ALL);
 
   const filtered = useMemo(
     () =>
       (rows ?? []).filter((row) => {
         const haystack =
           `${row.name} ${row.room?.title ?? ""} ${row.room?.roomCode ?? ""}`.toLowerCase();
-        if (search && !haystack.includes(search.trim().toLowerCase())) return false;
-        if (status !== "all" && row.status !== status) return false;
-        if (mode !== "all" && row.participantMode !== mode) return false;
-        if (format !== "all" && row.formatPreset !== format) return false;
-        if (archive === "active" && row.status === "archived") return false;
-        if (archive === "archived" && row.status !== "archived") return false;
-        if (date && !row.room?.matchAt?.startsWith(date)) return false;
+        if (search.trim() && !haystack.includes(search.trim().toLowerCase())) return false;
+        if (status !== ALL && row.status !== status) return false;
+        if (mode !== ALL && row.participantMode !== mode) return false;
+        if (format !== ALL && row.formatPreset !== format) return false;
         return true;
       }),
-    [archive, date, format, mode, rows, search, status],
+    [format, mode, rows, search, status],
   );
-  const summary = [
-    {
-      label: "Active",
-      value: (rows ?? []).filter((row) => row.status === "ongoing").length,
-      icon: Radio,
-    },
-    {
-      label: "Registration Open",
-      value: (rows ?? []).filter((row) => row.registration?.state === "open").length,
-      icon: CalendarDays,
-    },
-    {
-      label: "Draft",
-      value: (rows ?? []).filter((row) => row.status === "draft").length,
-      icon: FilePenLine,
-    },
-    {
-      label: "Completed",
-      value: (rows ?? []).filter((row) => row.status === "completed").length,
-      icon: Trophy,
-    },
-    {
-      label: "Needs Attention",
-      value: (rows ?? []).filter((row) => row.status === "draft" && row.participantCount < 2)
-        .length,
-      icon: CircleAlert,
-    },
-  ];
+
+  const hasFilters = Boolean(search.trim() || status !== ALL || mode !== ALL || format !== ALL);
+  const clearFilters = () => {
+    setSearch("");
+    setStatus(ALL);
+    setMode(ALL);
+    setFormat(ALL);
+  };
 
   return (
     <AdminShell currentPath="/admin/tournaments">
-      <div className="space-y-6">
+      <div className="space-y-5">
         <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
           <Link to="/admin" className="hover:text-[var(--ink)]">
             Dashboard
@@ -126,123 +91,130 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
           / Tournament Management
         </nav>
 
-        <nav
-          aria-label="Tournament Management sections"
-          data-ui-role="tournament-section-nav"
-          className="flex flex-wrap gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-2"
-        >
-          <Button asChild variant="default" data-ui-state="active" aria-current="page">
-            <Link to="/admin/tournaments">Turnamen</Link>
-          </Button>
-          <Button asChild variant="ghost">
-            <Link to="/admin/tournaments/rooms">Room Pendaftaran</Link>
-          </Button>
-        </nav>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm text-[var(--ink-muted)]">
-              Room tetap menjadi container registration; tournament hanya dibuat saat dibutuhkan.
+            <h2 className="text-lg font-semibold">Daftar event</h2>
+            <p className="mt-1 max-w-2xl text-sm text-[var(--ink-muted)]">
+              Satu event mengatur pendaftaran, peserta, format, dan lifecycle pada satu tempat.
             </p>
           </div>
           <Button asChild className="w-full sm:w-auto">
             <Link to="/admin/tournaments/new">
-              <Plus /> Buat Tournament
+              <Plus /> Buat event
             </Link>
           </Button>
-        </div>
+        </header>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          {summary.map(({ label, value, icon: Icon }) => (
-            <div
-              key={label}
-              className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4"
-            >
-              <Icon className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
-              <p className="mt-3 text-2xl font-bold">{value}</p>
-              <p className="mt-1 text-xs text-[var(--ink-muted)]">{label}</p>
-            </div>
-          ))}
-        </div>
-
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari tournament atau room"
-              aria-label="Cari tournament"
-              className="xl:col-span-2"
-            />
-            <FilterSelect label="Status" value={status} onChange={setStatus}>
-              <option value="all">Semua status</option>
-              {[
-                "draft",
-                "registration_open",
-                "registration_closed",
-                "ready",
-                "ongoing",
-                "completed",
-              ].map((value) => (
-                <option key={value} value={value}>
-                  {formatLabel(value)}
-                </option>
-              ))}
-            </FilterSelect>
-            <FilterSelect label="Participant mode" value={mode} onChange={setMode}>
-              <option value="all">Semua mode</option>
-              <option value="individual">Individual</option>
-              <option value="team">Team</option>
-            </FilterSelect>
-            <FilterSelect label="Format" value={format} onChange={setFormat}>
-              <option value="all">Semua format</option>
-              {[
-                "single_elimination",
-                "double_elimination",
-                "round_robin",
-                "round_robin_to_single",
-                "round_robin_to_double",
-                "group_to_single",
-                "group_to_double",
-                "custom",
-              ].map((value) => (
-                <option key={value} value={value}>
-                  {formatLabel(value)}
-                </option>
-              ))}
-            </FilterSelect>
-            <input
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              aria-label="Tanggal tournament"
-              className="min-h-11 rounded-xl border border-input bg-background px-3 text-sm"
-            />
-            <FilterSelect label="Archived state" value={archive} onChange={setArchive}>
-              <option value="active">Non-archived</option>
-              <option value="archived">Archived</option>
-              <option value="all">Semua</option>
-            </FilterSelect>
+        <section
+          aria-label="Cari dan filter event"
+          className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5"
+        >
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(240px,2fr)_repeat(3,minmax(160px,1fr))]">
+            <label className="grid gap-1.5 xl:col-span-1">
+              <span className="text-xs font-semibold text-[var(--ink-secondary)]">Cari event</span>
+              <span className="relative">
+                <Search
+                  aria-hidden="true"
+                  className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                />
+                <Input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Nama event, room, atau kode"
+                  aria-label="Cari event"
+                  className="soft-input pl-10 pr-10"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Bersihkan pencarian"
+                    className="absolute right-1 top-1/2 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                )}
+              </span>
+            </label>
+            <FilterField label="Status">
+              <SoftSelect value={status} onValueChange={setStatus}>
+                <SoftSelectItem value={ALL}>Semua status</SoftSelectItem>
+                {STATUS_OPTIONS.map(([value, label]) => (
+                  <SoftSelectItem key={value} value={value}>
+                    {label}
+                  </SoftSelectItem>
+                ))}
+              </SoftSelect>
+            </FilterField>
+            <FilterField label="Tipe event">
+              <SoftSelect value={mode} onValueChange={setMode}>
+                <SoftSelectItem value={ALL}>Semua tipe</SoftSelectItem>
+                <SoftSelectItem value="team">5v5</SoftSelectItem>
+                <SoftSelectItem value="individual">1vs1</SoftSelectItem>
+              </SoftSelect>
+            </FilterField>
+            <FilterField label="Format">
+              <SoftSelect value={format} onValueChange={setFormat}>
+                <SoftSelectItem value={ALL}>Semua format</SoftSelectItem>
+                {FORMAT_OPTIONS.map((value) => (
+                  <SoftSelectItem key={value} value={value}>
+                    {formatLabel(value)}
+                  </SoftSelectItem>
+                ))}
+              </SoftSelect>
+            </FilterField>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3">
+            <p className="mr-auto text-xs text-[var(--ink-muted)]">
+              {rows === undefined
+                ? "Memuat event…"
+                : `${filtered.length} dari ${rows.length} event`}
+            </p>
+            {hasFilters && (
+              <>
+                {search.trim() && (
+                  <FilterChip label={`Cari: ${search.trim()}`} onRemove={() => setSearch("")} />
+                )}
+                {status !== ALL && (
+                  <FilterChip label={statusLabel(status)} onRemove={() => setStatus(ALL)} />
+                )}
+                {mode !== ALL && (
+                  <FilterChip
+                    label={mode === "team" ? "5v5" : "1vs1"}
+                    onRemove={() => setMode(ALL)}
+                  />
+                )}
+                {format !== ALL && (
+                  <FilterChip label={formatLabel(format)} onRemove={() => setFormat(ALL)} />
+                )}
+                <Button type="button" size="sm" variant="ghost" onClick={clearFilters}>
+                  Hapus semua filter
+                </Button>
+              </>
+            )}
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[920px] text-left text-sm">
+        <section
+          aria-label="Event"
+          className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]"
+        >
+          <div className="hidden overflow-x-auto min-[1400px]:block">
+            <table className="w-full min-w-[1100px] text-left text-sm">
               <thead className="border-b border-[var(--line)] bg-[var(--surface-frame)] text-xs text-[var(--ink-muted)]">
                 <tr>
                   {[
-                    "Tournament",
-                    "Room",
-                    "Mode",
-                    "Format",
-                    "Registration",
-                    "Participant",
-                    "Next Event",
+                    "Event",
+                    "Tipe",
                     "Status",
-                    "",
+                    "Kuota utama",
+                    "Waiting list",
+                    "Format",
+                    "Jadwal",
+                    "Diperbarui",
+                    "Langkah berikutnya",
                   ].map((heading) => (
-                    <th key={heading} className="px-4 py-3 font-semibold">
+                    <th key={heading} className="px-3 py-3 font-semibold">
                       {heading}
                     </th>
                   ))}
@@ -252,139 +224,48 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
                 {filtered.map((row) => (
                   <TournamentTableRow key={row._id} row={row} />
                 ))}
+                {rows === undefined && <LoadingTableRow />}
+                {rows !== undefined && filtered.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-4 py-10 text-center text-sm text-[var(--ink-muted)]"
+                    >
+                      {rows.length === 0
+                        ? "Belum ada event. Buat event pertama untuk memulai."
+                        : "Tidak ada event yang cocok dengan filter."}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
-          <div className="grid gap-3 p-3 md:hidden">
+
+          <div className="grid gap-3 p-3 sm:grid-cols-2 min-[1400px]:hidden">
             {filtered.map((row) => (
-              <TournamentCard key={row._id} row={row} />
+              <TournamentEventCard key={row._id} row={row} />
             ))}
+            {rows === undefined && <LoadingEventCards />}
+            {rows !== undefined && filtered.length === 0 && (
+              <div className="col-span-full rounded-xl border border-dashed border-[var(--line)] p-6 text-center">
+                <p className="text-sm font-semibold">
+                  {rows.length === 0 ? "Belum ada event" : "Event tidak ditemukan"}
+                </p>
+                <p className="mt-1 text-sm text-[var(--ink-muted)]">
+                  {rows.length === 0
+                    ? "Buat event pertama untuk mulai menerima pendaftaran."
+                    : "Ubah atau hapus filter untuk melihat event lain."}
+                </p>
+                {rows.length > 0 && hasFilters && (
+                  <Button className="mt-4" variant="outline" onClick={clearFilters}>
+                    Hapus semua filter
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
-          {rows && filtered.length === 0 && (
-            <p className="p-8 text-center text-sm text-[var(--ink-muted)]">
-              Tidak ada tournament yang cocok dengan filter.
-            </p>
-          )}
-          {!rows && (
-            <p className="p-8 text-center text-sm text-[var(--ink-muted)]">Memuat tournament…</p>
-          )}
         </section>
       </div>
     </AdminShell>
-  );
-}
-
-function FilterSelect({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="min-h-11 rounded-xl border border-input bg-background px-3 text-sm"
-    >
-      {children}
-    </select>
-  );
-}
-
-function TournamentTableRow({ row }: { row: TournamentListRow }) {
-  return (
-    <tr className="border-b border-[var(--line)] last:border-0">
-      <td className="px-4 py-4 font-semibold">{row.name}</td>
-      <td className="px-4 py-4">
-        <p>{row.room?.title ?? "Room tidak ditemukan"}</p>
-        <code className="text-xs text-[var(--ink-muted)]">{row.room?.roomCode}</code>
-      </td>
-      <td className="px-4 py-4 capitalize">{row.participantMode}</td>
-      <td className="px-4 py-4">{formatLabel(row.formatPreset)}</td>
-      <td className="px-4 py-4 capitalize">{row.registration?.state ?? "—"}</td>
-      <td className="px-4 py-4">{row.participantCount}</td>
-      <td className="px-4 py-4">{row.room?.matchAt ?? row.room?.matchTime ?? "—"}</td>
-      <td className="px-4 py-4">
-        <Badge variant="outline">{formatLabel(row.status)}</Badge>
-      </td>
-      <td className="px-4 py-4 text-right">
-        <div className="flex justify-end gap-2">
-          {row.room && (
-            <Button asChild size="sm" variant="outline">
-              <Link to="/admin/tournaments/rooms" search={{ room: row.room.roomCode }}>
-                Kelola Room Pendaftaran
-              </Link>
-            </Button>
-          )}
-          <Button asChild size="sm" variant="default">
-            <Link
-              to="/admin/tournaments/$tournamentId"
-              params={{ tournamentId: row._id }}
-              search={{ tab: "overview" }}
-            >
-              Kelola Turnamen
-            </Link>
-          </Button>
-        </div>
-      </td>
-    </tr>
-  );
-}
-
-function TournamentCard({ row }: { row: TournamentListRow }) {
-  return (
-    <article className="rounded-xl border border-[var(--line)] p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="truncate font-semibold">{row.name}</h3>
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            {row.room?.title} · {row.room?.roomCode}
-          </p>
-        </div>
-        <Badge variant="outline">{formatLabel(row.status)}</Badge>
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-        <div>
-          <dt className="text-[var(--ink-muted)]">Mode</dt>
-          <dd className="mt-1 capitalize">{row.participantMode}</dd>
-        </div>
-        <div>
-          <dt className="text-[var(--ink-muted)]">Participant</dt>
-          <dd className="mt-1">{row.participantCount}</dd>
-        </div>
-        <div className="col-span-2">
-          <dt className="text-[var(--ink-muted)]">Format</dt>
-          <dd className="mt-1">{formatLabel(row.formatPreset)}</dd>
-        </div>
-        <div className="col-span-2">
-          <dt className="text-[var(--ink-muted)]">Registration</dt>
-          <dd className="mt-1 capitalize">{row.registration?.state ?? "—"}</dd>
-        </div>
-      </dl>
-      <div className="mt-4 grid gap-2">
-        <Button asChild variant="default" className="w-full">
-          <Link
-            to="/admin/tournaments/$tournamentId"
-            params={{ tournamentId: row._id }}
-            search={{ tab: "overview" }}
-          >
-            Kelola Turnamen
-          </Link>
-        </Button>
-        {row.room && (
-          <Button asChild variant="outline" className="w-full">
-            <Link to="/admin/tournaments/rooms" search={{ room: row.room.roomCode }}>
-              Kelola Room Pendaftaran
-            </Link>
-          </Button>
-        )}
-      </div>
-    </article>
   );
 }

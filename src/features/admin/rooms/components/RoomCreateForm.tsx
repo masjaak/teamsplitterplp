@@ -39,10 +39,7 @@ export function RoomCreateForm({
     form.customRoomCode.trim() === "" ? { ok: true as const } : validateRoomSlug(normalizedSlug);
   const slugError = slugValidation.ok ? "" : slugValidation.error;
 
-  const previewBase =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/room/`
-      : "https://teamsplitterplp.vercel.app/room/";
+  const previewBase = typeof window !== "undefined" ? `${window.location.origin}/room/` : "/room/";
 
   async function submit() {
     if (!form.title.trim() || !form.matchAtLocal.trim() || !form.deadlineAtLocal.trim()) {

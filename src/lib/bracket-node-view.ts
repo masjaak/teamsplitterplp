@@ -21,9 +21,14 @@ export type MatchNodeView = {
   matchId: string;
   matchNumber: number;
   round: number;
+  label: string;
+  isGrandFinalReset: boolean;
+  resetStatusLabel: string | null;
   kind: MatchNodeKind;
   teamAName: string;
   teamBName: string;
+  teamAParticipantId?: string;
+  teamBParticipantId?: string;
   teamAIdentity?: TeamIdentity;
   teamBIdentity?: TeamIdentity;
   avatarAUrl: string | null;
@@ -40,11 +45,13 @@ export type MatchNodeView = {
   mvpNickname: string | null;
   /** Admin-set scheduled time label (e.g. "21:00"), or null. */
   matchTime: string | null;
+  scheduleSource?: "manual" | "auto";
 };
 
 const EM_DASH = "–";
 
 export function getMatchNodeView(match: BracketMatchRow, players: Player[]): MatchNodeView {
+  const isGrandFinalReset = match.matchKey === "de-gf-reset";
   const teamAName = match.teamAName ?? "";
   const teamBName = match.teamBName ?? "";
   const byeTeamName = match.byeTeamName ?? "";
@@ -55,6 +62,16 @@ export function getMatchNodeView(match: BracketMatchRow, players: Player[]): Mat
   if (match.status === "Bye") kind = "bye";
   else if (match.status === "Finished") kind = "finished";
   else kind = "upcoming";
+
+  const resetStatusLabel = isGrandFinalReset
+    ? match.tournamentMatchStatus === "not_required"
+      ? "Tidak diperlukan"
+      : match.tournamentMatchStatus === "scheduled"
+        ? "Reset aktif"
+        : match.tournamentMatchStatus === "finished"
+          ? "Selesai"
+          : "Menunggu GF1"
+    : null;
 
   let scoreLabel: string | null = null;
   let winnerSide: MatchNodeSide | null = null;
@@ -78,9 +95,14 @@ export function getMatchNodeView(match: BracketMatchRow, players: Player[]): Mat
     matchId: match._id,
     matchNumber: match.matchNumber,
     round: match.round,
+    label: isGrandFinalReset ? "Grand Final Reset" : `Match ${match.matchNumber}`,
+    isGrandFinalReset,
+    resetStatusLabel,
     kind,
     teamAName,
     teamBName,
+    teamAParticipantId: match.teamAParticipantId,
+    teamBParticipantId: match.teamBParticipantId,
     teamAIdentity: match.teamAIdentity,
     teamBIdentity: match.teamBIdentity,
     avatarAUrl: avatarFor(teamAName),
@@ -92,5 +114,6 @@ export function getMatchNodeView(match: BracketMatchRow, players: Player[]): Mat
     winnerSide,
     mvpNickname,
     matchTime: (match.matchTime ?? "").trim() || null,
+    scheduleSource: match.scheduleSource,
   };
 }

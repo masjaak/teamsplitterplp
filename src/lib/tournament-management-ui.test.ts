@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
+const workspaces = read("src/features/admin/tournaments/TournamentWorkspaceNavigation.tsx");
+const bracketWorkspace = read("src/features/admin/bracket/TournamentBracketBoard.tsx");
+const readiness = read("src/features/admin/tournaments/TournamentReadinessRail.tsx");
 const formatTab = read("src/features/admin/tournaments/tabs/TournamentFormatTab.tsx");
 const formatControls = read(
   "src/features/admin/tournaments/tabs/format/TournamentFormatControls.tsx",
@@ -11,6 +14,8 @@ const participants = [
   "src/features/admin/tournaments/tabs/TournamentParticipantsTab.tsx",
   "src/features/admin/tournaments/participants/TournamentParticipantList.tsx",
   "src/features/admin/tournaments/participants/TournamentTeamReviewSection.tsx",
+  "src/features/admin/tournaments/participants/TournamentGenerationPreview.tsx",
+  "src/features/admin/tournaments/participants/useTournamentRosterActions.ts",
 ]
   .map(read)
   .join("\n");
@@ -40,33 +45,33 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(dashboard).toContain("Kelola Tournament");
   });
 
-  it("uses progressive tabs and hides team setup for individual mode", () => {
-    const detail = read("src/features/admin/tournaments/TournamentDetailPage.tsx");
-    for (const tab of [
-      "Overview",
-      "Participants",
-      "Format & Bracket",
-      "Matches",
-      "Settings",
-      "Activity",
+  it("uses workflow workspaces and shows roster controls only for team events", () => {
+    for (const workspace of [
+      "Ringkasan",
+      "Peserta & waiting list",
+      "Format",
+      "Lifecycle & riwayat",
+      "Bracket Match",
     ]) {
-      expect(detail).toContain(tab);
+      expect(workspaces).toContain(workspace);
     }
     expect(participants).toContain('participantMode === "team"');
     expect(participants).toContain("Team Setup");
     expect(participants).toContain("overflow-x-auto");
     expect(participants).toContain("Generate Team");
     expect(participants).toContain("Review Team");
-    expect(detail).not.toContain("Buka Legacy Team Setup");
-    expect(matches).toContain("Round {round}");
+    expect(detail).toContain("<TournamentReadinessRail data={data} />");
+    expect(detail).toContain("<BracketMatchHandoff />");
+    expect(bracketWorkspace).toContain("renderRoundRobinBoard");
+    expect(bracketWorkspace).toContain("canEditMatch");
     expect(settings).toContain("Hapus Permanen");
     expect(settings).toContain("previewPermanentDelete");
   });
 
   it("renders grouped Round Robin hierarchy and connected final-stage settings", () => {
-    expect(matches).toContain("const groupNames = [");
-    expect(matches).toContain("function StandingsTable");
-    expect(matches).toContain('{group ? `Group ${group}` : "Round Robin"}');
+    expect(bracketWorkspace).toContain("const stageStandings =");
+    expect(bracketWorkspace).toContain("Group ${match.group}");
+    expect(bracketWorkspace).toContain('["Rank", "Participant", "Group"');
     expect(formatControls).toContain("Ukuran Final Stage");
     expect(formatTab).toContain("finalStageSize");
     expect(formatControls).toContain("balancedGroups");

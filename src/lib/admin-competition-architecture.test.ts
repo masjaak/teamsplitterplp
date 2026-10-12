@@ -94,7 +94,31 @@ describe("admin competition architecture", () => {
       expect(handlerBody(adminQueries, name), name).toMatch(sharedCapability);
     }
     const stageHandlers = readFileSync("convex/tournament_stage_handlers.ts", "utf8");
-    expect(handlerBody(stageHandlers, "publishStageHandler")).toMatch(sharedCapability);
+    for (const name of [
+      "publishStageHandler",
+      "previewAdvancementHandler",
+      "confirmAdvancementHandler",
+    ]) {
+      expect(handlerBody(stageHandlers, name), name).toMatch(sharedCapability);
+    }
+    const matchHandlers = readFileSync("convex/tournament_match_handlers.ts", "utf8");
+    for (const name of [
+      "updateMatchResultHandler",
+      "setTournamentMatchScheduleHandler",
+      "previewTournamentMatchScheduleHandler",
+      "correctMatchResultHandler",
+    ]) {
+      expect(handlerBody(matchHandlers, name), name).toMatch(sharedCapability);
+    }
+    const schedules = readFileSync("convex/tournament_schedule_handlers.ts", "utf8");
+    expect(schedules).toContain(
+      'const CAPABILITIES = ["tournament_management", "bracket_match"] as const',
+    );
+    for (const name of ["previewScheduleHandler", "applyScheduleHandler"]) {
+      expect(handlerBody(schedules, name)).toContain(
+        "await requireAdminAnyCapability(ctx, args.adminToken, CAPABILITIES)",
+      );
+    }
     const lifecycleHandlers = readFileSync("convex/tournament_lifecycle_handlers.ts", "utf8");
     expect(handlerBody(lifecycleHandlers, "startStageHandler")).toMatch(sharedCapability);
     const publicQueries = readFileSync("convex/tournament_public_query_handlers.ts", "utf8");
@@ -118,9 +142,13 @@ describe("admin competition architecture", () => {
       ["tournament_registration_handlers", ["syncParticipantsHandler"]],
       ["tournament_team_generation_handler", ["generateTeamsHandler"]],
       ["tournament_lifecycle_handlers", ["transitionHandler"]],
-      ["tournament_match_handlers", ["correctMatchResultHandler"]],
+      ["tournament_event_handlers", ["createEventHandler"]],
+      ["tournament_capacity_handlers", ["applyCapacityChangeHandler"]],
+      ["tournament_substitution_handlers", ["applyTournamentSubstitutionHandler"]],
+      ["tournament_waitlist_handlers", ["promoteWaitlistEntryHandler"]],
+      ["tournament_roster_handlers", ["lockTournamentRosterHandler"]],
       ["tournament_stage_management_handlers", ["updateGroupAssignmentsHandler"]],
-      ["tournament_stage_handlers", ["previewAdvancementHandler", "confirmAdvancementHandler"]],
+
       ["tournament_stage_recovery_handlers", ["healthCheckHandler", "repairStageHandler"]],
     ] as const) {
       const source = readFileSync(`convex/${file}.ts`, "utf8");
@@ -302,8 +330,14 @@ describe("admin competition architecture", () => {
     }
     const board = readFileSync("src/features/admin/bracket/TournamentBracketBoard.tsx", "utf8");
     expect(board).not.toMatch(/\b(?:useState|useEffect|useQuery)\b/);
-    expect(board).toContain('mode="public"');
+    expect(board).toContain('mode="admin"');
+    expect(board).toContain("canEditMatch={canEditMatch}");
     expect(board).toContain('from "@/components/bracket/BracketBoardView"');
+    const publicMemberBoard = readFileSync(
+      "src/features/tournament-participation/TournamentMemberBracketSection.tsx",
+      "utf8",
+    );
+    expect(publicMemberBoard).toContain('mode="public"');
   });
 
   it("aligns the active catalog toggle with Team Management navigation", () => {
@@ -422,24 +456,19 @@ describe("admin competition architecture", () => {
     expect(settings).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
   });
 
-  it("keeps match scores, scheduling, and standings in a bounded workflow owner", () => {
+  it("owns canonical result entry and scheduling in Bracket Match", () => {
     const detail = readFileSync("src/features/admin/tournaments/TournamentDetailPage.tsx", "utf8");
-    const matches = readFileSync(
-      "src/features/admin/tournaments/tabs/TournamentMatchesTab.tsx",
-      "utf8",
-    );
-
-    expect(detail).toContain('from "./tabs/TournamentMatchesTab"');
-    expect(detail).toContain("<TournamentMatchesTab data={data} />");
-    expect(detail).not.toMatch(/function (?:MatchesTab|MatchCard|StandingsTable)\s*\(/);
-    expect(matches).toContain("export function TournamentMatchesTab");
-    expect(matches.split("\n").length).toBeLessThanOrEqual(500);
-    expect(matches).toContain("setTournamentMatchSchedule");
-    expect(matches).toContain("correctTournamentMatchResult");
-    expect(matches).toContain("StandingsTable");
-    expect(matches).toContain("scoreCapability");
-    expect(matches).not.toContain("@/routes/");
-    expect(matches).not.toMatch(/@\/features\/admin\/(?!tournaments\/|shared\/)/);
+    const panel = readFileSync("src/features/admin/bracket/TournamentBracketPanel.tsx", "utf8");
+    const board = readFileSync("src/features/admin/bracket/TournamentBracketBoard.tsx", "utf8");
+    expect(detail).toContain("<BracketMatchHandoff />");
+    expect(detail).not.toContain("<TournamentMatchesTab");
+    expect(panel).toContain("<TournamentMatchResultEditor");
+    expect(panel).toContain("<TournamentSchedulePanel");
+    expect(board).toContain("onEditMatch");
+    expect(board).toContain("canEditMatch");
+    expect(
+      readFileSync("src/features/admin/bracket/TournamentMatchResultEditor.tsx", "utf8"),
+    ).toContain("Riwayat hasil terakhir");
   });
 
   it("splits Tournament Participants orchestration, roster list, and team readiness owners", () => {

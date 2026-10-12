@@ -17,6 +17,7 @@ export type Participant = {
 };
 
 export type TeamRosterMember = {
+  playerId?: string;
   displayName: string;
   nickname: string;
   assignedRole?: string | null;
@@ -24,6 +25,7 @@ export type TeamRosterMember = {
   primaryRole: string;
   secondaryRole: string;
   rank: string;
+  rankStars?: number;
 };
 
 export type Stage = {
@@ -65,9 +67,13 @@ export type TournamentMatch = {
   scoreA?: number;
   scoreB?: number;
   winnerParticipantId?: string;
-  status: "scheduled" | "finished" | "bye";
+  nextMatchKey?: string;
+  status: "scheduled" | "finished" | "bye" | "conditional" | "not_required";
   bestOf: number;
   scheduledAt?: number;
+  scheduleSource?: "manual" | "auto";
+  scheduleRevision?: number;
+  resultRevision?: number;
   scoreCapability: {
     canEditScore: boolean;
     canCorrectScore: boolean;
@@ -88,6 +94,10 @@ export type TournamentData = {
     status: string;
     activeStageId?: string;
     revision: number;
+    registrationPolicy?: "solo_v2";
+    rosterStatus?: "pending" | "review" | "locked";
+    rosterLockedAt?: number;
+    archivedFromStatus?: string;
   };
   room: {
     _id: string;
@@ -128,6 +138,19 @@ export type TournamentData = {
     after?: string;
     createdAt: number;
   }>;
+  matchHistory?: Array<{
+    id?: string;
+    _id?: string;
+    action: string;
+    actorLabel: string;
+    after?: string;
+    createdAt: number;
+    matchId?: string;
+    matchKey?: string;
+    reason?: string;
+    scoreA?: number;
+    scoreB?: number;
+  }>;
   playerCandidates: Array<{
     _id: string;
     name: string;
@@ -138,6 +161,21 @@ export type TournamentData = {
     status: string;
     isValid: boolean;
     eligible?: boolean;
+    tournamentRegistrationState?: "main" | "waitlist" | "cancelled";
+    tournamentQueueOrder?: number;
+  }>;
+  waitlistCandidates: Array<{
+    _id: string;
+    name: string;
+    nickname: string;
+    mainRole: string;
+    secondaryRole: string;
+    rank: string;
+    status: "waitlist";
+    isValid: boolean;
+    eligible: boolean;
+    tournamentRegistrationState: "waitlist";
+    tournamentQueueOrder?: number;
   }>;
   teamCandidates: Array<{
     participantId?: string;
@@ -150,6 +188,13 @@ export type TournamentData = {
     seed?: number;
     nameSource?: string;
     logoSrc?: string;
+    teamIdentity?: {
+      key: string;
+      name: string;
+      code: string;
+      accent: string;
+      logoSrc: string;
+    };
   }>;
   registration: {
     state: "open" | "closed";

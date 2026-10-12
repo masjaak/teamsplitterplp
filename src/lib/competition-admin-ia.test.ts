@@ -6,6 +6,12 @@ const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : 
 describe("competition admin IA consolidation", () => {
   const dashboard = read("src/features/admin/dashboard/DashboardPage.tsx");
   const landing = read("src/features/admin/tournaments/TournamentListPage.tsx");
+  const listComponents = [
+    read("src/features/admin/tournaments/TournamentListComponents.tsx"),
+    read("src/features/admin/tournaments/TournamentListModel.ts"),
+  ].join("\n");
+  const workspaces = read("src/features/admin/tournaments/TournamentWorkspaceNavigation.tsx");
+  const createEvent = read("src/features/admin/tournaments/TournamentNewPage.tsx");
   const rooms = read("src/features/admin/tournaments/RoomManagementPage.tsx");
   const lifecycleHeader = read(
     "src/features/admin/tournaments/components/TournamentLifecycleHeader.tsx",
@@ -34,10 +40,12 @@ describe("competition admin IA consolidation", () => {
   const binding = read("src/lib/tournament-room-binding.ts");
   const routeSmoke = read("scripts/route-smoke-lib.mjs");
 
-  it("makes Room Pendaftaran a canonical Tournament Management section", () => {
+  it("creates events with one event wizard and keeps standalone room management available", () => {
     expect(existsSync("src/routes/admin_.tournaments.rooms.tsx")).toBe(true);
-    expect(landing).toContain("Turnamen");
-    expect(landing).toContain("Room Pendaftaran");
+    expect(landing).toContain("Daftar event");
+    expect(createEvent).toContain("Satu proses membuat room pendaftaran dan tournament canonical");
+    expect(landing).not.toContain("Room Pendaftaran");
+    expect(nav).toContain('href: "/admin/tournaments/rooms"');
     expect(rooms).toContain("listRoomsWithCounts");
     expect(rooms).toContain("RoomEditSection");
     expect(rooms).toContain("Kelola Room");
@@ -64,12 +72,13 @@ describe("competition admin IA consolidation", () => {
     expect(rooms).toContain("URL legacy");
   });
 
-  it("provides explicit Dashboard and tournament-to-room navigation", () => {
+  it("provides the event next action and a separate route to legacy room operations", () => {
     expect(dashboard).toContain("Kelola Room Pendaftaran");
-    expect(landing).toContain("Kelola Turnamen");
-    expect(landing).toContain("Kelola Room Pendaftaran");
-    expect(lifecycleHeader).toContain("Kelola Room Pendaftaran");
-    expect(lifecycleHeader).toContain("data.room.roomCode");
+    expect(listComponents).toContain("Lihat riwayat");
+    expect(listComponents).toContain("Tinjau roster");
+    expect(workspaces).toContain("Bracket Match");
+    expect(nav).toContain('href: "/admin/tournaments/rooms"');
+    expect(lifecycleHeader).toContain("getNextLifecycleAction");
   });
 
   it("binds rooms by exact IDs/codes and provides two-way entity links", () => {
@@ -102,8 +111,10 @@ describe("competition admin IA consolidation", () => {
 
   it("keeps competition navigation accessible and mobile-safe", () => {
     expect(landing).toContain('aria-label="Breadcrumb"');
-    expect(landing).toContain('aria-label="Tournament Management sections"');
-    expect(landing).toContain("md:hidden");
+    expect(landing).toContain('aria-label="Cari dan filter event"');
+    expect(landing).toContain('aria-label="Event"');
+    expect(landing).toContain("min-[1400px]:hidden");
+    expect(workspaces).toContain('aria-label="Navigasi workspace event"');
     expect(rooms).toContain('aria-labelledby="room-list-title"');
     expect(rooms).toContain('role="alert"');
     expect(dashboard).toContain("sm:flex-row");

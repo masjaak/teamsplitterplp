@@ -28,7 +28,12 @@ export type TournamentParticipationView = {
   tournamentId?: string;
   tournamentMode: "individual" | "team" | null;
   participationMode: "solo" | "party" | null;
-  status: "guest" | "missing_profile" | "not_joined" | "joined" | "assigned" | "cancelled";
+  status:
+    "guest" | "missing_profile" | "not_joined" | "joined" | "waitlisted" | "assigned" | "cancelled";
+  registrationPolicy?: "solo_v2";
+  registrationState?: "none" | "main" | "waitlist" | "cancelled";
+  queueOrder?: number;
+  rosterStatus?: "pending" | "review" | "locked";
   canEdit: boolean;
   canLeave: boolean;
   /** Effective server-owned setting; undefined => fail-closed (solo only). */
@@ -71,6 +76,7 @@ export type MemberPickerOption = {
 
 export type MemberTournamentBracket = {
   state: "published";
+  room?: { timezoneLabel?: string };
   activeRevision?: number;
   tournament: {
     _id: string;
@@ -88,4 +94,20 @@ export type MemberTournamentBracket = {
   }>;
   participants: TournamentParticipantProjection[];
   matches: TournamentMatchProjection[];
+};
+
+export const guestTournamentParticipation: TournamentParticipationView = {
+  isLoggedIn: false,
+  memberProfile: null,
+  participant: null,
+  preferredTeammates: [],
+  assignedTeam: null,
+  team: null,
+  legacyRoomTeamLocked: false,
+  tournamentMode: null,
+  participationMode: null,
+  status: "guest",
+  canEdit: false,
+  canLeave: false,
+  teamJoinEnabled: false,
 };

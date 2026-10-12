@@ -203,6 +203,7 @@ function MatchCard({
         tournamentId,
         matchId: match._id,
         scheduledAt: epoch,
+        expectedScheduleRevision: match.scheduleRevision ?? 0,
       });
       setShowScheduleEditor(false);
       toast.success("Jadwal match disimpan.");
@@ -222,6 +223,7 @@ function MatchCard({
         tournamentId,
         matchId: match._id,
         scheduledAt: null,
+        expectedScheduleRevision: match.scheduleRevision ?? 0,
       });
       setShowScheduleEditor(false);
       toast.success("Jadwal match dihapus.");
