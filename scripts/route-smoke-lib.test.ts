@@ -1,7 +1,32 @@
-import { describe, expect, it } from "vitest";
-import { CRITICAL_ROUTES, evaluateRouteHealth, redactDiagnostic } from "./route-smoke-lib.mjs";
+import { Server as HttpServer } from "node:http";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import {
+  CRITICAL_ROUTES,
+  evaluateRouteHealth,
+  redactDiagnostic,
+  waitForUrl,
+  withTimeout,
+} from "./route-smoke-lib.mjs";
+import {
+  buildSeatbeltProfile,
+  buildRouteSmokeBuildProfile,
+  createLoopbackProbeServer,
+  isPlaywrightManagedBrowserPath,
+  isApprovedSmokeRequest,
+} from "./route-smoke-isolation.mjs";
 
 describe("browser route smoke health rules", () => {
+  it("allows the offline build only local TCP and denies UDP", () => {
+    const profile = buildRouteSmokeBuildProfile();
+
+    expect(profile).toContain('(remote tcp "localhost:*")');
+    expect(profile).toContain('(local ip "localhost:*")');
+    expect(profile).not.toContain('(remote udp "localhost:*")');
+  });
+
   it("covers canonical and alias Player Badges routes", () => {
     expect(CRITICAL_ROUTES).toContain("/admin/player-badges");
     expect(CRITICAL_ROUTES).toContain("/admin/badges");
@@ -122,6 +147,115 @@ describe("browser route smoke health rules", () => {
         navigationCount: 1,
       }),
     ).toEqual(["/home: console.error: query exploded"]);
+  });
+
+  it("rejects a loading overlay that remains after the route settles", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/home",
+        text: "Loading profil lu Pak...",
+        hydrated: true,
+        events: [],
+        navigationCount: 1,
+        loadingScreens: ["Loading profil lu Pak..."],
+      }),
+    ).toEqual([
+      "/home: permanent loading overlay remained after settling: Loading profil lu Pak...",
+    ]);
+  });
+
+  it("allows only the exact loopback preview origin for browser network requests", () => {
+    expect(isApprovedSmokeRequest("http://127.0.0.1:4173/assets/app.js", 4173)).toBe(true);
+    expect(isApprovedSmokeRequest("ws://127.0.0.1:4173/socket", 4173)).toBe(true);
+    expect(isApprovedSmokeRequest("http://127.0.0.1:4174/", 4173)).toBe(false);
+    expect(isApprovedSmokeRequest("http://localhost:4173/", 4173)).toBe(false);
+    expect(isApprovedSmokeRequest("https://mellow-ermine-742.convex.cloud/", 4173)).toBe(false);
+    expect(isApprovedSmokeRequest("https://clerk.pakloginpak.web.id/", 4173)).toBe(false);
+    expect(isApprovedSmokeRequest("file:///etc/passwd", 4173)).toBe(false);
+    expect(isApprovedSmokeRequest("not a URL", 4173)).toBe(false);
+  });
+
+  it("uses an HTTP server for the local endpoint preflight", () => {
+    expect(createLoopbackProbeServer()).toBeInstanceOf(HttpServer);
+  });
+
+  it("accepts browser executables only from the Playwright cache", () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), "plp-route-smoke-browser-test-"));
+    const cacheRoot = join(tempRoot, "ms-playwright");
+    const cachedBrowser = join(cacheRoot, "chromium-1234", "chrome");
+    const outsideBrowser = join(tempRoot, "Google Chrome");
+    mkdirSync(dirname(cachedBrowser), { recursive: true });
+    writeFileSync(cachedBrowser, "browser fixture");
+    writeFileSync(outsideBrowser, "browser fixture");
+
+    try {
+      expect(isPlaywrightManagedBrowserPath(cachedBrowser, cacheRoot)).toBe(true);
+      expect(isPlaywrightManagedBrowserPath(outsideBrowser, cacheRoot)).toBe(false);
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("fails promptly when a browser protocol command never replies", async () => {
+    await expect(
+      withTimeout(new Promise(() => undefined), 5, "DevTools did not respond"),
+    ).rejects.toThrow("DevTools did not respond");
+  });
+
+  it("waits for the local route-smoke endpoint to become ready", async () => {
+    const response = new Response(null, { status: 204 });
+    const fetchMock = vi.fn().mockResolvedValue(response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      await expect(waitForUrl("http://127.0.0.1:4173/", "local smoke test", 1000)).resolves.toBe(
+        response,
+      );
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("builds a Seatbelt policy limited to the preview and DevTools loopback ports", () => {
+    const userDataDirectory = join(tmpdir(), "plp-route-smoke-profile-unit");
+    const canonicalTempDirectory = realpathSync(tmpdir());
+    const canonicalUserDataDirectory = join(canonicalTempDirectory, basename(userDataDirectory));
+    const profile = buildSeatbeltProfile(4173, 9222, userDataDirectory);
+
+    expect(profile).toContain(
+      `(deny network-outbound (require-not (require-any (remote ip "localhost:4173") (remote ip "localhost:9222") (literal "${canonicalUserDataDirectory}/SingletonSocket")))`,
+    );
+    expect(profile).toContain(`(prefix "${join(canonicalTempDirectory, "com.google.Chrome.")}")`);
+    expect(profile).toContain(
+      '(deny network-bind (require-not (require-any (local ip "localhost:4173") (local ip "localhost:9222")',
+    );
+    expect(profile).toContain(
+      '(deny network-inbound (require-not (require-any (local ip "localhost:4173") (local ip "localhost:9222")',
+    );
+    expect(profile).not.toContain("(allow network-outbound)");
+  });
+
+  it("rejects invalid or duplicate loopback port grants", () => {
+    const userDataDirectory = join(tmpdir(), "plp-route-smoke-profile-unit");
+    expect(() => buildSeatbeltProfile(4173, 4173, userDataDirectory)).toThrow(/distinct/);
+    expect(() => buildSeatbeltProfile(0, 9222, userDataDirectory)).toThrow(/valid TCP ports/);
+    expect(() => buildSeatbeltProfile(4173, 65536, userDataDirectory)).toThrow(/valid TCP ports/);
+    expect(() => buildSeatbeltProfile(4173, 9222, join(tmpdir(), "unrestricted"))).toThrow(
+      /dedicated route-smoke profile directory/,
+    );
+  });
+
+  it("treats an external browser preconnect hint as a smoke failure", () => {
+    expect(
+      evaluateRouteHealth({
+        route: "/",
+        text: "Pak Login Pak",
+        hydrated: true,
+        events: ["blocked external browser preconnect hint: https://clerk.example"],
+        navigationCount: 1,
+      }),
+    ).toEqual(["/: blocked external browser preconnect hint: https://clerk.example"]);
   });
 
   it("accepts legitimate empty states", () => {

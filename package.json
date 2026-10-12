@@ -18,7 +18,7 @@
     "assets:pwa": "node scripts/generate-plp-notification-assets.mjs",
     "check:env-safety": "node scripts/check-env-safety.mjs",
     "check:routes": "node scripts/check-stable-routes.mjs",
-    "check:route-smoke": "node scripts/check-route-smoke.mjs",
+    "check:route-smoke": "node scripts/run-route-smoke-isolated.mjs",
     "check:profile-visual": "node scripts/check-profile-visual.mjs",
     "check:public-artifact": "node scripts/check-public-artifact.mjs",
     "check:public-visual": "node scripts/check-public-visual.mjs",

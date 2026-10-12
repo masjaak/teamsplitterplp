@@ -1,0 +1,1357 @@
+{
+  "baseUrl": "http://127.0.0.1:4175",
+  "generatedAt": "2026-10-11T07:08:00.728Z",
+  "screens": [
+    {
+      "name": "tournament-management-overview",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 3100,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-event-list",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2736,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "create-event-wizard",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 893,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "registration-management",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 4693,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "waiting-list",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 5293,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-generation-preview",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 6201,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "roster-review-and-lock",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 3518,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-settings-actions",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 3217,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "bracket-match-overview",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2660,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "round-robin-standings",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2308,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "single-elimination-bracket",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2049,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "double-elimination-bracket",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2660,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "grand-final-reset",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2685,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-roster-popup",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2660,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "automatic-schedule-preview",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 4036,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "manual-schedule-editor",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 4788,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "completed-event",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 3100,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "archived-event",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 3152,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-management-overview",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 3077,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-event-list",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 2676,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "create-event-wizard",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 889,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "registration-management",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 4462,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "waiting-list",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 4998,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-generation-preview",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 5890,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "roster-review-and-lock",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 3455,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-settings-actions",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 3155,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "bracket-match-overview",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 2640,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "round-robin-standings",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 2288,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "single-elimination-bracket",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 2029,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "double-elimination-bracket",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 2640,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "grand-final-reset",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 2665,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-roster-popup",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 2640,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "automatic-schedule-preview",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 4016,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "manual-schedule-editor",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 4612,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "completed-event",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 3077,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "archived-event",
+      "width": 390,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "documentHeight": 3129,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-management-overview",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 1438,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-event-list",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 1778,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "create-event-wizard",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 1024,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "registration-management",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 3741,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "waiting-list",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 4297,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-generation-preview",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 4790,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "roster-review-and-lock",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 2646,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-settings-actions",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 2265,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "bracket-match-overview",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 2314,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "round-robin-standings",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 1938,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "single-elimination-bracket",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 1686,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "double-elimination-bracket",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 2314,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "grand-final-reset",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 2338,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-roster-popup",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 2314,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "automatic-schedule-preview",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 3182,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "manual-schedule-editor",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 3534,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "completed-event",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 1438,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "archived-event",
+      "width": 768,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 768,
+        "documentWidth": 768,
+        "documentHeight": 1438,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-management-overview",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 1368,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-event-list",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 1798,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "create-event-wizard",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 885,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "registration-management",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 2887,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "waiting-list",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 3210,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-generation-preview",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 3703,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "roster-review-and-lock",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 2140,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-settings-actions",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 2186,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "bracket-match-overview",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 2286,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "round-robin-standings",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 1780,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "single-elimination-bracket",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 1658,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "double-elimination-bracket",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 2286,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "grand-final-reset",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 2310,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-roster-popup",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 2286,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "automatic-schedule-preview",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 3106,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "manual-schedule-editor",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 3506,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "completed-event",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 1368,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "archived-event",
+      "width": 1024,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1024,
+        "documentWidth": 1024,
+        "documentHeight": 1368,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-management-overview",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 1043,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-event-list",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 1019,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "create-event-wizard",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 900,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "registration-management",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2607,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "waiting-list",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2910,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-generation-preview",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 3403,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "roster-review-and-lock",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 1876,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-settings-actions",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 1951,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "bracket-match-overview",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2042,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "round-robin-standings",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 1521,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "single-elimination-bracket",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 1415,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "double-elimination-bracket",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2042,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "grand-final-reset",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2067,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-roster-popup",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2042,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "automatic-schedule-preview",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2847,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "manual-schedule-editor",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 3262,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "completed-event",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 1043,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "archived-event",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 1043,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    }
+  ],
+  "blockedRequestOrigins": []
+}

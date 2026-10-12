@@ -457,8 +457,7 @@ describe("repository architecture contract", () => {
     );
     const unreviewedWarnings = result.warnings.filter((warning) => {
       const record = targetOverruns.get(warning.path) as
-        | { maxLines: number; targetLines: number }
-        | undefined;
+        { maxLines: number; targetLines: number } | undefined;
       return (
         !record || warning.targetLines !== record.targetLines || warning.lines > record.maxLines
       );
@@ -517,8 +516,16 @@ describe("repository architecture contract", () => {
       "repairParticipantIdentities",
       "getPublic",
       "create",
+      "previewCapacityChange",
+      "applyCapacityChange",
+      "createEvent",
+      "promoteWaitlistEntry",
       "syncParticipants",
       "generateTeams",
+      "previewTeamGeneration",
+      "lockRoster",
+      "previewSubstitution",
+      "substituteRosterMember",
       "saveFormat",
       "previewStage",
       "updateGroupAssignments",
@@ -527,6 +534,10 @@ describe("repository architecture contract", () => {
       "startStage",
       "updateMatchResult",
       "setTournamentMatchSchedule",
+      "previewMatchSchedule",
+      "previewSchedule",
+      "applySchedule",
+      "previewMatchCorrection",
       "correctMatchResult",
       "previewAdvancement",
       "confirmAdvancement",

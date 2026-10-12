@@ -1,3 +1,6 @@
+import { homedir, tmpdir } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
+
 export const CRITICAL_ROUTES = [
   "/",
   "/sign-in",
@@ -57,6 +60,7 @@ export const FATAL_COPY_MARKERS = [
   "Missing Convex environment variable",
   "Missing Clerk environment variable",
   "Konfigurasi aplikasi belum lengkap",
+  "Sesi login belum berhasil dimuat.",
 ];
 
 export function redactDiagnostic(value) {
@@ -65,6 +69,71 @@ export function redactDiagnostic(value) {
     .replace(/(authorization|token|session|cookie)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[REDACTED]")
     .replace(/([?&](?:code|state)=)[^&\s]+/gi, "$1[REDACTED]")
     .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[REDACTED_JWT]");
+}
+
+export function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+export async function waitForUrl(url, label, timeoutMs = 30000, childProcess) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError;
+  while (Date.now() < deadline) {
+    if (childProcess && (childProcess.exitCode !== null || childProcess.signalCode)) {
+      throw new Error(
+        `${label} process exited (code ${childProcess.exitCode ?? "none"}, signal ${childProcess.signalCode ?? "none"})`,
+      );
+    }
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
+      if (response.ok) return response;
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await delay(200);
+  }
+  throw new Error(
+    `${label} did not become ready: ${lastError instanceof Error ? lastError.message : lastError}`,
+  );
+}
+
+export async function readRouteSmokeDocument(cdp) {
+  const evaluation = await cdp.send("Runtime.evaluate", {
+    expression: `JSON.stringify({
+      url: location.href,
+      text: document.body?.innerText ?? "",
+      bodyWidth: document.body?.getBoundingClientRect().width ?? 0,
+      bodyHeight: document.body?.getBoundingClientRect().height ?? 0,
+      hydrated: document.documentElement?.dataset?.plpHydrated === "true" || document.body?.dataset?.plpHydrated === "true" || Boolean(document.querySelector('[data-plp-hydrated="true"]')),
+      routeSmokeMode: document.querySelector('meta[name="plp-route-smoke-mode"]')?.getAttribute("content") ?? null,
+      loadingScreens: [...document.querySelectorAll("[data-plp-loading-screen], [data-plp-splash]")]
+        .filter((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        })
+        .map((element) => (element.hasAttribute("data-plp-loading-screen") ? "loading screen: " : "boot splash: ") + (element.textContent ?? "").replace(/\\s+/g, " ").trim().slice(0, 120)),
+      externalNetworkHints: [...document.querySelectorAll('link[rel="preconnect"], link[rel="dns-prefetch"]')].map((link) => link.href)
+    })`,
+    returnByValue: true,
+  });
+  return JSON.parse(evaluation.result?.value ?? "{}");
+}
+
+export function routeSmokeChildEnvironment() {
+  const env = {
+    PATH: process.env.PATH ?? "/usr/bin:/bin",
+    HOME: process.env.HOME ?? homedir(),
+    TMPDIR: tmpdir(),
+    NODE_ENV: "production",
+    PLP_ROUTE_SMOKE_MODE: "offline-fixture",
+  };
+  if (process.env.LANG) env.LANG = process.env.LANG;
+  return env;
 }
 
 export function evaluateRouteHealth({
@@ -80,6 +149,7 @@ export function evaluateRouteHealth({
   cacheDeleteCount,
   bodyWidth,
   bodyHeight,
+  loadingScreens = [],
   timedOutWaiting = false,
   callbackTerminalState,
   requireLaunchDestination = false,
@@ -96,6 +166,11 @@ export function evaluateRouteHealth({
   const marker = FATAL_COPY_MARKERS.find((candidate) => text.includes(candidate));
   if (marker) failures.push(`rendered fatal copy: "${marker}"`);
   if (!text.trim()) failures.push("rendered a blank page");
+  if (loadingScreens.length) {
+    failures.push(
+      `permanent loading overlay remained after settling: ${loadingScreens.join("; ")}`,
+    );
+  }
   if ((bodyWidth === 0 || bodyHeight === 0) && text.trim()) {
     failures.push("rendered a zero-size body");
   }

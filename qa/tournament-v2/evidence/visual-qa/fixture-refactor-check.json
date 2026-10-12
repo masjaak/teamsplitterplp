@@ -1,0 +1,157 @@
+{
+  "baseUrl": "http://127.0.0.1:4175",
+  "generatedAt": "2026-10-11T08:41:50.902Z",
+  "screens": [
+    {
+      "name": "tournament-event-list",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2736,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-generation-preview",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 6201,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "double-elimination-bracket",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2660,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-roster-popup",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 2660,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "automatic-schedule-preview",
+      "width": 360,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 360,
+        "documentWidth": 360,
+        "documentHeight": 4036,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "tournament-event-list",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 1019,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-generation-preview",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 3403,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": null,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "double-elimination-bracket",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2042,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "team-roster-popup",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2042,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    },
+    {
+      "name": "automatic-schedule-preview",
+      "width": 1440,
+      "status": "PASS",
+      "errors": [],
+      "metrics": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "documentHeight": 2847,
+        "horizontalOverflow": false,
+        "nativeSelectCount": 0,
+        "formatActionVisible": true,
+        "brokenImages": []
+      }
+    }
+  ],
+  "blockedRequestOrigins": []
+}
