@@ -60,9 +60,13 @@ stage-switch clearing and partial publication recovery as specified in admin-bra
 Selected-room Bracket Match receives the route code explicitly; its bounded domain
 owner retains combined loading, indexed subscriptions, child state and mount-time actor.
 Bracket routes admit domain subscriptions only after bracket_match resolves. Shared
-tournament list/detail/preview/apply/publish/start and legacy reset accept either
-tournament_management or bracket_match; legacy editing and private attendance/RSVP
-detail require bracket_match. Shared guards preserve the bound session and actor.
+tournament list/detail/preview/apply/publish/start, canonical match result/schedule/
+correction/advancement operations, and legacy reset accept the explicit OR set
+tournament_management or bracket_match. This grants only the listed match operations,
+not event registration, roster or format configuration. Legacy editing and private
+attendance/RSVP detail require bracket_match. Shared guards preserve the bound session
+and actor. `bracketAccess.integration.test.ts` verifies a bracket-only operator can
+schedule, submit and correct a canonical match while remaining denied format changes.
 AdminSearch subscribes to tournament entities only for explicit Tournament Management
 or superadmin access. Revocation stops subscriptions; granted refresh preserves drafts.
 `scripts/architecture-contract.test.ts` also checks query-owner admission before
