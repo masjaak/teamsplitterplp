@@ -7,7 +7,7 @@
 
 ## Current phase
 
-**Phases B/C/D/E: local implementation integrated; isolated development contract synced. Release review remains incomplete: the offline route smoke is verified, but backend browser E2E/authenticated persistence/realtime is not verified. Staging is deferred and production is prohibited.**
+**Phases B/C/D/E: implementation and the separate E2E network guard are committed locally; the isolated development contract is synced. Release review remains incomplete because authenticated backend persistence/realtime E2E has not run. Staging is deferred and production is prohibited.**
 
 ## Development environment recovery and final verification — 2026-10-12
 
@@ -15,7 +15,24 @@
 - Clerk CLI 3.4.1 was reauthenticated through the official browser flow. `TEAMSPLITTER` dev instance `ins_3E5G2PPQppEvieD9fVYw8PdVbEf` is linked; no production instance is linked. Its `convex` JWT template, email/password sign-in/up and email-code verification are present. Dev keys and the verified issuer are in ignored `.env.local` mode 0600; values are not recorded here.
 - The V2 Convex contract was synced to the dedicated `reza-pahlevi:teamsplitterplp:dev/tournament-v2` deployment (`formal-peccary-255.convex.cloud`, type `dev`). The remote Clerk issuer is set. `function-spec` verified all 14 required V2 public operations and their argument/return metadata. An invalid admin token was rejected before `tournaments.createEvent` could write.
 - Route smoke uses actual V2 routes/UI with local fixture providers and a two-stage Seatbelt policy. The actual command passes 49/49 critical routes, hydration and runtime checks, with zero unexpected browser egress. This is fixture-backed route verification only.
-- No staging or production deployment occurred; no production access was used during this recovery. No backend browser E2E, test identity, test admin, or persistent member/admin/realtime workflow has been verified. No feature commit has been created.
+- No staging or production deployment occurred; no production access was used during this recovery. The offline route smoke is fixture-backed. No backend browser E2E, test identity, test admin, or persistent member/admin/realtime workflow has been verified. Six implementation/harness commits were created before this documentation checkpoint; no push or merge occurred.
+
+## Local Git checkpoint — 2026-10-12
+
+AGENTS §6 requires tests, typecheck, build, route smoke, compatible Convex verification when the contract changes, and diff/secret review. It does not make backend browser E2E, staging readiness, or production approval a precondition for a local feature commit. All §6 gates passed on the integrated source tree before these commits. Cross-group dependencies mean intermediate commits were not individually tested; the integrated source state below is the verified state.
+
+| Group | Local commit |
+|---|---|
+| Tournament V2 specifications and evidence | `783147db57f2787412e2f0cf7a87836ffdc741fd` |
+| Tournament domain/backend | `262b6c3017bd15f36e124b6e80ba7fcbb77982d1` |
+| Bracket engine and scheduling | `b7c3cd94fee166a5f278f6b3b72aa48ed372cef8` |
+| Tournament/Bracket UI and member flows | `d5d36ca41acffca185471274ac90d3912060ec56` |
+| Offline route-smoke and fixture harness | `c81b48e7ece8a97fbff26698bb7a5dbc90caa9b4` |
+| Development backend E2E isolation runner | `ef3380d9483ab5640db5e344048eb25dbdce484d` |
+
+- The integrated source state at `ef3380d9483ab5640db5e344048eb25dbdce484d` passed the mandatory test/type/build/route-smoke gates; the final engineering-memory commit records this checkpoint. No push, merge, staging deployment, or production deployment occurred.
+- Generated visual PNGs and the full machine-readable lint JSON remain local QA output and were excluded from the commits. Their contents are preserved in the recovery snapshots.
+- The harness dependency installation added `@clerk/testing` and `@playwright/test`; npm reported 11 dependency audit findings (3 moderate, 8 high). No audit fixes or unrelated dependency cleanup were applied.
 
 ## Hardening and visual QA update — 2026-10-11
 
@@ -61,7 +78,7 @@
 - Split waiting-list/individual-lock views and the manual schedule editor into dedicated components to keep the main workspace modules bounded. Removed the unreachable duplicated V2 branch after the explicit party-registration rejection.
 - Added result revision checks for V2 match updates/corrections. A stale write is rejected without changing downstream participants; a newer realtime result resets the editor draft and discards a pending confirmation. Grand Final 1 corrections use revision/fingerprint-bound preview and explicit confirmation while preserving the original result and reset schedule.
 - Split the Bracket Match stage builder out of the page module. `TournamentBracketPanel.tsx` is now below the 500-line architecture limit; the architecture contract tracks the component boundary rather than carrying a stale overrun exception. The hotfix source fixture now scans the new builder owner.
-- Current gates (2026-10-12): `npm test -- --maxWorkers=1` **PASS** (387 files / 4,224 tests); `npm run typecheck` **PASS** (193 generated Convex refs + 18 Landing Assets refs); `npm run build` **PASS WITH WARNINGS** under loopback-only egress; `npm run check:routes` **PASS** (29); `npm run check:env-safety` **PASS**; `npm run check:route-smoke` **PASS** (49/49, `ROUTE_SMOKE_ISOLATED`); Convex dev sync/function-spec **PASS**; `git diff --check` and secret scan **PASS**. Full lint **FAIL** at baseline debt (7,336 errors / 46 warnings vs 7,787 / 50); the changed-line comparison reports zero new diagnostics.
+- Current gates (2026-10-12): `npm test -- --maxWorkers=1` **PASS** (388 files / 4,236 tests); `npm run typecheck` **PASS** (193 generated Convex refs + 18 Landing Assets refs); `npm run build` **PASS WITH WARNINGS** under loopback-only egress; `npm run check:routes` **PASS** (29); `npm run check:env-safety` **PASS**; `npm run check:route-smoke` **PASS** (49/49, `ROUTE_SMOKE_ISOLATED`); Convex dev contract sync/function-spec **PASS**; `git diff --check` and secret scan **PASS**. The E2E isolation guard tests pass 12/12; `npm run check:backend-e2e -- --preflight` is **BLOCKED** on the missing token, identities, admin bootstrap authorization and browser spec, before any network request. Full lint **FAIL** at baseline debt (7,336 errors / 46 warnings vs 7,787 / 50); current change-scoped lint comparison reports zero added diagnostics.
 
 ## Remaining gates / limitations
 
@@ -69,16 +86,17 @@
 - The existing 90/90 fixture-rendered visual QA remains PASS. It proves rendering only.
 - Offline route smoke is **PASS** in `ROUTE_SMOKE_ISOLATED`; its Clerk/Convex providers are fixture adapters. It does not establish backend E2E.
 - The dedicated Convex dev contract is synced and the required V2 API surfaces are verified. An invalid admin token was rejected before `tournaments.createEvent` could write. Positive Clerk member/admin authorization and persistent workflows are **NOT VERIFIED**.
-- Backend browser E2E is **BLOCKED**: no test Clerk identity or Testing Token has been provisioned; `@clerk/testing`/Playwright Test are not installed; no test admin bootstrap exists (admin invite creation requires an existing superadmin); and no allowlisted remote-browser egress proxy is configured. The dedicated dev deployment is currently a clean test target.
+- Backend browser E2E is **BLOCKED**: `.env.e2e.local`, the Clerk Testing Token, three test identities, a V2 browser spec, and explicit authorization for the first-admin bootstrap are absent. `npm run check:backend-e2e -- --preflight` stops before opening the proxy or making requests. The exact-host runner is implemented; only its controlled loopback proxy tests have run. The existing invite flow requires a superadmin, so role seeding remains pending explicit user authorization.
+- Admin identity limitation: the app creates admin sessions through its custom username/password flow. `adminAccess.clerkUserId` is stored but `requireAdmin` does not compare it with the Clerk subject. Server-side capability checks remain enforced by the custom admin session; a Clerk-to-admin session binding is not implemented or verified.
 - Staging deployment and smoke remain **DEFERRED BY USER**. Production deployment and writes remain **PROHIBITED**.
 - Historical read paths are preserved; ownership mapping for historical 1vs1 and Friendly Match records remains PARTIAL. No migration was applied.
-- No commits have been created; the browser-backed E2E gate remains the next blocker for commit/release readiness.
+- Local feature commits are complete; backend E2E remains the next integration-readiness blocker, not a local commit blocker.
 
 ## Next safe actions
 
-1. Authorize or provide a bounded development-only admin test identity/bootstrap for `dev/tournament-v2`; the repository has no public first-admin bootstrap. Use Clerk test email addresses only, no production identities or data.
-2. Add a separate backend E2E runner with egress restricted to the verified Clerk development instance and the `formal-peccary-255` Convex dev endpoints; exercise persistent member/admin workflows, realtime, capability boundaries and cleanup.
-3. Rerun mandatory pre-commit gates after backend E2E; create logical commits only when the E2E/pre-commit requirements are satisfied. Keep staging deferred and production unchanged.
+1. Explicitly authorize the one-time, dev-only first-admin bootstrap or provide an existing dev superadmin account; no admin credentials or role rows have been created.
+2. Provision three Clerk test identities and a Testing Token in ignored `.env.e2e.local`, then add `scripts/e2e/tournament-v2.dev.spec.ts` with fixture cleanup. The runner already restricts egress to the verified dev hosts.
+3. Run authenticated persistence, quota/waitlist, roster, scheduling/results/GFR, realtime and capability tests, then update evidence. Keep staging deferred and production unchanged.
 
 ## Relevant source-level findings
 
