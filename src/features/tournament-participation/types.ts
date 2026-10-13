@@ -7,6 +7,7 @@ export type RoomTournamentSummary = {
   tournamentName: string;
   tournamentStatus: string;
   participantMode: "individual" | "team";
+  registrationPolicy?: "solo_v2";
   registrationStatus: "open" | "closed";
   registrationDeadline: string | null;
   teamGenerationExpectation: "after_registration_closes" | "not_required";

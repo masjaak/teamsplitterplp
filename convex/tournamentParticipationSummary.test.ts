@@ -10,7 +10,13 @@ function createTest() {
 
 async function seedTournament(
   t: ReturnType<typeof createTest>,
-  options: { participantMode: "individual" | "team"; status?: string; suffix?: string },
+  options: {
+    participantMode: "individual" | "team";
+    status?: string;
+    suffix?: string;
+    registrationPolicy?: "solo_v2";
+    registrationStartsAt?: string;
+  },
 ) {
   return await t.run(async (ctx) => {
     const now = Date.now();
@@ -21,6 +27,9 @@ async function seedTournament(
       status: "Open",
       registrationState: "open",
       registrationDeadlineAt: deadline,
+      ...(options.registrationStartsAt
+        ? { registrationStartsAt: options.registrationStartsAt }
+        : {}),
       registrationDeadline: "19.00",
       teamJoinEnabled: true,
       maxPlayers: 20,
@@ -36,6 +45,7 @@ async function seedTournament(
       teamSize: options.participantMode === "team" ? 5 : 1,
       formatPreset: "single_elimination",
       status: options.status ?? "registration_open",
+      ...(options.registrationPolicy ? { registrationPolicy: options.registrationPolicy } : {}),
       revision: 1,
       createdAt: now,
       updatedAt: now,
@@ -73,6 +83,22 @@ describe("public room tournament summary", () => {
     ).resolves.toMatchObject({
       participantMode: "individual",
       teamGenerationExpectation: "not_required",
+    });
+  });
+
+  it("exposes the V2 waitlist policy and fails closed before its start time", async () => {
+    const t = createTest();
+    const { roomId } = await seedTournament(t, {
+      participantMode: "team",
+      registrationPolicy: "solo_v2",
+      registrationStartsAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+
+    await expect(
+      t.query(anyApi.roomTournamentSummary.getForRoom, { roomId }),
+    ).resolves.toMatchObject({
+      registrationPolicy: "solo_v2",
+      registrationStatus: "closed",
     });
   });
 

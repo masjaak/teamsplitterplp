@@ -320,6 +320,7 @@ export async function getAdminTournamentHandler(ctx: QueryCtx, args: AdminTourna
     rosterLockedAt: tournament.rosterLockedAt,
     completedAt: tournament.completedAt,
     archivedAt: tournament.archivedAt,
+    championParticipantId: tournament.championParticipantId,
   };
   const roomView = {
     _id: room._id,
