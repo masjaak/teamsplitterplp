@@ -1,13 +1,13 @@
 # Tournament V2 — Implementation Ledger
 
-**Updated:** 2026-10-12 (Asia/Jakarta)
+**Updated:** 2026-10-13 (Asia/Jakarta)
 **Feature worktree:** `/Users/masjak/Developer/teamsplitterplp-tournament-v2`
 
-**Branch/base:** `codex/tournament-v2` at `45319871e0a7046623ac2a795d5cf9174ae51b46`
+**Branch/integrated source:** `codex/tournament-v2` at `ae27a05599e99c81978322f72067d12d1fa17b28` (follow-up source based on the reported `0be51c7242171ac6eede2e38f7c39b4729271abd` checkpoint)
 
 ## Current phase
 
-**Phases B/C/D/E: implementation and the separate E2E network guard are committed locally; the isolated development contract is synced. Release review remains incomplete because authenticated backend persistence/realtime E2E has not run. Staging is deferred and production is prohibited.**
+**Tournament V2 and its isolated backend E2E harness are locally committed. Authenticated dev E2E passed for the scenarios recorded below; the final unread-preview helper extraction passed full local gates and dev contract sync. Clerk password-UI sign-in and exact Testing Token expiry remain unverified. Staging is deferred and production is prohibited.**
 
 ## Development environment recovery and final verification — 2026-10-12
 
@@ -78,32 +78,51 @@ AGENTS §6 requires tests, typecheck, build, route smoke, compatible Convex veri
 - Split waiting-list/individual-lock views and the manual schedule editor into dedicated components to keep the main workspace modules bounded. Removed the unreachable duplicated V2 branch after the explicit party-registration rejection.
 - Added result revision checks for V2 match updates/corrections. A stale write is rejected without changing downstream participants; a newer realtime result resets the editor draft and discards a pending confirmation. Grand Final 1 corrections use revision/fingerprint-bound preview and explicit confirmation while preserving the original result and reset schedule.
 - Split the Bracket Match stage builder out of the page module. `TournamentBracketPanel.tsx` is now below the 500-line architecture limit; the architecture contract tracks the component boundary rather than carrying a stale overrun exception. The hotfix source fixture now scans the new builder owner.
-- Current gates (2026-10-12): `npm test -- --maxWorkers=1` **PASS** (388 files / 4,236 tests); `npm run typecheck` **PASS** (193 generated Convex refs + 18 Landing Assets refs); `npm run build` **PASS WITH WARNINGS** under loopback-only egress; `npm run check:routes` **PASS** (29); `npm run check:env-safety` **PASS**; `npm run check:route-smoke` **PASS** (49/49, `ROUTE_SMOKE_ISOLATED`); Convex dev contract sync/function-spec **PASS**; `git diff --check` and secret scan **PASS**. The E2E isolation guard tests pass 12/12; `npm run check:backend-e2e -- --preflight` is **BLOCKED** on the missing token, identities, admin bootstrap authorization and browser spec, before any network request. Full lint **FAIL** at baseline debt (7,336 errors / 46 warnings vs 7,787 / 50); current change-scoped lint comparison reports zero added diagnostics.
+- Historical gates at 2026-10-12 (superseded by the authenticated E2E checkpoint below): `npm test -- --maxWorkers=1` **PASS** (388 files / 4,236 tests); `npm run typecheck` **PASS** (193 generated Convex refs + 18 Landing Assets refs); `npm run build` **PASS WITH WARNINGS** under loopback-only egress; `npm run check:routes` **PASS** (29); `npm run check:env-safety` **PASS**; `npm run check:route-smoke` **PASS** (49/49, `ROUTE_SMOKE_ISOLATED`); Convex dev contract sync/function-spec **PASS**; `git diff --check` and secret scan **PASS**. The E2E isolation guard tests pass 12/12; `npm run check:backend-e2e -- --preflight` is **BLOCKED** on the missing token, identities, admin bootstrap authorization and browser spec, before any network request. Full lint **FAIL** at baseline debt (7,336 errors / 46 warnings vs 7,787 / 50); current change-scoped lint comparison reports zero added diagnostics.
 
 ## Remaining gates / limitations
 
-- Repository-wide lint remains **FAIL** because of baseline debt: 7,336 errors / 46 warnings versus clean `HEAD` 7,787 / 50. The machine-readable comparison has 0 added-line errors/warnings, 0 normalized additions, and 0 diagnostics in untracked V2 source. No baseline waiver was applied.
-- The existing 90/90 fixture-rendered visual QA remains PASS. It proves rendering only.
-- Offline route smoke is **PASS** in `ROUTE_SMOKE_ISOLATED`; its Clerk/Convex providers are fixture adapters. It does not establish backend E2E.
-- The dedicated Convex dev contract is synced and the required V2 API surfaces are verified. An invalid admin token was rejected before `tournaments.createEvent` could write. Positive Clerk member/admin authorization and persistent workflows are **NOT VERIFIED**.
-- Backend browser E2E is **BLOCKED**: `.env.e2e.local`, the Clerk Testing Token, three test identities, a V2 browser spec, and explicit authorization for the first-admin bootstrap are absent. `npm run check:backend-e2e -- --preflight` stops before opening the proxy or making requests. The exact-host runner is implemented; only its controlled loopback proxy tests have run. The existing invite flow requires a superadmin, so role seeding remains pending explicit user authorization.
-- Admin identity limitation: the app creates admin sessions through its custom username/password flow. `adminAccess.clerkUserId` is stored but `requireAdmin` does not compare it with the Clerk subject. Server-side capability checks remain enforced by the custom admin session; a Clerk-to-admin session binding is not implemented or verified.
-- Staging deployment and smoke remain **DEFERRED BY USER**. Production deployment and writes remain **PROHIBITED**.
-- Historical read paths are preserved; ownership mapping for historical 1vs1 and Friendly Match records remains PARTIAL. No migration was applied.
-- Local feature commits are complete; backend E2E remains the next integration-readiness blocker, not a local commit blocker.
+- The authenticated dev browser E2E passed for the scenarios in `12-QA-EVIDENCE.md`. Its full browser run preceded the `listAdminUnreadPreview` helper extraction; the final extraction preserved the query contract and passed focused tests, the full local suite, typecheck, dev sync, and a remote invalid-token check. Password UI authentication remains NOT VERIFIED.
+- Offline route smoke remains `ROUTE_SMOKE_ISOLATED` using local providers; it is separate from backend E2E and does not prove persistence.
+- Test identities, the temporary Superadmin/operator, Convex fixtures, and local test configuration were cleaned. The short-lived Clerk Testing Token was removed locally; its exact expiry was not retained.
+- Repository-wide lint remains **FAIL** at the last measured baseline: 7,336 errors / 46 warnings versus clean `HEAD` 7,787 / 50. The current change-scoped lint run reports 0 errors and 0 added-line/untracked-source diagnostics; no baseline waiver was applied.
+- The latest dependency audit reports 11 advisories (3 moderate, 8 high); production-only audit reports 0. The newly added direct `undici` dependency has no advisory. No upgrades or unrelated lint/dependency cleanup were applied.
+- Staging is **DEFERRED BY USER**. Production deployment, writes, and data access remain **PROHIBITED**.
+- Historical 1vs1 and Friendly Match owner mappings remain unresolved; all legacy read paths remain preserved.
 
 ## Next safe actions
 
-1. Explicitly authorize the one-time, dev-only first-admin bootstrap or provide an existing dev superadmin account; no admin credentials or role rows have been created.
-2. Provision three Clerk test identities and a Testing Token in ignored `.env.e2e.local`, then add `scripts/e2e/tournament-v2.dev.spec.ts` with fixture cleanup. The runner already restricts egress to the verified dev hosts.
-3. Run authenticated persistence, quota/waitlist, roster, scheduling/results/GFR, realtime and capability tests, then update evidence. Keep staging deferred and production unchanged.
+1. Review the three local source/test commits and this evidence checkpoint; do not push or deploy.
+2. If password-UI authentication coverage is needed, provision fresh disposable Clerk development identities and temporary admin credentials, rerun that focused flow, and clean them up using the same verified dev-only process.
+3. Resolve historical 1vs1 and Friendly Match ownership with the competition owner before migration; do not remove the legacy read paths.
+4. Reopen staging review only through separate authorization and staging-specific contract verification.
 
 ## Relevant source-level findings
 
 - New V2 event creation is atomic; older create APIs remain for legacy/admin compatibility.
-- V2 registration is solo-only, exact-quota and tournament-scoped with manual audited waitlist promotion. Full 160-player E2E is not run.
-- Canonical V2 generation now previews, revalidates, approves and locks with immutable snapshots, global primary/secondary matching and manual role-aware swaps. The 160-player/32-team fixture passes; real member-to-admin browser and staging checks remain unverified.
+- V2 registration is solo-only, exact-quota and tournament-scoped with manual audited waitlist promotion. The dev browser E2E verified one real member flow and a 160-player/32-team backend-fixture scale scenario; it did not create 160 Clerk users.
+- Canonical V2 generation previews, revalidates, approves and locks with immutable snapshots, global primary/secondary matching and manual role-aware swaps. The 160-player/32-team dev E2E passed with unique assignments, recorded rank distribution, and seven secondary-role fallbacks. Staging remains unverified.
 - Saved-selection and fallback generation use the same tier-plus-stars score. Numeric fairness weights remain OPEN.
 - Grand Final Reset is enabled for newly planned canonical Double Elimination stages; backend integration tests cover activation and completion. Admin/member visual state and staging verification remain outstanding.
-- Canonical match operations accept the narrow `tournament_management OR bracket_match` capability set. Auto/manual schedule provenance, preview/apply, one-match conflict validation and schedule display are implemented locally; full-format graph simulations and browser realtime/admin/member verification remain unverified.
+- Canonical match operations accept the narrow `tournament_management OR bracket_match` capability set. Auto/manual schedule provenance, preview/apply, conflict/revision rejection, persistence, and admin/member display were exercised against dev. Broader full-format graph simulations remain open.
 - Round Robin completion uses standings-based champion resolution and fails closed when the configured stage has no unique winner; focused champion tests cover the behavior. Cross-group tie-break/seed policy remains open.
+
+## Authenticated development E2E and cleanup — 2026-10-13
+
+- Verified Clerk app/instance and local test-key environment for development only. Clerk `whoami` showed the expected TEAMSPLITTER development instance; two `clerk_test` members were created, used through a real `email_code` Clerk session, then deleted and independently read back as `resource_not_found`. Password UI sign-in was not exercised.
+- The PLP admin path remained the existing custom username/password session model. A temporary audited internal bootstrap created a Superadmin and a bracket-only operator with fixed server roles; the bootstrap module and flag were removed, and both admin records/access/sessions were verified absent. `adminAccess.clerkUserId` remains metadata and does not bind Clerk identities to admin sessions.
+- `npm run check:backend-e2e` passed against `reza-pahlevi:teamsplitterplp:dev/tournament-v2`. It verified persistent registration/profile eligibility, exact quota and manual waitlist promotion, capacity modification, 160-player/32-team deterministic balancing and roster lock, RR/SE/DE advancement and both Grand Final Reset outcomes, automatic/manual schedule persistence, realtime admin/member views, member privacy, and server-side capability denials. The full coverage and measured rank/fallback distribution are recorded in `12-QA-EVIDENCE.md`.
+- The private fixture ledger recorded five namespaced events, bounded test data, `cleanupVerified=true`, and no cleanup error. Independent readback confirmed all created event/player/profile/admin fixture records absent. The local `.env.e2e.local` was cleared and remains mode 0600. The Clerk Testing Token was removed locally; it is documented as short-lived, but the exact expiry time was not retained.
+- After the full browser pass, `notifications.listAdminUnreadPreview` implementation was extracted into `notificationAdminOps.ts` to keep the public `notifications.ts` facade under the repository's 700-line architecture limit. Its public signature remained unchanged. Focused architecture/admin notification tests passed 87/87, the full local suite passed 4,252 tests, typecheck/build/49-route smoke passed, and the exact dev deployment synchronized and rejected an invalid admin token as `ADMIN_SESSION_INVALID`. The browser E2E was not repeated after this internal helper extraction because test actors and fixtures had been cleaned up.
+- Current repository-wide lint remains **FAIL** at the last measured baseline (7,336 errors / 46 warnings versus clean `HEAD` 7,787 / 50); the current 33-file changed-source run has 0 errors, 0 added-line diagnostics, and 0 diagnostics in untracked source. The dependency audit reports 11 existing advisories (3 moderate, 8 high); production-only audit reports 0, and the newly added direct `undici` dependency has no advisory. No unrelated cleanup or automatic dependency upgrades were applied.
+- **Release boundary:** no staging or production deployment/write/data access occurred. Historical 1vs1 and Friendly Match ownership mappings remain incomplete; legacy read paths remain preserved. Staging review is still deferred and not authorized.
+
+## Local verification commits — 2026-10-13
+
+| Change | Commit |
+|---|---|
+| V2 room and tournament projections | `4b125f2a7b41dfcacf12826606e96603a1c05592` |
+| Bounded admin unread notification preview | `151e97b65f557fd0c06bbc86c7c40d8f216880ed` |
+| Isolated development backend E2E and fixtures | `ae27a05599e99c81978322f72067d12d1fa17b28` |
+
+The integrated source tree at `ae27a05599e99c81978322f72067d12d1fa17b28` is the tested state: 4,252 tests, typecheck, build, stable-route and environment gates, `ROUTE_SMOKE_ISOLATED`, exact-dev Convex sync, and source/diff scans passed. The full browser E2E was run before the final internal unread-preview helper extraction; that extraction was verified by focused tests, the full local suite, typecheck, dev sync, and the live invalid-token contract probe. The evidence/documentation commit follows as a docs-only checkpoint. No push, merge, staging deploy, or production deploy occurred.
