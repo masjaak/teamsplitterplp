@@ -16,7 +16,9 @@ const adminNavSource = [
   "src/features/admin/shared/shell/AdminSearch.tsx",
   "src/features/admin/shared/shell/AdminNotifications.tsx",
   "src/components/admin/AdminNav.tsx",
-].map((path) => readFileSync(path, "utf8")).join("\n");
+]
+  .map((path) => readFileSync(path, "utf8"))
+  .join("\n");
 const adminInboxRouteSource = [
   readFileSync("src/routes/admin_.inbox.tsx", "utf8"),
   readFileSync("src/features/admin/inbox/AdminInboxContent.tsx", "utf8"),
@@ -191,7 +193,8 @@ describe("Admin header notification contract", () => {
   });
 
   it("uses one stable Bell + Inbox slot and only feeds unread rows to the Bell", () => {
-    expect(adminNavSource).toContain('filter: "unread"');
+    expect(adminNavSource).toContain("anyApi.notifications.listAdminUnreadPreview");
+    expect(adminNavSource).not.toContain("anyApi.notifications.listAdminMine");
     expect(adminNavSource).toContain('label="Buka Admin Inbox"');
     expect(adminNavSource).toContain('to="/admin/inbox"');
     expect(adminNavSource).not.toContain("fallback={null}>\n              <NotificationButtons");

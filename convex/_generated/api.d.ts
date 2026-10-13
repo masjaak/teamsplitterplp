@@ -46,6 +46,8 @@ import type * as competitiveTeamGeneration from "../competitiveTeamGeneration.js
 import type * as competitive_selection from "../competitive_selection.js";
 import type * as crons from "../crons.js";
 import type * as dataStrip from "../dataStrip.js";
+import type * as devE2EFixtureCleanupHelpers from "../devE2EFixtureCleanupHelpers.js";
+import type * as devE2EFixtures from "../devE2EFixtures.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
 import type * as hermesOnboarding from "../hermesOnboarding.js";
@@ -288,6 +290,8 @@ declare const fullApi: ApiFromModules<{
   competitive_selection: typeof competitive_selection;
   crons: typeof crons;
   dataStrip: typeof dataStrip;
+  devE2EFixtureCleanupHelpers: typeof devE2EFixtureCleanupHelpers;
+  devE2EFixtures: typeof devE2EFixtures;
   distributionSnapshots: typeof distributionSnapshots;
   double_elim_builder: typeof double_elim_builder;
   hermesOnboarding: typeof hermesOnboarding;

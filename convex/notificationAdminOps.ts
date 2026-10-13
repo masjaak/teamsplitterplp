@@ -7,6 +7,7 @@ import { parseNotificationAction } from "../src/lib/notification-center";
 import {
   createNotification,
   notificationExpiryAt,
+  notificationIsExpired,
   optionalReference,
   projectListRow,
   requiredText,
@@ -345,4 +346,36 @@ export function projectAdminListRow(row: Doc<"userNotifications">) {
     action,
     actionUnavailable: Boolean(row.action && !action),
   };
+}
+
+export async function listAdminUnreadPreview(ctx: QueryCtx, adminToken: string) {
+  const owner = await resolveAdminNotificationOwner(ctx, adminToken);
+  if (!owner) return [];
+  const now = Date.now();
+  const rows = await ctx.db
+    .query("userNotifications")
+    .withIndex("by_recipientAdminId_readAt_createdAt", (q) =>
+      q.eq("recipientAdminId", owner.adminId).eq("readAt", undefined),
+    )
+    .order("desc")
+    .take(200);
+  return rows
+    .filter(
+      (row) =>
+        !notificationIsExpired(row, now) &&
+        row.resolvedAt === undefined &&
+        canReadAdminNotification(owner, row),
+    )
+    .slice(0, 8)
+    .map((row) => {
+      const projected = projectAdminListRow(row);
+      return {
+        notificationId: row._id,
+        title: row.title,
+        bodyPreview: projected.bodyPreview,
+        readAt: row.readAt ?? null,
+        resolvedAt: row.resolvedAt ?? null,
+        action: projected.action,
+      };
+    });
 }

@@ -899,6 +899,7 @@ describe("repository architecture contract", () => {
       "createAdminTestNotification",
       "_internalCreateAdminTestNotification",
       "listAdminMine",
+      "listAdminUnreadPreview",
       "adminUnreadSummary",
       "markAdminRead",
       "_internalCreateAnnouncement",
