@@ -1,6 +1,9 @@
-import { setupClerkTestingToken } from "@clerk/testing/playwright";
 import { expect, test as base } from "@playwright/test";
-import { getBackendE2EEndpointConfig, isAllowedBackendE2EUrl } from "../backend-e2e-isolation.mjs";
+import {
+  getBackendE2EEndpointConfig,
+  isAllowedBackendE2EUrl,
+  shouldMockBackendE2EImage,
+} from "../backend-e2e-isolation.mjs";
 
 const config = getBackendE2EEndpointConfig(process.env);
 
@@ -33,6 +36,7 @@ export const test = base.extend({
   page: async ({ page, context, baseURL }, runWithPage) => {
     if (!baseURL) throw new Error("E2E baseURL is required");
     const blocked = new Set<string>();
+    const mockedAssets = new Set<string>();
     const approved = (rawUrl: string) =>
       ["data:", "blob:", "about:"].some((scheme) => rawUrl.startsWith(scheme)) ||
       isApprovedLocalUrl(rawUrl, baseURL) ||
@@ -40,6 +44,15 @@ export const test = base.extend({
 
     await context.route("**/*", async (route) => {
       const rawUrl = route.request().url();
+      if (shouldMockBackendE2EImage(rawUrl, route.request().resourceType())) {
+        mockedAssets.add("img.clerk.com");
+        await route.fulfill({
+          status: 200,
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+        });
+        return;
+      }
       if (approved(rawUrl)) {
         await route.continue();
         return;
@@ -58,8 +71,26 @@ export const test = base.extend({
       webSocketRoute.close({ code: 1008, reason: "E2E destination is not allowlisted" });
     });
 
-    await setupClerkTestingToken({ page });
-    await runWithPage(page);
+    try {
+      await runWithPage(page);
+    } catch (error) {
+      const destinations = [...blocked].join(", ");
+      const mocked = mockedAssets.size
+        ? `\nControlled image fixture used: ${[...mockedAssets].join(", ")}`
+        : "";
+      if (blocked.size === 0) {
+        if (error instanceof Error && mocked) error.message = `${error.message}${mocked}`;
+        throw error;
+      }
+      if (error instanceof Error) {
+        error.message = `${error.message}\nUnexpected development E2E destinations were blocked: ${destinations}${mocked}`;
+        throw error;
+      }
+      throw new Error(`Unexpected development E2E destinations were blocked: ${destinations}`);
+    }
+    if (mockedAssets.size > 0) {
+      console.log(`BACKEND_E2E_CONTROLLED_ASSET_MOCKS ${[...mockedAssets].join(", ")}`);
+    }
     if (blocked.size > 0) {
       throw new Error(
         `Unexpected development E2E destinations were blocked: ${[...blocked].join(", ")}`,

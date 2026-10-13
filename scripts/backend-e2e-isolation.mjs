@@ -119,14 +119,12 @@ export function getBackendE2EViteOptions(env) {
 
 export const BACKEND_E2E_FIXTURE_VARIABLES = Object.freeze([
   "CLERK_TESTING_TOKEN",
-  "PLP_E2E_MEMBER_EMAIL",
-  "PLP_E2E_MEMBER_PASSWORD",
-  "PLP_E2E_SUPERADMIN_EMAIL",
-  "PLP_E2E_SUPERADMIN_CLERK_USER_ID",
+  "PLP_E2E_MEMBER_A_EMAIL",
+  "PLP_E2E_MEMBER_A_CLERK_USER_ID",
+  "PLP_E2E_MEMBER_B_EMAIL",
+  "PLP_E2E_MEMBER_B_CLERK_USER_ID",
   "PLP_E2E_SUPERADMIN_USERNAME",
   "PLP_E2E_SUPERADMIN_PASSWORD",
-  "PLP_E2E_BRACKET_OPERATOR_EMAIL",
-  "PLP_E2E_BRACKET_OPERATOR_CLERK_USER_ID",
   "PLP_E2E_BRACKET_OPERATOR_USERNAME",
   "PLP_E2E_BRACKET_OPERATOR_PASSWORD",
 ]);
@@ -149,6 +147,23 @@ export function isAllowedBackendE2EUrl(rawUrl, config) {
     (!url.port || url.port === "443") &&
     config.allowedHosts.includes(url.hostname.toLowerCase()) &&
     !PRODUCTION_HOSTS.has(url.hostname.toLowerCase())
+  );
+}
+
+export function shouldMockBackendE2EImage(rawUrl, resourceType) {
+  if (resourceType !== "image") return false;
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  return (
+    url.protocol === "https:" &&
+    url.hostname.toLowerCase() === "img.clerk.com" &&
+    (!url.port || url.port === "443") &&
+    !url.username &&
+    !url.password
   );
 }
 
@@ -261,7 +276,9 @@ export async function startBackendE2EConnectProxy({
         host: target?.host ?? "invalid_target",
         reason: "proxy_auth_required",
       });
-      client.end("HTTP/1.1 407 Proxy Authentication Required\r\nConnection: close\r\n\r\n");
+      client.end(
+        'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="plp-backend-e2e"\r\nConnection: close\r\n\r\n',
+      );
       return;
     }
     if (!target) {

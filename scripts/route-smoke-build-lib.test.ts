@@ -28,6 +28,12 @@ describe("offline route-smoke build configuration", () => {
     ).toThrow("unsupported route-smoke mode");
   });
 
+  it("leaves backend E2E mode on its separate development config without offline fixtures", () => {
+    const env = { PLP_ROUTE_SMOKE_MODE: "backend-e2e" };
+    expect(createOfflineRouteSmokeViteConfig(env, projectRoot)).toBeNull();
+    expect(getOfflineRouteSmokeLovableOptions(env)).toEqual({});
+  });
+
   it("selects only local fixture adapters and disables env-file loading", () => {
     const config = createOfflineRouteSmokeViteConfig(
       { PLP_ROUTE_SMOKE_MODE: "offline-fixture" },

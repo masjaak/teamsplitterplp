@@ -208,6 +208,8 @@ async function runBackendE2E(args) {
   const tempRoot = mkdtempSync(join(tmpdir(), "plp-backend-e2e-"));
   let proxy;
   try {
+    // The SSR bundle externalizes packages and resolves them from the temp build root.
+    symlinkSync(join(root, "node_modules"), join(tempRoot, "node_modules"), "dir");
     const env = readDevelopmentEnvironment(tempRoot);
     const config = getBackendE2EConfig(env);
     const missing = getMissingBackendE2EFixtureVariables(env);
@@ -247,6 +249,10 @@ async function runBackendE2E(args) {
       debugPort = await reserveLoopbackPort();
     const buildDirectory = join(tempRoot, "dist");
     const browserTemporaryDirectory = mkdtempSync(join(tempRoot, "browser-tmp-"));
+    const fixtureLedgerPath = join(
+      tmpdir(),
+      `plp-backend-e2e-fixtures-${process.pid}-${Date.now()}.json`,
+    );
     const userDataDirectory = join(browserTemporaryDirectory, "plp-e2e-profile");
     const browserProfile = buildBackendE2ESeatbeltProfile({
       previewPort,
@@ -298,6 +304,7 @@ async function runBackendE2E(args) {
       CLERK_PUBLISHABLE_KEY: env.VITE_CLERK_PUBLISHABLE_KEY,
       CLERK_FAPI: new URL(config.clerkOrigin).hostname,
       PLP_E2E_PREVIEW_PORT: String(previewPort),
+      PLP_E2E_FIXTURE_LEDGER: fixtureLedgerPath,
       PLP_E2E_DEBUG_PORT: String(debugPort),
       PLP_E2E_PROXY_URL: `http://127.0.0.1:${proxy.port}`,
       PLP_E2E_PROXY_TOKEN: proxyToken,
@@ -305,23 +312,32 @@ async function runBackendE2E(args) {
       PLP_E2E_SPEC_PATH: specPath,
       PLP_E2E_CHROMIUM_PATH: chromiumPath,
     };
-    await runProcess(
-      SANDBOX_EXEC,
-      [
-        "-f",
-        browserProfilePath,
-        process.execPath,
-        resolve(root, "scripts/run-backend-e2e-client.mjs"),
-      ],
-      childEnv,
-      "loopback-only backend browser E2E",
-    );
-    if (proxy.blockedDestinations.length > 0) {
-      const blocked = proxy.blockedDestinations
-        .map((destination) => `${destination.host} (${destination.reason})`)
-        .join(", ");
-      throw new Error(`Unexpected proxy destinations were denied: ${blocked}`);
+    let browserRunError;
+    try {
+      await runProcess(
+        SANDBOX_EXEC,
+        [
+          "-f",
+          browserProfilePath,
+          process.execPath,
+          resolve(root, "scripts/run-backend-e2e-client.mjs"),
+        ],
+        childEnv,
+        "loopback-only backend browser E2E",
+      );
+    } catch (error) {
+      browserRunError = error instanceof Error ? error : new Error("Backend browser E2E failed.");
     }
+    const blocked = proxy.blockedDestinations
+      .map((destination) => `${destination.host} (${destination.reason})`)
+      .join(", ");
+    if (browserRunError) {
+      if (blocked) {
+        browserRunError.message = `${browserRunError.message}\nUnexpected proxy destinations were denied: ${blocked}`;
+      }
+      throw browserRunError;
+    }
+    if (blocked) throw new Error(`Unexpected proxy destinations were denied: ${blocked}`);
     console.log(
       `BACKEND_E2E_ISOLATED PASS; development hosts only: ${config.allowedHosts.join(", ")}`,
     );

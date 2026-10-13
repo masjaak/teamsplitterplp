@@ -1,4 +1,5 @@
 import { createServer, connect } from "node:net";
+import { fetch as undiciFetch, ProxyAgent } from "undici";
 import { describe, expect, it } from "vitest";
 import {
   buildBackendE2ESeatbeltProfile,
@@ -6,6 +7,7 @@ import {
   getBackendE2EViteOptions,
   getMissingBackendE2EFixtureVariables,
   isAllowedBackendE2EUrl,
+  shouldMockBackendE2EImage,
   startBackendE2EConnectProxy,
 } from "./backend-e2e-isolation.mjs";
 
@@ -84,14 +86,77 @@ describe("backend E2E destination guard", () => {
     expect(isAllowedBackendE2EUrl(`http://${CONVEX_HOST}`, config)).toBe(false);
     expect(isAllowedBackendE2EUrl(`https://${CONVEX_HOST}:8443`, config)).toBe(false);
     expect(isAllowedBackendE2EUrl("https://clerk.pakloginpak.web.id", config)).toBe(false);
+    expect(isAllowedBackendE2EUrl("https://img.clerk.com/user-avatar.png", config)).toBe(false);
+  });
+
+  it("mocks only HTTPS image requests to the exact Clerk image host", () => {
+    expect(shouldMockBackendE2EImage("https://img.clerk.com/user-avatar.png", "image")).toBe(true);
+    expect(shouldMockBackendE2EImage("https://img.clerk.com/v1/client", "fetch")).toBe(false);
+    expect(shouldMockBackendE2EImage("http://img.clerk.com/user-avatar.png", "image")).toBe(false);
+    expect(shouldMockBackendE2EImage("https://other.clerk.accounts.dev/avatar.png", "image")).toBe(
+      false,
+    );
+    expect(shouldMockBackendE2EImage("https://img.clerk.com:8443/user-avatar.png", "image")).toBe(
+      false,
+    );
   });
 
   it("reports missing test credentials by variable name only", () => {
     expect(getMissingBackendE2EFixtureVariables({})).toContain("CLERK_TESTING_TOKEN");
-    expect(getMissingBackendE2EFixtureVariables({ CLERK_TESTING_TOKEN: "secret" })).toContain(
-      "PLP_E2E_MEMBER_EMAIL",
-    );
+    const missing = getMissingBackendE2EFixtureVariables({ CLERK_TESTING_TOKEN: "secret" });
+    expect(missing).toContain("PLP_E2E_MEMBER_A_EMAIL");
+    expect(missing).toContain("PLP_E2E_MEMBER_B_CLERK_USER_ID");
+    expect(missing).not.toContain("PLP_E2E_SUPERADMIN_CLERK_USER_ID");
     expect(getMissingBackendE2EFixtureVariables({})).not.toContain("secret");
+  });
+
+  it("routes Node HTTPS through the exact proxy and denies an unlisted host", async () => {
+    const proxyToken = "b".repeat(64);
+    const proxy = await startBackendE2EConnectProxy({
+      allowedHosts: new Set([CONVEX_HOST]),
+      proxyToken,
+    });
+    const agent = new ProxyAgent({
+      uri: `http://127.0.0.1:${proxy.port}`,
+      token: `Basic ${Buffer.from(`plp-e2e:${proxyToken}`).toString("base64")}`,
+    });
+    try {
+      await expect(undiciFetch("https://127.0.0.1/", { dispatcher: agent })).rejects.toThrow();
+      expect(proxy.blockedDestinations).toContainEqual({
+        host: "127.0.0.1",
+        reason: "host_not_allowlisted",
+      });
+    } finally {
+      await agent.close();
+      await proxy.close();
+    }
+  });
+
+  it("challenges unauthenticated browser CONNECT requests with Basic proxy auth", async () => {
+    const proxy = await startBackendE2EConnectProxy({
+      allowedHosts: new Set([CONVEX_HOST]),
+      proxyToken: "c".repeat(64),
+    });
+    const socket = connect(proxy.port, "127.0.0.1");
+    try {
+      const response = await new Promise<string>((resolve, reject) => {
+        const chunks: Buffer[] = [];
+        socket.on("data", (chunk: Buffer) => chunks.push(chunk));
+        socket.once("error", reject);
+        socket.once("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+        socket.write(`CONNECT ${CONVEX_HOST}:443 HTTP/1.1\r\nHost: ${CONVEX_HOST}:443\r\n\r\n`);
+      });
+
+      expect(response).toContain("HTTP/1.1 407 Proxy Authentication Required");
+      expect(response).toContain('Proxy-Authenticate: Basic realm="plp-backend-e2e"');
+      expect(proxy.blockedDestinations).toContainEqual({
+        host: CONVEX_HOST,
+        reason: "proxy_auth_required",
+      });
+    } finally {
+      socket.destroy();
+      await proxy.close();
+    }
   });
 
   it("keeps preview, browser, and proxy egress on the listed loopback ports", () => {

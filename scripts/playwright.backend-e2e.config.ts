@@ -29,7 +29,7 @@ const chromiumPath = process.env.PLP_E2E_CHROMIUM_PATH;
 if (!chromiumPath) throw new Error("BLOCKED: cached Playwright Chromium path is missing");
 
 export default defineConfig({
-  testDir: "./scripts/e2e",
+  testDir: "./e2e",
   testMatch: "**/*.dev.spec.ts",
   fullyParallel: false,
   workers: 1,

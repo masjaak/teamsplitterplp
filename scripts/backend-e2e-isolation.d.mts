@@ -23,6 +23,7 @@ export function getMissingBackendE2EFixtureVariables(
   env: Record<string, string | undefined>,
 ): string[];
 export function isAllowedBackendE2EUrl(rawUrl: string, config: BackendE2EConfig): boolean;
+export function shouldMockBackendE2EImage(rawUrl: string, resourceType: string): boolean;
 export function buildBackendE2ESeatbeltProfile(input: {
   previewPort: number;
   debugPort: number;

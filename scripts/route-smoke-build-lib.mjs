@@ -12,6 +12,7 @@ export function getOfflineRouteSmokeLovableOptions(env) {
 export function createOfflineRouteSmokeViteConfig(env, projectRoot) {
   const requestedMode = env.PLP_ROUTE_SMOKE_MODE;
   if (!requestedMode) return null;
+  if (requestedMode === "backend-e2e") return null;
   if (requestedMode !== ROUTE_SMOKE_MODE) {
     throw new Error(`unsupported route-smoke mode: ${requestedMode}`);
   }
