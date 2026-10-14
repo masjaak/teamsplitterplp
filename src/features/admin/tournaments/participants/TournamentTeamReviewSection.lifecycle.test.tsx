@@ -91,6 +91,97 @@ describe("V2 team generation review", () => {
     ).toBe(true);
   });
 
+  it("allows the initial preview at exact closed quota before generated teams exist", () => {
+    const data = {
+      tournament: {
+        _id: "t1",
+        name: "Cup",
+        participantMode: "team",
+        teamSize: 5,
+        formatPreset: "double_elimination",
+        status: "registration_closed",
+        revision: 4,
+      },
+      room: {
+        _id: "r1",
+        roomCode: "cup",
+        title: "Cup",
+        status: "Closed",
+        maxPlayers: 10,
+        registrationDeadline: "",
+        matchTime: "",
+        closedMessage: "",
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      participants: [],
+      stages: [],
+      matches: [],
+      standings: [],
+      activity: [],
+      playerCandidates: [],
+      teamCandidates: [],
+      registration: { state: "closed" },
+      startReadiness: {
+        canStart: false,
+        blockers: [],
+        warnings: [],
+        tournamentState: "registration_closed",
+        firstStageState: "draft",
+        participantCount: 0,
+        matchCount: 0,
+        playableMatchCount: 0,
+        requiresConfirmation: false,
+      },
+      teamReadiness: {
+        canGenerateBracket: false,
+        blockers: ["Minimal 2 team terpilih."],
+        warnings: [],
+        selectedTeamIds: [],
+        selectedTeamCount: 0,
+        requiredTeamSize: 5,
+        expectedCompleteTeamCount: 2,
+        completeTeamCount: 0,
+        incompleteTeamCount: 0,
+        eligibleParticipantCount: 10,
+        assignedUniqueParticipantCount: 0,
+        unassignedEligibleCount: 10,
+        rosterMemberTotal: 0,
+        missingMemberSlots: 10,
+        duplicateAssignmentCount: 0,
+        duplicateIdentityCount: 0,
+        rosterFingerprint: "empty-roster",
+      },
+    } as unknown as TournamentData;
+
+    render(
+      <TournamentTeamReviewSection
+        data={data}
+        participantMode="team"
+        teamReview={false}
+        hasGeneratedTeams={false}
+        selectedTeamCount={0}
+        rows={[]}
+        canRegenerateTeams={false}
+        saving={false}
+        regenerateTeams={vi.fn()}
+        generateTeams={vi.fn()}
+        isV2
+        rosterStatus="pending"
+        generationPreview={null}
+        previewLoading={false}
+        approveGeneration={vi.fn()}
+        cancelGenerationPreview={vi.fn()}
+        onSwapPlayers={vi.fn()}
+        onLockRoster={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Preview pembagian team" }).hasAttribute("disabled"),
+    ).toBe(false);
+  });
+
   it("shows the server preview and requires explicit approval before applying it", () => {
     const approveGeneration = vi.fn();
     const preview = {

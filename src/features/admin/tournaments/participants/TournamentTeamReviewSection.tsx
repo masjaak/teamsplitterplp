@@ -44,6 +44,23 @@ export function TournamentTeamReviewSection({
   onSwapPlayers: (firstPlayerId: string, secondPlayerId: string) => Promise<void>;
   onLockRoster: () => Promise<void>;
 }) {
+  // Team readiness includes selected-team checks, so it cannot gate the first
+  // preview while there are no teams yet. The server preview still validates
+  // eligibility and duplicate identities before it returns any assignments.
+  const canPreviewV2Generation =
+    isV2 &&
+    !hasGeneratedTeams &&
+    data.tournament.status === "registration_closed" &&
+    data.registration.state === "closed" &&
+    data.tournament.rosterStatus !== "locked" &&
+    data.matches.length === 0 &&
+    !data.stages.some((stage) =>
+      ["ready", "active", "completed", "locked"].includes(stage.status),
+    ) &&
+    data.teamReadiness?.eligibleParticipantCount === data.room.maxPlayers &&
+    data.teamReadiness.duplicateAssignmentCount === 0 &&
+    data.teamReadiness.duplicateIdentityCount === 0;
+
   return (
     <>
       {participantMode === "team" && (
@@ -166,9 +183,7 @@ export function TournamentTeamReviewSection({
               <Button
                 className="mt-4"
                 onClick={() => void generateTeams()}
-                disabled={
-                  saving || previewLoading || (isV2 && !data.teamReadiness?.canGenerateBracket)
-                }
+                disabled={saving || previewLoading || (isV2 && !canPreviewV2Generation)}
               >
                 {previewLoading
                   ? "Membuat preview…"
