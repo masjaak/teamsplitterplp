@@ -4,6 +4,8 @@
 
 **Scope:** Local V2 implementation plus verified isolated development contract sync. No staging/production deployment.
 
+Older rows below preserve earlier checkpoint history. The final local acceptance refresh at the end of this document supersedes prior run counts and verification gaps.
+
 | Gate | Result | Evidence |
 |---|---|---|
 | Agent rule discovery/read | PASS | Both `/Users/masjak/Downloads/KUMPULAN SKILLS/agent_rule.txt` and `/Users/masjak/Downloads/kumpulan skills/agent_rule.txt` exist; each 1,159 bytes / 34 lines; both entire contents read and matched. |
@@ -76,7 +78,7 @@ Offline route smoke and fixture-rendered screenshots prove rendering and hydrati
 | Gate | Result | Evidence |
 |---|---|---|
 | Starting Git state | PASS (local) | Branch `codex/tournament-v2`, starting HEAD `c5dc77b96c064a501daa03c1102cdad862e96c66`. No push, merge, staging deploy, or production deploy occurred. |
-| Recovery backup | PASS | `/Users/masjak/Developer/teamsplitterplp-tournament-v2-safety-backup-20261013T003952Z-session-overlay`; SHA-256 manifest verified 404/404 entries at final code/evidence checkpoint. Temporary credentials and `.env.e2e.local` are intentionally excluded. |
+| Recovery backup | PASS | `/Users/masjak/Developer/teamsplitterplp-tournament-v2-safety-backup-20261013T003952Z-session-overlay`; all SHA-256 manifest entries verified at closeout. Temporary credentials and `.env.e2e.local` are intentionally excluded. |
 | Full automated suite | PASS | `npm test -- --maxWorkers=1` — 394 files, 4,259 tests passed. Duration 826.81 seconds. |
 | TypeScript / Convex API contract | PASS | `npm run typecheck` — no TypeScript errors; 194 frontend `anyApi` references resolve and zero untyped migrated callers remain. |
 | Production build | PASS | `npm run build` — client, SSR, prerender and postbuild completed. No deployment occurred. |
@@ -97,3 +99,12 @@ Offline route smoke and fixture-rendered screenshots prove rendering and hydrati
 | Dependency audit | FAIL — development-only advisories | Current `npm audit` reports 11 advisories (3 moderate, 8 high), all in the development dependency graph; `npm audit --omit=dev` reports 0. `undici` is a development dependency and has no advisory. No upgrades were applied. |
 | Historical compatibility | PARTIAL / PRESERVED | Local read-only evidence still cannot map Season 1, Season 2 ownership, 1vs1, and Friendly Match completely. Live inventory was not re-read; no production access occurred. All legacy read paths remain. See `14-PRODUCTION-COMPATIBILITY-MANIFEST.md`. |
 | Staging / production | NO-GO / NOT DEPLOYED | No staging deployment, staging browser E2E, Vercel preview binding verification, latest production SHA verification, or release approval was performed. Production was not accessed or modified. |
+
+### Failure and fix history
+
+- **Product/UI:** The first roster-generation button was gated by `teamReadiness.canGenerateBracket`, which requires teams to exist before the initial preview. Added a closed-registration/exact-quota preview gate while keeping server-side preview validation authoritative; regression test and full backend browser flow pass.
+- **Product/backend projection:** Archive state was persisted but `archivedFromStatus` was omitted from the admin detail projection, preventing the restore affordance from rendering. Added the admin-only field and a regression query test; the backend E2E now reads back `archivedFromStatus: completed` after archive.
+- **E2E fixture:** The Round Robin→Double Elimination fixture used four entrants with the preset's default four qualifiers; changed it to eight entrants and asserted four qualifiers. The match simulator initially chose each match's A side, causing a legitimate unresolved cutoff tie; the fixture now produces deterministic seed-ordered results while the server tie guard remains unchanged.
+- **E2E assertions:** Corrected the member-role assertion to read the current member from `team.roster[]` and selected the first of two visible Grand Final Reset labels. The UI content remained asserted.
+- **Architecture/responsive tests:** Removed the cross-feature `TournamentData` type import from the Bracket Match board. Lifecycle tests now assert the selected Round Robin standing in both desktop table and mobile list while keeping inactive-stage standings absent.
+- **Visual fixture/server:** The fixture omitted required team-readiness fields, yielding an empty team-size label and `4/`; added values matching four complete five-player teams and recaptured. A 16-hour-old local Vite server caused isolated navigation timeouts; after restart, the full matrix plus four exact retries passed.
