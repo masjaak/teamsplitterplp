@@ -10,6 +10,19 @@ import {
 import type { TeamIdentity } from "@/lib/branded-teams";
 import { formatEpochSchedule } from "@/lib/match-schedule";
 
+type RoundRobinStanding = {
+  stageId: string;
+  participantId: string;
+  displayName: string;
+  group?: string;
+  played: number;
+  wins: number;
+  losses: number;
+  points: number;
+  scoreDiff: number;
+  rank: number;
+};
+
 type TournamentBoardContext = {
   bracket: any;
   detail: any;
@@ -56,8 +69,8 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
   } = context;
   const bracketMatches = bracket?.matches ?? [];
   const bracketParticipants = bracket?.participants ?? [];
-  const stageStandings = (detail?.standings ?? []).filter(
-    (row: any) => row.stageId === activeStageId,
+  const stageStandings = ((detail?.standings ?? []) as RoundRobinStanding[]).filter(
+    (row) => row.stageId === activeStageId,
   );
   const participantMap = new Map<string, { displayName: string; teamIdentity?: TeamIdentity }>(
     bracketParticipants.map((p: any) => [p.participantId, p]),
@@ -106,40 +119,81 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
       {renderRoundRobinWarning(context, bracketMatches.length)}
 
       {stageStandings.length > 0 && (
-        <div className="overflow-x-auto">
+        <div>
           <h3 className="mb-2 text-sm font-semibold">Standings</h3>
-          <table className="w-full min-w-[600px] text-left text-sm">
-            <thead>
-              <tr>
-                {["Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map(
-                  (heading) => (
-                    <th key={heading} className="border-b border-[var(--line)] px-3 py-2 text-xs">
-                      {heading}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {stageStandings.map((row: any) => (
-                <tr key={`${row.group}-${row.participantId}`}>
-                  <td className="px-3 py-2">{row.rank}</td>
-                  <td className="px-3 py-2 font-semibold">
-                    {labelOf(
-                      { participantAId: row.participantId, displayName: row.displayName },
-                      "A",
-                    )}
-                  </td>
-                  <td className="px-3 py-2">{row.group ?? "—"}</td>
-                  <td className="px-3 py-2">{row.played}</td>
-                  <td className="px-3 py-2">{row.wins}</td>
-                  <td className="px-3 py-2">{row.losses}</td>
-                  <td className="px-3 py-2">{row.points}</td>
-                  <td className="px-3 py-2">{row.scoreDiff}</td>
+          <div className="hidden overflow-x-auto sm:block">
+            <table className="w-full min-w-[600px] text-left text-sm">
+              <thead>
+                <tr>
+                  {["Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map(
+                    (heading) => (
+                      <th key={heading} className="border-b border-[var(--line)] px-3 py-2 text-xs">
+                        {heading}
+                      </th>
+                    ),
+                  )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {stageStandings.map((row) => (
+                  <tr key={`${row.group}-${row.participantId}`}>
+                    <td className="px-3 py-2">{row.rank}</td>
+                    <td className="px-3 py-2 font-semibold">
+                      {labelOf(
+                        { participantAId: row.participantId, displayName: row.displayName },
+                        "A",
+                      )}
+                    </td>
+                    <td className="px-3 py-2">{row.group ?? "—"}</td>
+                    <td className="px-3 py-2">{row.played}</td>
+                    <td className="px-3 py-2">{row.wins}</td>
+                    <td className="px-3 py-2">{row.losses}</td>
+                    <td className="px-3 py-2">{row.points}</td>
+                    <td className="px-3 py-2">{row.scoreDiff}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ol aria-label="Mobile standings" className="mt-2 grid gap-2 sm:hidden">
+            {stageStandings.map((row) => (
+              <li
+                key={`${row.group}-${row.participantId}`}
+                className="rounded-xl border border-[var(--line)] p-3"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="rounded-lg bg-[var(--surface-frame)] px-2 py-1 text-sm font-bold">
+                    #{row.rank}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">
+                      {labelOf(
+                        { participantAId: row.participantId, displayName: row.displayName },
+                        "A",
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                      {row.group ? `Group ${row.group}` : "Round Robin"}
+                    </p>
+                  </div>
+                </div>
+                <dl className="mt-3 grid grid-cols-5 gap-2 text-xs">
+                  {[
+                    ["P", row.played],
+                    ["W", row.wins],
+                    ["L", row.losses],
+                    ["Points", row.points],
+                    ["Diff", row.scoreDiff],
+                  ].map(([label, value]) => (
+                    <div key={label} className="min-w-0 rounded-lg bg-[var(--surface-frame)] p-2">
+                      <dt className="truncate text-[10px] text-[var(--ink-muted)]">{label}</dt>
+                      <dd className="mt-1 font-semibold tabular-nums">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
 

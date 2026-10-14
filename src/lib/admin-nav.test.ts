@@ -19,6 +19,7 @@ const adminNavSource = [
 ]
   .map((path) => readFileSync(path, "utf8"))
   .join("\n");
+const adminHeaderSource = readFileSync("src/features/admin/shared/shell/AdminHeader.tsx", "utf8");
 const adminInboxRouteSource = [
   readFileSync("src/routes/admin_.inbox.tsx", "utf8"),
   readFileSync("src/features/admin/inbox/AdminInboxContent.tsx", "utf8"),
@@ -180,6 +181,11 @@ describe("Admin navigation access state machine", () => {
 });
 
 describe("Admin header notification contract", () => {
+  it("keeps the title readable until the desktop action toolbar fits", () => {
+    expect(adminHeaderSource).toContain('className="hidden items-center gap-2 xl:flex"');
+    expect(adminHeaderSource).toContain('className="grid gap-2 xl:hidden"');
+  });
+
   it("keeps Admin Inbox, media, and profile controls", () => {
     expect(adminNavSource).toContain(
       "<AdminInboxBell count={adminInboxUnread} adminToken={adminInboxToken} />",

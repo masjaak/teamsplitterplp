@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ComponentType, ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -555,7 +555,12 @@ describe("Canonical tournament bracket lifetimes", () => {
       ];
       render(<Page />);
       selectAlpha();
-      expect(screen.getByText("Visible Standing")).not.toBeNull();
+      expect(within(screen.getByRole("table")).getByText("Visible Standing")).not.toBeNull();
+      expect(
+        within(screen.getByRole("list", { name: "Mobile standings" })).getByText(
+          "Visible Standing",
+        ),
+      ).not.toBeNull();
       expect(screen.queryByText("Other Stage Standing")).toBeNull();
       expect(
         [...document.querySelectorAll("article > p:first-child")].map((node) => node.textContent),

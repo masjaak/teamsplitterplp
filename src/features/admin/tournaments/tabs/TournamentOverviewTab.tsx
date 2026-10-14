@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { formatRoomSchedule } from "@/lib/roomTime";
 import type { TournamentData } from "../model/types";
 
 export function TournamentOverviewTab({ data }: { data: TournamentData }) {
@@ -30,8 +31,20 @@ export function TournamentOverviewTab({ data }: { data: TournamentData }) {
         ? `${selected} team`
         : `${selected} / ${data.room.maxPlayers}`,
     ],
-    ["Deadline", data.room.registrationDeadlineAt ?? data.room.registrationDeadline],
-    ["Event", data.room.matchAt ?? `${data.room.matchTime} ${data.room.timezoneLabel ?? "WIB"}`],
+    [
+      "Deadline",
+      formatRoomSchedule(
+        data.room.registrationDeadlineAt ?? data.room.registrationDeadline,
+        data.room.timezoneLabel,
+      ) ||
+        data.room.registrationDeadline ||
+        "Tanggal belum ditentukan",
+    ],
+    [
+      "Event",
+      formatRoomSchedule(data.room.matchAt ?? "", data.room.timezoneLabel) ||
+        `${data.room.matchTime} ${data.room.timezoneLabel ?? "WIB"}`,
+    ],
     ["Mode", data.tournament.participantMode],
     ["Current Stage", current?.name ?? "Belum ada"],
     ["Match Progress", `${finished} / ${data.matches.length}`],
@@ -77,7 +90,7 @@ export function TournamentOverviewTab({ data }: { data: TournamentData }) {
         )}
       </section>
       {data.teamReadiness && (
-        <section className="col-span-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        <section className="xl:col-span-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-semibold">Team Readiness</h2>
