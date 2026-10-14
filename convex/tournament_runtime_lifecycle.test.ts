@@ -389,6 +389,14 @@ describe("tournament runtime lifecycle recovery", () => {
       archivedFromStatus: "draft",
     });
     await expect(
+      t.query(anyApi.tournaments.getAdmin, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: seeded.tournamentId,
+      }),
+    ).resolves.toMatchObject({
+      tournament: { status: "archived", archivedFromStatus: "draft" },
+    });
+    await expect(
       t.mutation(anyApi.tournaments.transition, {
         adminToken: ADMIN_TOKEN,
         tournamentId: seeded.tournamentId,
