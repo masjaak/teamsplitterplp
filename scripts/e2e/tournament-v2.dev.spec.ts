@@ -5,6 +5,7 @@ import { clerk } from "@clerk/testing/playwright";
 import { test, expect } from "./fixtures";
 import { createBackendE2EClient } from "./dev-convex-client";
 import { isTournamentDetailPath } from "./tournament-v2-paths";
+import { formatEpochSchedule } from "../../src/lib/match-schedule";
 
 const EVENT_PREFIX = "PLP V2 E2E";
 
@@ -72,6 +73,11 @@ function profileInput(input: {
 
 function wibInput(timestamp: number) {
   return new Date(timestamp + 7 * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
+
+function wibParts(timestamp: number) {
+  const local = new Date(timestamp + 7 * 60 * 60 * 1000).toISOString();
+  return { date: local.slice(0, 10), time: local.slice(11, 16) };
 }
 
 function fixtureLedger() {
@@ -147,7 +153,12 @@ async function createApiEvent(
   adminToken: string,
   name: string,
   roomCode: string,
-  formatPreset: "round_robin_to_single" | "single_elimination" | "double_elimination",
+  formatPreset:
+    | "round_robin"
+    | "round_robin_to_single"
+    | "round_robin_to_double"
+    | "single_elimination"
+    | "double_elimination",
   capacity: number,
   bestOf = 1,
   trackEvent: (event: TestEvent) => void,
@@ -220,8 +231,11 @@ async function prepareRoster(
   expect(preview.assignedPlayerCount).toBe(preview.teamCount * 5);
   expect(
     preview.teams.every(
-      (team: { players: unknown[]; roleCoverage: string[] }) =>
-        team.players.length === 5 && team.roleCoverage.length === 5,
+      (team: { players: Array<{ playerId: string }>; roleCoverage: string[] }) =>
+        team.players.length === 5 &&
+        new Set(team.players.map((player) => player.playerId)).size === 5 &&
+        team.roleCoverage.length === 5 &&
+        new Set(team.roleCoverage).size === 5,
     ),
   ).toBe(true);
 
@@ -320,7 +334,11 @@ async function simulateStage(
   adminToken: string,
   tournamentId: string,
   stageId: string,
-  options: { grandFinalOne?: "upper" | "lower"; resetWinner?: "upper" | "lower" } = {},
+  options: {
+    grandFinalOne?: "upper" | "lower";
+    resetWinner?: "upper" | "lower";
+    roundRobinHigherSeedWins?: boolean;
+  } = {},
 ) {
   for (let step = 0; step < 100; step++) {
     const state = await getAdminData(client, adminToken, tournamentId);
@@ -359,6 +377,20 @@ async function simulateStage(
       winnerIsA = false;
     }
     if (match.matchKey === "de-gf-reset" && options.resetWinner === "lower") winnerIsA = false;
+    if (options.roundRobinHigherSeedWins) {
+      const seedByParticipant = new Map(
+        state.participants.map((participant: { _id: string; seed: number }) => [
+          String(participant._id),
+          participant.seed,
+        ]),
+      );
+      const seedA = seedByParticipant.get(String(match.participantAId));
+      const seedB = seedByParticipant.get(String(match.participantBId));
+      if (seedA === undefined || seedB === undefined || seedA === seedB) {
+        throw new Error("Round Robin fixture is missing distinct participant seeds.");
+      }
+      winnerIsA = seedA < seedB;
+    }
     const winsNeeded = Math.ceil((match.bestOf ?? 1) / 2);
     await client.mutation(anyApi.tournaments.updateMatchResult, {
       adminToken,
@@ -693,13 +725,21 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
     expect(vacancy.waitlistCandidates).toHaveLength(1);
     await expect(page.getByText("159 / 160 eligible players", { exact: true })).toBeVisible();
 
-    await client.mutation(anyApi.tournaments.promoteWaitlistEntry, {
-      adminToken,
-      tournamentId: mainTournamentId,
-      playerId: memberBWaitlist._id,
-      expectedRevision: vacancy.tournament.revision,
+    await page.getByRole("button", { name: "Promosikan antrean terdepan", exact: true }).click();
+    await expect(page.getByText("160 / 160 eligible players", { exact: true })).toBeVisible({
+      timeout: 30_000,
     });
-    const promoted = await getAdminData(client, adminToken, mainTournamentId);
+    await expect(memberPage.getByText("Kamu sudah terdaftar")).toBeVisible({ timeout: 30_000 });
+    let promoted = await getAdminData(client, adminToken, mainTournamentId);
+    for (let retry = 0; retry < 8; retry++) {
+      const mainCount = promoted.playerCandidates.filter(
+        (player: { tournamentRegistrationState?: string }) =>
+          player.tournamentRegistrationState === "main",
+      ).length;
+      if (mainCount === 160 && promoted.waitlistCandidates.length === 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      promoted = await getAdminData(client, adminToken, mainTournamentId);
+    }
     expect(
       promoted.playerCandidates.filter(
         (player: { tournamentRegistrationState?: string }) =>
@@ -707,10 +747,39 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
       ),
     ).toHaveLength(160);
     expect(promoted.waitlistCandidates).toHaveLength(0);
-    await expect(page.getByText("160 / 160 eligible players", { exact: true })).toBeVisible();
-    await expect(memberPage.getByText("Kamu sudah terdaftar")).toBeVisible();
 
-    const roster = await prepareRoster(client, adminToken, mainTournamentId);
+    await page.getByRole("button", { name: "Tutup Registration", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Buka Registration", exact: true }),
+    ).toBeVisible();
+    const registrationClosed = await getAdminData(client, adminToken, mainTournamentId);
+    expect(registrationClosed.tournament.status).toBe("registration_closed");
+
+    const rosterPreview = await client.query(anyApi.tournaments.previewTeamGeneration, {
+      adminToken,
+      tournamentId: mainTournamentId,
+    });
+    const repeatedMainRosterPreview = await client.query(anyApi.tournaments.previewTeamGeneration, {
+      adminToken,
+      tournamentId: mainTournamentId,
+    });
+    expect(repeatedMainRosterPreview.fingerprint).toBe(rosterPreview.fingerprint);
+    await page.getByRole("button", { name: "Preview pembagian team", exact: true }).click();
+    const generationPreviewRegion = page.getByRole("region", { name: "Preview pembagian team" });
+    await expect(generationPreviewRegion).toBeVisible();
+    const firstPreviewTeam = generationPreviewRegion.locator("details").first();
+    await firstPreviewTeam.locator("summary").click();
+    await expect(firstPreviewTeam.getByText(/★/).first()).toBeVisible();
+    await expect(
+      firstPreviewTeam.getByText(/Roamer|Jungler|Midlaner|Goldlaner|Explaner/).first(),
+    ).toBeVisible();
+    await generationPreviewRegion.getByRole("button", { name: "Setujui pembagian" }).click();
+    await page.getByRole("button", { name: "Setujui & kunci roster", exact: true }).click();
+    await expect(page.getByText("Roster tournament dikunci.")).toBeVisible();
+    const mainRosterReadback = await getAdminData(client, adminToken, mainTournamentId);
+    expect(mainRosterReadback.teamCandidates).toHaveLength(32);
+    expect(mainRosterReadback.tournament.rosterStatus).toBe("locked");
+    const roster = { preview: rosterPreview };
     console.log("BACKEND_E2E_STEP main_roster_locked");
     expect(roster.preview.teamCount).toBe(32);
     expect(roster.preview.assignedPlayerCount).toBe(160);
@@ -719,7 +788,10 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
         players: Array<{
           playerId: string;
           rank: string;
+          rankStars: number;
           mainRole: string;
+          secondaryRoleSnapshot?: string | null;
+          assignedCompetitiveRole: string;
           fallbackUsed?: boolean;
         }>;
       }) => team.players,
@@ -727,6 +799,22 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
     expect(
       new Set(generatedPlayers.map((player: { playerId: string }) => player.playerId)).size,
     ).toBe(160);
+    expect(
+      generatedPlayers.every((player: { rankStars: number }) => Number.isFinite(player.rankStars)),
+    ).toBe(true);
+    expect(
+      generatedPlayers.every(
+        (player: {
+          mainRole: string;
+          secondaryRoleSnapshot?: string | null;
+          assignedCompetitiveRole: string;
+          fallbackUsed?: boolean;
+        }) =>
+          player.fallbackUsed
+            ? player.assignedCompetitiveRole === player.secondaryRoleSnapshot
+            : player.assignedCompetitiveRole === player.mainRole,
+      ),
+    ).toBe(true);
     const rankDistribution = Object.fromEntries(
       [...new Set(generatedPlayers.map((player: { rank: string }) => player.rank))]
         .sort()
@@ -735,11 +823,38 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
           generatedPlayers.filter((player: { rank: string }) => player.rank === rank).length,
         ]),
     );
+    const rankStarsDistribution = Object.fromEntries(
+      [...new Set(generatedPlayers.map((player: { rank: string }) => player.rank))]
+        .sort()
+        .map((rank) => {
+          const stars = generatedPlayers
+            .filter((player: { rank: string }) => player.rank === rank)
+            .map((player: { rankStars: number }) => player.rankStars);
+          return [rank, { count: stars.length, min: Math.min(...stars), max: Math.max(...stars) }];
+        }),
+    );
     const fallbackCount = generatedPlayers.filter(
       (player: { fallbackUsed?: boolean }) => player.fallbackUsed,
     ).length;
+    expect(fallbackCount).toBeGreaterThan(0);
+    const teamBalanceMetrics = roster.preview.teams.map(
+      (team: {
+        teamIndex: number;
+        totalScore: number;
+        roleCoverage: string[];
+        players: Array<{ rank: string; rankStars: number }>;
+      }) => ({
+        team: team.teamIndex,
+        rankScore: team.totalScore,
+        rankStars: team.players.reduce((sum, player) => sum + player.rankStars, 0),
+        coreRoleCoverage: team.roleCoverage,
+        highRankCount: team.players.filter((player) =>
+          ["Mythical Immortal", "Mythical Glory", "Mythical Honor"].includes(player.rank),
+        ).length,
+      }),
+    );
     console.log(
-      `T2E2E_BALANCE_METRICS ${JSON.stringify({ teams: 32, players: 160, rankDistribution, secondaryRoleFallbacks: fallbackCount })}`,
+      `T2E2E_BALANCE_METRICS ${JSON.stringify({ teams: 32, players: 160, rankDistribution, rankStarsDistribution, scoreGap: roster.preview.scoreGap, primaryRoleAssignments: generatedPlayers.length - fallbackCount, secondaryRoleFallbacks: fallbackCount, teamBalanceMetrics })}`,
     );
 
     const mainDataAfterLock = await getAdminData(client, adminToken, mainTournamentId);
@@ -798,15 +913,14 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
     const scheduleConfig = {
       startDate: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
       timezone: "WIB" as const,
-      dailyStart: "19:00",
-      dailyEnd: "23:00",
+      dailyStart: "20:00",
+      dailyEnd: "00:00",
       slotIntervalMinutes: 60,
       bo1Minutes: 60,
       bo3Minutes: 120,
       bo5Minutes: 180,
-      parallelCapacity: 4,
+      parallelCapacity: 1,
       restBufferMinutes: 30,
-      allowedWeekdays: [0, 1, 2, 3, 4, 5, 6],
       roundsOnSeparateDays: true,
     };
     mainAfterStage = await getAdminData(client, adminToken, mainTournamentId);
@@ -818,15 +932,50 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
       config: scheduleConfig,
     });
     expect(schedulePreview.rows.length).toBe(mainMatches.length);
-    await client.mutation(anyApi.tournaments.applySchedule, {
-      adminToken,
-      tournamentId: mainTournamentId,
-      stageId,
-      expectedRevision: mainAfterStage.tournament.revision,
-      config: scheduleConfig,
-      fingerprint: schedulePreview.fingerprint,
-      confirm: true,
-    });
+    expect(schedulePreview.conflicts).toEqual([]);
+    const plannedRows = schedulePreview.rows
+      .filter((row: { scheduledAt?: number }) => typeof row.scheduledAt === "number")
+      .sort(
+        (a: { scheduledAt: number }, b: { scheduledAt: number }) => a.scheduledAt - b.scheduledAt,
+      );
+    expect(plannedRows).toHaveLength(mainMatches.length);
+    expect(wibParts(plannedRows[0].scheduledAt).time).toBe("20:00");
+    expect(wibParts(plannedRows[1].scheduledAt).time).toBe("21:00");
+    const sourcePlan = plannedRows.find(
+      (row: { matchKey: string }) => row.matchKey === sourceMatch.matchKey,
+    );
+    const nextPlan = plannedRows.find(
+      (row: { matchKey: string }) => row.matchKey === sourceMatch.nextMatchKey,
+    );
+    expect(sourcePlan).toBeTruthy();
+    expect(nextPlan).toBeTruthy();
+    expect(wibParts(nextPlan.scheduledAt).date).not.toBe(wibParts(sourcePlan.scheduledAt).date);
+
+    await page.goto("/admin/bracket-match");
+    const mainTournamentCard = page.getByRole("button").filter({ hasText: mainName }).first();
+    await expect(mainTournamentCard).toBeVisible();
+    await mainTournamentCard.click();
+    await expect(page.getByRole("region", { name: "Jadwal pertandingan" })).toBeVisible();
+    await page.getByText("Perencanaan otomatis", { exact: true }).click();
+    await page.getByLabel("Tanggal mulai").fill(scheduleConfig.startDate);
+    await page.getByLabel("Mulai harian").fill(scheduleConfig.dailyStart);
+    await page.getByLabel("Selesai harian").fill(scheduleConfig.dailyEnd);
+    await page.getByLabel("Match paralel").fill(String(scheduleConfig.parallelCapacity));
+    await page.getByLabel("Rencanakan round berikutnya pada hari berbeda").check();
+    await page.getByRole("button", { name: "Preview jadwal", exact: true }).click();
+    await expect(
+      page.getByText(`Preview · ${schedulePreview.changeCount} perubahan`),
+    ).toBeVisible();
+    await expect(
+      page.getByText(formatEpochSchedule(plannedRows[0].scheduledAt, "WIB"), { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(formatEpochSchedule(plannedRows[1].scheduledAt, "WIB"), { exact: true }),
+    ).toBeVisible();
+    await page.getByLabel(/Saya sudah memeriksa preview/).check();
+    await page.getByRole("button", { name: "Terapkan jadwal", exact: true }).click();
+    await expect(page.getByText("Jadwal stage disimpan.")).toBeVisible();
+
     mainAfterStage = await getAdminData(client, adminToken, mainTournamentId);
     const scheduled = mainAfterStage.matches.filter(
       (match: { stageId: string }) => match.stageId === stageId,
@@ -874,13 +1023,79 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
     }
     expect(operatorPreview.conflicts).toEqual([]);
     await client.mutation(anyApi.tournaments.setTournamentMatchSchedule, operatorScheduleRequest);
+    await expect(
+      client.mutation(anyApi.tournaments.setTournamentMatchSchedule, {
+        ...operatorScheduleRequest,
+        scheduledAt: overrideAt + 10 * 60_000,
+      }),
+    ).rejects.toThrow(/Jadwal berubah|revision/i);
     const scheduleReadback = await getAdminData(client, adminToken, mainTournamentId);
     const persistedOverride = scheduleReadback.matches.find(
       (match: { _id: string }) => match._id === targetMatch._id,
     );
     expect(persistedOverride).toMatchObject({ scheduledAt: overrideAt, scheduleSource: "manual" });
+
+    const operatorOverrideRevision =
+      persistedOverride.scheduleRevision ?? targetScheduleRevision + 1;
+    let uiOverrideAt = overrideAt + 60 * 60_000;
+    let uiOverridePreview = await client.query(anyApi.tournaments.previewMatchSchedule, {
+      adminToken,
+      tournamentId: mainTournamentId,
+      matchId: targetMatch._id,
+      scheduledAt: uiOverrideAt,
+      expectedScheduleRevision: operatorOverrideRevision,
+    });
+    for (let offset = 2; uiOverridePreview.conflicts.length > 0 && offset <= 48; offset++) {
+      uiOverrideAt = overrideAt + offset * 60 * 60_000;
+      uiOverridePreview = await client.query(anyApi.tournaments.previewMatchSchedule, {
+        adminToken,
+        tournamentId: mainTournamentId,
+        matchId: targetMatch._id,
+        scheduledAt: uiOverrideAt,
+        expectedScheduleRevision: operatorOverrideRevision,
+      });
+    }
+    expect(uiOverridePreview.conflicts).toEqual([]);
+
+    await memberPage.goto(`/tournament/${mainTournamentId}`);
+    await expect(memberPage.getByText(mainName, { exact: true })).toBeVisible();
+    await page.getByText(/Edit waktu per match/).click();
+    await page
+      .getByLabel("Cari match untuk edit jadwal", { exact: true })
+      .fill(targetMatch.matchKey);
+    const uiMatchTimeInput = page.getByLabel(`Waktu ${targetMatch.matchKey}`, { exact: true });
+    await expect(uiMatchTimeInput).toBeVisible();
+    const uiManualScheduleCard = uiMatchTimeInput.locator("xpath=../..");
+    await uiMatchTimeInput.fill(wibInput(uiOverrideAt));
+    await page
+      .getByLabel(`Alasan ${targetMatch.matchKey}`, { exact: true })
+      .fill("Final acceptance browser schedule override.");
+    await uiManualScheduleCard.getByRole("button", { name: "Preview waktu" }).click();
+    await expect(uiManualScheduleCard.getByText(/Waktu baru:/)).toBeVisible();
+    await expect(uiManualScheduleCard.getByRole("alert")).toHaveCount(0);
+    await uiManualScheduleCard.getByRole("button", { name: "Simpan waktu" }).click();
+    await expect(page.getByText(`Jadwal ${targetMatch.matchKey} disimpan.`)).toBeVisible();
+
+    const uiScheduleReadback = await getAdminData(client, adminToken, mainTournamentId);
+    const uiPersistedOverride = uiScheduleReadback.matches.find(
+      (match: { _id: string }) => match._id === targetMatch._id,
+    );
+    expect(uiPersistedOverride).toMatchObject({
+      scheduledAt: uiOverrideAt,
+      scheduleSource: "manual",
+    });
+    operatorScheduleRequest.expectedScheduleRevision =
+      uiPersistedOverride.scheduleRevision ?? operatorOverrideRevision + 1;
+    overrideAt = uiOverrideAt;
+    const memberScheduleLabel = formatEpochSchedule(uiOverrideAt, "WIB");
+    await expect(memberPage.getByText(memberScheduleLabel, { exact: false })).toBeVisible({
+      timeout: 30_000,
+    });
+    await memberPage.reload();
+    await expect(memberPage.getByText(memberScheduleLabel, { exact: false })).toBeVisible();
+
     const successor = targetMatch.nextMatchKey
-      ? scheduleReadback.matches.find(
+      ? uiScheduleReadback.matches.find(
           (match: { matchKey: string }) => match.matchKey === targetMatch.nextMatchKey,
         )
       : undefined;
@@ -913,7 +1128,7 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
         ...operatorScheduleRequest,
         scheduledAt: overrideAt + 86_400_000,
       }),
-    ).rejects.toThrow(/Jadwal berubah|revision/i);
+    ).rejects.toThrow(/Match sudah selesai/);
 
     await expect(
       client.mutation(anyApi.tournaments.updateSettings, {
@@ -992,6 +1207,14 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
     const rosterDialog = memberPage.getByRole("dialog");
     await expect(rosterDialog).toBeVisible();
     await expect(rosterDialog.getByText(profileBInput.ingameNickname)).toBeVisible();
+    await expect(rosterDialog.getByText("Mythic · 12 stars")).toBeVisible();
+    await expect(rosterDialog.getByText("Utama Explaner · Cadangan Midlaner")).toBeVisible();
+    const memberBAssignedRole = memberBParticipation.team.roster.find(
+      (player: { isCurrentMember: boolean; assignedRole?: string | null }) =>
+        player.isCurrentMember,
+    )?.assignedRole;
+    expect(memberBAssignedRole).toBeTruthy();
+    await expect(rosterDialog.getByText(memberBAssignedRole, { exact: true })).toBeVisible();
     expect(await memberPage.locator("body").innerText()).not.toContain(profileBInput.whatsappName);
     await memberPage.reload();
     await expect(memberPage.getByText("Team Kamu")).toBeVisible();
@@ -1147,6 +1370,74 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
     await simulateStage(client, adminToken, rrEvent.tournamentId, String(rrFinalStage._id));
     const completedRr = await getAdminData(client, adminToken, rrEvent.tournamentId);
     expect(completedRr.tournament.status).toBe("completed");
+    await memberPage.goto(`/tournament/${rrEvent.tournamentId}`);
+    const rrGroupStage = rrData.stages.find(
+      (stage: { type: string }) => stage.type === "round_robin",
+    );
+    const rrFinalStageUi = rrData.stages.find(
+      (stage: { type: string }) => stage.type === "single_elimination",
+    );
+    await expect(
+      memberPage.getByRole("button", { name: rrGroupStage.name, exact: true }),
+    ).toBeVisible();
+    await memberPage.getByRole("button", { name: rrGroupStage.name, exact: true }).click();
+    await expect(
+      memberPage.getByRole("heading", { name: rrGroupStage.name, exact: true }),
+    ).toBeVisible();
+    await expect(memberPage.getByRole("table")).toBeVisible();
+    await memberPage.getByRole("button", { name: rrFinalStageUi.name, exact: true }).click();
+    await expect(
+      memberPage.getByRole("heading", { name: rrFinalStageUi.name, exact: true }),
+    ).toBeVisible();
+
+    const rrOnlyEvent = await createApiEvent(
+      client,
+      adminToken,
+      `${EVENT_PREFIX} ${runId} standalone round robin`,
+      `T2E2E${runId}RO`,
+      "round_robin",
+      4,
+      1,
+      trackEvent,
+    );
+    const rrOnlyFixtures = await client.mutation(anyApi.devE2EFixtures.seedRosterParticipants, {
+      adminToken,
+      tournamentId: rrOnlyEvent.tournamentId,
+    });
+    rrOnlyEvent.playerIds.push(...rrOnlyFixtures.playerIds);
+    persist();
+    await prepareRoster(client, adminToken, rrOnlyEvent.tournamentId);
+    const rrOnlyData = await getAdminData(client, adminToken, rrOnlyEvent.tournamentId);
+    expect(rrOnlyData.tournament.formatPreset).toBe("round_robin");
+    const rrOnlyStage = rrOnlyData.stages[0];
+    const rrOnlyPreview = await applyPublishStartStage(
+      client,
+      adminToken,
+      rrOnlyEvent.tournamentId,
+      String(rrOnlyStage._id),
+    );
+    expect(rrOnlyPreview.matches).toHaveLength(6);
+    await simulateStage(client, adminToken, rrOnlyEvent.tournamentId, String(rrOnlyStage._id));
+    let completedRrOnly = await getAdminData(client, adminToken, rrOnlyEvent.tournamentId);
+    expect(completedRrOnly.stages[0].status).toBe("completed");
+    if (completedRrOnly.tournament.status !== "completed") {
+      await client.mutation(anyApi.tournaments.transition, {
+        adminToken,
+        tournamentId: rrOnlyEvent.tournamentId,
+        event: "complete",
+      });
+      completedRrOnly = await getAdminData(client, adminToken, rrOnlyEvent.tournamentId);
+    }
+    expect(completedRrOnly.tournament.status).toBe("completed");
+    const publicRrOnly = await client.query(anyApi.tournaments.getPublic, {
+      tournamentId: rrOnlyEvent.tournamentId,
+    });
+    expect(publicRrOnly?.standings).toHaveLength(4);
+    await memberPage.goto(`/tournament/${rrOnlyEvent.tournamentId}`);
+    await expect(
+      memberPage.getByRole("heading", { name: rrOnlyStage.name, exact: true }),
+    ).toBeVisible();
+    await expect(memberPage.getByRole("table")).toBeVisible();
 
     const seEvent = await createApiEvent(
       client,
@@ -1172,6 +1463,104 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
     expect((await getAdminData(client, adminToken, seEvent.tournamentId)).tournament.status).toBe(
       "completed",
     );
+    await memberPage.goto(`/tournament/${seEvent.tournamentId}`);
+    await expect(
+      memberPage.getByRole("heading", { name: "Single Elimination", exact: true }),
+    ).toBeVisible();
+
+    const rrDoubleEvent = await createApiEvent(
+      client,
+      adminToken,
+      `${EVENT_PREFIX} ${runId} round robin to double elimination`,
+      `T2E2E${runId}RD`,
+      "round_robin_to_double",
+      8,
+      1,
+      trackEvent,
+    );
+    const rrDoubleFixtures = await client.mutation(anyApi.devE2EFixtures.seedRosterParticipants, {
+      adminToken,
+      tournamentId: rrDoubleEvent.tournamentId,
+    });
+    rrDoubleEvent.playerIds.push(...rrDoubleFixtures.playerIds);
+    persist();
+    await prepareRoster(client, adminToken, rrDoubleEvent.tournamentId);
+    const rrDoubleData = await getAdminData(client, adminToken, rrDoubleEvent.tournamentId);
+    expect(rrDoubleData.tournament.formatPreset).toBe("round_robin_to_double");
+    const rrDoubleGroup = rrDoubleData.stages.find(
+      (stage: { type: string }) => stage.type === "round_robin",
+    );
+    const rrDoubleFinal = rrDoubleData.stages.find(
+      (stage: { type: string }) => stage.type === "double_elimination",
+    );
+    expect(rrDoubleGroup).toBeTruthy();
+    expect(rrDoubleFinal).toBeTruthy();
+    const rrDoublePreview = await applyPublishStartStage(
+      client,
+      adminToken,
+      rrDoubleEvent.tournamentId,
+      String(rrDoubleGroup._id),
+    );
+    expect(rrDoublePreview.matches).toHaveLength(28);
+    await simulateStage(client, adminToken, rrDoubleEvent.tournamentId, String(rrDoubleGroup._id), {
+      roundRobinHigherSeedWins: true,
+    });
+    const rrDoubleAfterGroup = await getAdminData(client, adminToken, rrDoubleEvent.tournamentId);
+    const rrDoubleAdvancement = await client.query(anyApi.tournaments.previewAdvancement, {
+      adminToken,
+      tournamentId: rrDoubleEvent.tournamentId,
+      stageId: rrDoubleGroup._id,
+      expectedRevision: rrDoubleAfterGroup.tournament.revision,
+    });
+    expect(rrDoubleAdvancement.canAdvance).toBe(true);
+    expect(rrDoubleAdvancement.qualifierIds).toHaveLength(4);
+    const rrDoubleConfirmed = await client.mutation(anyApi.tournaments.confirmAdvancement, {
+      adminToken,
+      tournamentId: rrDoubleEvent.tournamentId,
+      stageId: rrDoubleGroup._id,
+      expectedRevision: rrDoubleAfterGroup.tournament.revision,
+    });
+    const rrDoubleFinalPreview = await client.query(anyApi.tournaments.previewStage, {
+      adminToken,
+      tournamentId: rrDoubleEvent.tournamentId,
+      stageId: rrDoubleFinal._id,
+      expectedRevision: rrDoubleConfirmed.revision,
+    });
+    await client.mutation(anyApi.tournaments.applyStage, {
+      adminToken,
+      tournamentId: rrDoubleEvent.tournamentId,
+      stageId: rrDoubleFinal._id,
+      expectedRevision: rrDoubleConfirmed.revision,
+      previewToken: rrDoubleFinalPreview.previewToken,
+    });
+    let rrDoubleAfterApply = await getAdminData(client, adminToken, rrDoubleEvent.tournamentId);
+    await client.mutation(anyApi.tournaments.publishStage, {
+      adminToken,
+      tournamentId: rrDoubleEvent.tournamentId,
+      stageId: rrDoubleFinal._id,
+      expectedRevision: rrDoubleAfterApply.tournament.revision,
+    });
+    await client.mutation(anyApi.tournaments.startStage, {
+      adminToken,
+      tournamentId: rrDoubleEvent.tournamentId,
+      stageId: rrDoubleFinal._id,
+    });
+    await simulateStage(client, adminToken, rrDoubleEvent.tournamentId, String(rrDoubleFinal._id));
+    rrDoubleAfterApply = await getAdminData(client, adminToken, rrDoubleEvent.tournamentId);
+    expect(rrDoubleAfterApply.tournament.status).toBe("completed");
+    await memberPage.goto(`/tournament/${rrDoubleEvent.tournamentId}`);
+    await expect(
+      memberPage.getByRole("button", { name: rrDoubleGroup.name, exact: true }),
+    ).toBeVisible();
+    await memberPage.getByRole("button", { name: rrDoubleGroup.name, exact: true }).click();
+    await expect(
+      memberPage.getByRole("heading", { name: rrDoubleGroup.name, exact: true }),
+    ).toBeVisible();
+    await expect(memberPage.getByRole("table")).toBeVisible();
+    await memberPage.getByRole("button", { name: rrDoubleFinal.name, exact: true }).click();
+    await expect(
+      memberPage.getByRole("heading", { name: rrDoubleFinal.name, exact: true }),
+    ).toBeVisible();
 
     for (const [label, gfWinner] of [
       ["upper champion", "upper"],
@@ -1257,6 +1646,12 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
           finalReset.winnerParticipantId,
         );
       }
+      await page.getByRole("button").filter({ hasText: deEvent.name }).first().click();
+      await expect(page.getByText("Grand Final Reset", { exact: true }).first()).toBeVisible();
+      await memberPage.goto(`/tournament/${deEvent.tournamentId}`);
+      await expect(
+        memberPage.getByRole("heading", { name: "Double Elimination", exact: true }),
+      ).toBeVisible();
     }
 
     const publicMainAfter = await client.query(anyApi.tournaments.getPublishedBracketForRoom, {
@@ -1266,6 +1661,27 @@ test("Tournament V2 authenticated backend workflow, authorization, brackets, sch
     await expect(
       memberPage.getByRole("heading", { name: "Double Elimination", exact: true }),
     ).toBeVisible();
+
+    await simulateStage(client, adminToken, mainTournamentId, stageId);
+    const completedMain = await getAdminData(client, adminToken, mainTournamentId);
+    expect(completedMain.tournament.status).toBe("completed");
+    expect(
+      completedMain.matches.find((match: { _id: string }) => match._id === targetMatch._id),
+    ).toMatchObject({ scheduledAt: overrideAt, scheduleSource: "manual", status: "finished" });
+    await page.goto(`/admin/tournaments/${mainTournamentId}?tab=settings`);
+    let archiveConfirmation = "";
+    page.once("dialog", async (dialog) => {
+      archiveConfirmation = dialog.message();
+      await dialog.accept();
+    });
+    await page.getByRole("button", { name: "Archive Tournament Instance" }).click();
+    expect(archiveConfirmation).toMatch(/Archive tournament/i);
+    await expect(page.getByText("Tournament diarsipkan.")).toBeVisible();
+    const archivedMain = await getAdminData(client, adminToken, mainTournamentId);
+    expect(archivedMain.tournament).toMatchObject({
+      status: "archived",
+      archivedFromStatus: "completed",
+    });
     expect(pageErrors).toEqual([]);
   } catch (error) {
     cleanupError =
