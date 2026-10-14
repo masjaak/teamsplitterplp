@@ -126,3 +126,20 @@ AGENTS §6 requires tests, typecheck, build, route smoke, compatible Convex veri
 | Isolated development backend E2E and fixtures | `ae27a05599e99c81978322f72067d12d1fa17b28` |
 
 The integrated source tree at `ae27a05599e99c81978322f72067d12d1fa17b28` is the tested state: 4,252 tests, typecheck, build, stable-route and environment gates, `ROUTE_SMOKE_ISOLATED`, exact-dev Convex sync, and source/diff scans passed. The full browser E2E was run before the final internal unread-preview helper extraction; that extraction was verified by focused tests, the full local suite, typecheck, dev sync, and the live invalid-token contract probe. The evidence/documentation commit follows as a docs-only checkpoint. No push, merge, staging deploy, or production deploy occurred.
+
+## Final local acceptance and reviewable commits — 2026-10-14
+
+The acceptance review began at `c5dc77b96c064a501daa03c1102cdad862e96c66` on `codex/tournament-v2`. The authenticated backend/browser E2E was repeated after the archived-state admin projection and erased TypeScript row-type adjustment; it passed against the exact development deployment (one full test, 4.7 minutes). The local visual fixture metadata was corrected separately and its 90-screen matrix was rerun. Bootstrap code and credentials were removed after the second successful E2E.
+
+| Change | Local commit |
+|---|---|
+| Archived lifecycle state exposed in the admin detail projection, with regression coverage | `eec93229b78ddc81515e495adadf613a9618ef5e` |
+| Initial V2 team-generation preview enabled at exact closed quota, with lifecycle regression coverage | `c2f0722830f39ce47ff634a2f4caf3ac4f3063fa` |
+| Responsive admin header, tournament overview, and mobile Round Robin standings | `05394dab4e05ed7b3f32a4f6100459303742066a` |
+| Authenticated backend E2E coverage, bounded recovery, and visual fixture contract | `32e7da7a2026601cddbaeb110c35d2451b08e81b` |
+
+At the integrated feature commit, `npm test -- --maxWorkers=1` passed 4,259 tests, typecheck/Convex API contract passed, build passed, stable route check passed 29/29, offline route smoke passed 49/49, and the full authenticated development E2E passed. The final 90-screen visual matrix passed after four exact local navigation-timeout retries; its consolidated evidence is in `qa/tournament-v2/evidence/critique/final-local-acceptance-20261014.md` and the associated screenshot folder. The local full-lint gate remains FAIL on repository baseline debt; changed-source comparison shows zero normalized additions and zero added-line diagnostics.
+
+The verified dev-only Superadmin/operator, Clerk test identities, sessions, and seven bounded E2E events / 306 player fixtures were removed and read back absent. The temporary bootstrap function and enable flag are removed locally and from the exact dev deployment; three sanitized bootstrap audit rows remain. `.env.e2e.local` was removed. The `PLP_V2_E2E_FIXTURE_TARGET` dev fixture guard remains for future bounded, capability-protected development tests. Clerk's Testing Token was removed locally; the API inventory exposes creation but no revoke route, and its exact server-side expiry was not retained, so token expiry is NOT VERIFIED.
+
+Historical Season 1/Season 2/1vs1/Friendly Match ownership evidence remains partial; legacy read paths remain intact. Staging remains NO-GO until those mappings and staging Vercel/Convex environment bindings are verified under separate authorization. No push, merge, staging deploy, production access, or production deployment occurred.

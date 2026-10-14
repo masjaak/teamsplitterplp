@@ -70,3 +70,7 @@ The explicit staging Convex target `hardy-panther-832` is reachable. Its table l
 Full-stack staging isolation is **NOT VERIFIED**: the Vercel environment metadata read returned 403 for scope `masjaaks-projects`; local `vercel` CLI is unavailable; the feature branch has no `.vercel` link; current repository docs scope Preview-to-staging values to branch `staging`. Do not deploy a feature-branch preview or run a Convex deploy until its exact Vercel/Clerk/Convex environment is confirmed. The latest live production Vercel deployment SHA is also unverified.
 
 **Data-safety rule:** This manifest is evidence only. It authorizes no migration, backfill, merge, deletion, result correction, production deployment or staging deployment.
+
+## Final local acceptance review — 2026-10-14
+
+No production query or live inventory refresh was performed for the final acceptance review. The entries above remain a historical, bounded snapshot from 2026-10-10; current live inventory evidence is **NOT VERIFIED** in this review. Preserve all historical read paths. Season 1 still lacks a result-bearing graph in the snapshot, Season 2's legacy DE graph remains preserved, the historical 1vs1 mapping remains ambiguous, and Friendly Match ownership remains unverified. Do not classify `2dogru` as Friendly Match without an owner-confirmed mapping.
