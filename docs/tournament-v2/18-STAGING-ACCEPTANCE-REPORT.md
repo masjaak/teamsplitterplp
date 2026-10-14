@@ -117,6 +117,8 @@ The linked app is TEAMSPLITTER and the linked development instance is `ins_3E5G2
 
 This report records local guard implementation and tests. It is **not staging acceptance**: there is no verified staging URL, deployment ID, source deployment, backend sync, browser run, or infrastructure binding.
 
+Local safety-hardening source commit: `1aa86f2` (`Harden staging runtime safety boundaries`), branch `codex/tournament-v2`.
+
 ### A. Infrastructure and environment binding matrix
 
 | Service | Expected staging binding | Actual verified binding | Result |

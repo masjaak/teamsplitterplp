@@ -191,6 +191,8 @@ Recommendation: use a fresh dedicated V2 staging deployment after owner/project 
 
 This change starts from branch `codex/tournament-v2`, HEAD `3d982e8a44fbc82ea9f04d51a18b935c19185821`. Existing source edits, audit documents, and untracked QA evidence were preserved. This was a local source change only; no deployment, schema sync, service mutation, production connection, push, or merge occurred.
 
+Verified source and documentation commit: `1aa86f2` (`Harden staging runtime safety boundaries`).
+
 - Added an explicit server runtime identity contract: verified `production`, `staging`, `development`, or `unknown`. It requires the declared environment and exact expected/system Convex cloud and site URLs. Missing or mismatched bindings resolve to `unknown`; real provider operations require verified production, explicit production mode, a clean production origin, and matching Clerk issuer.
 - The four cron registrations remain production-compatible but register only with verified production bindings and `PLP_CRON_MODE=production`. Their handlers independently guard execution. Staging and unknown deployments register none; stale scheduled invocations no-op.
 - Community invitation queue, noon generation, resume, and batch/retry handlers now enforce the runtime gate before writes or scheduling. Web Push dispatch and retries, member-wide announcements, Google Sheets export, and Hermes worker/outbox operations also guard server-side. The Convex source audit found no direct email/SMS, payment, or webhook provider transport; no external adapter was invoked.
