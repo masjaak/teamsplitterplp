@@ -143,3 +143,59 @@ At the integrated feature commit, `npm test -- --maxWorkers=1` passed 4,259 test
 The verified dev-only Superadmin/operator, Clerk test identities, sessions, and seven bounded E2E events / 306 player fixtures were removed and read back absent. A final reconciliation scanned all 87 exact room codes from 41 private ledgers, recovered and removed one older empty namespaced room/tournament, and then verified zero matching rooms, tournaments, players, or profiles across the dev tables. All 41 private ledgers and 61 old backend E2E / 3 route-smoke temp directories were removed after readback. The temporary bootstrap function and enable flag are removed locally and from the exact dev deployment; four sanitized bootstrap audit rows remain. `.env.e2e.local` was removed. The `PLP_V2_E2E_FIXTURE_TARGET` dev fixture guard remains for future bounded, capability-protected development tests. Clerk's Testing Token was removed locally; the API inventory exposes creation but no revoke route, and its exact server-side expiry was not retained, so token expiry is NOT VERIFIED.
 
 Historical Season 1/Season 2/1vs1/Friendly Match ownership evidence remains partial; legacy read paths remain intact. Staging remains NO-GO until those mappings and staging Vercel/Convex environment bindings are verified under separate authorization. No push, merge, staging deploy, production access, or production deployment occurred.
+
+## Final pre-staging audit — 2026-10-14
+
+This read-only review started from `3d982e8a44fbc82ea9f04d51a18b935c19185821` on `codex/tournament-v2`, matching the requested HEAD. No application/business logic, schema, credentials, or service bindings were changed. Existing untracked QA screenshots, JSON evidence, and `test-results/` were preserved.
+
+- **P1-01 remains open.** The dated 2026-10-10 production manifest maps the known records and ownership families, but 1vs1/Friendly event labels remain unresolved and current production rows were not refreshed. Season 1 has no bracket/result/history owner in that snapshot. See `15-HISTORICAL-OWNERSHIP-AUDIT.md`.
+- **P1-02 remains open.** Vercel project enumeration returned 403 for scope `masjaaks-projects`; the Vercel CLI and `.vercel` link are absent. The documented Convex staging candidate `hardy-panther-832` is reachable and has canonical table names, but its function spec lacks the V2 `tournaments.js` API and the `playerHistory.getPlayerHistoryPage` endpoint. Its exact schema indexes are not ready/verified. See `16-STAGING-BINDING-AUDIT.md`.
+- The Clerk app metadata shows one development and one production instance. Local `.env.local` uses the development/test identity; the staging Convex issuer matches that development issuer. No Vercel Preview Clerk binding or staging origin was verified.
+- **PASS:** 155 targeted local compatibility tests across 10 files. They cover history route safety, canonical/legacy projection, legacy bracket source selection, API facade stability, and participant-mode behavior. No full suite or E2E was repeated.
+- No production data query, staging deployment, schema sync, migration, Vercel/Clerk/Convex mutation, push, or merge occurred. Staging deployment remains unauthorized. Final recommendation: **NO-GO**; see `17-PRE-STAGING-GO-NOGO.md`.
+
+## Authorized production read-only historical audit — 2026-10-14
+
+This section supersedes the prior audit boundary only for the limited reads listed here. No application code, schema, credentials, or environment bindings changed.
+
+- Verified Convex context: team `reza-pahlevi`, project `teamsplitterplp`; current local binding remained `formal-peccary-255` / `dev`. `function-spec --prod` resolved the project's default production deployment to `mellow-ermine-742.convex.cloud` (473 functions). Production Queries were confirmed in the function spec before any record lookup.
+- **PASS:** One existing bounded public-safe room summary returned six current room IDs/titles/statuses; four exact-room legacy bracket lookups were run, with one repeated Season 1 null lookup to confirm CLI empty-result behavior. Season 2’s legacy Double Elimination bracket and champion `Kredit Immortal` were verified.
+- **READ_ONLY_QUERY_UNAVAILABLE:** Per-match scores/statuses were not queried because existing bracket match readers use unbounded `.collect()`. Canonical public/admin tournament readers either return participant/profile fields or require admin capability and broad records. The 1vs1/Friendly canonical mappings therefore remain open.
+- No production mutation, action, schema migration, deployment, credential change, push, or merge occurred. Staging remains unauthorized and NO-GO. Sanitized evidence/query audit: `15-HISTORICAL-OWNERSHIP-AUDIT.md`.
+
+## Controlled staging identity verification — 2026-10-14
+
+The current user authorized staging preparation and conditional staging deployment. The earlier statement above that staging was unauthorized describes the preceding audit and is superseded for this run. Deployment did not pass the required safety gates.
+
+- Vercel identity read authenticated as `masjaak`. The default inventory returned 13 projects and included the protected `teamsplitterplp` project (`prj_q1DQnttZX1oNNRWi8UQlmuhRAZjZ`). No separate staging project was visible. The team-scoped `GET /v10/projects` request returned 403 for `masjaaks-projects`; no Vercel deployment was attempted. The Vercel CLI and local `.vercel` link are absent.
+- Read-only Convex `function-spec --deployment hardy-panther-832` resolved to `https://hardy-panther-832.convex.cloud` and returned 241 functions. It does not expose the V2 `tournaments.js` API or `playerHistory.getPlayerHistoryPage`. Ownership, deployment type, exact schema/indexes, and independent data lifecycle remain unverified.
+- Clerk doctor identified the linked `TEAMSPLITTER` development instance, but the Clerk API token is expired or invalid. No staging-specific Clerk identity or frontend binding was verified.
+- `npm run check:env-safety` passed: no real environment files are tracked and the local Convex binding is `dev`. This does not establish staging bindings or a content-level secret scan.
+- No contract sync, deployment, browser E2E, visual QA, staging fixture creation, production mutation, push, or merge occurred.
+
+Historical ownership P1-01 remains a production-readiness issue. It does not by itself block an isolated staging run using synthetic data. The current staging NO-GO is due to P1-02 environment identity and contract readiness.
+
+## Infrastructure unblock review — 2026-10-14
+
+No infrastructure was created or changed. No source, schema, or deployment was modified; the 4,259+ development suite was not rerun.
+
+- Vercel identity is `masjaak`, default team `team_E99dpe08xO9ya2nG299DLdit`; account profile reports Hobby. Team membership and role remain unverified: team, project-list and member reads return 403 for `masjaaks-projects`. The default inventory contains 13 projects and no visible staging-named project. Vercel CLI and `.vercel` link are absent.
+- Local V2 dev remains `reza-pahlevi:teamsplitterplp:dev/tournament-v2` → `formal-peccary-255.convex.cloud` (491 functions). The current project has no `staging` or `dev/staging` reference.
+- `hardy-panther-832` has 241 functions and lacks V2 tournament/history APIs. `exciting-goose-514` has 467 functions but is missing 12 local tournament exports and one participation projection. Ownership, type, consumers, current rows and rollback remain unverified for both.
+- The current Convex source registers four always-on crons, including a daily community-invitation campaign. No stage-disable flag exists.
+- Clerk CLI OAuth was started, but the login process awaits its callback and `clerk doctor` still reports an expired/invalid token. No staging Clerk instance or frontend binding was verified.
+
+Recommendation: use a fresh dedicated V2 staging deployment after owner/project access is established. Do not reuse either historical Convex candidate yet.
+
+## Source-level staging safety hardening — 2026-10-15
+
+This change starts from branch `codex/tournament-v2`, HEAD `3d982e8a44fbc82ea9f04d51a18b935c19185821`. Existing source edits, audit documents, and untracked QA evidence were preserved. This was a local source change only; no deployment, schema sync, service mutation, production connection, push, or merge occurred.
+
+- Added an explicit server runtime identity contract: verified `production`, `staging`, `development`, or `unknown`. It requires the declared environment and exact expected/system Convex cloud and site URLs. Missing or mismatched bindings resolve to `unknown`; real provider operations require verified production, explicit production mode, a clean production origin, and matching Clerk issuer.
+- The four cron registrations remain production-compatible but register only with verified production bindings and `PLP_CRON_MODE=production`. Their handlers independently guard execution. Staging and unknown deployments register none; stale scheduled invocations no-op.
+- Community invitation queue, noon generation, resume, and batch/retry handlers now enforce the runtime gate before writes or scheduling. Web Push dispatch and retries, member-wide announcements, Google Sheets export, and Hermes worker/outbox operations also guard server-side. The Convex source audit found no direct email/SMS, payment, or webhook provider transport; no external adapter was invoked.
+- `APP_ORIGIN` no longer falls back to production. Hosted staging/production require matching explicit HTTPS origins; verified development may use HTTP only on loopback. Announcement URL normalization rejects production aliases outside production and retains internal-route/open-redirect checks. Clerk auth config requires an issuer; staging/production issuer values must match their expected issuer.
+- Added Vercel build assertions for Preview and Production bindings. Preview requires the `staging` marker, paired non-production Convex endpoints, a Clerk `pk_test_` publishable key, and a matching expected issuer. The existing Production build command now states the `production` marker with its existing production Convex URLs. These checks do not authorize backend actions.
+- A test-only synthetic development identity enables in-memory invitation fixtures while real providers stay disabled. No staging environment values or secrets were created.
+
+The exact staging variable contract, rollback prerequisites, and infrastructure blockers are recorded in `16-STAGING-BINDING-AUDIT.md`, `17-PRE-STAGING-GO-NOGO.md`, and `18-STAGING-ACCEPTANCE-REPORT.md`. Historical ownership P1-01 remains open for production rollout; staging remains NO-GO until Vercel, Convex, and Clerk identities are independently verified.

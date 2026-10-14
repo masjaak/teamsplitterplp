@@ -33,8 +33,20 @@ import { readOpsDashboard } from "./hermesOpsReadModel";
 import { reconcileHermesHumanReply, recordHermesInteraction } from "./hermesOpsLearning";
 import { getHermesOpsReport, recordHermesOpsReportDelivery } from "./hermesOpsReports";
 import { runtimeFeatureAction, runtimeFeatureQuery } from "./hermesRuntimeFeature";
+import { isHermesBridgeEnabled } from "./lib/runtimeEnvironment";
 
 declare const process: { env: Record<string, string | undefined> };
+
+function requireHermesBridgeRequest(secret: string) {
+  const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
+  if (
+    !configuredSecret ||
+    !constantTimeEqual(secret, configuredSecret) ||
+    !isHermesBridgeEnabled()
+  ) {
+    throw new ConvexError(HEARTBEAT_AUTH_ERROR);
+  }
+}
 
 export { constantTimeEqual } from "./hermesOpsUtils";
 export { enqueueHermesOperationalEvent, type HermesOperationalEventType } from "./hermesOpsOutbound";
@@ -290,10 +302,7 @@ export const heartbeat = action({
   // from its connection.update/health path after HERMES_HEARTBEAT_SECRET is
   // provisioned. The current worker lives outside this repository.
   handler: async (ctx, args): Promise<{ ok: true; lastHeartbeatAt: number }> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
 
     return await ctx.runMutation(internal.hermesOps._recordHeartbeat, {
       agentId: args.agentId,
@@ -341,10 +350,7 @@ export const enqueueTournamentEvent = action({
     eventId: Id<"hermesOutboundEvents">;
     status: string;
   }> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
     return await ctx.runMutation(internal.hermesOps._enqueueTournamentEvent, {
       dedupeKey: args.dedupeKey,
       eventType: args.eventType,
@@ -370,10 +376,7 @@ export const enqueueControlledTest = action({
     eventId: Id<"hermesOutboundEvents">;
     status: string;
   }> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
     return await ctx.runMutation(internal.hermesOps._enqueueControlledTest, {});
   },
 });
@@ -426,10 +429,7 @@ export const recordInteraction = action({
     ...recordInteractionArgs,
   },
   handler: async (ctx, args): Promise<unknown> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
     return await ctx.runMutation(internal.hermesOps._recordInteraction, {
       interactionId: args.interactionId,
       contactKey: args.contactKey,
@@ -468,10 +468,7 @@ export const reconcileHumanReply = action({
     handledAt: v.number(),
   },
   handler: async (ctx, args): Promise<unknown> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
     return await ctx.runMutation(internal.hermesOps._reconcileHumanReply, {
       contactKey: args.contactKey,
       handledAt: args.handledAt,
@@ -494,10 +491,7 @@ export const _listActivePatterns = internalQuery({
 export const listActivePatterns = action({
   args: { secret: v.string() },
   handler: async (ctx, args): Promise<unknown> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
     const rows = await ctx.runQuery(internal.hermesOps._listActivePatterns, {});
     return rows
       .filter((row) =>
@@ -582,10 +576,7 @@ export const _getOpsReport = internalQuery({
 export const getOpsReport = action({
   args: { secret: v.string(), reportType: reportTypeValidator },
   handler: async (ctx, args): Promise<unknown> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
     return await ctx.runQuery(internal.hermesOps._getOpsReport, { reportType: args.reportType });
   },
 });
@@ -598,10 +589,7 @@ export const _recordReportDelivery = internalMutation({
 export const recordReportDelivery = action({
   args: { secret: v.string(), reportType: reportTypeValidator, deliveredAt: v.optional(v.number()) },
   handler: async (ctx, args): Promise<unknown> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
     return await ctx.runMutation(internal.hermesOps._recordReportDelivery, {
       reportType: args.reportType,
       deliveredAt: args.deliveredAt,
@@ -654,10 +642,7 @@ export const claimOutbound = action({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args): Promise<unknown> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
     return await ctx.runMutation(internal.hermesOps._claimOutbound, {
       agentId: args.agentId,
       leaseToken: args.leaseToken,
@@ -680,10 +665,7 @@ export const ackOutbound = action({
     batchIndex: v.optional(v.number()),
   },
   handler: async (ctx, args): Promise<unknown> => {
-    const configuredSecret = process.env.HERMES_HEARTBEAT_SECRET;
-    if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
-      throw new ConvexError(HEARTBEAT_AUTH_ERROR);
-    }
+    requireHermesBridgeRequest(args.secret);
     return await ctx.runMutation(internal.hermesOps._ackOutbound, {
       agentId: args.agentId,
       eventId: args.eventId,

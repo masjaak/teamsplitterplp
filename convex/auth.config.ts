@@ -6,14 +6,19 @@
 // environment — never hardcoded here, never committed). `applicationID`
 // must match the Clerk JWT template name, which is `convex`.
 //
-// Prereqs (configured manually, staging dev:exciting-goose-514):
+// Prerequisites, configured separately for each verified deployment:
 //   - Clerk JWT template named exactly "convex".
-//   - `npx convex env set CLERK_JWT_ISSUER_DOMAIN <clerk-frontend-api-url>`.
+//   - Set CLERK_JWT_ISSUER_DOMAIN and PLP_EXPECTED_CLERK_JWT_ISSUER_DOMAIN
+//     to the same independently verified issuer for this deployment.
+
+import { resolveClerkJwtIssuer } from "./lib/runtimeEnvironment";
+
+const issuer = resolveClerkJwtIssuer();
 
 export default {
   providers: [
     {
-      domain: process.env.CLERK_JWT_ISSUER_DOMAIN,
+      domain: issuer,
       applicationID: "convex",
     },
   ],

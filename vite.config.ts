@@ -8,6 +8,7 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getBackendE2EViteOptions } from "./scripts/backend-e2e-isolation.mjs";
+import { validateVercelBuildEnvironment } from "./scripts/vercel-build-environment.mjs";
 import {
   createOfflineRouteSmokeViteConfig,
   getOfflineRouteSmokeLovableOptions,
@@ -16,6 +17,7 @@ import {
 // Vite may preload .env.local before evaluating this config. Only the wrapper
 // mode marker is needed here; the smoke builder already validates its clean env.
 const routeSmokeEnvironment = { PLP_ROUTE_SMOKE_MODE: process.env.PLP_ROUTE_SMOKE_MODE };
+validateVercelBuildEnvironment(process.env);
 const backendE2EMode = routeSmokeEnvironment.PLP_ROUTE_SMOKE_MODE === "backend-e2e";
 const backendE2EViteOptions = backendE2EMode ? getBackendE2EViteOptions(process.env) : null;
 const projectRoot = dirname(fileURLToPath(import.meta.url));

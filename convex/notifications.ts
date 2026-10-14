@@ -41,6 +41,7 @@ import {
   resolveAnnouncementAction,
 } from "./notificationAdminOps";
 import { createAnnouncementNotifications } from "./notificationAnnouncement";
+import { isAutomationExecutionEnabled } from "./lib/runtimeEnvironment";
 
 export {
   NOTIFICATION_RETENTION_MS,
@@ -466,6 +467,15 @@ async function hasExpiredNotifications(ctx: MutationCtx, now: number) {
 export const _internalPurgeExpired = internalMutation({
   args: {},
   handler: async (ctx) => {
+    if (!isAutomationExecutionEnabled()) {
+      return {
+        deletedNotifications: 0,
+        deletedDeliveries: 0,
+        clearedCampaignRecipients: 0,
+        scheduledNextBatch: false,
+        skipped: true,
+      };
+    }
     const now = Date.now();
     const candidates = await expiredCleanupCandidates(ctx, now);
     let deletedNotifications = 0;

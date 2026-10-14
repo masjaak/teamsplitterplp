@@ -24,6 +24,7 @@ import {
   type ServiceAccount,
 } from "../src/lib/sheets-backup";
 import { BACKUP_DATASETS } from "../src/lib/backup-export";
+import { isExternalSideEffectsEnabled } from "./lib/runtimeEnvironment";
 
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 
@@ -231,6 +232,10 @@ export const exportBackupToGoogleSheets = action({
         adminToken,
       },
     )) as BackupExportResult;
+
+    if (!isExternalSideEffectsEnabled()) {
+      throw new ConvexError("Google Sheets export is disabled outside verified production.");
+    }
 
     // Then verify Sheets is configured (don't run the write if not set up).
     const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;

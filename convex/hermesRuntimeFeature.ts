@@ -3,6 +3,7 @@ import type { ActionCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { resolveHermesFeatureState } from "./hermesOpsModel";
 import { constantTimeEqual, HEARTBEAT_AUTH_ERROR, newestByUpdatedAt } from "./hermesOpsUtils";
+import { requireHermesBridgeEnabled } from "./lib/runtimeEnvironment";
 
 export const runtimeFeatureValidator = v.object({
   agentId: v.string(),
@@ -60,6 +61,7 @@ export const runtimeFeatureAction = {
     if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
       throw new ConvexError(HEARTBEAT_AUTH_ERROR);
     }
+    requireHermesBridgeEnabled();
     return await ctx.runQuery(internal.hermesOps._getFeatureState, {
       agentId: args.agentId,
       featureKey: args.featureKey,

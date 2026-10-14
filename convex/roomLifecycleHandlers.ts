@@ -13,6 +13,7 @@ import {
 } from "./roomShared";
 import type { AdminRoomArgs, CreateRoomArgs, UpdateRoomArgs } from "./roomHandlerTypes";
 import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
+import { isAutomationExecutionEnabled } from "./lib/runtimeEnvironment";
 
 export const createRoomHandler = async (ctx: MutationCtx, args: CreateRoomArgs) => {
   await requireAdminCapability(ctx, args.adminToken, "tournament_management");
@@ -291,6 +292,7 @@ export const closeRegistrationHandler = async (
 };
 
 export const autoCloseRegistrationsHandler = async (ctx: MutationCtx) => {
+  if (!isAutomationExecutionEnabled()) return { closed: 0, skipped: true as const };
   const rooms = await ctx.db
     .query("rooms")
     .withIndex("by_registrationState", (q) => q.eq("registrationState", "open"))

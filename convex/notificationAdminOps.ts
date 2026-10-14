@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requireAdmin } from "./admin_auth";
 import { normalizeAnnouncementRoute } from "../src/lib/internal-announcement-route";
+import { resolveApplicationOrigin } from "./lib/runtimeEnvironment";
 import { parseNotificationAction } from "../src/lib/notification-center";
 import {
   createNotification,
@@ -222,10 +223,7 @@ export function resolveAnnouncementAction(link: string | undefined): {
 } {
   const clean = link?.trim();
   if (!clean) return { actionType: "open_inbox" };
-  const normalized = normalizeAnnouncementRoute(
-    clean,
-    process.env.APP_ORIGIN ?? "https://pakloginpak.web.id",
-  );
+  const normalized = normalizeAnnouncementRoute(clean, resolveApplicationOrigin());
   if (!normalized) {
     throw new ConvexError("Tujuan announcement harus berupa route internal yang didukung.");
   }

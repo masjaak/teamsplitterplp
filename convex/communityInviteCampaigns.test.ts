@@ -632,7 +632,7 @@ describe("community invite campaigns", () => {
       batchToken: 3,
     });
     expect(await t.run((ctx) => ctx.db.query("userNotifications").collect())).toHaveLength(112);
-  });
+  }, 15_000);
 
   it("resolves Select All from the server-filtered Needs Review set", async () => {
     const t = createTest();

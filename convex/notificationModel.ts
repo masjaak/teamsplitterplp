@@ -12,6 +12,7 @@ import {
   type NotificationAccessTier,
 } from "../src/lib/notification-center";
 import { hasUnsafeControlCharacter } from "../src/lib/internal-announcement-route";
+import { isAutomationExecutionEnabled } from "./lib/runtimeEnvironment";
 
 export const notificationType = v.union(
   v.literal("system"),
@@ -390,7 +391,7 @@ export async function createNotification(ctx: MutationCtx, input: CreateNotifica
     expiresAt,
     pushDeliveryStatus: "queued",
   });
-  if (input.schedulePush !== false) {
+  if (input.schedulePush !== false && isAutomationExecutionEnabled()) {
     await ctx.scheduler.runAfter(0, internal.notificationActions.deliverNotification, {
       notificationId,
     });

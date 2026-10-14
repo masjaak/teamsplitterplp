@@ -108,3 +108,63 @@ Offline route smoke and fixture-rendered screenshots prove rendering and hydrati
 - **E2E assertions:** Corrected the member-role assertion to read the current member from `team.roster[]` and selected the first of two visible Grand Final Reset labels. The UI content remained asserted.
 - **Architecture/responsive tests:** Removed the cross-feature `TournamentData` type import from the Bracket Match board. Lifecycle tests now assert the selected Round Robin standing in both desktop table and mobile list while keeping inactive-stage standings absent.
 - **Visual fixture/server:** The fixture omitted required team-readiness fields, yielding an empty team-size label and `4/`; added values matching four complete five-player teams and recaptured. A 16-hour-old local Vite server caused isolated navigation timeouts; after restart, the full matrix plus four exact retries passed.
+
+## Final pre-staging read-only audit — 2026-10-14
+
+| Check | Result | Evidence |
+|---|---|---|
+| Starting source state | PASS (local) | Branch `codex/tournament-v2`, HEAD `3d982e8a44fbc82ea9f04d51a18b935c19185821`, matching the requested source. Existing untracked QA artifacts were preserved. |
+| Historical source/ownership review | PARTIAL | Used local routes/schema/tests and the 2026-10-10 scrubbed inventory. No production query or refresh occurred. 1vs1/Friendly identity and current live row presence remain NOT VERIFIED. See `15-HISTORICAL-OWNERSHIP-AUDIT.md`. |
+| Targeted historical/read-path tests | PASS | `npm test -- --maxWorkers=1` with 10 targeted files: 155 tests passed. Includes `history-route-safety`, `history-response`, `legacy-bracket`, `apiFacade.contract`, three `playerHistory` integration suites, `tournamentParticipationMode`, `TournamentBracket.lifecycle`, and `BracketRoom.lifecycle`. |
+| Vercel staging metadata | BLOCKED | Connected metadata request returned 403 for scope `masjaaks-projects`; `vercel` CLI is not installed and this worktree has no `.vercel` link. No Preview env values were read or decrypted. |
+| Convex staging metadata | FAIL for V2 readiness | `hardy-panther-832.convex.cloud` responds to `function-spec` (241 functions) and table listing. Canonical table names exist; the `tournaments.js` API is absent and `playerHistory.getPlayerHistoryPage` is absent. Prior QA evidence notes the `tournaments.by_updatedAt` index gap. No schema/function deployment occurred. |
+| Clerk metadata | PARTIAL | `TEAMSPLITTER` app has development and production instances. Local and staging issuer metadata point to development; `convex` JWT template exists. No staging-specific instance or verified Preview key/domain binding exists. Secret values were not emitted. |
+| Lint/dependency policy | NOT WAIVED | Prior final evidence records full lint baseline FAIL (7,327 errors/46 warnings vs 7,787/50) with zero normalized change diagnostics, plus 11 development dependency advisories (3 moderate/8 high) and zero production-only advisories. The saved audit does not identify package-level paths, so exact build/test-tooling impact is NOT VERIFIED. No cleanup, suppression, or exception was applied. `release:check` does not run lint or `npm audit`; it remains mandatory before deployment per `docs/RELEASE.md`. |
+| Runtime/staging | NOT VERIFIED / NO-GO | No staging frontend binding, authenticated staging flow, browser smoke, or deployment was run. Production was not accessed. |
+
+This audit was read-only for services and data. No production data access, staging provisioning/deployment, schema migration, credential change, push, or merge occurred. Full local acceptance results recorded above remain prior evidence and were not repeated.
+
+## Authorized production read-only historical audit — 2026-10-14
+
+| Check | Result | Evidence |
+|---|---|---|
+| Production project/deployment identity | PASS | Current CLI project context reports team `reza-pahlevi`, project `teamsplitterplp`, current deployment `formal-peccary-255` / `dev`. `function-spec --prod` resolves to `mellow-ermine-742.convex.cloud`, the project’s default production deployment. No local binding was switched. |
+| Bounded room/event summary | PASS | `publicContent.publicTournamentList` is a public-safe Query capped at 12 rooms. It returned 6 current room summaries and no unexpected fields or member data. |
+| Exact legacy bracket lookups | PARTIAL | `brackets.getBracketByRoom` ran on four exact room codes. It returned the Season 2 bracket; Season 1, 17 Agustus, and `2dogru` returned null. One additional Season 1 call confirmed CLI null-output behavior. |
+| Season 2 champion | PASS — bracket summary | Current bracket `jn775q249s41tzthcm3qh2pjt1887pvy`: Double Elimination / Finished, 16 teams / 16 slots, champion `Kredit Immortal`. Individual match scores/final result row were not read. |
+| Canonical tournament/per-match details | READ_ONLY_QUERY_UNAVAILABLE | Legacy match-list source uses unbounded `.collect()`. Canonical public projection returns participant/profile details and all matches; admin queries require capability and broad reads. These queries were not executed. |
+| Mutations/deployments | PASS — NONE | No production write, action/mutation, schema/config change, deployment, credential change, push, or merge occurred. |
+
+The approximate production data-query window was **2026-10-14 15:30–15:32 UTC**; the Convex CLI does not emit per-request timestamps. Full query audit and sanitized summaries are in `15-HISTORICAL-OWNERSHIP-AUDIT.md`. No raw response or member data was retained. Full E2E and the full suite were not repeated.
+
+## Controlled staging identity verification — 2026-10-14
+
+| Check | Result | Evidence |
+|---|---|---|
+| Vercel account and project visibility | BLOCKED | Connected identity is `masjaak`; the accessible default inventory returned 13 projects including the protected production project and no visible separate staging project. Team-scoped `GET /v10/projects` returned 403 for `masjaaks-projects`. Project settings, Preview values, Git mapping, domains, and protection could not be verified. |
+| Convex staging candidate contract | FAIL for V2 readiness | Read-only function spec for `hardy-panther-832` resolved to `https://hardy-panther-832.convex.cloud` and returned 241 functions. No `tournaments.js` API or `playerHistory.getPlayerHistoryPage` is present. No data rows were read and no schema sync was performed. |
+| Clerk staging identity | BLOCKED | `clerk doctor --json` identified the linked `TEAMSPLITTER` development instance, but authentication failed because its token is expired or invalid. Staging-specific instance, issuer binding, and redirect configuration remain unverified. |
+| Environment file guard | PASS | `npm run check:env-safety`: no real environment files tracked; active local Convex deployment is `dev`. This is local-only evidence. |
+| Staging functional and visual E2E | NOT RUN | The predeployment gates failed. No staging URL or deployment exists to test. Existing local screenshots and development E2E evidence are not staging acceptance evidence. |
+| External side effects and cleanup | NOT APPLICABLE | No staging deployment, external integration invocation, or test fixture creation occurred. Nothing required cleanup. |
+
+No application source or backend code was changed. The staging deployment, V2 contract sync, full release gate, authenticated E2E, and staging visual QA were not run.
+
+## Source-level staging safety verification — 2026-10-15
+
+| Check | Result | Evidence |
+|---|---|---|
+| Regression tests first | PASS | New runtime, cron, invitation/retry, Web Push, APP origin, and Vercel Preview tests were run red before implementing the corresponding guards. |
+| Staging safety tests | PASS | `runtimeEnvironment.test.ts`, `stagingSafety.integration.test.ts`, and `vercel-build-environment.test.ts`: 27 tests passed. They verify fail-closed staging/unknown identity, loopback-only HTTP for explicit development, all four cron registrations and direct handlers, stale invitation batches, no staged push scheduling or transport, no staged Hermes leasing or Sheets export, and production route/cron compatibility under explicit bindings. |
+| Full repository test suite | PASS | Final `npm test -- --maxWorkers=1`: 4,286 tests passed across 397 files. This includes all safety tests and the existing 112-recipient campaign and tournament recovery fixtures. |
+| Existing impacted suites | PASS | The first targeted serial run had two high-volume fixtures exceed Vitest's 5-second default; those fixtures received test-specific 15-second limits with assertions unchanged. Both passed focused reruns and the final full suite. |
+| Environment and route guards | PASS | `npm run check:env-safety` reported no tracked environment files and local Convex deployment `dev`; `npm run check:routes` verified all 29 stable route files. `git diff --check` passed. |
+| Typecheck | PASS | `npm run typecheck` passed, including the 194-reference frontend Convex API contract check. `node_modules/.bin/tsc --noEmit -p convex/tsconfig.json` also passed. |
+| Build | PASS WITH WARNINGS | `npm run build` completed. Existing chunk-size warning remains for a client chunk above 500 kB; Rollup also reports unused external imports from TanStack package modules in SSR output. No dependency or chunking change was made. |
+| Route smoke | PASS | `npm run check:route-smoke`: 49/49 routes hydrated, 0 runtime errors, 0 unexpected external browser requests; artifact scan found no known production endpoint or Clerk key. |
+| New-file lint | PASS | ESLint passed on the new runtime and Vercel environment contract files. |
+| Changed-source lint | PARTIAL / BASELINE DEBT | The normal changed-file ESLint run reports Prettier formatting diagnostics in touched legacy modules. Changed-source ESLint with only `prettier/prettier` disabled passed with no other rule violations; new authored files pass ESLint. No formatter-wide rewrite or warning suppression was applied. |
+| Secret scan | PASS (bounded) | A credential-pattern scan of changed source and the updated safety documents returned no matching files; values were not printed. `npm run check:env-safety` also confirms no tracked real environment files. |
+| Staging browser E2E and visuals | NOT RUN | No verified staging URL, Vercel project, Convex staging deployment, or Clerk staging binding exists. Local screenshots remain local evidence only. |
+
+No production credentials or data were used. No staging fixtures were persisted; Convex-test fixtures are in-memory. No staging cleanup, deployment, schema sync, or rollback was needed.

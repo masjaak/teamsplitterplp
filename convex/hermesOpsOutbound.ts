@@ -3,6 +3,10 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { HERMES_AGENT_ID } from "./hermesOpsModel";
 import { MAX_EVENT_MESSAGE, requiredShortValue, shortValue, writeEvent } from "./hermesOpsUtils";
+import {
+  isHermesBridgeEnabled,
+  requireHermesBridgeEnabled,
+} from "./lib/runtimeEnvironment";
 
 const OUTBOUND_LEASE_MS = 90_000;
 const OUTBOUND_MAX_ATTEMPTS = 6;
@@ -29,6 +33,13 @@ export async function enqueueHermesOperationalEvent(
   ctx: MutationCtx,
   input: HermesOperationalEventInput,
 ) {
+  if (!isHermesBridgeEnabled()) {
+    return {
+      created: false as const,
+      status: "suppressed" as const,
+      reason: "environment_not_allowed" as const,
+    };
+  }
   const dedupeKey = requiredShortValue(input.dedupeKey, "dedupeKey");
   const displayName = requiredShortValue(input.displayName, "displayName");
   const deepLink = requiredShortValue(input.deepLink, "deepLink");
@@ -170,6 +181,7 @@ type AckOutboundArgs = {
   batchIndex?: number;
 };
 export async function enqueueControlledTestHandler(ctx: MutationCtx) {
+  requireHermesBridgeEnabled();
   const existing = await ctx.db
     .query("hermesOutboundEvents")
     .withIndex("by_agentId_dedupeKey", (q) =>
@@ -211,6 +223,7 @@ export async function enqueueControlledTestHandler(ctx: MutationCtx) {
   return { created: true as const, eventId, status: "pending" as const };
 }
 export async function claimOutboundHandler(ctx: MutationCtx, args: ClaimOutboundArgs) {
+  if (!isHermesBridgeEnabled()) return [];
   const agentId = requiredShortValue(args.agentId, "agentId");
   const leaseToken = requiredShortValue(args.leaseToken, "leaseToken");
   const limit = args.limit ?? 10;
@@ -291,6 +304,9 @@ export async function claimOutboundHandler(ctx: MutationCtx, args: ClaimOutbound
   );
 }
 export async function ackOutboundHandler(ctx: MutationCtx, args: AckOutboundArgs) {
+  if (!isHermesBridgeEnabled()) {
+    throw new ConvexError("Hermes bridge is disabled in this environment.");
+  }
   const agentId = requiredShortValue(args.agentId, "agentId");
   const leaseToken = requiredShortValue(args.leaseToken, "leaseToken");
   const batch = batchDeliveryMeta(args);
