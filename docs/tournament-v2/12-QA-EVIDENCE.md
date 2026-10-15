@@ -168,3 +168,10 @@ No application source or backend code was changed. The staging deployment, V2 co
 | Staging browser E2E and visuals | NOT RUN | No verified staging URL, Vercel project, Convex staging deployment, or Clerk staging binding exists. Local screenshots remain local evidence only. |
 
 No production credentials or data were used. No staging fixtures were persisted; Convex-test fixtures are in-memory. No staging cleanup, deployment, schema sync, or rollback was needed.
+
+## Production release public visual baseline reconciliation — 2026-10-15
+
+- The first canonical `PUBLIC_UI_CHANGE` release check stopped at the desktop screenshot comparison: 1.287% changed pixels against a 0.500% limit. Inspection showed the landing layout and hero composition were unchanged; the visible differences were live-backed homepage figures and team-logo content. The V2 merge did not modify `src/features/landing/` or its stylesheet.
+- The older screenshot contained 886 members, 93 cities, and 2 active rooms; the current production-backed rendering contains 947, 89, and 0 respectively. The home page reads these figures from its public metrics query, so the stored visual reference had aged out as production data changed.
+- Refreshed the desktop and mobile reference captures using the repository's explicit `PLP_VISUAL_UPDATE=1` mode after inspecting both renders. No application UI or stylesheet was changed. The normal `npm run check:public-visual` then passed with **0.000% desktop and mobile diff**, and its responsive layout checks passed at 360, 390, 430, 768, 1280, and 1440 pixels.
+- The comparison and refresh were local visual checks. No production data was mutated, and no invitation, notification, Hermes, or other external delivery was invoked.
