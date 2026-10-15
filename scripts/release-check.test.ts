@@ -17,6 +17,14 @@ describe("release gate", () => {
     ]);
   });
 
+  it("runs the complete unit suite serially for stable release validation", () => {
+    expect(RELEASE_STEPS.find((step) => step.name === "unit and component tests")).toEqual({
+      name: "unit and component tests",
+      command: "npm",
+      args: ["test", "--", "--maxWorkers=1"],
+    });
+  });
+
   it("stops immediately when typecheck fails", () => {
     const execute = vi.fn().mockReturnValueOnce({ status: 2 });
     expect(() => runReleaseSteps(RELEASE_STEPS, execute, vi.fn())).toThrow(

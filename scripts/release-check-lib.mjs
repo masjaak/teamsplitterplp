@@ -1,6 +1,6 @@
 export const RELEASE_STEPS = [
   { name: "typecheck and Convex contract", command: "npm", args: ["run", "typecheck"] },
-  { name: "unit and component tests", command: "npm", args: ["test"] },
+  { name: "unit and component tests", command: "npm", args: ["test", "--", "--maxWorkers=1"] },
   { name: "production build", command: "npm", args: ["run", "build:production"] },
   { name: "built public artifact contract", command: "npm", args: ["run", "check:public-artifact"] },
   { name: "desktop and mobile public visual contract", command: "npm", args: ["run", "check:public-visual"] },
