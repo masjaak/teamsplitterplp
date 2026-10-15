@@ -46,14 +46,32 @@ describe("buildDoubleEliminationStructure", () => {
       out.matches
         .filter((match) => match.section !== "grand_final")
         .every(
-          (match) =>
-            match.nextMatchNumber !== undefined && byNumber.has(match.nextMatchNumber),
+          (match) => match.nextMatchNumber !== undefined && byNumber.has(match.nextMatchNumber),
         ),
     ).toBe(true);
     expect(
-      winner
-        .filter((match) => match.round === 1)
-        .flatMap((match) => [match.teamA, match.teamB]),
+      winner.filter((match) => match.round === 1).flatMap((match) => [match.teamA, match.teamB]),
     ).toEqual(names);
+  });
+
+  it("adds a conditional reset node fed by both Grand Final 1 outcomes when enabled", () => {
+    const out = buildDoubleEliminationStructure(["A", "B", "C", "D"], true);
+    const final = out.matches.find((match) => match.section === "grand_final")!;
+    const reset = out.matches.find((match) => match.isGrandFinalReset);
+
+    expect(out.matches).toHaveLength(7);
+    expect(reset).toMatchObject({
+      section: "grand_final",
+      round: 2,
+      status: "Upcoming",
+    });
+    expect(final).toMatchObject({
+      nextMatchNumber: reset?.matchNumber,
+      nextSlot: "A",
+      loserNextMatchNumber: reset?.matchNumber,
+      loserNextSlot: "B",
+    });
+    expect(reset?.nextMatchNumber).toBeUndefined();
+    expect(reset?.loserNextMatchNumber).toBeUndefined();
   });
 });

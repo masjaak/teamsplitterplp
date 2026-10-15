@@ -23,6 +23,7 @@ export type DeSection = "winner" | "loser" | "grand_final";
 
 export type DeMatch = {
   section: DeSection;
+  isGrandFinalReset?: boolean;
   /** 1-based round number WITHIN the section. */
   round: number;
   /** Globally unique match number, 1-based, ascending. */
@@ -50,6 +51,7 @@ export function isPowerOfTwo(n: number): boolean {
 
 export function buildDoubleEliminationStructure(
   teamNames: readonly string[],
+  includeGrandFinalReset = false,
 ): DoubleEliminationStructure {
   const B = teamNames.length;
   if (B < 4) throw new Error("Double elimination butuh minimal 4 team.");
@@ -145,6 +147,15 @@ export function buildDoubleEliminationStructure(
   wbFinal.nextSlot = "A";
   lbFinal.nextMatchNumber = gf.matchNumber;
   lbFinal.nextSlot = "B";
+
+  if (includeGrandFinalReset) {
+    const reset = mk("grand_final", 2);
+    reset.isGrandFinalReset = true;
+    gf.nextMatchNumber = reset.matchNumber;
+    gf.nextSlot = "A";
+    gf.loserNextMatchNumber = reset.matchNumber;
+    gf.loserNextSlot = "B";
+  }
 
   return { matches, wbRounds: k, lbRounds: lbRoundsCount };
 }

@@ -130,6 +130,37 @@ async function seedFixture(
 }
 
 describe("member tournament team projection", () => {
+  it("withholds V2 unapproved teams from both member projections and identifies waitlist membership", async () => {
+    const t = createTest();
+    const fixture = await seedFixture(t);
+    await t.mutation(anyApi.tournaments.generateTeams, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(fixture.tournamentId, {
+        registrationPolicy: "solo_v2",
+        rosterStatus: "review",
+      });
+      await ctx.db.patch(fixture.playerIds[0], {
+        tournamentId: fixture.tournamentId,
+        tournamentRegistrationState: "waitlist",
+        tournamentQueueOrder: 2,
+      });
+    });
+    const member = t.withIdentity({ subject: "member-a", issuer: "https://clerk.test" });
+    await expect(
+      member.query(anyApi.tournamentParticipation.getMyTournamentParticipation, {
+        roomId: fixture.roomId,
+      }),
+    ).resolves.toMatchObject({ status: "waitlisted", team: null });
+    await expect(
+      member.query(anyApi.tournamentParticipation.listMyActiveTournamentParticipations, {}),
+    ).resolves.toEqual([
+      expect.objectContaining({ status: "waitlisted", queueOrder: 2, team: null }),
+    ]);
+  });
+
   it("moves from pending to the canonical generated team without a sync write", async () => {
     const t = createTest();
     const fixture = await seedFixture(t);
@@ -163,17 +194,20 @@ describe("member tournament team projection", () => {
         .query("tournamentParticipants")
         .withIndex("by_tournamentId", (q) => q.eq("tournamentId", fixture.tournamentId))
         .collect()
-        .then((rows) => rows.filter((row) => row.sourceType === "team" && row.status === "selected")),
+        .then((rows) =>
+          rows.filter((row) => row.sourceType === "team" && row.status === "selected"),
+        ),
     );
     const persistedRosterIds = selectedTeams.flatMap((team) =>
       (team.rosterPlayerIds ?? []).map(String),
     );
-    const persistedRolePlayerIds = selectedTeams.flatMap((team) =>
-      (
-        team as unknown as {
-          rosterRoleAssignments?: Array<{ playerId: string }>;
-        }
-      ).rosterRoleAssignments?.map((assignment) => assignment.playerId) ?? [],
+    const persistedRolePlayerIds = selectedTeams.flatMap(
+      (team) =>
+        (
+          team as unknown as {
+            rosterRoleAssignments?: Array<{ playerId: string }>;
+          }
+        ).rosterRoleAssignments?.map((assignment) => assignment.playerId) ?? [],
     );
     expect([...persistedRolePlayerIds].sort()).toEqual([...persistedRosterIds].sort());
     expect(new Set(persistedRolePlayerIds).size).toBe(persistedRolePlayerIds.length);
@@ -187,9 +221,9 @@ describe("member tournament team projection", () => {
       } | null
     )?.rosterRoleAssignments;
     expect(rosterRoleAssignments).toHaveLength(5);
-    expect(
-      rosterRoleAssignments?.map((assignment) => assignment.playerId).sort(),
-    ).toEqual(stored?.rosterPlayerIds?.map(String).sort());
+    expect(rosterRoleAssignments?.map((assignment) => assignment.playerId).sort()).toEqual(
+      stored?.rosterPlayerIds?.map(String).sort(),
+    );
     expect(rosterRoleAssignments?.every((assignment) => assignment.assignedRole.length > 0)).toBe(
       true,
     );
@@ -217,14 +251,12 @@ describe("member tournament team projection", () => {
     );
     for (const member of memberNames) {
       expect(
-        adminTeam?.roster.find(
-          (row: { displayName: string }) => row.displayName === member.name,
-        )?.assignedRole,
+        adminTeam?.roster.find((row: { displayName: string }) => row.displayName === member.name)
+          ?.assignedRole,
       ).toBe(assignmentByPlayerId.get(member.playerId)?.assignedRole);
       expect(
-        adminTeam?.roster.find(
-          (row: { displayName: string }) => row.displayName === member.name,
-        )?.fallbackUsed,
+        adminTeam?.roster.find((row: { displayName: string }) => row.displayName === member.name)
+          ?.fallbackUsed,
       ).toBe(assignmentByPlayerId.get(member.playerId)?.fallbackUsed);
     }
 
@@ -316,6 +348,36 @@ describe("member tournament team projection", () => {
       isValid: true,
       status: "Ready",
     });
+  }, 30_000);
+
+  it("publishes stable team roster snapshots without private profile fields", async () => {
+    const t = createTest();
+    const fixture = await seedFixture(t);
+    await t.mutation(anyApi.tournaments.generateTeams, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+
+    const projection = await t.query(anyApi.tournaments.getPublic, {
+      tournamentId: fixture.tournamentId,
+    });
+    const team = projection?.participants.find((participant) => participant.teamIdentity);
+
+    expect(team?.roster).toHaveLength(5);
+    expect(team?.roster[0]).toMatchObject({
+      playerId: expect.any(String),
+      displayName: expect.any(String),
+      nickname: expect.any(String),
+      primaryRole: expect.any(String),
+      secondaryRole: "Flex",
+      rank: "Mythic",
+      rankStars: 0,
+      assignedRole: expect.any(String),
+      fallbackUsed: false,
+    });
+    expect(JSON.stringify(team?.roster)).not.toMatch(
+      /clerkUserId|profileId|whatsapp|mobileLegendId|email|phone/i,
+    );
   }, 30_000);
 
   it("does not project an assigned team for a canceled roster member", async () => {
@@ -500,12 +562,17 @@ describe("member tournament team projection", () => {
     expect(projection.team).toMatchObject({ teamName: "Historical Team" });
     expect(projection.team.catalogIdentity).toBeUndefined();
     const before = await t.run((ctx) => ctx.db.query("tournamentParticipants").collect());
-    const active = await member.query(anyApi.tournamentParticipation.listMyActiveTournamentParticipations, {});
+    const active = await member.query(
+      anyApi.tournamentParticipation.listMyActiveTournamentParticipations,
+      {},
+    );
     expect(active[0]?.team?.assignedRole).toBeNull();
     const after = await t.run((ctx) => ctx.db.query("tournamentParticipants").collect());
     expect(after).toEqual(before);
     await t.run((ctx) => ctx.db.patch(fixture.tournamentId, { status: "completed" }));
-    expect(await member.query(anyApi.tournamentParticipation.listMyActiveTournamentParticipations, {})).toEqual([]);
+    expect(
+      await member.query(anyApi.tournamentParticipation.listMyActiveTournamentParticipations, {}),
+    ).toEqual([]);
   }, 30_000);
 
   it("passes stored party intent through the fallback pool when role and rank constraints permit", async () => {

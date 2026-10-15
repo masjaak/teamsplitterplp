@@ -6,7 +6,13 @@ import { Bell, ImageIcon, Inbox } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { adminLandingHealthArgs } from "@/lib/phase4a-query-activation";
 import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access-state";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 
 export function useHydratedAdminToken() {
@@ -136,20 +142,14 @@ type AdminInboxRow = {
   bodyPreview: string;
   readAt: number | null;
   resolvedAt: number | null;
-  action: { label: string; target: string } | null;
+  action: { label: string; target?: string } | null;
 };
 
 function AdminInboxBell({ count, adminToken }: { count?: number; adminToken?: string }) {
   const rows = useQuery(
-    anyApi.notifications.listAdminMine,
-    adminToken
-      ? {
-          adminToken,
-          filter: "unread",
-          paginationOpts: { numItems: 8, cursor: null },
-        }
-      : "skip",
-  ) as { page: AdminInboxRow[] } | undefined;
+    anyApi.notifications.listAdminUnreadPreview,
+    adminToken ? { adminToken } : "skip",
+  ) as AdminInboxRow[] | undefined;
   const markRead = useMutation(anyApi.notifications.markAdminRead);
 
   async function openNotification(row: AdminInboxRow) {
@@ -182,8 +182,8 @@ function AdminInboxBell({ count, adminToken }: { count?: number; adminToken?: st
       >
         <p className="px-3 py-2 text-sm font-bold text-[var(--ink)]">Admin Inbox</p>
         <DropdownMenuSeparator className="bg-[var(--line)]" />
-        {rows?.page.length ? (
-          rows.page.map((row) => (
+        {rows?.length ? (
+          rows.map((row) => (
             <DropdownMenuItem
               key={row.notificationId}
               onSelect={(event) => {

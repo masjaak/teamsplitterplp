@@ -22,11 +22,11 @@
     },
     "createRoom": {
       "kind": "mutation",
-      "args": "{\n    adminToken: v.string(),\n    title: v.optional(v.string()),\n    matchTime: v.optional(v.string()),\n    registrationDeadline: v.optional(v.string()),\n    maxPlayers: v.optional(v.number()),\n    closedMessage: v.optional(v.string()),\n    customRoomCode: v.optional(v.string()),\n    matchAt: v.optional(v.string()),\n    registrationDeadlineAt: v.optional(v.string()),\n    timezoneLabel: v.optional(v.string()),\n    teamJoinEnabled: v.optional(v.boolean()),\n}"
+      "args": "{\n    adminToken: v.string(),\n    title: v.optional(v.string()),\n    matchTime: v.optional(v.string()),\n    registrationDeadline: v.optional(v.string()),\n    maxPlayers: v.optional(v.number()),\n    closedMessage: v.optional(v.string()),\n    customRoomCode: v.optional(v.string()),\n    matchAt: v.optional(v.string()),\n    registrationDeadlineAt: v.optional(v.string()),\n    registrationStartsAt: v.optional(v.string()),\n    timezoneLabel: v.optional(v.string()),\n    teamJoinEnabled: v.optional(v.boolean()),\n}"
     },
     "updateRoom": {
       "kind": "mutation",
-      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"rooms\"),\n    patch: v.object({\n        title: v.optional(v.string()),\n        matchTime: v.optional(v.string()),\n        registrationDeadline: v.optional(v.string()),\n        maxPlayers: v.optional(v.number()),\n        closedMessage: v.optional(v.string()),\n        status: v.optional(v.string()),\n        matchAt: v.optional(v.string()),\n        registrationDeadlineAt: v.optional(v.string()),\n        timezoneLabel: v.optional(v.string()),\n        teamJoinEnabled: v.optional(v.boolean()),\n    }),\n}"
+      "args": "{\n    adminToken: v.string(),\n    id: v.id(\"rooms\"),\n    patch: v.object({\n        title: v.optional(v.string()),\n        matchTime: v.optional(v.string()),\n        registrationDeadline: v.optional(v.string()),\n        maxPlayers: v.optional(v.number()),\n        closedMessage: v.optional(v.string()),\n        status: v.optional(v.string()),\n        matchAt: v.optional(v.string()),\n        registrationDeadlineAt: v.optional(v.string()),\n        registrationStartsAt: v.optional(v.string()),\n        timezoneLabel: v.optional(v.string()),\n        teamJoinEnabled: v.optional(v.boolean()),\n    }),\n}"
     },
     "openRoom": {
       "kind": "mutation",

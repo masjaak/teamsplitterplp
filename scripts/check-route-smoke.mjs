@@ -1,54 +1,63 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "playwright";
+import {
+  assertNoProductionEndpointsInBuild,
+  createOfflineRouteSmokeViteConfig,
+} from "./route-smoke-build-lib.mjs";
+import {
+  isApprovedSmokeRequest,
+  isPlaywrightManagedBrowserPath,
+  verifyRouteSmokeIsolation,
+} from "./route-smoke-isolation.mjs";
 import {
   CRITICAL_ROUTES,
   evaluateRouteHealth,
   formatConsoleArguments,
   isFailedResourceEvent,
   redactDiagnostic,
+  readRouteSmokeDocument,
+  routeSmokeChildEnvironment,
+  waitForUrl,
+  withTimeout,
 } from "./route-smoke-lib.mjs";
 
-const CHROME_CANDIDATES = [
-  process.env.CHROME_PATH,
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-  "/usr/bin/chromium-browser",
-].filter(Boolean);
+const ROUTE_SMOKE_MODE = "offline-fixture";
 
-function getFreePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      const port = typeof address === "object" && address ? address.port : 0;
-      server.close(() => resolve(port));
-    });
-  });
-}
-
-async function waitForUrl(url, label, timeoutMs = 30000) {
-  const deadline = Date.now() + timeoutMs;
-  let lastError;
-  while (Date.now() < deadline) {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
-      if (response.ok) return response;
-      lastError = new Error(`HTTP ${response.status}`);
-    } catch (error) {
-      lastError = error;
-    }
-    await delay(200);
+function findPlaywrightBrowser() {
+  const cacheRoot = join(homedir(), "Library", "Caches", "ms-playwright");
+  if (!existsSync(cacheRoot)) return undefined;
+  const revisions = readdirSync(cacheRoot)
+    .map((entry) => entry.match(/^chromium(?:_headless_shell)?-(\d+)$/))
+    .filter(Boolean)
+    .sort((left, right) => Number(right[1]) - Number(left[1]));
+  const candidates = [];
+  for (const [, revision] of revisions) {
+    candidates.push(
+      join(
+        cacheRoot,
+        `chromium_headless_shell-${revision}`,
+        "chrome-headless-shell-mac-x64",
+        "chrome-headless-shell",
+      ),
+      join(
+        cacheRoot,
+        `chromium-${revision}`,
+        "chrome-mac-x64",
+        "Google Chrome for Testing.app",
+        "Contents",
+        "MacOS",
+        "Google Chrome for Testing",
+      ),
+    );
   }
-  throw new Error(
-    `${label} did not become ready: ${lastError instanceof Error ? lastError.message : lastError}`,
+  candidates.push(chromium.executablePath());
+  return candidates.find(
+    (candidate) => existsSync(candidate) && isPlaywrightManagedBrowserPath(candidate, cacheRoot),
   );
 }
 
@@ -69,9 +78,24 @@ function createCdpClient(webSocketUrl) {
     }
     for (const listener of listeners) listener(message);
   });
-  const ready = new Promise((resolve, reject) => {
-    socket.addEventListener("open", resolve, { once: true });
-    socket.addEventListener("error", reject, { once: true });
+  const ready = withTimeout(
+    new Promise((resolve, reject) => {
+      socket.addEventListener("open", resolve, { once: true });
+      socket.addEventListener(
+        "error",
+        () => reject(new Error("Chrome DevTools websocket failed")),
+        {
+          once: true,
+        },
+      );
+    }),
+    10000,
+    "Chrome DevTools websocket did not open",
+  );
+  socket.addEventListener("close", () => {
+    for (const request of pending.values())
+      request.reject(new Error("Chrome DevTools websocket closed"));
+    pending.clear();
   });
   return {
     ready,
@@ -81,10 +105,19 @@ function createCdpClient(webSocketUrl) {
     async send(method, params = {}) {
       await ready;
       const id = nextId++;
-      return new Promise((resolve, reject) => {
+      const response = new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });
-        socket.send(JSON.stringify({ id, method, params }));
       });
+      try {
+        socket.send(JSON.stringify({ id, method, params }));
+        return await withTimeout(
+          response,
+          30000,
+          `Chrome DevTools command ${method} did not respond`,
+        );
+      } finally {
+        pending.delete(id);
+      }
     },
     close() {
       socket.close();
@@ -92,8 +125,8 @@ function createCdpClient(webSocketUrl) {
   };
 }
 
-async function inspectRoute(debugPort, baseUrl, route) {
-  const localPreview = ["127.0.0.1", "localhost", "::1"].includes(new URL(baseUrl).hostname);
+async function inspectRoute(debugPort, previewPort, baseUrl, route) {
+  const localPreview = true;
   const targetResponse = await fetch(
     `http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent("about:blank")}`,
     { method: "PUT" },
@@ -103,6 +136,19 @@ async function inspectRoute(debugPort, baseUrl, route) {
   const cdp = createCdpClient(target.webSocketDebuggerUrl);
   const events = [];
   const requestUrls = new Map();
+  const reportedBlockedRequests = new Set();
+  const reportedExternalHints = new Set();
+  const noteBlockedRequest = (requestId, rawUrl) => {
+    if (reportedBlockedRequests.has(requestId)) return;
+    reportedBlockedRequests.add(requestId);
+    let origin = "unparseable destination";
+    try {
+      origin = new URL(rawUrl).origin;
+    } catch {
+      // Keep diagnostics useful without printing an opaque URL payload.
+    }
+    events.push(`blocked external browser request: ${origin}`);
+  };
   const redirectChain = [];
   const loadingMessages = new Set();
   let navigationCount = 0;
@@ -118,6 +164,25 @@ async function inspectRoute(debugPort, baseUrl, route) {
     if (kind === "spa") spaNavigationCount += 1;
   };
   cdp.onEvent(({ method, params }) => {
+    if (method === "Fetch.requestPaused") {
+      if (isApprovedSmokeRequest(params.request.url, previewPort)) {
+        void cdp
+          .send("Fetch.continueRequest", { requestId: params.requestId })
+          .catch((error) =>
+            events.push(`failed to continue approved local request: ${error.message}`),
+          );
+      } else {
+        noteBlockedRequest(params.requestId, params.request.url);
+        void cdp
+          .send("Fetch.failRequest", {
+            requestId: params.requestId,
+            errorReason: "BlockedByClient",
+          })
+          .catch((error) =>
+            events.push(`failed to block external browser request: ${error.message}`),
+          );
+      }
+    }
     if (method === "Page.loadEventFired") loadFinished = true;
     if (method === "Page.frameNavigated" && !params.frame.parentId) {
       recordNavigation(params.frame.url, "document");
@@ -133,15 +198,28 @@ async function inspectRoute(debugPort, baseUrl, route) {
     }
     if (method === "Network.requestWillBeSent") {
       requestUrls.set(params.requestId, params.request.url);
+      if (!isApprovedSmokeRequest(params.request.url, previewPort)) {
+        noteBlockedRequest(params.requestId, params.request.url);
+      }
       if (params.type === "Document") documentCount += 1;
+    }
+    if (method === "Network.webSocketCreated" && !isApprovedSmokeRequest(params.url, previewPort)) {
+      noteBlockedRequest(params.requestId ?? params.url, params.url);
     }
     if (method === "Log.entryAdded" && params.entry.level === "error") {
       events.push(`browser error: ${params.entry.text}`);
     }
     if (method === "Network.loadingFailed" && isFailedResourceEvent(params)) {
-      events.push(
-        `failed resource: ${params.errorText} ${requestUrls.get(params.requestId) ?? "unknown URL"}`,
-      );
+      const failedUrl = requestUrls.get(params.requestId) ?? "unknown URL";
+      let safeDestination = "unknown destination";
+      try {
+        safeDestination = isApprovedSmokeRequest(failedUrl, previewPort)
+          ? redactDiagnostic(failedUrl)
+          : new URL(failedUrl).origin;
+      } catch {
+        // Do not echo an unparseable URL into CI or terminal output.
+      }
+      events.push(`failed resource: ${params.errorText} ${safeDestination}`);
     }
     if (
       method === "Network.responseReceived" &&
@@ -164,6 +242,7 @@ async function inspectRoute(debugPort, baseUrl, route) {
       cdp.send("Runtime.enable"),
       cdp.send("Network.enable"),
       cdp.send("Log.enable"),
+      cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] }),
     ]);
     await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
       source: `
@@ -193,18 +272,40 @@ async function inspectRoute(debugPort, baseUrl, route) {
     }
     await cdp.send("Page.navigate", { url: new URL(route, baseUrl).toString() });
     const deadline = Date.now() + 20000;
-    let state = { text: "", hydrated: false, url: "", bodyWidth: 0, bodyHeight: 0 };
+    let state = {
+      text: "",
+      hydrated: false,
+      url: "",
+      bodyWidth: 0,
+      bodyHeight: 0,
+      routeSmokeMode: null,
+      loadingScreens: [],
+      externalNetworkHints: [],
+    };
     let routeReady = false;
+    let routeModeFailureReported = false;
     while (Date.now() < deadline) {
       if (loadFinished) {
-        const evaluation = await cdp.send("Runtime.evaluate", {
-          expression: `JSON.stringify({url: location.href, text: document.body?.innerText ?? "", bodyWidth: document.body?.getBoundingClientRect().width ?? 0, bodyHeight: document.body?.getBoundingClientRect().height ?? 0, hydrated: document.documentElement?.dataset?.plpHydrated === "true" || document.body?.dataset?.plpHydrated === "true" || Boolean(document.querySelector('[data-plp-hydrated="true"]'))})`,
-          returnByValue: true,
-        });
-        state = JSON.parse(
-          evaluation.result?.value ??
-            '{"text":"","hydrated":false,"url":"","bodyWidth":0,"bodyHeight":0}',
-        );
+        state = await readRouteSmokeDocument(cdp);
+        if (state.routeSmokeMode !== ROUTE_SMOKE_MODE && !routeModeFailureReported) {
+          events.push(
+            `offline route-smoke fixture mode missing: ${state.routeSmokeMode ?? "none"}`,
+          );
+          routeModeFailureReported = true;
+        }
+        for (const hint of state.externalNetworkHints ?? []) {
+          if (isApprovedSmokeRequest(hint, previewPort)) continue;
+          let origin = "unparseable destination";
+          try {
+            origin = new URL(hint).origin;
+          } catch {
+            // Keep diagnostics useful without printing an opaque URL payload.
+          }
+          if (!reportedExternalHints.has(origin)) {
+            reportedExternalHints.add(origin);
+            events.push(`blocked external browser preconnect hint: ${origin}`);
+          }
+        }
         for (const message of [
           "Menyelesaikan login...",
           "Menghubungkan akun ke aplikasi PLP...",
@@ -228,7 +329,24 @@ async function inspectRoute(debugPort, baseUrl, route) {
       }
       await delay(200);
     }
-    if (route.startsWith("/app-launch")) await delay(1000);
+    await delay(1200);
+    state = await readRouteSmokeDocument(cdp);
+    if (state.routeSmokeMode !== ROUTE_SMOKE_MODE && !routeModeFailureReported) {
+      events.push(`offline route-smoke fixture mode missing: ${state.routeSmokeMode ?? "none"}`);
+    }
+    for (const hint of state.externalNetworkHints ?? []) {
+      if (isApprovedSmokeRequest(hint, previewPort)) continue;
+      let origin = "unparseable destination";
+      try {
+        origin = new URL(hint).origin;
+      } catch {
+        // Keep diagnostics useful without printing an opaque URL payload.
+      }
+      if (!reportedExternalHints.has(origin)) {
+        reportedExternalHints.add(origin);
+        events.push(`blocked external browser preconnect hint: ${origin}`);
+      }
+    }
     const browserState = await cdp.send("Runtime.evaluate", {
       expression: `(async () => JSON.stringify({
         finalUrl: location.href,
@@ -283,11 +401,19 @@ async function inspectRoute(debugPort, baseUrl, route) {
           ? redactDiagnostic(events.find((event) => event.startsWith("console.error")))
           : null,
         pageErrors: events.filter((event) => event.includes("page error")).map(redactDiagnostic),
-        failedRequests: events.filter((event) => event.startsWith("failed")).map(redactDiagnostic),
+        failedRequests: events
+          .filter((event) => event.startsWith("failed") || event.startsWith("blocked"))
+          .map(redactDiagnostic),
         reactHydrationErrors: events
           .filter((event) => /#418|hydrat/i.test(event))
           .map(redactDiagnostic),
         bodyDimensions: { width: state.bodyWidth, height: state.bodyHeight },
+        hydrated: state.hydrated,
+        routeSmokeMode: state.routeSmokeMode,
+        loadingScreens: state.loadingScreens,
+        unexpectedExternalAttempts: events.filter((event) =>
+          event.startsWith("blocked external browser request"),
+        ).length,
         callbackTerminalState: route.startsWith("/auth-callback") ? callbackTerminalState : null,
       },
     };
@@ -297,43 +423,194 @@ async function inspectRoute(debugPort, baseUrl, route) {
   }
 }
 
-const chrome = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
-if (!chrome) {
+async function verifyBrowserNetworkGuard(debugPort) {
+  const httpProbe = "http://203.0.113.1:443/__plp_route_smoke_http_probe__";
+  const webSocketProbe = "ws://203.0.113.1:443/__plp_route_smoke_websocket_probe__";
+  const targetResponse = await fetch(
+    `http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent("about:blank")}`,
+    { method: "PUT" },
+  );
+  if (!targetResponse.ok)
+    throw new Error("BLOCKED: Chrome could not create an isolation probe page");
+  const target = await targetResponse.json();
+  const cdp = createCdpClient(target.webSocketDebuggerUrl);
+  const blockedByFetch = new Set();
+  const webSocketRequestIds = new Set();
+  const enforcementErrors = [];
+  const enforcementCommands = [];
+  let resolveGuardProven;
+  const guardProven = new Promise((resolve) => {
+    resolveGuardProven = resolve;
+  });
+  const checkGuardProven = () => {
+    if (
+      blockedByFetch.has("HTTP") &&
+      (blockedByFetch.has("WebSocket") || webSocketRequestIds.size > 0)
+    ) {
+      resolveGuardProven();
+    }
+  };
+
+  cdp.onEvent(({ method, params }) => {
+    if (method === "Fetch.requestPaused") {
+      const probeKind =
+        params.request.url === httpProbe
+          ? "HTTP"
+          : params.request.url === webSocketProbe
+            ? "WebSocket"
+            : undefined;
+      if (probeKind) blockedByFetch.add(probeKind);
+      else enforcementErrors.push("browser interception paused an unexpected isolation-probe URL");
+      enforcementCommands.push(
+        cdp
+          .send("Fetch.failRequest", {
+            requestId: params.requestId,
+            errorReason: "BlockedByClient",
+          })
+          .catch((error) =>
+            enforcementErrors.push(`browser request block failed: ${error.message}`),
+          ),
+      );
+      checkGuardProven();
+    }
+    if (method === "Network.webSocketCreated" && params.url === webSocketProbe) {
+      webSocketRequestIds.add(params.requestId);
+      checkGuardProven();
+    }
+  });
+
+  try {
+    await Promise.all([
+      cdp.send("Page.enable"),
+      cdp.send("Runtime.enable"),
+      cdp.send("Network.enable"),
+      cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] }),
+    ]);
+    const websocketEvaluation = await cdp.send("Runtime.evaluate", {
+      expression: `(() => new Promise((resolve) => { void fetch(${JSON.stringify(httpProbe)}).catch(() => {}); const socket = new WebSocket(${JSON.stringify(webSocketProbe)}); socket.addEventListener("error", () => resolve("blocked"), { once: true }); socket.addEventListener("open", () => resolve("connected"), { once: true }); setTimeout(() => resolve("timeout"), 4000); }))()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    const websocketOutcome = websocketEvaluation.result?.value;
+    await withTimeout(
+      guardProven,
+      5000,
+      `BLOCKED: browser did not observe both controlled probes (Fetch: ${[...blockedByFetch].join(",") || "none"}; WebSocket request observed: ${webSocketRequestIds.size > 0})`,
+    );
+    await Promise.all(enforcementCommands);
+    if (enforcementErrors.length) throw new Error(`BLOCKED: ${enforcementErrors.join("; ")}`);
+    if (websocketOutcome !== "blocked") {
+      throw new Error(
+        `BLOCKED: controlled WebSocket did not fail under Seatbelt (${websocketOutcome ?? "no result"})`,
+      );
+    }
+    const webSocketBlockMethod = blockedByFetch.has("WebSocket") ? "Fetch" : "Seatbelt";
+    console.log(
+      `🔒 browser network isolation PASS: HTTP blocked by Fetch; WebSocket blocked by ${webSocketBlockMethod}.`,
+    );
+  } finally {
+    cdp.close();
+    await fetch(`http://127.0.0.1:${debugPort}/json/close/${target.id}`).catch(() => undefined);
+  }
+}
+
+const chrome = findPlaywrightBrowser();
+const isolationMarker = process.env.PLP_ROUTE_SMOKE_ISOLATION;
+const routeSmokeMode = process.env.PLP_ROUTE_SMOKE_MODE;
+const routeSmokeViteConfig = createOfflineRouteSmokeViteConfig(process.env, process.cwd());
+const previewPort = Number(process.env.PLP_SMOKE_PREVIEW_PORT);
+const debugPort = Number(process.env.PLP_SMOKE_DEBUG_PORT);
+const userDataDir = process.env.PLP_SMOKE_USER_DATA_DIR;
+const buildDirectory = process.env.PLP_SMOKE_BUILD_DIR;
+const buildRoot = buildDirectory ? dirname(resolve(buildDirectory)) : "";
+const safeUserDataDir =
+  userDataDir &&
+  dirname(resolve(userDataDir)) === resolve(tmpdir()) &&
+  /^plp-route-smoke-profile-[A-Za-z0-9_-]+$/.test(basename(userDataDir));
+const safeBuildDirectory =
+  buildDirectory &&
+  basename(resolve(buildDirectory)) === "dist" &&
+  dirname(buildRoot) === resolve(tmpdir()) &&
+  /^plp-route-smoke-build-[A-Za-z0-9_-]+$/.test(basename(buildRoot));
+if (
+  process.platform !== "darwin" ||
+  isolationMarker !== "macos-seatbelt-loopback-v1" ||
+  routeSmokeMode !== ROUTE_SMOKE_MODE ||
+  !routeSmokeViteConfig ||
+  process.env.PLP_SMOKE_BASE_URL ||
+  !Number.isInteger(previewPort) ||
+  !Number.isInteger(debugPort) ||
+  previewPort === debugPort ||
+  !safeUserDataDir ||
+  !existsSync(userDataDir) ||
+  !safeBuildDirectory ||
+  !existsSync(buildDirectory)
+) {
+  console.error("BLOCKED: route smoke must run through the fail-closed macOS loopback sandbox.");
+  process.exit(1);
+}
+
+try {
+  assertNoProductionEndpointsInBuild(buildDirectory);
+  console.log(
+    "🧪 route-smoke artifact PASS: no known production endpoints or Clerk keys in built JavaScript.",
+  );
+  await verifyRouteSmokeIsolation(previewPort, debugPort);
+  console.log(
+    `🔒 route smoke network isolation PASS: loopback ports ${previewPort}/${debugPort}; controlled external TCP and UDP probes denied.`,
+  );
+} catch (error) {
   console.error(
-    "❌ route smoke requires Chrome or Chromium; set CHROME_PATH if it is installed elsewhere.",
+    `BLOCKED: route smoke network isolation could not be proven: ${error instanceof Error ? error.message : error}`,
   );
   process.exit(1);
 }
 
-const previewPort = process.env.PLP_SMOKE_BASE_URL ? null : await getFreePort();
-const baseUrl = process.env.PLP_SMOKE_BASE_URL ?? `http://127.0.0.1:${previewPort}`;
-const debugPort = await getFreePort();
-const userDataDir = join(tmpdir(), `plp-release-smoke-${process.pid}`);
+if (!chrome) {
+  console.error(
+    "BLOCKED: no Playwright-managed Chromium is installed; refusing system-browser fallbacks.",
+  );
+  process.exit(1);
+}
+
+const baseUrl = `http://127.0.0.1:${previewPort}`;
+const childEnv = routeSmokeChildEnvironment();
+const viteEntry = resolve(process.cwd(), "node_modules/vite/bin/vite.js");
 let preview;
 let browser;
 
 try {
-  if (previewPort) {
-    preview = spawn(
-      "npm",
-      ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(previewPort)],
-      {
-        cwd: process.cwd(),
-        stdio: ["ignore", "pipe", "pipe"],
-        detached: process.platform !== "win32",
-      },
-    );
-    await waitForUrl(baseUrl, "production preview");
-  } else {
-    await waitForUrl(baseUrl, "configured smoke target");
-  }
+  preview = spawn(
+    process.execPath,
+    [
+      viteEntry,
+      "preview",
+      "--outDir",
+      buildDirectory,
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(previewPort),
+      "--strictPort",
+    ],
+    {
+      cwd: process.cwd(),
+      env: childEnv,
+      stdio: ["ignore", "inherit", "inherit"],
+      detached: process.platform !== "win32",
+    },
+  );
+  await waitForUrl(baseUrl, "offline route-smoke preview", 30000, preview);
 
   browser = spawn(
     chrome,
     [
       "--headless=new",
+      // The inherited Seatbelt is the network boundary; Chrome cannot nest a second macOS profile.
+      "--no-sandbox",
       "--disable-gpu",
       "--disable-background-networking",
+      "--no-proxy-server",
       "--disable-component-update",
       "--no-first-run",
       "--no-default-browser-check",
@@ -341,21 +618,46 @@ try {
       `--user-data-dir=${userDataDir}`,
       "about:blank",
     ],
-    { stdio: ["ignore", "ignore", "pipe"] },
+    {
+      env: {
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        HOME: process.env.HOME ?? homedir(),
+        TMPDIR: tmpdir(),
+      },
+      stdio: ["ignore", "ignore", "inherit"],
+    },
   );
-  await waitForUrl(`http://127.0.0.1:${debugPort}/json/version`, "Chrome DevTools");
+  await waitForUrl(`http://127.0.0.1:${debugPort}/json/version`, "Chrome DevTools", 30000, browser);
+  await verifyBrowserNetworkGuard(debugPort);
 
   const failures = [];
+  const reportTotals = {
+    visited: 0,
+    hydrated: 0,
+    runtimeErrors: 0,
+    unexpectedExternalAttempts: 0,
+  };
   for (const route of CRITICAL_ROUTES) {
     try {
-      const result = await inspectRoute(debugPort, baseUrl, route);
+      const result = await inspectRoute(debugPort, previewPort, baseUrl, route);
+      reportTotals.visited += 1;
+      if (result.report.hydrated) reportTotals.hydrated += 1;
+      reportTotals.runtimeErrors +=
+        result.report.pageErrors.length + (result.report.firstConsoleError ? 1 : 0);
+      reportTotals.unexpectedExternalAttempts += result.report.unexpectedExternalAttempts;
       console.log(`🧭 ${JSON.stringify(result.report)}`);
       if (result.failures.length) failures.push(...result.failures);
       else console.log(`✅ ${route} rendered, hydrated, and stayed runtime-clean`);
     } catch (error) {
-      failures.push(`${route}: ${error instanceof Error ? error.message : String(error)}`);
+      const message = error instanceof Error ? error.message : String(error);
+      failures.push(`${route}: ${message}`);
+      if (message.startsWith("Chrome DevTools")) break;
     }
   }
+
+  console.log(
+    `MODE: ROUTE_SMOKE_ISOLATED / ${ROUTE_SMOKE_MODE}; ${CRITICAL_ROUTES.length}-route sweep ${reportTotals.visited}/${CRITICAL_ROUTES.length}; hydrated ${reportTotals.hydrated}/${reportTotals.visited}; runtime errors ${reportTotals.runtimeErrors}; unexpected external browser attempts ${reportTotals.unexpectedExternalAttempts}. Backend E2E is not part of this mode.`,
+  );
 
   if (failures.length) {
     console.error("❌ browser route smoke failed:");

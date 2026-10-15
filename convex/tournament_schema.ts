@@ -1,0 +1,161 @@
+import { defineTable } from "convex/server";
+import { v } from "convex/values";
+
+// Canonical tournament tables. All additions remain optional for existing rows.
+export const tournamentTables = {
+  tournaments: defineTable({
+    roomId: v.id("rooms"),
+    name: v.string(),
+    participantMode: v.string(), // "individual" | "team"
+    teamSize: v.number(),
+    formatPreset: v.string(),
+    status: v.string(),
+    activeStageId: v.optional(v.id("tournamentStages")),
+    revision: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    createdBy: v.string(),
+    updatedBy: v.string(),
+    startedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    championParticipantId: v.optional(v.id("tournamentParticipants")),
+    archivedAt: v.optional(v.number()),
+    archivedFromStatus: v.optional(v.string()),
+    registrationPolicy: v.optional(v.literal("solo_v2")),
+    creationKey: v.optional(v.string()),
+    creationFingerprint: v.optional(v.string()),
+    registrationWaitlistSequence: v.optional(v.number()),
+    rosterStatus: v.optional(
+      v.union(v.literal("pending"), v.literal("review"), v.literal("locked")),
+    ),
+    rosterLockedAt: v.optional(v.number()),
+    rosterLockedBy: v.optional(v.string()),
+    lastTeamGenerationFingerprint: v.optional(v.string()),
+    lastCapacityChangeFingerprint: v.optional(v.string()),
+    lastRosterSubstitutionFingerprint: v.optional(v.string()),
+    teamGenerationAlgorithmVersion: v.optional(v.string()),
+  })
+    .index("by_roomId", ["roomId"])
+    .index("by_creationKey", ["creationKey"])
+    .index("by_status", ["status"])
+    .index("by_updatedAt", ["updatedAt"]),
+
+  tournamentStages: defineTable({
+    tournamentId: v.id("tournaments"),
+    order: v.number(),
+    type: v.string(),
+    name: v.string(),
+    status: v.string(),
+    config: v.string(),
+    sourceStageId: v.optional(v.id("tournamentStages")),
+    participantIds: v.optional(v.array(v.id("tournamentParticipants"))),
+    groupAssignmentSource: v.optional(v.string()), // "auto" | "admin"
+    // Additive roster fingerprint. Team-mode bracket publication/start must
+    // detect a room roster change after the bracket was generated.
+    teamRosterFingerprint: v.optional(v.string()),
+    appliedRevision: v.optional(v.number()),
+    previewToken: v.optional(v.string()),
+    lastSchedulePlanFingerprint: v.optional(v.string()),
+    schedulePlanningConfig: v.optional(v.string()),
+    revision: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_tournamentId", ["tournamentId"])
+    .index("by_tournamentId_order", ["tournamentId", "order"]),
+
+  tournamentParticipants: defineTable({
+    tournamentId: v.id("tournaments"),
+    sourceType: v.string(), // "player" | "team"
+    sourcePlayerId: v.optional(v.id("players")),
+    sourceProfileId: v.optional(v.id("profiles")),
+    sourceTeamName: v.optional(v.string()),
+    displayName: v.string(),
+    profileUsername: v.optional(v.string()),
+    avatarUrl: v.optional(v.string()),
+    identityStatus: v.optional(v.string()),
+    nameSource: v.optional(v.string()), // "registered" | "admin" | "generated"
+    // Atomic team identity snapshot for new canonical team participants.
+    // Legacy rows may omit it and remain readable through a safe fallback.
+    catalogIdentity: v.optional(
+      v.object({
+        key: v.string(),
+        name: v.string(),
+        code: v.string(),
+        accent: v.string(),
+        logoSrc: v.string(),
+      }),
+    ),
+    // Tournament-scoped roster snapshot. Legacy room player assignments stay
+    // readable, but new tournament generation does not depend on them.
+    rosterPlayerIds: v.optional(v.array(v.id("players"))),
+    // Optional, tournament-scoped role output from the canonical team generator.
+    // Older production team rows remain valid and project a null role.
+    rosterRoleAssignments: v.optional(
+      v.array(
+        v.object({
+          playerId: v.id("players"),
+          assignedRole: v.string(),
+          fallbackUsed: v.boolean(),
+        }),
+      ),
+    ),
+    rosterSnapshots: v.optional(
+      v.array(
+        v.object({
+          playerId: v.id("players"),
+          displayName: v.string(),
+          nickname: v.string(),
+          primaryRole: v.string(),
+          secondaryRole: v.string(),
+          rank: v.string(),
+          rankStars: v.number(),
+          assignedRole: v.string(),
+          fallbackUsed: v.boolean(),
+        }),
+      ),
+    ),
+    status: v.string(), // "selected" | "reserve" | "invalid"
+    seed: v.optional(v.number()),
+    group: v.optional(v.string()),
+    qualifyingRank: v.optional(v.number()),
+    eliminatedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_tournamentId", ["tournamentId"])
+    .index("by_sourceProfileId", ["sourceProfileId"])
+    .index("by_tournamentId_sourcePlayerId", ["tournamentId", "sourcePlayerId"]),
+
+  tournamentMatches: defineTable({
+    tournamentId: v.id("tournaments"),
+    stageId: v.id("tournamentStages"),
+    matchKey: v.string(),
+    group: v.optional(v.string()),
+    bracketSection: v.optional(v.string()),
+    round: v.number(),
+    matchNumber: v.number(),
+    participantAId: v.optional(v.id("tournamentParticipants")),
+    participantBId: v.optional(v.id("tournamentParticipants")),
+    scoreA: v.optional(v.number()),
+    scoreB: v.optional(v.number()),
+    winnerParticipantId: v.optional(v.id("tournamentParticipants")),
+    loserParticipantId: v.optional(v.id("tournamentParticipants")),
+    status: v.string(), // "scheduled" | "finished" | "bye"
+    scheduledAt: v.optional(v.number()), // ms epoch; owned by tournamentMatches, edited by admins
+    scheduleSource: v.optional(v.union(v.literal("manual"), v.literal("auto"))),
+    scheduleRevision: v.optional(v.number()),
+    resultRevision: v.optional(v.number()),
+    nextMatchKey: v.optional(v.string()),
+    nextSlot: v.optional(v.string()),
+    loserNextMatchKey: v.optional(v.string()),
+    loserNextSlot: v.optional(v.string()),
+    bestOf: v.number(),
+    revision: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_tournamentId", ["tournamentId"])
+    .index("by_stageId", ["stageId"])
+    .index("by_stageId_matchKey", ["stageId", "matchKey"]),
+};

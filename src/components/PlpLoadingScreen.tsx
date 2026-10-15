@@ -24,7 +24,10 @@ export function PlpLoadingScreen({
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)]">
+    <div
+      data-plp-loading-screen
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)]"
+    >
       <div className="flex flex-col items-center gap-8 px-6 text-center">
         <SpinningCoin size={80} />
         <div>
@@ -53,7 +56,7 @@ export function PlpSplash() {
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-5 bg-[var(--surface-frame)] px-6 text-center">
       <RevealLogo size={128} />
-      <div className="plp-splash-text flex flex-col items-center gap-1.5">
+      <div data-plp-splash className="plp-splash-text flex flex-col items-center gap-1.5">
         <h1
           className="text-2xl font-black tracking-[-0.02em] uppercase text-[var(--ink)] sm:text-[28px]"
           style={{ lineHeight: 0.95 }}

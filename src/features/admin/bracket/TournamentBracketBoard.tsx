@@ -1,7 +1,27 @@
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
+import { DoubleElimBoard } from "@/components/bracket/DoubleElimBoard";
 import { TeamLogo } from "@/components/ui/team-badge";
-import { tournamentMatchesToBracketRows, tournamentParticipantsToPlayers } from "@/lib/tournament-bridge";
+import { Button } from "@/components/ui/button";
+import {
+  tournamentMatchesToBracketRows,
+  tournamentParticipantsToPlayers,
+  type TournamentParticipantProjection,
+} from "@/lib/tournament-bridge";
 import type { TeamIdentity } from "@/lib/branded-teams";
+import { formatEpochSchedule } from "@/lib/match-schedule";
+
+type RoundRobinStanding = {
+  stageId: string;
+  participantId: string;
+  displayName: string;
+  group?: string;
+  played: number;
+  wins: number;
+  losses: number;
+  points: number;
+  scoreDiff: number;
+  rank: number;
+};
 
 type TournamentBoardContext = {
   bracket: any;
@@ -10,6 +30,9 @@ type TournamentBoardContext = {
   activeStageId: string | null;
   selectedTournament: any;
   stageConfig: any;
+  onParticipantClick?: (participantId: string) => void;
+  onEditMatch?: (matchId: string) => void;
+  canEditMatch?: (matchId: string) => boolean;
 };
 
 export function renderRoundRobinWarning(context: TournamentBoardContext, matchCount: number) {
@@ -35,11 +58,19 @@ export function renderRoundRobinWarning(context: TournamentBoardContext, matchCo
 }
 
 export function renderRoundRobinBoard(context: TournamentBoardContext) {
-  const { bracket, detail, activeStageId, selectedTournament } = context;
+  const {
+    bracket,
+    detail,
+    activeStageId,
+    selectedTournament,
+    onParticipantClick,
+    onEditMatch,
+    canEditMatch,
+  } = context;
   const bracketMatches = bracket?.matches ?? [];
   const bracketParticipants = bracket?.participants ?? [];
-  const stageStandings = (detail?.standings ?? []).filter(
-    (row: any) => row.stageId === activeStageId,
+  const stageStandings = ((detail?.standings ?? []) as RoundRobinStanding[]).filter(
+    (row) => row.stageId === activeStageId,
   );
   const participantMap = new Map<string, { displayName: string; teamIdentity?: TeamIdentity }>(
     bracketParticipants.map((p: any) => [p.participantId, p]),
@@ -54,15 +85,27 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
     const resolved = side === "A" ? match.participantA : match.participantB;
     const id = resolved?.participantId ?? match[`participant${side}Id`];
     const participant = id ? participantMap.get(id) : undefined;
-    const displayName = nameOf(match, side);
+    const displayName = match.displayName ?? nameOf(match, side);
     if (selectedTournament?.participantMode !== "team" || !participant) {
       return <span className="truncate">{displayName}</span>;
     }
-    return (
+    const label = (
       <span className="flex min-w-0 items-center gap-2">
         <TeamLogo team={participant.teamIdentity ?? displayName} size="sm" />
         <span className="truncate">{displayName}</span>
       </span>
+    );
+    return onParticipantClick ? (
+      <button
+        type="button"
+        onClick={() => onParticipantClick(id)}
+        aria-label={`Lihat roster ${displayName}`}
+        className="min-w-0 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]"
+      >
+        {label}
+      </button>
+    ) : (
+      label
     );
   };
   const sortedMatches = [...bracketMatches].sort((a: any, b: any) => {
@@ -76,35 +119,81 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
       {renderRoundRobinWarning(context, bracketMatches.length)}
 
       {stageStandings.length > 0 && (
-        <div className="overflow-x-auto">
+        <div>
           <h3 className="mb-2 text-sm font-semibold">Standings</h3>
-          <table className="w-full min-w-[600px] text-left text-sm">
-            <thead>
-              <tr>
-                {["Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map(
-                  (heading) => (
-                    <th key={heading} className="border-b border-[var(--line)] px-3 py-2 text-xs">
-                      {heading}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {stageStandings.map((row: any) => (
-                <tr key={`${row.group}-${row.participantId}`}>
-                  <td className="px-3 py-2">{row.rank}</td>
-                  <td className="px-3 py-2 font-semibold">{row.displayName}</td>
-                  <td className="px-3 py-2">{row.group ?? "—"}</td>
-                  <td className="px-3 py-2">{row.played}</td>
-                  <td className="px-3 py-2">{row.wins}</td>
-                  <td className="px-3 py-2">{row.losses}</td>
-                  <td className="px-3 py-2">{row.points}</td>
-                  <td className="px-3 py-2">{row.scoreDiff}</td>
+          <div className="hidden overflow-x-auto sm:block">
+            <table className="w-full min-w-[600px] text-left text-sm">
+              <thead>
+                <tr>
+                  {["Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map(
+                    (heading) => (
+                      <th key={heading} className="border-b border-[var(--line)] px-3 py-2 text-xs">
+                        {heading}
+                      </th>
+                    ),
+                  )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {stageStandings.map((row) => (
+                  <tr key={`${row.group}-${row.participantId}`}>
+                    <td className="px-3 py-2">{row.rank}</td>
+                    <td className="px-3 py-2 font-semibold">
+                      {labelOf(
+                        { participantAId: row.participantId, displayName: row.displayName },
+                        "A",
+                      )}
+                    </td>
+                    <td className="px-3 py-2">{row.group ?? "—"}</td>
+                    <td className="px-3 py-2">{row.played}</td>
+                    <td className="px-3 py-2">{row.wins}</td>
+                    <td className="px-3 py-2">{row.losses}</td>
+                    <td className="px-3 py-2">{row.points}</td>
+                    <td className="px-3 py-2">{row.scoreDiff}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ol aria-label="Mobile standings" className="mt-2 grid gap-2 sm:hidden">
+            {stageStandings.map((row) => (
+              <li
+                key={`${row.group}-${row.participantId}`}
+                className="rounded-xl border border-[var(--line)] p-3"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="rounded-lg bg-[var(--surface-frame)] px-2 py-1 text-sm font-bold">
+                    #{row.rank}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">
+                      {labelOf(
+                        { participantAId: row.participantId, displayName: row.displayName },
+                        "A",
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                      {row.group ? `Group ${row.group}` : "Round Robin"}
+                    </p>
+                  </div>
+                </div>
+                <dl className="mt-3 grid grid-cols-5 gap-2 text-xs">
+                  {[
+                    ["P", row.played],
+                    ["W", row.wins],
+                    ["L", row.losses],
+                    ["Points", row.points],
+                    ["Diff", row.scoreDiff],
+                  ].map(([label, value]) => (
+                    <div key={label} className="min-w-0 rounded-lg bg-[var(--surface-frame)] p-2">
+                      <dt className="truncate text-[10px] text-[var(--ink-muted)]">{label}</dt>
+                      <dd className="mt-1 font-semibold tabular-nums">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
 
@@ -130,6 +219,23 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
                     {labelOf(match, "B")}
                     <strong className="text-right">{match.scoreB ?? "—"}</strong>
                   </div>
+                  <p className="mt-2 text-xs text-[var(--ink-muted)]">
+                    {formatEpochSchedule(match.scheduledAt, detail?.room?.timezoneLabel) ||
+                      "Belum dijadwalkan"}
+                    {match.scheduleSource === "manual" ? " · Manual" : ""}
+                  </p>
+                  {onEditMatch && canEditMatch?.(match._id) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mt-2 min-h-9"
+                      aria-label={`${match.status === "finished" ? "Koreksi" : "Masukkan"} hasil Match ${match.matchNumber}`}
+                      onClick={() => onEditMatch(match._id)}
+                    >
+                      {match.status === "finished" ? "Koreksi hasil" : "Masukkan hasil"}
+                    </Button>
+                  )}
                 </article>
               ))}
             </div>
@@ -141,7 +247,15 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
 }
 
 export function renderActiveBoard(context: TournamentBoardContext) {
-  const { bracket, activeStage, activeStageId, selectedTournament } = context;
+  const {
+    bracket,
+    activeStage,
+    activeStageId,
+    selectedTournament,
+    onParticipantClick,
+    onEditMatch,
+    canEditMatch,
+  } = context;
   const bracketMatches = bracket?.matches ?? [];
   const bracketParticipants = bracket?.participants ?? [];
   if (bracket === undefined) {
@@ -171,11 +285,26 @@ export function renderActiveBoard(context: TournamentBoardContext) {
     winnerParticipantId: m.winnerParticipantId,
     status: m.status,
     bestOf: m.bestOf,
+    scheduledAt: m.scheduledAt,
+    scheduleSource: m.scheduleSource,
     nextMatchKey: m.nextMatchKey,
     nextSlot: m.nextSlot,
     loserNextMatchKey: m.loserNextMatchKey,
     loserNextSlot: m.loserNextSlot,
   }));
+  const rows = tournamentMatchesToBracketRows(
+    bridgeMatches,
+    participantMap,
+    participantIdentityMap,
+  );
+  const players = tournamentParticipantsToPlayers(
+    bracketParticipants.map(
+      (participant: TournamentParticipantProjection & { participantId?: string }) => ({
+        ...participant,
+        _id: participant.participantId ?? participant._id,
+      }),
+    ),
+  );
   return (
     <div className="mt-4">
       <div className="mb-3 flex items-center gap-3 text-xs text-[var(--ink-muted)]">
@@ -185,16 +314,30 @@ export function renderActiveBoard(context: TournamentBoardContext) {
         <span>·</span>
         <span>{selectedTournament.participantMode}</span>
       </div>
-      <BracketBoardView
-        matches={tournamentMatchesToBracketRows(
-          bridgeMatches,
-          participantMap,
-          participantIdentityMap,
-        )}
-        players={tournamentParticipantsToPlayers(bracketParticipants)}
-        mode="public"
-        entryType={selectedTournament.participantMode}
-      />
+      {activeStage?.type === "double_elimination" ? (
+        <DoubleElimBoard
+          matches={rows}
+          players={players}
+          mode="admin"
+          entryType={selectedTournament.participantMode}
+          onParticipantClick={onParticipantClick}
+          onEditMatch={onEditMatch}
+          canEditMatch={canEditMatch}
+          scheduleTz={context.detail?.room?.timezoneLabel}
+        />
+      ) : (
+        <BracketBoardView
+          matches={rows}
+          players={players}
+          mode="admin"
+          entryType={selectedTournament.participantMode}
+          onParticipantClick={onParticipantClick}
+          onEditMatch={onEditMatch}
+          canEditMatch={canEditMatch}
+          scheduleTz={context.detail?.room?.timezoneLabel}
+          suppressLegacyNotice
+        />
+      )}
     </div>
   );
 }

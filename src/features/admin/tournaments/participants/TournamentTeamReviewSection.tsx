@@ -1,3 +1,5 @@
+import { TournamentGenerationPreview } from "./TournamentGenerationPreview";
+import type { TeamGenerationPreview } from "./team-generation-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { TournamentData } from "../model/types";
@@ -14,6 +16,14 @@ export function TournamentTeamReviewSection({
   saving,
   regenerateTeams,
   generateTeams,
+  isV2,
+  rosterStatus,
+  generationPreview,
+  previewLoading,
+  approveGeneration,
+  cancelGenerationPreview,
+  onSwapPlayers,
+  onLockRoster,
 }: {
   data: TournamentData;
   participantMode: "individual" | "team";
@@ -25,7 +35,32 @@ export function TournamentTeamReviewSection({
   saving: boolean;
   regenerateTeams: () => Promise<void>;
   generateTeams: () => Promise<void>;
+  isV2: boolean;
+  rosterStatus: "pending" | "review" | "locked";
+  generationPreview: TeamGenerationPreview | null;
+  previewLoading: boolean;
+  approveGeneration: () => Promise<void>;
+  cancelGenerationPreview: () => void;
+  onSwapPlayers: (firstPlayerId: string, secondPlayerId: string) => Promise<void>;
+  onLockRoster: () => Promise<void>;
 }) {
+  // Team readiness includes selected-team checks, so it cannot gate the first
+  // preview while there are no teams yet. The server preview still validates
+  // eligibility and duplicate identities before it returns any assignments.
+  const canPreviewV2Generation =
+    isV2 &&
+    !hasGeneratedTeams &&
+    data.tournament.status === "registration_closed" &&
+    data.registration.state === "closed" &&
+    data.tournament.rosterStatus !== "locked" &&
+    data.matches.length === 0 &&
+    !data.stages.some((stage) =>
+      ["ready", "active", "completed", "locked"].includes(stage.status),
+    ) &&
+    data.teamReadiness?.eligibleParticipantCount === data.room.maxPlayers &&
+    data.teamReadiness.duplicateAssignmentCount === 0 &&
+    data.teamReadiness.duplicateIdentityCount === 0;
+
   return (
     <>
       {participantMode === "team" && (
@@ -35,14 +70,22 @@ export function TournamentTeamReviewSection({
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold">{teamReview ? "Team Review" : "Team Setup"}</h2>
+              <h2 className="font-semibold">{hasGeneratedTeams ? "Team Review" : "Team Setup"}</h2>
               {!hasGeneratedTeams && <p className="mt-2 font-medium">Team belum dibuat.</p>}
             </div>
-            {hasGeneratedTeams && data.teamReadiness && (
+            {isV2 ? (
+              <Badge variant={rosterStatus === "locked" ? "default" : "outline"}>
+                {rosterStatus === "locked"
+                  ? "Roster terkunci"
+                  : rosterStatus === "review"
+                    ? "Menunggu roster lock"
+                    : "Belum dibuat"}
+              </Badge>
+            ) : hasGeneratedTeams && data.teamReadiness ? (
               <Badge variant={data.teamReadiness.canGenerateBracket ? "default" : "destructive"}>
                 {data.teamReadiness.canGenerateBracket ? "Team Ready" : "Belum siap"}
               </Badge>
-            )}
+            ) : null}
           </div>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
             {hasGeneratedTeams
@@ -50,36 +93,19 @@ export function TournamentTeamReviewSection({
               : `${data.teamReadiness?.eligibleParticipantCount ?? rows.filter((row) => row.eligible).length} eligible member siap dibagi dengan team size ${data.tournament.teamSize}.`}
           </p>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-            <div>
-              <dt className="text-[var(--ink-muted)]">Total Teams</dt>
-              <dd className="mt-1 font-semibold">{data.teamReadiness?.selectedTeamCount ?? 0}</dd>
-            </div>
-            <div>
-              <dt className="text-[var(--ink-muted)]">Assigned Participants</dt>
-              <dd className="mt-1 font-semibold">
-                {data.teamReadiness?.assignedUniqueParticipantCount ?? 0}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[var(--ink-muted)]">Complete Teams</dt>
-              <dd className="mt-1 font-semibold">{data.teamReadiness?.completeTeamCount ?? 0}</dd>
-            </div>
-            <div>
-              <dt className="text-[var(--ink-muted)]">Incomplete Teams</dt>
-              <dd className="mt-1 font-semibold">{data.teamReadiness?.incompleteTeamCount ?? 0}</dd>
-            </div>
-            <div>
-              <dt className="text-[var(--ink-muted)]">Unassigned Members</dt>
-              <dd className="mt-1 font-semibold">
-                {data.teamReadiness?.unassignedEligibleCount ?? 0}
-              </dd>
-            </div>
+            <Metric label="Total Teams" value={data.teamReadiness?.selectedTeamCount ?? 0} />
+            <Metric
+              label="Assigned Participants"
+              value={data.teamReadiness?.assignedUniqueParticipantCount ?? 0}
+            />
+            <Metric label="Complete Teams" value={data.teamReadiness?.completeTeamCount ?? 0} />
+            <Metric label="Incomplete Teams" value={data.teamReadiness?.incompleteTeamCount ?? 0} />
+            <Metric
+              label="Unassigned Members"
+              value={data.teamReadiness?.unassignedEligibleCount ?? 0}
+            />
           </dl>
-          {!hasGeneratedTeams && (
-            <p className="mt-4 text-sm text-[var(--ink-muted)]">
-              Generate Team akan menyimpan assignment tournament secara canonical.
-            </p>
-          )}
+
           {data.teamReadiness?.blockers.length && hasGeneratedTeams ? (
             <ul className="mt-4 space-y-1 text-sm text-destructive">
               {data.teamReadiness.blockers.map((blocker) => (
@@ -87,6 +113,7 @@ export function TournamentTeamReviewSection({
               ))}
             </ul>
           ) : null}
+
           {hasGeneratedTeams && (data.teamReadiness?.unassignedMembers?.length ?? 0) > 0 && (
             <section className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
               <h3 className="font-semibold">Belum Masuk Team</h3>
@@ -102,10 +129,22 @@ export function TournamentTeamReviewSection({
               </ul>
             </section>
           )}
-          {hasGeneratedTeams ? (
+
+          {isV2 && generationPreview && (
+            <TournamentGenerationPreview
+              preview={generationPreview}
+              loading={previewLoading}
+              saving={saving}
+              onSwapPlayers={onSwapPlayers}
+              onApprove={() => void approveGeneration()}
+              onCancel={cancelGenerationPreview}
+            />
+          )}
+
+          {!generationPreview && hasGeneratedTeams && (
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <Button
-                variant="default"
+                variant="outline"
                 onClick={() =>
                   document
                     .getElementById("team-review-list")
@@ -114,19 +153,59 @@ export function TournamentTeamReviewSection({
               >
                 {data.teamReadiness?.canGenerateBracket ? "Review Team" : "Review / Perbaiki Team"}
               </Button>
+              {isV2 && rosterStatus === "review" && (
+                <Button
+                  onClick={() => void onLockRoster()}
+                  disabled={saving || !data.teamReadiness?.canGenerateBracket}
+                >
+                  {saving ? "Memproses…" : "Setujui & kunci roster"}
+                </Button>
+              )}
               {canRegenerateTeams && (
-                <Button variant="outline" onClick={() => void regenerateTeams()} disabled={saving}>
-                  Regenerate Team
+                <Button
+                  variant="outline"
+                  onClick={() => void regenerateTeams()}
+                  disabled={saving || previewLoading}
+                >
+                  {isV2 ? "Preview ulang team" : "Regenerate Team"}
                 </Button>
               )}
             </div>
-          ) : (
-            <Button className="mt-4" onClick={() => void generateTeams()} disabled={saving}>
-              {saving ? "Memproses…" : "Generate Team"}
-            </Button>
+          )}
+
+          {!generationPreview && !hasGeneratedTeams && (
+            <>
+              {!isV2 && (
+                <p className="mt-4 text-sm text-[var(--ink-muted)]">
+                  Generate Team akan menyimpan assignment tournament secara canonical.
+                </p>
+              )}
+              <Button
+                className="mt-4"
+                onClick={() => void generateTeams()}
+                disabled={saving || previewLoading || (isV2 && !canPreviewV2Generation)}
+              >
+                {previewLoading
+                  ? "Membuat preview…"
+                  : isV2
+                    ? "Preview pembagian team"
+                    : saving
+                      ? "Memproses…"
+                      : "Generate Team"}
+              </Button>
+            </>
           )}
         </section>
       )}
     </>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <dt className="text-[var(--ink-muted)]">{label}</dt>
+      <dd className="mt-1 font-semibold">{value}</dd>
+    </div>
   );
 }

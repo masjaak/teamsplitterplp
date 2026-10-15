@@ -7,6 +7,7 @@ export const TOURNAMENT_EVENTS = [
   "start",
   "complete",
   "archive",
+  "restore",
 ] as const;
 
 export const transitionArgs = {

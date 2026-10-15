@@ -29,3 +29,27 @@ export const notificationAttachment = v.object({
   size: v.optional(v.number()),
   expiresAt: v.optional(v.number()),
 });
+
+export const adminInboxPreviewRow = v.object({
+  notificationId: v.id("userNotifications"),
+  title: v.string(),
+  bodyPreview: v.string(),
+  readAt: v.union(v.number(), v.null()),
+  resolvedAt: v.union(v.number(), v.null()),
+  action: v.union(
+    v.object({ kind: v.literal("internal_route"), label: v.string(), target: v.string() }),
+    v.object({ kind: v.literal("secure_invite"), label: v.string() }),
+    v.object({
+      kind: v.literal("external_https"),
+      label: v.string(),
+      target: v.string(),
+      hostname: v.string(),
+    }),
+    v.object({
+      kind: v.literal("secure_attachment"),
+      label: v.string(),
+      attachmentIndex: v.number(),
+    }),
+    v.null(),
+  ),
+});

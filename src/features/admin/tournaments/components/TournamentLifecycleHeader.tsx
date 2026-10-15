@@ -14,6 +14,7 @@ import {
 import { extractErrorMessage } from "@/lib/errors";
 import { transitionTournament } from "@/lib/tournaments";
 import { copyTournamentLink } from "../adapters/copyTournamentLink";
+import { getNextLifecycleAction } from "./lifecycle-actions";
 import { formatTournamentLabel as label } from "../model/labels";
 import type { TournamentData } from "../model/types";
 
@@ -21,7 +22,7 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
   const selected = data.participants.filter(
     (participant) => participant.status === "selected",
   ).length;
-  const action = nextLifecycleAction(data);
+  const action = getNextLifecycleAction(data);
   const canToggleRegistration =
     data.registration.state === "open" ||
     ["draft", "registration_open", "registration_closed"].includes(data.tournament.status);
@@ -66,6 +67,25 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
     }
   }
 
+  async function restore() {
+    if (
+      !data.tournament.archivedFromStatus ||
+      !window.confirm(
+        "Pulihkan tournament ke status sebelum archive? Semua match dan hasil tetap disimpan.",
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      await transitionTournament(data.tournament._id, "restore");
+      toast.success("Tournament dipulihkan.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal memulihkan tournament."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <header className="sticky top-[94px] z-20 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 p-4 shadow-sm backdrop-blur sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -88,7 +108,7 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
             </Link>
           </Button>
           <Button
-            variant={action ? "outline" : "default"}
+            variant={data.registration.state === "open" ? "default" : "outline"}
             onClick={toggleRegistration}
             disabled={busy || !canToggleRegistration}
           >
@@ -101,6 +121,11 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
               className="flex-1 sm:flex-none"
             >
               {busy ? "Memproses…" : action.label}
+            </Button>
+          )}
+          {data.tournament.status === "archived" && data.tournament.archivedFromStatus && (
+            <Button variant="outline" onClick={restore} disabled={busy}>
+              Pulihkan tournament
             </Button>
           )}
           <DropdownMenu>
@@ -149,22 +174,4 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
       )}
     </header>
   );
-}
-
-function nextLifecycleAction(data: TournamentData) {
-  const status = data.tournament.status;
-  if (status === "registration_closed") {
-    return { event: "mark_ready", label: "Tandai Ready", success: "Tournament siap dimulai." };
-  }
-  if (status === "ready") {
-    return { event: "start", label: "Mulai Tournament", success: "Tournament dimulai." };
-  }
-  if (
-    status === "ongoing" &&
-    data.stages.length > 0 &&
-    data.stages.every((stage) => ["completed", "locked"].includes(stage.status))
-  ) {
-    return { event: "complete", label: "Selesaikan Tournament", success: "Tournament selesai." };
-  }
-  return null;
 }

@@ -10,7 +10,11 @@ import {
 } from "./_generated/server";
 import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { isEligibleMemberProfile } from "./authz";
-import { notificationAction, notificationAttachment } from "./notificationContract";
+import {
+  adminInboxPreviewRow,
+  notificationAction,
+  notificationAttachment,
+} from "./notificationContract";
 import {
   NOTIFICATION_RETENTION_MS,
   canReceiveNotification,
@@ -30,12 +34,14 @@ import {
 import {
   canReadAdminNotification,
   createAuthorizedAdminTest,
+  listAdminUnreadPreview as listAdminUnreadPreviewRows,
   projectAdminListRow,
   reconcileAdminOperationalNotifications,
   resolveAdminNotificationOwner,
   resolveAnnouncementAction,
 } from "./notificationAdminOps";
 import { createAnnouncementNotifications } from "./notificationAnnouncement";
+import { isAutomationExecutionEnabled } from "./lib/runtimeEnvironment";
 
 export {
   NOTIFICATION_RETENTION_MS,
@@ -158,6 +164,12 @@ export const listAdminMine = query({
       throw new ConvexError("Cursor Admin Inbox tidak valid.");
     }
   },
+});
+
+export const listAdminUnreadPreview = query({
+  args: { adminToken: v.string() },
+  returns: v.array(adminInboxPreviewRow),
+  handler: (ctx, { adminToken }) => listAdminUnreadPreviewRows(ctx, adminToken),
 });
 
 export const adminUnreadSummary = query({
@@ -455,6 +467,15 @@ async function hasExpiredNotifications(ctx: MutationCtx, now: number) {
 export const _internalPurgeExpired = internalMutation({
   args: {},
   handler: async (ctx) => {
+    if (!isAutomationExecutionEnabled()) {
+      return {
+        deletedNotifications: 0,
+        deletedDeliveries: 0,
+        clearedCampaignRecipients: 0,
+        scheduledNextBatch: false,
+        skipped: true,
+      };
+    }
     const now = Date.now();
     const candidates = await expiredCleanupCandidates(ctx, now);
     let deletedNotifications = 0;

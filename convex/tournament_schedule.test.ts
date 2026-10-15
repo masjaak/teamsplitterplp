@@ -25,7 +25,10 @@ function createTest() {
   return convexTest(schema, convexModules);
 }
 
-async function seedBase(t: ReturnType<typeof createTest>, options: { status?: string; token?: string } = {}) {
+async function seedBase(
+  t: ReturnType<typeof createTest>,
+  options: { status?: string; token?: string } = {},
+) {
   return await t.run(async (ctx) => {
     const now = NOW;
     const token = options.token ?? ADMIN_TOKEN;
@@ -117,6 +120,16 @@ describe("resolveMatchScheduleEditPolicy", () => {
   it("allows setting a schedule on an unscheduled unfinished match (A)", () => {
     const output = verdict({
       matchStatus: "scheduled",
+      requestedScheduledAt: NOW + 60_000,
+      currentScheduledAt: undefined,
+      now: NOW,
+    });
+    expect(output).toMatchObject({ ok: true, action: "set", requiresPastConfirmation: false });
+  });
+
+  it("allows preplanning a conditional Grand Final Reset time", () => {
+    const output = verdict({
+      matchStatus: "conditional",
       requestedScheduledAt: NOW + 60_000,
       currentScheduledAt: undefined,
       now: NOW,
@@ -268,8 +281,16 @@ describe("setTournamentMatchSchedule", () => {
       const reschedule = audits
         .filter((entry) => entry.action === "tournament.match_schedule.update")
         .sort((a: any, b: any) => a.createdAt - b.createdAt)[1];
-      expect(reschedule.before).toBe(String(NOW + 3_600_000));
-      expect(reschedule.after).toBe(String(NOW + 7_200_000));
+      expect(JSON.parse(reschedule.before!)).toMatchObject({
+        scheduledAt: NOW + 3_600_000,
+        source: "manual",
+        scheduleRevision: 1,
+      });
+      expect(JSON.parse(reschedule.after!)).toMatchObject({
+        scheduledAt: NOW + 7_200_000,
+        source: "manual",
+        scheduleRevision: 2,
+      });
     });
   });
 
@@ -641,9 +662,9 @@ describe("regeneration schedule-loss protection", () => {
         { participantId: result.p4, group: "B" },
       ],
     };
-    await expect(
-      t.mutation(anyApi.tournaments.updateGroupAssignments, args),
-    ).rejects.toThrow("Jadwal 1 match akan hilang");
+    await expect(t.mutation(anyApi.tournaments.updateGroupAssignments, args)).rejects.toThrow(
+      "Jadwal 1 match akan hilang",
+    );
     const ok = await t.mutation(anyApi.tournaments.updateGroupAssignments, {
       ...args,
       confirmScheduleLoss: true,

@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { requireAdminCapability } from "./admin_auth";
@@ -8,6 +9,7 @@ import {
   requiredText,
 } from "./notificationModel";
 import { resolveAnnouncementAction } from "./notificationAdminOps";
+import { isAutomationExecutionEnabled } from "./lib/runtimeEnvironment";
 
 type CreateAnnouncementNotificationArgs = {
   adminToken: string;
@@ -24,6 +26,9 @@ export async function createAnnouncementNotifications(
   args: CreateAnnouncementNotificationArgs,
 ) {
   await requireAdminCapability(ctx, args.adminToken, "announcements");
+  if (!isAutomationExecutionEnabled()) {
+    throw new ConvexError("Member-wide notifications are disabled in this environment.");
+  }
   const idempotencyKey = requiredText(args.idempotencyKey, "Idempotency key", 120);
   const existing = await ctx.db
     .query("pushAnnouncements")

@@ -3,6 +3,7 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { HERMES_AGENT_ID } from "./hermesOpsModel";
 import { requiredShortValue, shortValue, writeEvent } from "./hermesOpsUtils";
+import { requireHermesBridgeEnabled } from "./lib/runtimeEnvironment";
 
 export const TOURNAMENT_EVENT_PREFIX = "tournament_";
 
@@ -21,6 +22,7 @@ export async function enqueueTournamentEventHandler(
   ctx: MutationCtx,
   args: TournamentEventArgs,
 ): Promise<{ created: boolean; eventId: Id<"hermesOutboundEvents">; status: string }> {
+  requireHermesBridgeEnabled();
   const dedupeKey = requiredShortValue(args.dedupeKey, "dedupeKey");
   const eventType = requiredShortValue(args.eventType, "eventType");
   const message = args.message

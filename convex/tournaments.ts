@@ -1,10 +1,36 @@
+import { applySubstitutionArgs, substitutionArgs } from "./tournament_substitution_args";
+import {
+  applyTournamentSubstitutionHandler,
+  previewTournamentSubstitutionHandler,
+} from "./tournament_substitution_handlers";
+import { applyCapacityChangeArgs, previewCapacityChangeArgs } from "./tournament_capacity_args";
+import {
+  applyCapacityChangeHandler,
+  previewCapacityChangeHandler,
+} from "./tournament_capacity_handlers";
+import {
+  previewMatchCorrectionArgs,
+  previewMatchCorrectionHandler,
+} from "./tournament_correction_preview";
+import { v } from "convex/values";
 import { startStageArgs, transitionArgs } from "./tournament_lifecycle_args";
 import { startStageHandler, transitionHandler } from "./tournament_lifecycle_handlers";
 
 import { createArgs, syncParticipantsArgs } from "./tournament_registration_args";
 import { createHandler, syncParticipantsHandler } from "./tournament_registration_handlers";
-import { generateTeamsArgs } from "./tournament_team_generation_args";
-import { generateTeamsHandler } from "./tournament_team_generation_handler";
+import { createEventArgs } from "./tournament_event_args";
+import { createEventHandler } from "./tournament_event_handlers";
+import { promoteWaitlistEntryArgs } from "./tournament_waitlist_args";
+import { promoteWaitlistEntryHandler } from "./tournament_waitlist_handlers";
+import { generateTeamsArgs, previewTeamGenerationArgs } from "./tournament_team_generation_args";
+import {
+  generateTeamsHandler,
+  previewTeamGenerationHandler,
+} from "./tournament_team_generation_handler";
+import { lockTournamentRosterArgs } from "./tournament_team_generation_args";
+import { lockTournamentRosterHandler } from "./tournament_roster_handlers";
+import { applyScheduleArgs, previewScheduleArgs } from "./tournament_schedule_args";
+import { applyScheduleHandler, previewScheduleHandler } from "./tournament_schedule_handlers";
 
 import {
   correctMatchResultArgs,
@@ -14,6 +40,7 @@ import {
 import {
   correctMatchResultHandler,
   setTournamentMatchScheduleHandler,
+  previewTournamentMatchScheduleHandler,
   updateMatchResultHandler,
 } from "./tournament_match_handlers";
 import {
@@ -168,6 +195,32 @@ export const create = mutation({
   handler: createHandler,
 });
 
+export const previewCapacityChange = query({
+  args: previewCapacityChangeArgs,
+  handler: previewCapacityChangeHandler,
+});
+export const applyCapacityChange = mutation({
+  args: applyCapacityChangeArgs,
+  handler: applyCapacityChangeHandler,
+});
+
+export const createEvent = mutation({
+  args: createEventArgs,
+  returns: v.object({
+    roomId: v.id("rooms"),
+    tournamentId: v.id("tournaments"),
+    roomCode: v.string(),
+    quotaPlayers: v.number(),
+    idempotent: v.boolean(),
+  }),
+  handler: createEventHandler,
+});
+
+export const promoteWaitlistEntry = mutation({
+  args: promoteWaitlistEntryArgs,
+  handler: promoteWaitlistEntryHandler,
+});
+
 export const syncParticipants = mutation({
   args: syncParticipantsArgs,
   handler: syncParticipantsHandler,
@@ -176,6 +229,25 @@ export const syncParticipants = mutation({
 export const generateTeams = mutation({
   args: generateTeamsArgs,
   handler: generateTeamsHandler,
+});
+
+export const previewTeamGeneration = query({
+  args: previewTeamGenerationArgs,
+  handler: previewTeamGenerationHandler,
+});
+
+export const lockRoster = mutation({
+  args: lockTournamentRosterArgs,
+  handler: lockTournamentRosterHandler,
+});
+
+export const previewSubstitution = query({
+  args: substitutionArgs,
+  handler: previewTournamentSubstitutionHandler,
+});
+export const substituteRosterMember = mutation({
+  args: applySubstitutionArgs,
+  handler: applyTournamentSubstitutionHandler,
 });
 
 export const saveFormat = mutation({
@@ -216,6 +288,22 @@ export const updateMatchResult = mutation({
 export const setTournamentMatchSchedule = mutation({
   args: setTournamentMatchScheduleArgs,
   handler: setTournamentMatchScheduleHandler,
+});
+
+export const previewMatchSchedule = query({
+  args: setTournamentMatchScheduleArgs,
+  handler: previewTournamentMatchScheduleHandler,
+});
+
+export const previewSchedule = query({
+  args: previewScheduleArgs,
+  handler: previewScheduleHandler,
+});
+export const applySchedule = mutation({ args: applyScheduleArgs, handler: applyScheduleHandler });
+
+export const previewMatchCorrection = query({
+  args: previewMatchCorrectionArgs,
+  handler: previewMatchCorrectionHandler,
 });
 
 export const correctMatchResult = mutation({

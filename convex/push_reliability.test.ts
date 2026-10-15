@@ -127,7 +127,7 @@ describe("push reliability contracts", () => {
       adminToken: ADMIN_TOKEN,
       title: "Room dibuka",
       body: "Buka detail Inbox lalu masuk ke room.",
-      link: "https://pakloginpak.web.id/room/season-3?tab=teams#registered",
+      link: "/room/season-3?tab=teams#registered",
       idempotencyKey: "push-reliability:room",
     });
 

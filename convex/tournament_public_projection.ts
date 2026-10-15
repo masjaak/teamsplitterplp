@@ -1,4 +1,5 @@
 import type { DbCtx } from "./tournament_api_db";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   canonicalPlayerIdentity,
   coreParticipant,
@@ -73,7 +74,9 @@ export async function publicProjection(ctx: DbCtx, tournament: any) {
     await Promise.all(stages.map((stage: any) => computeStageStandings(ctx, tournament._id, stage)))
   ).flat();
   const selectedParticipants = participants.filter(
-    (participant: any) => participant.status === "selected",
+    (participant) =>
+      participant.status === "selected" &&
+      (tournament.registrationPolicy !== "solo_v2" || tournament.rosterStatus === "locked"),
   );
   const participantProjections = await Promise.all(
     selectedParticipants.map((participant: any) => resolveParticipantProjection(ctx, participant)),
@@ -119,6 +122,7 @@ export async function publicProjection(ctx: DbCtx, tournament: any) {
       avatarUrl: participantProjections[index].avatarUrl,
       identityStatus: participantProjections[index].identityStatus,
       teamIdentity: participantProjections[index].teamIdentity,
+      roster: participantProjections[index].roster,
       seed: participant.seed,
       group: participant.group,
       qualifyingRank: participant.qualifyingRank,
@@ -142,6 +146,8 @@ export async function publicProjection(ctx: DbCtx, tournament: any) {
       winnerParticipantId: match.winnerParticipantId,
       status: match.status,
       scheduledAt: match.scheduledAt,
+      scheduleSource: match.scheduleSource,
+      scheduleRevision: match.scheduleRevision,
       bestOf: match.bestOf,
     })),
     standings,
@@ -150,7 +156,7 @@ export async function publicProjection(ctx: DbCtx, tournament: any) {
 
 export async function resolveParticipantProjection(
   ctx: DbCtx,
-  participant: any,
+  participant: Doc<"tournamentParticipants">,
 ): Promise<{
   participantType: string;
   participantId: string;
@@ -160,6 +166,17 @@ export async function resolveParticipantProjection(
   avatarUrl?: string;
   identityStatus?: string;
   teamIdentity?: TournamentTeamIdentity;
+  roster?: Array<{
+    playerId: string;
+    displayName: string;
+    nickname: string;
+    primaryRole: string;
+    secondaryRole: string;
+    rank: string;
+    rankStars: number;
+    assignedRole: string;
+    fallbackUsed: boolean;
+  }>;
   seed: number | undefined;
   status: string;
 }> {
@@ -173,6 +190,20 @@ export async function resolveParticipantProjection(
     identityStatus: participant.identityStatus,
     teamIdentity:
       participant.sourceType === "team" ? resolveTournamentTeamIdentity(participant) : undefined,
+    roster:
+      participant.sourceType === "team" && Array.isArray(participant.rosterSnapshots)
+        ? participant.rosterSnapshots.map((member) => ({
+            playerId: String(member.playerId),
+            displayName: member.displayName,
+            nickname: member.nickname,
+            primaryRole: member.primaryRole,
+            secondaryRole: member.secondaryRole,
+            rank: member.rank,
+            rankStars: member.rankStars,
+            assignedRole: member.assignedRole,
+            fallbackUsed: member.fallbackUsed,
+          }))
+        : undefined,
     seed: participant.seed,
     status: participant.status,
   };
@@ -193,9 +224,9 @@ export async function resolveParticipantProjection(
 
 export async function buildBracketData(
   ctx: DbCtx,
-  tournamentId: any,
-  stageId: any,
-  participants: any[],
+  tournamentId: Id<"tournaments">,
+  stageId: Id<"tournamentStages">,
+  participants: Doc<"tournamentParticipants">[],
 ) {
   const stage = await ctx.db.get(stageId);
   if (!stage) return null;
@@ -235,6 +266,9 @@ export async function buildBracketData(
       loserNextMatchKey: match.loserNextMatchKey,
       loserNextSlot: match.loserNextSlot,
       bestOf: match.bestOf,
+      scheduledAt: match.scheduledAt,
+      scheduleSource: match.scheduleSource,
+      scheduleRevision: match.scheduleRevision,
     })),
   };
 }

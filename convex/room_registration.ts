@@ -5,6 +5,8 @@
 // callers validate their own form/profile payload before calling it.
 
 import { ConvexError } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { getRoomEffectiveStatus } from "./roomTime";
 import { effectiveTeamJoinEnabled, TEAM_JOIN_DISABLED_MESSAGE } from "./roomJoinPolicy";
 
@@ -47,15 +49,10 @@ function isValidLegacyTime(value: unknown): boolean {
   );
 }
 
-type RegistrationDb = {
-  get: (id: any) => Promise<any>;
-  query: (table: "rooms" | "players") => any;
-};
-
 export type RoomRegistrationIntent = {
   /** Exactly one trusted room locator is required. */
   roomCode?: string;
-  roomId?: string;
+  roomId?: Id<"rooms">;
   /** Number of active player rows represented after this mutation. */
   requestedSlots: number;
   /** Candidate ML nicknames, used for per-room duplicate protection. */
@@ -63,15 +60,21 @@ export type RoomRegistrationIntent = {
   /** Authenticated-member identity, when the caller has one. */
   clerkUserId?: string;
   /** Exact owned row being replaced; never inferred from nickname. */
-  existingPlayerId?: string;
+  existingPlayerId?: Id<"players">;
   /** Authenticated profile identity, used to enforce one room registration per member. */
-  profileId?: string;
+  profileId?: Id<"profiles">;
   /** Registered squad identity, when the caller is a team submission. */
   teamName?: string;
   /** "party" when the caller is joining with teammates. Solo callers may
    *  omit it. The server compares this against the room's effective
    *  team-join setting; a party intent on a Solo-Only room is rejected. */
   joinMode?: "solo" | "party";
+  /** V2 1vs1 events may have fewer than five individual entrant slots. */
+  allowSmallCapacity?: boolean;
+  /** V2 main quota is separate from the ordered waitlist. */
+  allowWaitlist?: boolean;
+  /** Tournament-scoped capacity/identity owner for new V2 registrations. */
+  tournamentId?: Id<"tournaments">;
 };
 
 type OwnedRegistration = {
@@ -81,12 +84,7 @@ type OwnedRegistration = {
 };
 
 export type OwnedRegistrationState =
-  | "missing"
-  | "active_solo"
-  | "active_party"
-  | "cancelled_solo"
-  | "cancelled_party"
-  | "locked";
+  "missing" | "active_solo" | "active_party" | "cancelled_solo" | "cancelled_party" | "locked";
 
 export function resolveOwnedRegistrationTransition(
   existing: OwnedRegistration | null,
@@ -126,20 +124,20 @@ export function resolveOwnedRegistrationTransition(
  * both succeed.
  */
 export async function assertRoomRegistrationAllowed(
-  ctx: { db: RegistrationDb },
+  ctx: MutationCtx,
   intent: RoomRegistrationIntent,
 ) {
   if (!Number.isInteger(intent.requestedSlots) || intent.requestedSlots <= 0) {
     registrationError("INVALID_REGISTRATION_STATE", "Jumlah slot pendaftaran tidak valid.");
   }
 
-  let room: any = null;
+  let room: Doc<"rooms"> | null = null;
   if (intent.roomId) {
     room = await ctx.db.get(intent.roomId);
   } else if (intent.roomCode?.trim()) {
     room = await ctx.db
       .query("rooms")
-      .withIndex("by_roomCode", (q: any) => q.eq("roomCode", intent.roomCode!.trim()))
+      .withIndex("by_roomCode", (q) => q.eq("roomCode", intent.roomCode!.trim()))
       .unique();
   }
   if (!room) registrationError("ROOM_NOT_FOUND", "Room mabar tidak ditemukan.");
@@ -155,7 +153,8 @@ export async function assertRoomRegistrationAllowed(
     }
     registrationError("REGISTRATION_CLOSED", "Pendaftaran untuk room ini tidak tersedia.");
   }
-  if (!Number.isInteger(room.maxPlayers) || room.maxPlayers < 5) {
+  const minimumCapacity = intent.allowSmallCapacity ? 2 : 5;
+  if (!Number.isInteger(room.maxPlayers) || room.maxPlayers < minimumCapacity) {
     registrationError("INVALID_REGISTRATION_STATE", "Konfigurasi kapasitas room tidak valid.");
   }
 
@@ -168,6 +167,18 @@ export async function assertRoomRegistrationAllowed(
   ) {
     registrationError("INVALID_REGISTRATION_STATE", "Jadwal pendaftaran room tidak valid.");
   }
+  if (room.registrationStartsAt !== undefined) {
+    const registrationStartsAt = new Date(room.registrationStartsAt).getTime();
+    if (!room.registrationStartsAt.trim() || Number.isNaN(registrationStartsAt)) {
+      registrationError(
+        "INVALID_REGISTRATION_STATE",
+        "Tanggal mulai pendaftaran room tidak valid.",
+      );
+    }
+    if (registrationStartsAt > Date.now()) {
+      registrationError("REGISTRATION_CLOSED", "Pendaftaran belum dimulai.");
+    }
+  }
   if (room.registrationDeadlineAt === undefined && !isValidLegacyTime(room.registrationDeadline)) {
     registrationError("INVALID_REGISTRATION_STATE", "Jadwal pendaftaran room tidak valid.");
   }
@@ -178,12 +189,16 @@ export async function assertRoomRegistrationAllowed(
     registrationError("INVALID_REGISTRATION_STATE", "Jadwal pertandingan room tidak valid.");
   }
 
+  if (intent.tournamentId) {
+    return await assertTournamentRoomRegistrationAllowed(ctx, room, intent);
+  }
+
   const players = await ctx.db
     .query("players")
-    .withIndex("by_roomId", (q: any) => q.eq("roomId", room._id))
+    .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
     .collect();
   const existingPlayer = intent.existingPlayerId
-    ? players.find((player: any) => String(player._id) === String(intent.existingPlayerId))
+    ? players.find((player) => player._id === intent.existingPlayerId)
     : null;
   if (
     intent.existingPlayerId &&
@@ -192,7 +207,7 @@ export async function assertRoomRegistrationAllowed(
     registrationError("INVALID_REGISTRATION_STATE", "Kepemilikan pendaftaran tidak valid.");
   }
 
-  const currentOccupancy = players.filter((player: any) => player.isValid === true).length;
+  const currentOccupancy = players.filter((player) => player.isValid === true).length;
   const replacedActiveSlots = existingPlayer?.isValid === true ? 1 : 0;
   const resultingOccupancy = currentOccupancy - replacedActiveSlots + intent.requestedSlots;
   const effective = getRoomEffectiveStatus(room, currentOccupancy, new Date());
@@ -257,5 +272,130 @@ export async function assertRoomRegistrationAllowed(
     capacityDelta: intent.requestedSlots - replacedActiveSlots,
     requestedSlots: intent.requestedSlots,
     remainingSlots: room.maxPlayers - resultingOccupancy,
+    waitlisted: false,
+  };
+}
+
+async function assertTournamentRoomRegistrationAllowed(
+  ctx: MutationCtx,
+  room: Doc<"rooms">,
+  intent: RoomRegistrationIntent,
+) {
+  const tournamentId = intent.tournamentId!;
+  if (intent.teamName?.trim() || intent.joinMode === "party") {
+    registrationError("TOURNAMENT_PARTY_NOT_ALLOWED", "Event V2 hanya menerima pendaftaran solo.");
+  }
+  const existingPlayer = intent.existingPlayerId ? await ctx.db.get(intent.existingPlayerId) : null;
+  if (
+    intent.existingPlayerId &&
+    (!existingPlayer ||
+      String(existingPlayer.tournamentId ?? "") !== String(tournamentId) ||
+      !intent.clerkUserId ||
+      existingPlayer.clerkUserId !== intent.clerkUserId ||
+      (intent.profileId && String(existingPlayer.profileId ?? "") !== String(intent.profileId)))
+  ) {
+    registrationError("INVALID_REGISTRATION_STATE", "Kepemilikan pendaftaran tidak valid.");
+  }
+
+  const mainRows = await ctx.db
+    .query("players")
+    .withIndex("by_tournamentId_registrationState", (q) =>
+      q.eq("tournamentId", tournamentId).eq("tournamentRegistrationState", "main"),
+    )
+    .take(room.maxPlayers + 1);
+  const currentOccupancy = mainRows.filter((player) => player.isValid === true).length;
+  const replacedActiveSlots =
+    existingPlayer?.isValid === true && existingPlayer.tournamentRegistrationState === "main"
+      ? 1
+      : 0;
+  const resultingOccupancy = currentOccupancy - replacedActiveSlots + intent.requestedSlots;
+  const effective = getRoomEffectiveStatus(room, currentOccupancy, new Date());
+  if (effective.reason === "deadline_passed") {
+    registrationError("REGISTRATION_EXPIRED", effective.message);
+  }
+  if (effective.reason === "match_started") {
+    registrationError("REGISTRATION_CLOSED", effective.message);
+  }
+  if (effective.reason !== "open" && effective.reason !== "quota_full") {
+    registrationError(
+      "REGISTRATION_CLOSED",
+      effective.message || "Pendaftaran event tidak tersedia.",
+    );
+  }
+  const waitlisted = resultingOccupancy > room.maxPlayers;
+  if (waitlisted && !intent.allowWaitlist) {
+    registrationError("ROOM_FULL", "Kuota utama event sudah penuh.");
+  }
+
+  const nicknames = intent.nicknames ?? [];
+  const normalizedNicknames = new Set<string>();
+  for (const nickname of nicknames) {
+    const normalized = normalize(nickname);
+    if (!normalized || normalizedNicknames.has(normalized)) {
+      registrationError("DUPLICATE_REGISTRATION", "Nickname pemain ganda di dalam pendaftaran.");
+    }
+    normalizedNicknames.add(normalized);
+    const matches = await ctx.db
+      .query("players")
+      .withIndex("by_tournamentId_nicknameKey", (q) =>
+        q.eq("tournamentId", tournamentId).eq("tournamentNicknameKey", normalized),
+      )
+      .take(101);
+    if (matches.length > 100) {
+      registrationError(
+        "INVALID_REGISTRATION_STATE",
+        "Pengecekan nickname event perlu rekonsiliasi admin.",
+      );
+    }
+    if (
+      matches.some(
+        (player) =>
+          player._id !== existingPlayer?._id &&
+          player.isValid === true &&
+          (player.tournamentRegistrationState === "main" ||
+            player.tournamentRegistrationState === "waitlist"),
+      )
+    ) {
+      registrationError("DUPLICATE_REGISTRATION", "Nickname ini sudah terdaftar di event.");
+    }
+  }
+
+  for (const [index, field, value] of [
+    ["by_tournamentId_clerkUserId", "clerkUserId", intent.clerkUserId],
+    ["by_tournamentId_profileId", "profileId", intent.profileId],
+  ] as const) {
+    if (!value) continue;
+    const matches = await ctx.db
+      .query("players")
+      .withIndex(index, (q) => q.eq("tournamentId", tournamentId).eq(field, value))
+      .take(101);
+    if (matches.length > 100) {
+      registrationError(
+        "INVALID_REGISTRATION_STATE",
+        "Pengecekan identitas event perlu rekonsiliasi admin.",
+      );
+    }
+    if (
+      matches.some(
+        (player) =>
+          player._id !== existingPlayer?._id &&
+          player.isValid === true &&
+          (player.tournamentRegistrationState === "main" ||
+            player.tournamentRegistrationState === "waitlist"),
+      )
+    ) {
+      registrationError("DUPLICATE_REGISTRATION", "Member ini sudah terdaftar di event.");
+    }
+  }
+
+  return {
+    room,
+    players: mainRows,
+    currentOccupancy,
+    resultingOccupancy,
+    capacityDelta: intent.requestedSlots - replacedActiveSlots,
+    requestedSlots: intent.requestedSlots,
+    remainingSlots: Math.max(0, room.maxPlayers - resultingOccupancy),
+    waitlisted,
   };
 }

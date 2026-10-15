@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireAdmin, requireSuperadmin } from "./admin_auth";
+import { ADMIN_CAPABILITIES, requireAdmin, requireSuperadmin } from "./admin_auth";
 
 export async function listAdminAccessHandler(
   ctx: QueryCtx,
@@ -116,7 +116,6 @@ export async function activateAdminHandler(
   { adminToken, accessId }: { adminToken: string; accessId: Id<"adminAccess"> },
 ) {
   await requireAdmin(ctx, adminToken);
-  const { requireSuperadmin } = await import("./admin_auth");
   const superadmin = await requireSuperadmin(ctx, adminToken);
   const access = await ctx.db.get(accessId);
   if (!access) throw new ConvexError("Admin access tidak ditemukan.");
@@ -145,7 +144,6 @@ export async function disableAdminHandler(
   { adminToken, accessId }: { adminToken: string; accessId: Id<"adminAccess"> },
 ) {
   await requireAdmin(ctx, adminToken);
-  const { requireSuperadmin } = await import("./admin_auth");
   const superadmin = await requireSuperadmin(ctx, adminToken);
   const access = await ctx.db.get(accessId);
   if (!access) throw new ConvexError("Admin access tidak ditemukan.");
@@ -187,14 +185,16 @@ export async function grantPermissionHandler(
   }: { adminToken: string; accessId: Id<"adminAccess">; capability: string },
 ) {
   await requireAdmin(ctx, adminToken);
-  const { requireSuperadmin, ADMIN_CAPABILITIES } = await import("./admin_auth");
   const superadmin = await requireSuperadmin(ctx, adminToken);
   const access = await ctx.db.get(accessId);
   if (!access) throw new ConvexError("Admin access tidak ditemukan.");
   if (access.role === "superadmin") {
     throw new ConvexError("Superadmin sudah memiliki semua izin.");
   }
-  if (capability === "admin_management" || !ADMIN_CAPABILITIES.some((item) => item.id === capability)) {
+  if (
+    capability === "admin_management" ||
+    !ADMIN_CAPABILITIES.some((item) => item.id === capability)
+  ) {
     throw new ConvexError("Capability tidak valid.");
   }
   if (access.permissions.includes(capability)) {
@@ -223,7 +223,6 @@ export async function revokePermissionHandler(
   }: { adminToken: string; accessId: Id<"adminAccess">; capability: string },
 ) {
   await requireAdmin(ctx, adminToken);
-  const { requireSuperadmin } = await import("./admin_auth");
   const superadmin = await requireSuperadmin(ctx, adminToken);
   const access = await ctx.db.get(accessId);
   if (!access) throw new ConvexError("Admin access tidak ditemukan.");

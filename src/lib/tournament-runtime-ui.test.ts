@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { getMatchNodeView } from "./bracket-node-view";
 import { tournamentMatchesToBracketRows } from "./tournament-bridge";
 
 describe("tournament runtime UI contract", () => {
@@ -59,6 +60,77 @@ describe("tournament runtime UI contract", () => {
     ).not.toThrow();
   });
 
+  it("keeps an unresolved future match upcoming and carries its canonical schedule", () => {
+    const [row] = tournamentMatchesToBracketRows(
+      [
+        {
+          _id: "later",
+          stageId: "stage",
+          matchKey: "se-m3",
+          round: 2,
+          matchNumber: 3,
+          status: "scheduled",
+          scheduledAt: Date.parse("2027-01-10T13:00:00Z"),
+          scheduleSource: "manual",
+        },
+      ],
+      new Map(),
+    );
+    expect(row.status).toBe("Upcoming");
+    expect(row.matchTime).toBe("2027-01-10T13:00:00.000Z");
+    expect(row.scheduleSource).toBe("manual");
+  });
+
+  it("renders the conditional Grand Final Reset as pending, not as a BYE", () => {
+    const [row] = tournamentMatchesToBracketRows(
+      [
+        {
+          _id: "reset-id",
+          stageId: "stage-id",
+          matchKey: "de-gf-reset",
+          bracketSection: "grand_final",
+          round: 2,
+          matchNumber: 7,
+          status: "conditional",
+        },
+      ],
+      new Map(),
+    );
+
+    expect(row.status).toBe("Upcoming");
+    expect(row.matchKey).toBe("de-gf-reset");
+    expect(getMatchNodeView(row, [])).toMatchObject({
+      label: "Grand Final Reset",
+      resetStatusLabel: "Menunggu GF1",
+    });
+  });
+
+  it("labels an Upper Champion Grand Final Reset as not required", () => {
+    const [row] = tournamentMatchesToBracketRows(
+      [
+        {
+          _id: "reset-id",
+          stageId: "stage-id",
+          matchKey: "de-gf-reset",
+          bracketSection: "grand_final",
+          round: 2,
+          matchNumber: 7,
+          participantAId: "upper",
+          participantBId: "lower",
+          status: "not_required",
+        },
+      ],
+      new Map([
+        ["upper", "Upper Champion"],
+        ["lower", "Lower Champion"],
+      ]),
+    );
+
+    expect(getMatchNodeView(row, [])).toMatchObject({
+      resetStatusLabel: "Tidak diperlukan",
+    });
+  });
+
   it("keeps each canonical team logo attached to its own bracket entrant", () => {
     const rows = tournamentMatchesToBracketRows(
       [
@@ -91,6 +163,8 @@ describe("tournament runtime UI contract", () => {
 
     expect(rows[0].teamAIdentity?.logoSrc).toBe("/a.png");
     expect(rows[0].teamBIdentity?.logoSrc).toBe("/b.png");
+    expect(rows[0].teamAParticipantId).toBe("team-a");
+    expect(rows[0].teamBParticipantId).toBe("team-b");
   });
 
   it("subscribes the member room to the typed canonical bracket query", () => {

@@ -196,9 +196,15 @@ export function buildStagePreview(
   const seats = positions.map((seed) =>
     seed <= ordered.length ? ordered[seed - 1].id : `__bye_${seed}__`,
   );
-  const structure = buildDoubleEliminationStructure(seats);
+  const structure = buildDoubleEliminationStructure(
+    seats,
+    stagePlan.config.grandFinalReset === true,
+  );
   const keyByNumber = new Map(
-    structure.matches.map((match) => [match.matchNumber, `de-m${match.matchNumber}`]),
+    structure.matches.map((match) => [
+      match.matchNumber,
+      match.isGrandFinalReset ? "de-gf-reset" : `de-m${match.matchNumber}`,
+    ]),
   );
   const participantId = (value: string | undefined) =>
     value?.startsWith("__bye_") ? undefined : value;
@@ -213,11 +219,12 @@ export function buildStagePreview(
       return {
         key: keyByNumber.get(match.matchNumber)!,
         section: match.section,
+        isGrandFinalReset: match.isGrandFinalReset,
         round: match.round,
         matchNumber: match.matchNumber,
         participantAId,
         participantBId,
-        status: openingBye ? "bye" : "scheduled",
+        status: match.isGrandFinalReset ? "conditional" : openingBye ? "bye" : "scheduled",
         winnerParticipantId: openingBye ? (participantAId ?? participantBId) : undefined,
         nextMatchKey:
           match.nextMatchNumber === undefined ? undefined : keyByNumber.get(match.nextMatchNumber),

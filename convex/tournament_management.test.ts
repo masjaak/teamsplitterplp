@@ -232,6 +232,13 @@ describe("format preset stage plans", () => {
     expect(createPresetStages(preset).map((stage) => stage.type)).toEqual(expected);
   });
 
+  it("locks Grand Final Reset into every newly planned Double Elimination stage", () => {
+    expect(createPresetStages("double_elimination")[0].config.grandFinalReset).toBe(true);
+    expect(createPresetStages("round_robin_to_double")[1].config.grandFinalReset).toBe(true);
+    expect(createPresetStages("group_to_double")[1].config.grandFinalReset).toBe(true);
+    expect(createPresetStages("single_elimination")[0].config.grandFinalReset).toBeUndefined();
+  });
+
   it("keeps participant, group, and qualifier counts configurable", () => {
     const stages = createPresetStages("round_robin_to_double", {
       groupCount: 3,
@@ -346,6 +353,30 @@ describe("stage preview is deterministic and non-mutating", () => {
     expect(preview.bracketSize).toBe(8);
     expect(preview.byeCount).toBe(2);
     expect(new Set(openingIds)).toEqual(new Set(input.map((participant) => participant.id)));
+  });
+
+  it("adds a conditional reset node after Grand Final 1 and routes both finalists into it", () => {
+    const stage = createPresetStages("double_elimination")[0];
+    stage.config.finalBestOf = 3;
+    const preview = buildStagePreview(stage, participants(4));
+    const final = preview.matches.find(
+      (match) => match.section === "grand_final" && match.round === 1,
+    );
+    const reset = preview.matches.find((match) => match.isGrandFinalReset);
+
+    expect(preview.matches).toHaveLength(7);
+    expect(reset).toMatchObject({
+      isGrandFinalReset: true,
+      section: "grand_final",
+      round: 2,
+      status: "conditional",
+    });
+    expect(final).toMatchObject({
+      nextMatchKey: reset?.key,
+      nextSlot: "A",
+      loserNextMatchKey: reset?.key,
+      loserNextSlot: "B",
+    });
   });
 
   it("distributes grouped Round Robin participants exactly once", () => {
@@ -641,6 +672,11 @@ describe("tournament lifecycle", () => {
     expect(tournamentTransition("draft", "start")).toMatchObject({ ok: false });
     expect(tournamentTransition("ongoing", "open_registration")).toMatchObject({ ok: false });
     expect(tournamentTransition("archived", "start")).toMatchObject({ ok: false });
+    expect(tournamentTransition("archived", "restore", "draft")).toEqual({
+      ok: true,
+      state: "draft",
+    });
+    expect(tournamentTransition("archived", "restore")).toMatchObject({ ok: false });
   });
 });
 

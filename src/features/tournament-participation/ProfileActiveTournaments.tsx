@@ -14,7 +14,8 @@ type ActiveTournament = {
   participationMode: "solo" | "party";
   registrationStatus: "open" | "closed";
   registrationDeadline: string | null;
-  status: "joined" | "assigned";
+  status: "joined" | "assigned" | "waitlisted";
+  queueOrder?: number;
   teamAssignmentState: "not_applicable" | "waiting" | "assigned";
   team: {
     teamId: string;
@@ -87,7 +88,11 @@ export function ProfileActiveTournaments() {
               ) : null}
             </div>
 
-            {tournament.participantMode === "team" ? (
+            {tournament.status === "waitlisted" ? (
+              <p className="rounded-lg bg-black/5 p-3 text-sm text-[var(--ink-muted)]">
+                Waiting list · antrean {tournament.queueOrder ?? "—"}. Menunggu promosi dari admin.
+              </p>
+            ) : tournament.participantMode === "team" ? (
               tournament.team ? (
                 <div className="flex min-w-0 items-center gap-3 rounded-lg bg-black/5 p-3">
                   {tournament.team.catalogIdentity ? (

@@ -149,7 +149,7 @@ export async function saveFormatHandler(ctx: MutationCtx, args: SaveFormatArgs) 
               }
             : undefined,
         seedingMethod: input.type === "round_robin" ? undefined : "standings",
-        grandFinalReset: input.type === "double_elimination" ? false : undefined,
+        grandFinalReset: input.type === "double_elimination" ? true : undefined,
       };
       return {
         order: index + 1,

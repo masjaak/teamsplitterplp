@@ -4,12 +4,17 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(path, "utf8");
 // Inspect the entire canonical implementation so negative assertions cannot pass
 // merely because a workflow moved out of the route shell.
-const readBracketMatch = () => [
-  "src/routes/admin_.bracket-match.tsx",
-  "src/features/admin/bracket/BracketMatchSection.tsx",
-  "src/features/admin/bracket/TournamentBracketPanel.tsx",
-  "src/features/admin/bracket/TournamentBracketBoard.tsx",
-].map(read).join("\n");
+const readBracketMatch = () =>
+  [
+    "src/routes/admin_.bracket-match.tsx",
+    "src/features/admin/bracket/BracketMatchSection.tsx",
+    "src/features/admin/bracket/TournamentBracketPanel.tsx",
+    "src/features/admin/bracket/TournamentStageBuilder.tsx",
+    "src/features/admin/bracket/useTournamentBracketBuilder.ts",
+    "src/features/admin/bracket/TournamentBracketBoard.tsx",
+  ]
+    .map(read)
+    .join("\n");
 
 describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
   describe("Defect 1 — publishStage client wrapper missing expectedRevision", () => {
@@ -26,8 +31,14 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
     it("publishTournamentStage is not a bare two-argument wrapper", () => {
       const fn = client.slice(
         client.indexOf("export async function publishTournamentStage"),
-        client.indexOf("export async function", client.indexOf("export async function publishTournamentStage") + 1) > 0
-          ? client.indexOf("export async function", client.indexOf("export async function publishTournamentStage") + 1)
+        client.indexOf(
+          "export async function",
+          client.indexOf("export async function publishTournamentStage") + 1,
+        ) > 0
+          ? client.indexOf(
+              "export async function",
+              client.indexOf("export async function publishTournamentStage") + 1,
+            )
           : client.length,
       );
       expect(fn).toContain("expectedRevision");
@@ -42,7 +53,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
         stageManagement.indexOf("export async function applyStageHandler"),
       );
       expect(handler).toContain("computePreview");
-      expect(stageManagement).toContain("previous.status !== \"completed\"");
+      expect(stageManagement).toContain('previous.status !== "completed"');
     });
 
     it("computePreview rejects non-first stage without source dependency", () => {
@@ -64,7 +75,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
           stageManagement.indexOf("async function computePreview") + 1,
         ),
       );
-      expect(previewFn).toContain("previous.status !== \"completed\"");
+      expect(previewFn).toContain('previous.status !== "completed"');
     });
   });
 
@@ -188,7 +199,9 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
     });
 
     it("repairStage writes audit log", () => {
-      const repair = stageRecovery.slice(stageRecovery.indexOf("export async function repairStageHandler"));
+      const repair = stageRecovery.slice(
+        stageRecovery.indexOf("export async function repairStageHandler"),
+      );
       expect(repair).toContain("writeAudit(ctx");
     });
   });
@@ -211,7 +224,7 @@ describe("Tournament Phase 2 Publish & Hybrid Integrity Hotfix", () => {
     });
   });
 
-    describe("Tournament Bracket Builder (Red — missing before implementation)", () => {
+  describe("Tournament Bracket Builder (Red — missing before implementation)", () => {
     const bracketMatch = readBracketMatch();
 
     it("has Preview Struktur action for configured stage", () => {

@@ -1,3 +1,4 @@
+import { TournamentCapacityEditor } from "../components/TournamentCapacityEditor";
 import { useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
@@ -178,6 +179,7 @@ export function TournamentSettingsTab({
           </Button>
         </div>
       </section>
+      <TournamentCapacityEditor data={data} />
       <section className="rounded-2xl border border-destructive/30 bg-[var(--surface)] p-5">
         <h2 className="font-semibold text-destructive">Danger Zone</h2>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">

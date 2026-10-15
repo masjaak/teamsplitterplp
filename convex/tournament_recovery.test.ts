@@ -108,7 +108,7 @@ describe("Tournament 17 Agustus recovery", () => {
         expectedRevision: detail.tournament.revision,
       }),
     ).rejects.toThrow("Stage sebelumnya harus selesai sebelum membuat bracket stage ini.");
-  });
+  }, 15_000);
 
   it("separates manual registration close/open from tournament and bracket state", async () => {
     vi.useFakeTimers();

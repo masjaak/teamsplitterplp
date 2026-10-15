@@ -14,7 +14,9 @@ const settings = readFileSync(
   "src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx",
   "utf8",
 );
-const board = readFileSync("src/components/bracket/BracketBoardView.tsx", "utf8");
+const board =
+  readFileSync("src/components/bracket/BracketBoardView.tsx", "utf8") +
+  readFileSync("src/components/bracket/BracketBoardNode.tsx", "utf8");
 const publicTournament = readFileSync("src/routes/tournament.$tournamentId.tsx", "utf8");
 
 describe("Tournament recovery UI contract", () => {

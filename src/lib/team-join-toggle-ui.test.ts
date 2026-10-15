@@ -86,3 +86,10 @@ describe("Room helpers — team-join policy mirror", () => {
     expect(roomLibSource).toContain('"Solo + Team" | "Solo Only"');
   });
 });
+
+describe("Room creation preview URL", () => {
+  it("uses a same-origin relative path during server rendering", () => {
+    expect(roomSectionSource).toMatch(/:\s*"\/room\/"/);
+    expect(roomSectionSource).not.toContain("teamsplitterplp.vercel.app");
+  });
+});

@@ -68,6 +68,49 @@ describe("competitive selection preview", () => {
     expect(primaryPreferred).toMatchObject({ competitiveRole: "Jungler", fallbackUsed: false });
   });
 
+  it("uses the same rank tier and star score for saved and fallback team inputs", () => {
+    const fallback = fallbackCompetitivePlayers([
+      {
+        _id: "scored-player",
+        name: "Scored Player",
+        nickname: "scored-player",
+        mainRole: "Roamer",
+        secondaryRole: "Jungler",
+        rank: "Mythical Immortal",
+        rankStars: 110,
+        status: "Ready",
+        isValid: true,
+      },
+    ])[0];
+    const saved = buildCompetitiveTeamInputFromSavedSelection({
+      roomId: "room-1",
+      savedSelections: [
+        {
+          playerId: "scored-player",
+          selectionStatus: "Selected",
+          roleUsed: "Roamer",
+          rankUsed: "Mythical Immortal",
+          rankStars: 110,
+          rankScore: 100,
+        },
+      ],
+      players: [
+        {
+          ...player("scored-player", {
+            mainRole: "Roamer",
+            secondaryRole: "Jungler",
+            rank: "Mythical Immortal",
+            rankStars: 110,
+          }),
+          roomId: "room-1",
+        },
+      ],
+    }).players[0];
+
+    expect(fallback.rankScore).toBe(1_000_110);
+    expect(saved.rankScore).toBe(fallback.rankScore);
+  });
+
   it("scores ranks using the competitive ladder", () => {
     expect(getCompetitiveRankScore("Mythical Immortal")).toBe(100);
     expect(getCompetitiveRankScore("Mythical Glory")).toBe(90);

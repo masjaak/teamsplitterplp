@@ -62,7 +62,7 @@ export type StageConfig = {
   seedingMethod?: SeedingMethod;
   thirdPlace?: boolean;
   finalBestOf?: number;
-  grandFinalReset?: false;
+  grandFinalReset?: boolean;
   /** When true, use balanced group distribution (maxTeamsPerGroup) instead of fixed groupCount. */
   balanced?: boolean;
   /** Max teams per group for balanced format. Default: 8. */
@@ -104,11 +104,12 @@ export type StagePreviewMatch = {
   key: string;
   group?: string;
   section?: "winner" | "loser" | "grand_final" | "round_robin" | "third_place";
+  isGrandFinalReset?: boolean;
   round: number;
   matchNumber: number;
   participantAId?: string;
   participantBId?: string;
-  status: "scheduled" | "bye";
+  status: "scheduled" | "bye" | "conditional";
   winnerParticipantId?: string;
   nextMatchKey?: string;
   nextSlot?: "A" | "B";
@@ -220,7 +221,8 @@ export type TournamentEvent =
   | "mark_ready"
   | "start"
   | "complete"
-  | "archive";
+  | "archive"
+  | "restore";
 
 // ---------------------------------------------------------------------------
 // Per-match scheduling policy (pure).

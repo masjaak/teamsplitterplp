@@ -212,12 +212,24 @@ describe("admin operational notifications", () => {
       adminToken: ADMIN_TOKEN,
       paginationOpts: { numItems: 20, cursor: null },
     });
+    const shellPreview = await t.query(anyApi.notifications.listAdminUnreadPreview, {
+      adminToken: ADMIN_TOKEN,
+    });
     const secondAdmin = await t.query(anyApi.notifications.listAdminMine, {
       adminToken: SECOND_ADMIN_TOKEN,
       paginationOpts: { numItems: 20, cursor: null },
     });
     expect(firstAdmin.page).toHaveLength(1);
     expect(secondAdmin.page).toHaveLength(1);
+    expect(shellPreview).toHaveLength(1);
+    expect(shellPreview[0]).toMatchObject({
+      title: "Member baru menunggu verifikasi",
+      action: {
+        kind: "internal_route",
+        label: "Review Member",
+        target: "/admin/member-verification?section=pending",
+      },
+    });
     expect(firstAdmin.page[0]).toMatchObject({
       title: "Member baru menunggu verifikasi",
       bodyPreview: "Member Baru masuk ke Pending Review dan menunggu pemeriksaan admin.",
@@ -245,6 +257,46 @@ describe("admin operational notifications", () => {
     expect(
       await t.query(anyApi.notifications.adminUnreadSummary, { adminToken: ADMIN_TOKEN }),
     ).toEqual({ count: 0, capped: false });
+    await expect(
+      t.query(anyApi.notifications.listAdminUnreadPreview, { adminToken: ADMIN_TOKEN }),
+    ).resolves.toEqual([]);
+  });
+
+  it("caps the admin shell unread preview to eight rows", async () => {
+    const t = createTest();
+    await seedAdmins(t);
+    const adminId = await t.run(async (ctx) => {
+      const admin = await ctx.db
+        .query("admins")
+        .withIndex("by_username", (q) => q.eq("username", "ops-admin"))
+        .unique();
+      if (!admin) throw new Error("Admin fixture was not seeded.");
+      return admin._id;
+    });
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      for (let index = 0; index < 10; index++) {
+        await ctx.db.insert("userNotifications", {
+          recipientClerkUserId: `admin:${String(adminId)}`,
+          recipientAdminId: adminId,
+          type: "verification",
+          title: `Unread ${index}`,
+          body: "Admin inbox preview fixture.",
+          priority: "normal",
+          actionType: "none",
+          sourceType: "preview_test",
+          sourceReference: `preview-${index}`,
+          createdAt: now + index,
+          expiresAt: now + 60_000,
+        });
+      }
+    });
+
+    const preview = await t.query(anyApi.notifications.listAdminUnreadPreview, {
+      adminToken: ADMIN_TOKEN,
+    });
+    expect(preview).toHaveLength(8);
+    expect(preview.every((row: { readAt: number | null }) => row.readAt === null)).toBe(true);
   });
 
   it("notifies admins for each join claim attempt and dedupes a repeated submission", async () => {

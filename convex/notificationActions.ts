@@ -8,6 +8,7 @@ import { internalAction } from "./_generated/server";
 import { mapWebPushError, planPushRetry, type PushErrorCode } from "../src/lib/push-error-reason";
 import { buildInboxPushPayload } from "../src/lib/plp-notifications";
 import { getVapidKeyVersion } from "../src/lib/vapid-key-version";
+import { isExternalSideEffectsEnabled } from "./lib/runtimeEnvironment";
 
 function configureVapid() {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
@@ -67,6 +68,9 @@ export const deliverNotification = internalAction({
     ctx,
     { notificationId, currentDeviceEndpoint, currentDeviceOnly },
   ): Promise<DeliveryResult> => {
+    if (!isExternalSideEffectsEnabled()) {
+      return { subscriptionsFound: 0, sent: 0, failed: 0 };
+    }
     const notification = (await ctx.runQuery(internal.notifications._internalGetForDelivery, {
       notificationId,
     })) as NotificationForDelivery | null;

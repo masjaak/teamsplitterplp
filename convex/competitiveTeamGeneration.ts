@@ -307,6 +307,8 @@ export function buildCompetitiveTeamInputFromSavedSelection(input: {
     fallbackUsed?: boolean | null;
     mainRoleSnapshot?: string | null;
     secondaryRoleSnapshot?: string | null;
+    rankUsed?: string | null;
+    rankStars?: number | null;
     rankScore?: number | null;
     generatedAt?: number | null;
   }>;
@@ -354,16 +356,12 @@ export function buildCompetitiveTeamInputFromSavedSelection(input: {
     const mainRole = cleanText(player.mainRole);
     const competitiveRole = cleanText(row.roleUsed) || mainRole;
     if (!isCompetitiveRoomRole(competitiveRole)) continue;
-    const rank = cleanText(player.rank);
-    const rankStars = cleanRankStars(player.rankStars, rank || null);
-    const computedBaseScore = getCompetitiveRankScore(rank);
-    const rankScore =
-      typeof row.rankScore === "number"
-        ? row.rankScore
-        : computedBaseScore === null
-          ? null
-          : getFinalCompetitiveRankScore(computedBaseScore, rankStars);
-    if (rankScore === null) continue;
+    const rank = cleanText(row.rankUsed) || cleanText(player.rank);
+    const rankStars = cleanRankStars(row.rankStars ?? player.rankStars, rank || null);
+    const rankScore = getFinalCompetitiveRankScore(getCompetitiveRankScore(rank) ?? 0, rankStars);
+    if (getCompetitiveRankScore(rank) === null) {
+      warnings.push(`Rank ${rank || "kosong"} memakai skor 0 karena belum memiliki pemetaan.`);
+    }
 
     const playerId = String(player._id);
     const preferredProfileIds = (player.preferredTeammateProfileIds ?? []).map(String);

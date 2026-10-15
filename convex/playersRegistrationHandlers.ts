@@ -37,6 +37,21 @@ type NormalizedTeamMember = {
   rankStars: number | undefined;
 };
 
+async function assertLegacyRoomFormAllowed(ctx: MutationCtx, roomCode: string) {
+  const room = await ctx.db
+    .query("rooms")
+    .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
+    .unique();
+  if (!room) return;
+  const tournaments = await ctx.db
+    .query("tournaments")
+    .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+    .take(100);
+  if (tournaments.some((tournament) => tournament.registrationPolicy === "solo_v2")) {
+    throw new ConvexError("Event ini hanya menerima pendaftaran member melalui akun.");
+  }
+}
+
 export const submitPlayerHandler = async (ctx: MutationCtx, args: SubmitPlayerArgs) => {
   if (!args.roomCode?.trim()) {
     registrationError(
@@ -44,6 +59,7 @@ export const submitPlayerHandler = async (ctx: MutationCtx, args: SubmitPlayerAr
       "Versi app lu perlu diperbarui dulu sebelum daftar room. Tutup dan buka ulang app, Pak.",
     );
   }
+  await assertLegacyRoomFormAllowed(ctx, args.roomCode);
   const submittedName = args.name.trim();
   const submittedNickname = args.nickname.trim();
   if (!submittedName) throw new ConvexError("Nama belum diisi.");
@@ -89,6 +105,7 @@ export const submitPlayerHandler = async (ctx: MutationCtx, args: SubmitPlayerAr
 
 export const submitPlayerToRoomHandler = async (ctx: MutationCtx, args: SubmitPlayerToRoomArgs) => {
   await rejectIfPortalMaintenance(ctx);
+  await assertLegacyRoomFormAllowed(ctx, args.roomCode);
   const submittedName = args.name.trim();
   const submittedNickname = args.nickname.trim();
   if (!submittedName) throw new ConvexError("Nama belum diisi.");
@@ -134,6 +151,7 @@ export const submitPlayerToRoomHandler = async (ctx: MutationCtx, args: SubmitPl
 
 export const submitTeamToRoomHandler = async (ctx: MutationCtx, args: SubmitTeamToRoomArgs) => {
   await rejectIfPortalMaintenance(ctx);
+  await assertLegacyRoomFormAllowed(ctx, args.roomCode);
 
   const teamName = args.teamName.trim();
   if (teamName.length < 3) throw new ConvexError("Nama tim minimal 3 karakter.");

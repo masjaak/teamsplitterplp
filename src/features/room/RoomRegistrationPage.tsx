@@ -7,6 +7,7 @@ import { api } from "../../../convex/_generated/api";
 import { useUser } from "@clerk/tanstack-react-start";
 import { TournamentParticipationCard } from "@/features/tournament-participation/TournamentParticipationCard";
 import { TournamentMemberBracketSection } from "@/features/tournament-participation/TournamentMemberBracketSection";
+import { canShowTournamentCard } from "@/features/tournament-participation/registration-visibility";
 import { PublicBracketSection } from "@/features/room-bracket/PublicRoomBracketSection";
 import { PublicParticipantList } from "@/features/room-participants/PublicParticipantList";
 import { SubmittedConfirmationCard } from "@/features/room-confirmation/SubmittedConfirmationCard";
@@ -100,21 +101,15 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submittedLock, setSubmittedLock] = useState<SubmissionLock | null>(null);
-  // ---------------------------------------------------------------
-  // Reactive room/players/bracket data via Convex websocket.
-  //
-  // Replaces the previous 30s polling loop. `useQuery` returns
-  // `undefined` while the websocket is connecting and during the
-  // first round-trip, then pushes fresh data the moment any
-  // mutation lands (updateMatchResult, setMatchMvp, substitute, etc.).
-  //
-  // Empty roomCode skips the query (Convex `"skip"` sentinel).
-  // ---------------------------------------------------------------
+  // Reactive Convex queries replace 30s polling; "skip" avoids empty-key reads.
+  // `useQuery` streams updates over the websocket after its initial undefined state.
   const queryArgs = roomCode ? { roomCode } : "skip";
   const roomRow = useQuery(anyApi.rooms.getRoomByCode, queryArgs as { roomCode: string }) as
-    | ConvexRoomRow
-    | null
-    | undefined;
+    ConvexRoomRow | null | undefined;
+  const tournamentSummary = useQuery(
+    api.roomTournamentSummary.getForRoom,
+    roomRow ? { roomId: roomRow._id as never } : "skip",
+  );
   const playerCountRaw = useQuery(
     anyApi.players.getValidPlayerCountByRoom,
     queryArgs as { roomCode: string },
@@ -254,6 +249,7 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
 
   const state = room ? getRoomEffectiveStatus(room, playerCount, now) : null;
   const formOpen = state?.effectiveStatus === "Open";
+  const showTournamentCard = canShowTournamentCard(formOpen, tournamentSummary?.registrationPolicy);
   const submittedLockForGuest = user ? null : submittedLock;
 
   if (user && profile === undefined) {
@@ -536,7 +532,7 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
                       roomTitle={room.title}
                     />
                   </div>
-                ) : !formOpen ? (
+                ) : !showTournamentCard ? (
                   // Full-width banner-style notice on desktop. Avoids a
                   // tiny "floating card" centered on a wide page-frame
                   // when the room is closed/full — admin's main message

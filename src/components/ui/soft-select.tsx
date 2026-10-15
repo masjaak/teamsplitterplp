@@ -31,11 +31,13 @@ function cn(...c: Array<string | undefined | false | null>): string {
 }
 
 export type SoftSelectProps = {
+  id?: string;
   value?: string;
   onValueChange?: (v: string) => void;
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  ariaLabel?: string;
   triggerClassName?: string;
   contentClassName?: string;
   /** Where the trigger renders relative to the root viewport. */
@@ -55,11 +57,13 @@ export type SoftSelectProps = {
 };
 
 export function SoftSelect({
+  id,
   value,
   onValueChange,
   placeholder,
   disabled,
   className,
+  ariaLabel,
   triggerClassName,
   contentClassName,
   align = "start",
@@ -71,11 +75,12 @@ export function SoftSelect({
     size === "sm"
       ? "h-8 rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold"
       : "soft-input";
-  const triggerTone =
-    tone === "destructive" ? "text-destructive" : "text-[var(--ink)]";
+  const triggerTone = tone === "destructive" ? "text-destructive" : "text-[var(--ink)]";
   return (
     <Select.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <Select.Trigger
+        id={id}
+        aria-label={ariaLabel}
         className={cn(
           "flex items-center justify-between gap-2",
           triggerSize,

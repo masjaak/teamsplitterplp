@@ -10,30 +10,16 @@ import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { Button } from "@/components/ui/button";
 import { getAdminToken } from "@/lib/admin-auth";
 import { TournamentOverviewTab } from "./tabs/TournamentOverviewTab";
-import { TournamentMatchesTab } from "./tabs/TournamentMatchesTab";
 import { TournamentParticipantsTab } from "./tabs/TournamentParticipantsTab";
 import { TournamentSettingsTab } from "./tabs/TournamentSettingsTab";
 import { TournamentActivityTab } from "./tabs/TournamentActivityTab";
 import { TournamentLifecycleHeader } from "./components/TournamentLifecycleHeader";
 import { TournamentFormatTab } from "./tabs/TournamentFormatTab";
+import { TournamentReadinessRail } from "./TournamentReadinessRail";
+import { TournamentWorkspaceNavigation, type TournamentTab } from "./TournamentWorkspaceNavigation";
 import type { TournamentData } from "./model/types";
 
-export type TournamentTab =
-  | "overview"
-  | "participants"
-  | "format"
-  | "matches"
-  | "settings"
-  | "activity";
-
-const TABS: Array<{ key: TournamentTab; label: string }> = [
-  { key: "overview", label: "Overview" },
-  { key: "participants", label: "Participants" },
-  { key: "format", label: "Format & Bracket" },
-  { key: "matches", label: "Matches" },
-  { key: "settings", label: "Settings" },
-  { key: "activity", label: "Activity" },
-];
+export type { TournamentTab } from "./TournamentWorkspaceNavigation";
 
 export function TournamentDetailPage({
   tournamentId,
@@ -120,40 +106,39 @@ function TournamentDetailContent({
           / {data.tournament.name}
         </nav>
         <TournamentLifecycleHeader data={data} />
-        <nav
-          aria-label="Tournament detail"
-          data-ui-role="tournament-detail-tabs"
-          className="overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-1"
-        >
-          <div className="flex min-w-max gap-1">
-            {TABS.map((item) => (
-              <Button
-                key={item.key}
-                asChild
-                variant={tab === item.key ? "default" : "ghost"}
-                aria-current={tab === item.key ? "page" : undefined}
-                data-ui-state={tab === item.key ? "active" : "default"}
-                className="shrink-0"
-              >
-                <Link
-                  to="/admin/tournaments/$tournamentId"
-                  params={{ tournamentId }}
-                  search={{ tab: item.key }}
-                >
-                  {item.label}
-                </Link>
-              </Button>
-            ))}
-          </div>
-        </nav>
+        <TournamentReadinessRail data={data} />
+        <TournamentWorkspaceNavigation tournamentId={tournamentId} currentTab={tab} />
 
         {tab === "overview" && <TournamentOverviewTab data={data} />}
         {tab === "participants" && <TournamentParticipantsTab data={data} />}
         {tab === "format" && <TournamentFormatTab data={data} adminToken={adminToken} />}
-        {tab === "matches" && <TournamentMatchesTab data={data} />}
-        {tab === "settings" && <TournamentSettingsTab data={data} adminToken={adminToken} />}
+        {tab === "matches" && <BracketMatchHandoff />}
+        {tab === "settings" && (
+          <div className="space-y-5" data-ui-role="tournament-lifecycle-workspace">
+            <TournamentSettingsTab data={data} adminToken={adminToken} />
+            <TournamentActivityTab data={data} adminToken={adminToken} />
+          </div>
+        )}
         {tab === "activity" && <TournamentActivityTab data={data} adminToken={adminToken} />}
       </div>
     </AdminShell>
+  );
+}
+
+function BracketMatchHandoff() {
+  return (
+    <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6">
+      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+        Bracket Match
+      </p>
+      <h2 className="mt-2 text-lg font-semibold">Jadwal dan hasil dikelola di Bracket Match</h2>
+      <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
+        Match, standings, dan advancement memakai record event yang sama. Buka Bracket Match untuk
+        memilih event dan melanjutkan operasi pertandingan.
+      </p>
+      <Button asChild className="mt-4">
+        <Link to="/admin/bracket-match">Buka Bracket Match</Link>
+      </Button>
+    </section>
   );
 }

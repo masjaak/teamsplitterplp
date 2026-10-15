@@ -8,6 +8,7 @@ import { createNotification, resolveCanonicalNotificationOwner } from "../notifi
 import { normalizePlpPhone } from "../hermesOnboarding";
 import { BATCH_SIZE, PROFILE_SCAN_LIMIT, WEB_INVITATION_BATCH_LIMIT, WEB_INVITATION_JOB_PREFIX, WEB_INVITATION_EXPIRY_MS, type Campaign, type Profile, effectiveRecipientLimit, isExpired, appendAudit, getSettings } from "./communityInviteCampaignCore";
 import { hasActiveInviteForProfile, buildSnapshot } from "./communityInviteSelection";
+import { isAutomationExecutionEnabled } from "./runtimeEnvironment";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -28,6 +29,9 @@ export async function queueCampaignCore(
   actorLabel: string,
   options: { batchSize?: number; allowBlocked?: boolean } = {},
 ) {
+    if (!isAutomationExecutionEnabled()) {
+      throw new ConvexError("Community invitation automation is disabled in this environment.");
+    }
     const snapshot = await buildSnapshot(ctx, campaign);
     const settings = await getSettings(ctx);
     const gate = resolveCommunityInviteGate({
@@ -181,6 +185,9 @@ export async function queueCampaignImpl(ctx: MutationCtx, args: { campaignId: Id
 }
 
 export async function runNoonInvitationJobImpl(ctx: MutationCtx) {
+  if (!isAutomationExecutionEnabled()) {
+    return { skipped: true as const, reason: "environment_not_allowed" as const };
+  }
   const now = Date.now();
   const batchLimit = resolveWebInvitationBatchLimit();
   const idempotencyKey = `${WEB_INVITATION_JOB_PREFIX}${jakartaDateKey(now)}`;
@@ -238,6 +245,9 @@ export async function runNoonInvitationJobImpl(ctx: MutationCtx) {
 }
 
 export async function processCampaignBatchImpl(ctx: MutationCtx, args: { campaignId: Id<"notificationCampaigns">; batchToken: number }) {
+  if (!isAutomationExecutionEnabled()) {
+    return { skipped: true as const, reason: "environment_not_allowed" as const };
+  }
   const campaign = await ctx.db.get(args.campaignId);
   if (!campaign || campaign.type !== "community_invite" || campaign.scheduledBatchToken !== args.batchToken) {
     return { processed: 0, status: "ignored" as const };
@@ -382,6 +392,9 @@ export async function processCampaignBatchImpl(ctx: MutationCtx, args: { campaig
 }
 
 export async function resumeCampaignImpl(ctx: MutationCtx, args: { campaignId: Id<"notificationCampaigns"> }, admin: { label?: string }) {
+  if (!isAutomationExecutionEnabled()) {
+    throw new ConvexError("Community invitation automation is disabled in this environment.");
+  }
   const campaign = await ctx.db.get(args.campaignId);
   if (!campaign || campaign.status !== "partial_failed" || !campaignCanTransition("partial_failed", "queued")) {
     throw new ConvexError("Campaign tidak dapat dilanjutkan.");

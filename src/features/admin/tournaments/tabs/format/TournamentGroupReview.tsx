@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import type { Participant, Stage } from "../../model/types";
 import { participantName, type TournamentGroupPreview } from "./model";
 
@@ -50,19 +51,20 @@ export function TournamentGroupReview({
                   className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-frame)] px-2 py-2 text-sm"
                 >
                   <span className="min-w-0 truncate">{participantName(data, participantId)}</span>
-                  <select
-                    className="min-h-8 shrink-0 rounded-lg border border-input bg-background px-2 text-xs"
+                  <SoftSelect
                     value={group.name}
+                    onValueChange={(groupName) => onMove(participantId, groupName)}
                     disabled={busy || locked}
-                    aria-label={`Group ${participantName(data, participantId)}`}
-                    onChange={(event) => onMove(participantId, event.target.value)}
+                    ariaLabel={`Group ${participantName(data, participantId)}`}
+                    size="sm"
+                    className="shrink-0"
                   >
                     {groups.map((option) => (
-                      <option key={option.name} value={option.name}>
+                      <SoftSelectItem key={option.name} value={option.name}>
                         Group {option.name}
-                      </option>
+                      </SoftSelectItem>
                     ))}
-                  </select>
+                  </SoftSelect>
                 </li>
               ))}
             </ul>

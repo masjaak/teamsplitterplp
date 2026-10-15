@@ -115,7 +115,7 @@ unmounts it and regrant starts a fresh workflow.
 
 | Ownership | Private APIs |
 | --- | --- |
-| tournament_management OR bracket_match | tournaments.list/getAdmin/previewStage/applyStage/publishStage/startStage; brackets.resetBracket |
+| tournament_management OR bracket_match | tournaments.list/getAdmin/previewStage/applyStage/publishStage/startStage; canonical match result/schedule/correction/advancement; brackets.resetBracket |
 | bracket_match | 10 active legacy create/result/reset/schedule/MVP/builder mutations; attendance.getRoomAttendance/adminMarkAttendance/clearAttendance; tournamentResponses.listResponsesForRoom |
 | Unchanged UNKNOWN operations | brackets.swapMatchTeam; tournaments.listTournamentBracketsForRoom |
 

@@ -400,6 +400,7 @@ describe("tournament management server flow", () => {
       groupCount: 2,
       topN: 2,
       bestOf: 1,
+      finalBestOf: 3,
       seedingMethod: "snake",
     });
     const configured = await t.query(anyApi.tournaments.getAdmin, {
@@ -513,7 +514,14 @@ describe("tournament management server flow", () => {
       bracketSize: 4,
       byeCount: 0,
     });
-    expect(bracketPreview.matches).toHaveLength(6);
+    expect(bracketPreview.matches).toHaveLength(7);
+    const finalResetPreview = bracketPreview.matches.find((match) => match.isGrandFinalReset);
+    expect(finalResetPreview).toMatchObject({
+      key: "de-gf-reset",
+      section: "grand_final",
+      round: 2,
+      status: "conditional",
+    });
     await t.mutation(anyApi.tournaments.applyStage, {
       adminToken: ADMIN_TOKEN,
       tournamentId: created.tournamentId,
@@ -535,7 +543,18 @@ describe("tournament management server flow", () => {
     expect(hybrid.stages[1].status).toBe("active");
     expect(
       hybrid.matches.filter((match: any) => match.stageId === doubleElimination._id),
-    ).toHaveLength(6);
+    ).toHaveLength(7);
+    expect(
+      hybrid.matches
+        .filter(
+          (match) =>
+            match.stageId === doubleElimination._id && match.bracketSection === "grand_final",
+        )
+        .map((match) => match.bestOf),
+    ).toEqual([3, 3]);
+    const storedReset = hybrid.matches.find((match) => match.matchKey === "de-gf-reset");
+    expect(storedReset?.status).toBe("conditional");
+    expect(storedReset?.scheduledAt).toBeUndefined();
   });
 
   it.each([

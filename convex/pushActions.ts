@@ -28,6 +28,10 @@ import {
   isTrustedAnnouncementImageUrl,
   validateAnnouncementImageFile,
 } from "../src/lib/announcement-image";
+import {
+  isExternalSideEffectsEnabled,
+  isNotificationOperationEnabled,
+} from "./lib/runtimeEnvironment";
 
 type PushConfig =
   | {
@@ -78,7 +82,7 @@ type PushDeliverySummary = {
   sent: number;
   failed: number;
   removedOrInactive: number;
-  reason?: "not_configured";
+  reason?: "not_configured" | "environment_blocked";
 };
 
 type PushSelfResult = PushDeliverySummary & {
@@ -194,6 +198,14 @@ async function sendOne(
   errorMessage?: string;
   error?: string;
 }> {
+  if (!isExternalSideEffectsEnabled()) {
+    return {
+      ok: false,
+      gone: false,
+      errorMessage: "external-delivery-disabled",
+      error: "environment_blocked",
+    };
+  }
   try {
     await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(payload), {
       TTL: 60 * 60 * 24,
@@ -229,6 +241,19 @@ export const sendPushToSelf = action({
   },
   handler: async (ctx, { title, body, link }): Promise<PushSelfResult> => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
+    if (!isExternalSideEffectsEnabled()) {
+      return {
+        configured: false,
+        reason: "environment_blocked",
+        recipients: 0,
+        attempted: 0,
+        sent: 0,
+        failed: 0,
+        removedOrInactive: 0,
+        success: 0,
+        failure: 0,
+      };
+    }
     const subs = (await ctx.runQuery(internal.push._internalGetMySubscriptions, {
       clerkUserId,
     })) as RawPushSubscription[];
@@ -309,6 +334,9 @@ export const sendAdminTestPushToSelf = action({
     { adminToken, currentDeviceEndpoint, idempotencyKey, title, body, imageStorageId },
   ): Promise<PersistentTestResult> => {
     const clerkUserId = await requireCurrentClerkUserId(ctx);
+    if (!isNotificationOperationEnabled()) {
+      throw new ConvexError("Push delivery is disabled in this environment.");
+    }
     const imageUrl = await resolveAnnouncementImage(ctx.storage, imageStorageId);
     const result = (await ctx.runMutation(
       internal.notifications._internalCreateAdminTestNotification,
@@ -361,6 +389,9 @@ export const sendPushToAllMembers = action({
     ctx,
     { adminToken, title, body, link, imageUrl, imageStorageId, idempotencyKey },
   ): Promise<BroadcastResult> => {
+    if (!isNotificationOperationEnabled()) {
+      throw new ConvexError("Member-wide notifications are disabled in this environment.");
+    }
     if (!title.trim()) throw new ConvexError("Judul kosong.");
     if (!body.trim()) throw new ConvexError("Pesan kosong.");
     if (title.length > 100) throw new ConvexError("Judul max 100 karakter.");

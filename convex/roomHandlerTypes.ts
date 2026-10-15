@@ -13,6 +13,7 @@ export type CreateRoomArgs = {
   customRoomCode?: string;
   matchAt?: string;
   registrationDeadlineAt?: string;
+  registrationStartsAt?: string;
   timezoneLabel?: string;
   teamJoinEnabled?: boolean;
 };
@@ -29,6 +30,7 @@ export type UpdateRoomArgs = {
     status?: string;
     matchAt?: string;
     registrationDeadlineAt?: string;
+    registrationStartsAt?: string;
     timezoneLabel?: string;
     teamJoinEnabled?: boolean;
   };

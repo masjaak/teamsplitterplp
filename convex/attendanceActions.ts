@@ -9,10 +9,23 @@
 
 import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { isAutomationExecutionEnabled } from "./lib/runtimeEnvironment";
 
 export const sendMatchReminders = internalAction({
   args: {},
   handler: async (ctx) => {
+    if (!isAutomationExecutionEnabled()) {
+      return {
+        roomsProcessed: 0,
+        subscribersTargeted: 0,
+        pushSuccess: 0,
+        pushFailed: 0,
+        recipientsTargeted: 0,
+        inboxCreated: 0,
+        pushQueued: 0,
+        skipped: true,
+      };
+    }
     const upcoming = await ctx.runQuery(
       internal.attendance._internalFindUpcomingRoomsNeedingReminder,
       {},

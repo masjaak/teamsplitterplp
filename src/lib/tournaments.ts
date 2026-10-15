@@ -3,6 +3,22 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { anyApi } from "convex/server";
 import { adminMutation, getAdminToken } from "./admin-auth";
 import { getConvexClient } from "./convex";
+import type {
+  SchedulePlanConfig,
+  planTournamentSchedule,
+} from "../../convex/tournament_schedule_planner";
+export type TournamentSchedulePreview = ReturnType<typeof planTournamentSchedule> & {
+  expectedRevision: number;
+  stageName: string;
+  config: SchedulePlanConfig;
+};
+export type ManualSchedulePreview = {
+  conflicts: string[];
+  warnings: string[];
+  scheduleRevision: number;
+  scheduledAt: number | null;
+  requiresPastConfirmation: boolean;
+};
 
 function queryContext() {
   const client = getConvexClient();
@@ -29,6 +45,41 @@ export async function createTournament(input: {
   });
 }
 
+export async function createTournamentEvent(input: {
+  idempotencyKey: string;
+  name: string;
+  competitionType: "5v5" | "1vs1";
+  capacity: number;
+  formatPreset:
+    | "round_robin"
+    | "single_elimination"
+    | "double_elimination"
+    | "round_robin_to_single"
+    | "round_robin_to_double";
+  matchAt: string;
+  registrationStartsAt: string;
+  registrationDeadlineAt: string;
+  timezoneLabel: "WIB" | "WITA" | "WIT";
+  openRegistration: boolean;
+  bestOf: number;
+  finalBestOf: number;
+  customRoomCode?: string;
+}): Promise<{
+  roomId: string;
+  tournamentId: string;
+  roomCode: string;
+  quotaPlayers: number;
+  idempotent: boolean;
+}> {
+  return (await adminMutation(anyApi.tournaments.createEvent, input)) as {
+    roomId: string;
+    tournamentId: string;
+    roomCode: string;
+    quotaPlayers: number;
+    idempotent: boolean;
+  };
+}
+
 export async function syncTournamentParticipants(
   tournamentId: string,
   entries: Array<{
@@ -44,8 +95,7 @@ export async function syncTournamentParticipants(
       ...entry,
       sourcePlayerId: entry.sourcePlayerId as Id<"players"> | undefined,
       tournamentParticipantId: entry.tournamentParticipantId as
-        | Id<"tournamentParticipants">
-        | undefined,
+        Id<"tournamentParticipants"> | undefined,
     })),
   });
 }
@@ -104,10 +154,61 @@ export async function regenerateTeamNames(tournamentId: string) {
   });
 }
 
-export async function generateTournamentTeams(tournamentId: string, regenerate = false) {
+export async function previewTournamentTeamGeneration(
+  tournamentId: string,
+  regenerate = false,
+  teamAssignments?: Array<{ teamIndex: number; playerIds: string[] }>,
+) {
+  const { client, adminToken } = queryContext();
+  return await client.query(anyApi.tournaments.previewTeamGeneration, {
+    adminToken,
+    tournamentId: tournamentId as Id<"tournaments">,
+    regenerate,
+    teamAssignments: teamAssignments?.map((assignment) => ({
+      teamIndex: assignment.teamIndex,
+      playerIds: assignment.playerIds.map((playerId) => playerId as Id<"players">),
+    })),
+  });
+}
+
+export async function generateTournamentTeams(
+  tournamentId: string,
+  regenerate = false,
+  preview?: {
+    expectedRevision: number;
+    fingerprint: string;
+    teamAssignments?: Array<{ teamIndex: number; playerIds: string[] }>;
+  },
+) {
   return await adminMutation(api.tournaments.generateTeams, {
     tournamentId: tournamentId as Id<"tournaments">,
     regenerate,
+    expectedRevision: preview?.expectedRevision,
+    previewFingerprint: preview?.fingerprint,
+    teamAssignments: preview?.teamAssignments?.map((assignment) => ({
+      teamIndex: assignment.teamIndex,
+      playerIds: assignment.playerIds.map((playerId) => playerId as Id<"players">),
+    })),
+  });
+}
+
+export async function lockTournamentRoster(tournamentId: string, expectedRevision: number) {
+  return await adminMutation(anyApi.tournaments.lockRoster, {
+    tournamentId: tournamentId as Id<"tournaments">,
+    expectedRevision,
+  });
+}
+
+export async function promoteTournamentWaitlistEntry(input: {
+  tournamentId: string;
+  playerId: string;
+  expectedRevision: number;
+  reason?: string;
+}) {
+  return await adminMutation(anyApi.tournaments.promoteWaitlistEntry, {
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    playerId: input.playerId as Id<"players">,
   });
 }
 
@@ -194,12 +295,14 @@ export async function updateTournamentMatchResult(
   scoreA: number,
   scoreB: number,
   confirmEarlyStart?: boolean,
+  expectedResultRevision?: number,
 ) {
   return await adminMutation(api.tournaments.updateMatchResult, {
     matchId: matchId as Id<"tournamentMatches">,
     scoreA,
     scoreB,
     confirmEarlyStart,
+    expectedResultRevision,
   });
 }
 
@@ -207,13 +310,45 @@ export async function correctTournamentMatchResult(
   matchId: string,
   scoreA: number,
   scoreB: number,
+  options?: {
+    reason?: string;
+    expectedResultRevision?: number;
+    expectedRevision?: number;
+    previewFingerprint?: string;
+    confirmResetImpact?: boolean;
+  },
 ) {
   return await adminMutation(api.tournaments.correctMatchResult, {
     matchId: matchId as Id<"tournamentMatches">,
     scoreA,
     scoreB,
-    reason: "Koreksi hasil dari Matches",
+    reason: options?.reason ?? "Koreksi hasil dari Matches",
+    expectedResultRevision: options?.expectedResultRevision,
+    expectedRevision: options?.expectedRevision,
+    previewFingerprint: options?.previewFingerprint,
+    confirmResetImpact: options?.confirmResetImpact,
   });
+}
+
+export type TournamentMatchCorrectionPreview = {
+  canApply: boolean;
+  reason?: string;
+  expectedRevision: number;
+  fingerprint: string;
+  resetImpact: "activate" | "not_required" | "unchanged";
+  tournamentStatusAfter: "ongoing" | "completed";
+  resetMatchId: string;
+  scheduledAt?: number;
+  scheduleSource?: string;
+  warning: string;
+};
+export async function previewTournamentMatchCorrection(input: {
+  matchId: string;
+  scoreA: number;
+  scoreB: number;
+}): Promise<TournamentMatchCorrectionPreview> {
+  const { client, adminToken } = queryContext();
+  return await client.query(anyApi.tournaments.previewMatchCorrection, { ...input, adminToken });
 }
 
 export async function previewTournamentAdvancement(input: {
@@ -283,12 +418,61 @@ export async function setTournamentMatchSchedule(input: {
   matchId: string;
   scheduledAt: number | null;
   confirmPast?: boolean;
+  expectedScheduleRevision?: number;
+  reason?: string;
 }) {
   return await adminMutation(anyApi.tournaments.setTournamentMatchSchedule, {
     tournamentId: input.tournamentId as Id<"tournaments">,
     matchId: input.matchId as Id<"tournamentMatches">,
     scheduledAt: input.scheduledAt,
     confirmPast: input.confirmPast,
+    expectedScheduleRevision: input.expectedScheduleRevision,
+    reason: input.reason,
+  });
+}
+
+export async function previewTournamentSchedule(input: {
+  tournamentId: string;
+  stageId: string;
+  expectedRevision: number;
+  config: SchedulePlanConfig;
+}): Promise<TournamentSchedulePreview> {
+  const { client, adminToken } = queryContext();
+  return await client.query(anyApi.tournaments.previewSchedule, {
+    ...input,
+    adminToken,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    stageId: input.stageId as Id<"tournamentStages">,
+  });
+}
+
+export async function previewTournamentMatchSchedule(input: {
+  tournamentId: string;
+  matchId: string;
+  scheduledAt: number | null;
+  expectedScheduleRevision: number;
+}): Promise<ManualSchedulePreview> {
+  const { client, adminToken } = queryContext();
+  return await client.query(anyApi.tournaments.previewMatchSchedule, {
+    ...input,
+    adminToken,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    matchId: input.matchId as Id<"tournamentMatches">,
+  });
+}
+
+export async function applyTournamentSchedule(input: {
+  tournamentId: string;
+  stageId: string;
+  expectedRevision: number;
+  config: SchedulePlanConfig;
+  fingerprint: string;
+  confirm: boolean;
+}) {
+  return await adminMutation(anyApi.tournaments.applySchedule, {
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    stageId: input.stageId as Id<"tournamentStages">,
   });
 }
 
@@ -303,5 +487,89 @@ export async function updateTournamentMatchResultWithConfirm(
     scoreA,
     scoreB,
     confirmEarlyStart,
+  });
+}
+
+export type TournamentCapacityPreview = {
+  canApply: boolean;
+  blockers: string[];
+  currentCapacity: number;
+  nextCapacity: number;
+  targetPlayers: number;
+  mainRegistrationCount: number;
+  eligibleMainCount: number;
+  waitlistCount?: number;
+  willRequireTeamRegeneration?: boolean;
+  expectedRevision: number;
+  fingerprint: string;
+};
+
+export async function previewTournamentCapacityChange(input: {
+  tournamentId: string;
+  capacity: number;
+  expectedRevision: number;
+}): Promise<TournamentCapacityPreview> {
+  const { client, adminToken } = queryContext();
+  return await client.query(anyApi.tournaments.previewCapacityChange, { ...input, adminToken });
+}
+
+export async function applyTournamentCapacityChange(input: {
+  tournamentId: string;
+  capacity: number;
+  expectedRevision: number;
+  fingerprint: string;
+  confirm: boolean;
+  reason: string;
+}) {
+  return await adminMutation(anyApi.tournaments.applyCapacityChange, input);
+}
+
+export type TournamentSubstitutionPreview = {
+  expectedRevision: number;
+  fingerprint: string;
+  bypassesQueue: boolean;
+  requiresReason: boolean;
+  queueOrder: number;
+  participantId: string;
+  outgoingName: string;
+  replacementName: string;
+  assignedRole: string;
+  rank: string;
+  rankStars: number;
+};
+export async function previewTournamentSubstitution(input: {
+  tournamentId: string;
+  participantId: string;
+  outgoingPlayerId: string;
+  replacementPlayerId: string;
+  expectedRevision: number;
+  reason?: string;
+}): Promise<TournamentSubstitutionPreview> {
+  const { client, adminToken } = queryContext();
+  return await client.query(anyApi.tournaments.previewSubstitution, {
+    ...input,
+    adminToken,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    participantId: input.participantId as Id<"tournamentParticipants">,
+    outgoingPlayerId: input.outgoingPlayerId as Id<"players">,
+    replacementPlayerId: input.replacementPlayerId as Id<"players">,
+  });
+}
+export async function applyTournamentSubstitution(input: {
+  tournamentId: string;
+  participantId: string;
+  outgoingPlayerId: string;
+  replacementPlayerId: string;
+  expectedRevision: number;
+  reason: string;
+  fingerprint: string;
+  confirm: boolean;
+}) {
+  return await adminMutation(anyApi.tournaments.substituteRosterMember, {
+    ...input,
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    participantId: input.participantId as Id<"tournamentParticipants">,
+    outgoingPlayerId: input.outgoingPlayerId as Id<"players">,
+    replacementPlayerId: input.replacementPlayerId as Id<"players">,
   });
 }

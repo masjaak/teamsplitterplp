@@ -5,11 +5,26 @@ import { anyApi } from "convex/server";
 import { ChevronDown, LogOut, Menu, UserRound } from "lucide-react";
 import { useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import { effectiveAdminRoleLabel, resolveEffectiveAdminAccess, type AdminAccessSnapshot } from "@/lib/admin-access-state";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  effectiveAdminRoleLabel,
+  resolveEffectiveAdminAccess,
+  type AdminAccessSnapshot,
+} from "@/lib/admin-access-state";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { logoutAdmin } from "@/lib/admin-auth";
-import { AdminNotificationButtonsFallback, NotificationButtons, type AdminNotificationCounts, useHydratedAdminToken } from "./AdminNotifications";
+import {
+  AdminNotificationButtonsFallback,
+  NotificationButtons,
+  type AdminNotificationCounts,
+  useHydratedAdminToken,
+} from "./AdminNotifications";
 import { SidebarContent } from "./AdminSidebar";
 import { AdminSearch, AdminSearchUnavailable } from "./AdminSearch";
 
@@ -112,7 +127,7 @@ function AdminHeader({
             </p>
           </div>
 
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-2 xl:flex">
             <RouteErrorBoundary fallback={<AdminSearchUnavailable />}>
               <AdminSearch
                 selectedRoomCode={selectedRoomCode}
@@ -132,7 +147,7 @@ function AdminHeader({
           </div>
         </div>
 
-        <div className="grid gap-2 md:hidden">
+        <div className="grid gap-2 xl:hidden">
           <RouteErrorBoundary fallback={<AdminSearchUnavailable />}>
             <AdminSearch
               selectedRoomCode={selectedRoomCode}
