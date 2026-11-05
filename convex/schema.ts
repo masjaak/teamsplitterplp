@@ -659,7 +659,7 @@ export default defineSchema({
     profileId: v.id("profiles"),
     campaignId: v.id("notificationCampaigns"),
     groupId: v.string(),
-    status: v.union(v.literal("pending"), v.literal("processing"), v.literal("delivered"), v.literal("retry"), v.literal("failed"), v.literal("unknown"), v.literal("skipped")),
+    status: v.union(v.literal("pending"), v.literal("processing"), v.literal("sent"), v.literal("delivered"), v.literal("retry"), v.literal("failed"), v.literal("unknown"), v.literal("skipped")),
     attemptCount: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -667,10 +667,12 @@ export default defineSchema({
     leaseToken: v.optional(v.string()),
     leaseExpiresAt: v.optional(v.number()),
     lastErrorCode: v.optional(v.string()),
+    sentAt: v.optional(v.number()),
     deliveredAt: v.optional(v.number()),
     messageId: v.optional(v.string()),
   }).index("by_profile_group", ["profileId", "groupId"])
     .index("by_status_availableAt", ["status", "availableAt"])
+    .index("by_messageId", ["messageId"])
     .index("by_createdAt", ["createdAt"]),
 
   hermesInvitationAttempts: defineTable({
@@ -679,6 +681,7 @@ export default defineSchema({
     status: v.string(),
     startedAt: v.number(),
     finishedAt: v.optional(v.number()),
+    deliveredAt: v.optional(v.number()),
     errorCode: v.optional(v.string()),
     messageId: v.optional(v.string()),
   }).index("by_invitation_attempt", ["invitationId", "attempt"])

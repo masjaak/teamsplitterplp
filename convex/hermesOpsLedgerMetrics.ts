@@ -47,6 +47,7 @@ export async function readHermesOperationalLedgerMetrics(ctx: QueryCtx, start30d
       whatsappInvitations: {
         available: complete,
         attempted: complete ? periodAttempts.length : null,
+        sent: complete ? periodAttempts.filter((row) => ["sent", "delivered"].includes(row.status) && row.messageId).length : null,
         delivered: complete ? periodAttempts.filter((row) => row.status === "delivered" && row.messageId).length : null,
         failed: complete ? periodAttempts.filter((row) => row.status === "failed").length : null,
         unknown: complete ? periodAttempts.filter((row) => row.status === "unknown").length : null,

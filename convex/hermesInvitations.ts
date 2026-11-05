@@ -60,21 +60,46 @@ export const _validate = internalQuery({
   },
 });
 
-const resultValidator = v.union(v.literal("delivered"), v.literal("retry"), v.literal("unknown"), v.literal("skipped"));
+const resultValidator = v.union(v.literal("sent"), v.literal("delivered"), v.literal("retry"), v.literal("unknown"), v.literal("skipped"));
 export const _ack = internalMutation({
   args: { invitationId: v.id("hermesInvitationOutbox"), leaseToken: v.string(), result: resultValidator, messageId: v.optional(v.string()), errorCode: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.invitationId);
     if (!row || row.status !== "processing" || row.leaseToken !== args.leaseToken) throw new ConvexError("Invitation lease is invalid.");
-    if (args.result === "delivered" && (!args.messageId || args.messageId.length > 160)) throw new ConvexError("A delivery message ID is required.");
+    const sendAccepted = args.result === "sent" || args.result === "delivered";
+    if (sendAccepted && (!args.messageId || args.messageId.length > 160)) throw new ConvexError("A send acknowledgment message ID is required.");
     if (args.result === "retry" && !["group_metadata_unavailable", "connection_unavailable", "backend_unavailable"].includes(args.errorCode ?? "")) throw new ConvexError("Retry requires a confirmed pre-send failure.");
     const now = Date.now();
-    const status = args.result === "retry" && row.attemptCount >= MAX_ATTEMPTS ? "failed" : args.result;
+    const status = args.result === "retry" && row.attemptCount >= MAX_ATTEMPTS
+      ? "failed"
+      : args.result === "delivered" ? "sent" : args.result;
     const errorCode = args.errorCode?.slice(0, 80);
-    await ctx.db.patch(row._id, { status, updatedAt: now, availableAt: status === "retry" ? now + (row.attemptCount === 1 ? 60_000 : 300_000) : now, leaseToken: undefined, leaseExpiresAt: undefined, lastErrorCode: errorCode, deliveredAt: status === "delivered" ? now : undefined, messageId: status === "delivered" ? args.messageId : undefined });
+    await ctx.db.patch(row._id, {
+      status, updatedAt: now, availableAt: status === "retry" ? now + (row.attemptCount === 1 ? 60_000 : 300_000) : now,
+      leaseToken: undefined, leaseExpiresAt: undefined, lastErrorCode: errorCode,
+      sentAt: status === "sent" ? now : undefined, deliveredAt: undefined,
+      messageId: status === "sent" ? args.messageId : undefined,
+    });
     const attempt = await ctx.db.query("hermesInvitationAttempts").withIndex("by_invitation_attempt", (q) => q.eq("invitationId", row._id).eq("attempt", row.attemptCount)).unique();
-    if (attempt) await ctx.db.patch(attempt._id, { status, finishedAt: now, errorCode, messageId: status === "delivered" ? args.messageId : undefined });
+    if (attempt) await ctx.db.patch(attempt._id, { status, finishedAt: now, errorCode, messageId: status === "sent" ? args.messageId : undefined });
     return { status };
+  },
+});
+
+export const _recordDelivery = internalMutation({
+  args: { messageId: v.string() },
+  handler: async (ctx, { messageId }) => {
+    const row = await ctx.db.query("hermesInvitationOutbox")
+      .withIndex("by_messageId", (q) => q.eq("messageId", messageId))
+      .unique();
+    if (!row || row.status !== "sent") return { updated: false, status: row?.status ?? "missing" };
+    const now = Date.now();
+    await ctx.db.patch(row._id, { status: "delivered", deliveredAt: now, updatedAt: now });
+    const attempt = await ctx.db.query("hermesInvitationAttempts")
+      .withIndex("by_invitation_attempt", (q) => q.eq("invitationId", row._id).eq("attempt", row.attemptCount))
+      .unique();
+    if (attempt?.status === "sent") await ctx.db.patch(attempt._id, { status: "delivered", deliveredAt: now });
+    return { updated: true, status: "delivered" };
   },
 });
 
@@ -100,5 +125,14 @@ export const ack = action({
   handler: async (ctx, args): Promise<unknown> => {
     authorize(args.secret, false);
     return await ctx.runMutation(internal.hermesInvitations._ack, { invitationId: args.invitationId, leaseToken: args.leaseToken, result: args.result, messageId: args.messageId, errorCode: args.errorCode });
+  },
+});
+
+export const recordDelivery = action({
+  args: { secret: v.string(), messageId: v.string() },
+  handler: async (ctx, args): Promise<unknown> => {
+    authorize(args.secret, false);
+    if (!args.messageId.trim() || args.messageId.length > 160) throw new ConvexError("Invitation delivery message ID is invalid.");
+    return await ctx.runMutation(internal.hermesInvitations._recordDelivery, { messageId: args.messageId });
   },
 });

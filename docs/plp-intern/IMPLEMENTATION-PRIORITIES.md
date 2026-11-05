@@ -54,7 +54,7 @@ Local unit/integration tests must pass with synthetic members and mocked externa
 
 1. Deploy the additive Convex schema/functions to `mellow-ermine-742`; set `PLP_HERMES_INVENTORY_ENABLED=true` after verifying the functions and existing Hermes secret.
 2. Keep job `976a0270af0d` enabled at 21:20 WIB. Restart only the existing Hermes gateway through its installed service manager, preserve the session, and verify the new bridge health and unchanged job record.
-3. Before the next noon campaign, set `PLP_WHATSAPP_INVITATIONS_ENABLED=true`, `PLP_WHATSAPP_INVITATION_GROUP_JID=120363404273588697@g.us`, and Hermes `whatsapp_outbox_enabled=true` with the same target. Keep the legacy invitation job disabled. Verify the first legitimate message-ID acknowledgment; do not use an arbitrary test recipient.
+3. Before the next noon campaign, set `PLP_WHATSAPP_INVITATIONS_ENABLED=true`, `PLP_WHATSAPP_INVITATION_GROUP_JID=120363404273588697@g.us`, and Hermes `whatsapp_outbox_enabled=true` with the same target. Keep the legacy invitation job disabled. Record the message-ID acknowledgment as `SENT`, record `DELIVERED` only from a Baileys delivery receipt, and infer group `JOIN` only from participant presence. Do not use an arbitrary test recipient.
 4. Use the loopback participating-group endpoint to discover Komun. Enable only a uniquely identified group after bot admin and group-only removal permissions are confirmed.
 5. Keep Guardian delivery gated until the owner confirms whether `INTERN LOG 😁` is the intended operations destination. Do not replay terminal failures.
 

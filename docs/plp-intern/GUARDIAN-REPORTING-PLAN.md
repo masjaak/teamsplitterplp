@@ -24,7 +24,7 @@ Period: <start–end, WIB>
 Members reviewed: <confirmed count or unavailable>
 Approved: <automatic count> automatic; <manual count> manual
 Need Review pending: <current confirmed count or unavailable>
-Invitations: <confirmed sent> sent; <failed> failed
+Invitations: <accepted sends> sent; <receipt-confirmed> delivered; <failed/unknown>
 Ngobrol: <confirmed reconciliation result or unavailable>
 Komun: <confirmed reconciliation result or unavailable>
 Invalid identity candidates: <confirmed count>; kicks: <completed> / <blocked>
@@ -32,7 +32,7 @@ Critical errors: <only confirmed incidents>
 Admin action: <only actionable cases with a safe admin link>
 ```
 
-Do not substitute campaign Inbox creation for WhatsApp delivery, infer current backlog from event subtraction, or turn unavailable metrics into zero. Define event timestamps, period bounds, source of truth, capped-query indicators and success criteria for each metric. Minimize personal information; group reports should contain aggregates or safe admin links.
+Do not substitute campaign Inbox creation for WhatsApp delivery, treat a Baileys send result as a delivery receipt, infer group joins from a delivered message, infer current backlog from event subtraction, or turn unavailable metrics into zero. Record `SENT` from the send acknowledgment, `DELIVERED` only from a Baileys delivery receipt, and group participation only from a fresh participant snapshot. Define event timestamps, period bounds, source of truth, capped-query indicators and success criteria for each metric. Minimize personal information; group reports should contain aggregates or safe admin links.
 
 Use the existing 23:10 WIB daily slot as the initial proposed digest schedule, plus debounced critical alerts when needed. Preserve 12:10 as a separate reminder trigger until its behavior is explicitly reviewed; do not send an additional routine noon digest by default. Keep the existing Monday weekly slot only after an empty outcome becomes a non-error and overlapping summary periods are understood. No report was sent by this audit.
 

@@ -37,7 +37,7 @@ describe("confirmed operational digest metrics", () => {
         const analytics = await readOpsAnalytics(ctx, "plp-hermes", now);
         return analytics.reportWindow(now - 60_000, now + 1);
       });
-      expect(report.operations.whatsappInvitations).toMatchObject({ available: true, delivered: 1, attempted: 1 });
+      expect(report.operations.whatsappInvitations).toMatchObject({ available: true, sent: 1, delivered: 1, attempted: 1 });
       expect(report.operations.approvals).toMatchObject({ available: true, manual: 1, automatic: 0 });
       expect(report.operations.memberManagement).toMatchObject({ available: true, deactivated: 1, reactivated: 0 });
       expect(report.operations.reconciliation.ngobrol).toMatchObject({ available: true, pendingReview: 1, missingIdentityReview: 1, casesUpdated: 1 });

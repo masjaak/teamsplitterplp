@@ -57,6 +57,40 @@ describe("WhatsApp invitation outbox", () => {
     expect(attempts).toMatchObject([{ attempt: 1, status: "unknown" }]);
   }));
 
+  it("records sender acceptance as sent and records delivered only after a WhatsApp receipt", async () => withConfig(async () => {
+    const { t, invitationId } = await setup();
+    await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "delivery-lease" });
+    await expect(t.action(anyApi.hermesInvitations.ack, {
+      secret, invitationId, leaseToken: "delivery-lease", result: "sent", messageId: "synthetic-sent-message",
+    })).resolves.toMatchObject({ status: "sent" });
+    const sent = await t.run((ctx) => ctx.db.get(invitationId));
+    expect(sent).toMatchObject({ status: "sent", messageId: "synthetic-sent-message" });
+    expect(sent?.deliveredAt).toBeUndefined();
+    await expect(t.action(anyApi.hermesInvitations.recordDelivery, {
+      secret: "wrong", messageId: "synthetic-sent-message",
+    })).rejects.toThrow();
+    await expect(t.action(anyApi.hermesInvitations.recordDelivery, {
+      secret, messageId: "synthetic-sent-message",
+    })).resolves.toMatchObject({ updated: true, status: "delivered" });
+    const delivered = await t.run((ctx) => ctx.db.get(invitationId));
+    expect(delivered).toMatchObject({ status: "delivered", messageId: "synthetic-sent-message" });
+    expect(delivered?.deliveredAt).toEqual(expect.any(Number));
+    await expect(t.action(anyApi.hermesInvitations.recordDelivery, {
+      secret, messageId: "synthetic-sent-message",
+    })).resolves.toMatchObject({ updated: false, status: "delivered" });
+  }));
+
+  it("treats the legacy sender delivered acknowledgment as sent until a real receipt arrives", async () => withConfig(async () => {
+    const { t, invitationId } = await setup();
+    await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "legacy-lease" });
+    await t.action(anyApi.hermesInvitations.ack, {
+      secret, invitationId, leaseToken: "legacy-lease", result: "delivered", messageId: "legacy-send-message",
+    });
+    const row = await t.run((ctx) => ctx.db.get(invitationId));
+    expect(row).toMatchObject({ status: "sent", messageId: "legacy-send-message" });
+    expect(row?.deliveredAt).toBeUndefined();
+  }));
+
   it("fails closed when a member is banned after the campaign was queued", async () => withConfig(async () => {
     const { t, profileId, invitationId } = await setup();
     await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "race-lease" });

@@ -427,6 +427,7 @@ export function formatOpsReport(
     `- Members approved automatically: ${approvals.available ? approvals.automatic : "Unavailable"}`,
     `- Members approved manually: ${approvals.available ? approvals.manual : "Unavailable"}`,
     `- WhatsApp invitations attempted: ${invitations.available ? invitations.attempted : "Unavailable"}`,
+    `- WhatsApp invitations sent: ${invitations.available ? invitations.sent : "Unavailable"}`,
     `- WhatsApp invitations delivered: ${invitations.available ? invitations.delivered : "Unavailable"}`,
     `- WhatsApp invitations failed / unknown: ${invitations.available ? `${invitations.failed} / ${invitations.unknown}` : "Unavailable"}`,
     `- WhatsApp invitations pending: ${invitations.available ? invitations.pending : "Unavailable"}`,
