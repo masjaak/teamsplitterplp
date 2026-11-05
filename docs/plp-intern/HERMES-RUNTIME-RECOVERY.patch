@@ -81,7 +81,7 @@
 -    }
 +    }
 +    save();
-@@ -3474,3 +3517,4 @@
+@@ -3474,3 +3517,20 @@
 -  async function pullMembershipHygieneCases() {
 -    const result = await api('listMembershipHygieneCases', {}, { persist: false });
 -    const rows = Array.isArray(result?.cases) ? result.cases : [];
@@ -89,33 +89,49 @@
 +    const result = await api('listMembershipHygieneCases', { groupId }, { persist: false });
 +    if (result?.complete !== true || !Array.isArray(result?.cases)) throw new Error('hygiene_ledger_incomplete');
 +    const rows = result.cases;
-@@ -3480 +3524,4 @@
++    for (const value of Array.isArray(result.legacyUnscopedPhones) ? result.legacyUnscopedPhones : []) {
++      const phone = phoneFrom(value);
++      if (!phone) continue;
++      const key = cleanupCandidateKey(phone, groupId);
++      const candidate = state.cleanupCandidates[key] || {
++        groupId,
++        phone,
++        createdAt: now(),
++        actionFields: [],
++      };
++      setMembershipHygieneState(candidate, 'HELD');
++      candidate.holdReason = 'legacy_ledger_group_unverified';
++      candidate.legacyLedgerUnscoped = true;
++      candidate.updatedAt = now();
++      state.cleanupCandidates[key] = candidate;
++    }
+@@ -3480 +3540,4 @@
 -      const current = state.cleanupCandidates[phone] || {
 +      const key = cleanupCandidateKey(phone, groupId);
 +      const saved = state.cleanupCandidates[key];
 +      const current = saved?.groupId === groupId ? saved : {
 +        groupId,
-@@ -3498,0 +3546 @@
+@@ -3498,0 +3562 @@
 +        ngobrolRemovalRequestedAt: row.ngobrolRemovalRequestedAt || current.ngobrolRemovalRequestedAt,
-@@ -3508 +3556 @@
+@@ -3508 +3572 @@
 -      state.cleanupCandidates[phone] = next;
 +      state.cleanupCandidates[key] = next;
-@@ -3514 +3562 @@
+@@ -3514 +3578 @@
 -  async function syncMembershipHygieneLedger() {
 +  async function syncMembershipHygieneLedger(groupId = settings.groupId) {
-@@ -3516,2 +3564 @@
+@@ -3516,2 +3580 @@
 -      .filter(candidate => candidate?.phone)
 -      .slice(-MAX_CLEANUP_CANDIDATES)
 +      .filter(candidate => candidate?.phone && candidate.groupId === groupId)
-@@ -3524 +3570,0 @@
+@@ -3524 +3586,0 @@
 -        displayName: clean(candidate.displayName) || undefined,
-@@ -3531,0 +3578 @@
+@@ -3531,0 +3594 @@
 +        ngobrolRemovalRequestedAt: Number(candidate.ngobrolRemovalRequestedAt || 0) || undefined,
-@@ -3542 +3588,0 @@
+@@ -3542 +3604,0 @@
 -        lastError: clean(candidate.lastError) || undefined,
-@@ -3545,0 +3592 @@
+@@ -3545,0 +3608 @@
 +    if (cases.length > 200) return { synced: 0, error: 'hygiene_ledger_limit' };
-@@ -3547 +3594,8 @@
+@@ -3547 +3610,8 @@
 -      return await api('syncMembershipHygieneCases', { cases });
 +      let synced = 0;
 +      for (let index = 0; index < cases.length; index += 50) {
@@ -125,7 +141,7 @@
 +        synced += batchSize;
 +      }
 +      return { synced };
-@@ -3671,0 +3726,65 @@
+@@ -3671,0 +3742,65 @@
 +  let invitationOutboxInFlight = false;
 +  async function drainInvitationOutbox() {
 +    if (!settings.enabled || settings.dryRun || !settings.whatsappOutboxEnabled || !ready) {
@@ -191,10 +207,10 @@
 +    }
 +  }
 +
-@@ -3693 +3812 @@
+@@ -3693 +3828 @@
 -    if (!settings.invitationAutomationEnabled) return { action: 'hold', reason: 'automation_disabled' };
 +    if (!settings.invitationAutomationEnabled || settings.whatsappOutboxEnabled) return { action: 'hold', reason: 'automation_disabled' };
-@@ -4481,0 +4601,61 @@
+@@ -4481,0 +4617,61 @@
 +    if (options?.groupId) return runGroupCleanupForGroup(options);
 +    const groupIds = [settings.groupId, settings.komunGroupId].filter((id, index, rows) => id && rows.indexOf(id) === index);
 +    const results = {};
@@ -256,14 +272,14 @@
 +    }
 +    const groupEnforcementEnabled = settings.hygieneMode === 'ENFORCE'
 +      && (groupId === settings.groupId || (groupId === settings.komunGroupId && settings.komunRemovalEnabled));
-@@ -4497,0 +4678 @@
+@@ -4497,0 +4694 @@
 +      groupId,
-@@ -4499 +4680 @@
+@@ -4499 +4696 @@
 -      dryRun: forcedDryRun || settings.dryRun || !settings.reconciliationWriteEnabled,
 +      dryRun: forcedDryRun || settings.dryRun || !settings.reconciliationWriteEnabled || !groupEnforcementEnabled,
-@@ -4520,0 +4702 @@
+@@ -4520,0 +4718 @@
 +      confirmedIneligible: 0,
-@@ -4561,0 +4744,7 @@
+@@ -4561,0 +4760,7 @@
 +    const countedIdentityReasons = new Set();
 +    const countIdentityReason = (phone, reason) => {
 +      const key = `${reason}:${phone}`;
@@ -271,42 +287,43 @@
 +      countedIdentityReasons.add(key);
 +      return true;
 +    };
-@@ -4584 +4773,2 @@
+@@ -4584 +4789,2 @@
 -      const existing = state.cleanupCandidates[phone];
 +      const saved = state.cleanupCandidates[cleanupCandidateKey(phone, groupId)];
 +      const existing = saved?.groupId === groupId ? saved : undefined;
-@@ -4588 +4778,4 @@
+@@ -4588 +4794,5 @@
 -      const reusable = manualKeep || (hasConfirmedSounding
++      const legacyLedgerHold = existing?.holdReason === 'legacy_ledger_group_unverified';
 +      const soundingOutcomeUnknown = ['HELD', 'SOUNDING_DELIVERY_UNKNOWN'].includes(existingState)
 +        && existing?.holdReason === 'sounding_delivery_unknown'
 +        && existing?.deliveryStatus === 'UNKNOWN';
-+      const reusable = manualKeep || existingState === 'FOLLOWUP_HOLD' || soundingOutcomeUnknown || (hasConfirmedSounding
-@@ -4593,0 +4787 @@
++      const reusable = manualKeep || legacyLedgerHold || existingState === 'FOLLOWUP_HOLD' || soundingOutcomeUnknown || (hasConfirmedSounding
+@@ -4593,0 +4804 @@
 +      candidate.groupId = groupId;
-@@ -4628 +4822,2 @@
+@@ -4628 +4839,2 @@
 -      } else if (['SOUNDED', 'HELD'].includes(existingState) && Number(existing.graceExpiresAt || 0) <= timestamp) {
 +      } else if (hasConfirmedSounding && ['SOUNDED', 'HELD'].includes(existingState)
 +        && Number(existing.graceExpiresAt || 0) > 0 && Number(existing.graceExpiresAt) <= timestamp) {
-@@ -4632 +4827 @@
+@@ -4632 +4844 @@
 -      state.cleanupCandidates[phone] = candidate;
 +      state.cleanupCandidates[cleanupCandidateKey(phone, groupId)] = candidate;
-@@ -4637 +4832 @@
+@@ -4637 +4849 @@
 -      const candidate = state.cleanupCandidates[phone];
 +      const candidate = state.cleanupCandidates[cleanupCandidateKey(phone, groupId)];
-@@ -4700 +4895 @@
+@@ -4700 +4912 @@
 -      const idempotencyKey = `group-auto-sync:${settings.groupId}:${phone}:${matchMethod}`;
 +      const idempotencyKey = `group-auto-sync:${groupId}:${phone}:${matchMethod}`;
-@@ -4705,2 +4900,2 @@
+@@ -4705,2 +4917,2 @@
 -            ? { memberTag: memberTag?.label, participantPhone: phone, groupId: settings.groupId, idempotencyKey }
 -            : { phone, groupId: settings.groupId, idempotencyKey },
 +            ? { memberTag: memberTag?.label, participantPhone: phone, groupId: groupId, idempotencyKey }
 +            : { phone, groupId: groupId, idempotencyKey },
-@@ -4752,2 +4947,2 @@
+@@ -4752,2 +4964,2 @@
 -      if (!Array.isArray(inventory?.members)) throw new Error('cleanup_identity_index_unavailable');
 -      return buildCleanupIdentityIndex(inventory.members);
 +      if (inventory?.complete !== true || !Array.isArray(inventory?.members)) throw new Error('cleanup_identity_index_unavailable');
 +      return { ...buildCleanupIdentityIndex(inventory.members), complete: true };
-@@ -4756 +4951,6 @@
+@@ -4756 +4968,6 @@
 -      if (!index) return { state: 'HELD', reason: 'cleanup_identity_index_unavailable' };
 +      if (!index || index.complete !== true || !phone) {
 +        return { state: 'HELD', reason: 'identity_index_or_phone_unavailable' };
@@ -314,7 +331,7 @@
 +      if (!resolveParticipantJid(participant, phone, resolveLidPhone)) {
 +        return { state: 'HELD', reason: 'participant_phone_not_deterministic' };
 +      }
-@@ -4759,18 +4959,24 @@
+@@ -4759,18 +4976,24 @@
 -      if (lookup.found) {
 -        const member = lookup.member || {};
 -        if (isReminderExcludedMember(member)) {
@@ -357,7 +374,7 @@
 +      if (isReminderExcludedMember(member)) return { state: 'KEEP', reason: 'canonical_member_excluded', lookup };
 +      const recognizedStates = new Set(['pending_review', 'needs_review', 'active', 'approved', 'member']);
 +      if (!recognizedStates.has(status)) return { state: 'HELD', reason: 'website_membership_status_unknown', lookup };
-@@ -4778,9 +4984,18 @@
+@@ -4778,9 +5001,18 @@
 -      if (tagState === 'MEMBER_TAG_UNAVAILABLE') return { state: 'HELD', reason: 'member_tag_unavailable' };
 -      if (tagState === 'MEMBER_TAG_EMPTY') return { state: 'INVALID', reason: 'empty_member_tag' };
 -      const tagLookup = indexedMemberLookup(index.byTag, tag.normalized, true);
@@ -385,13 +402,13 @@
 +      }
 +      if (member.complete === false) return { state: 'HELD', reason: 'profile_completeness_unverified', lookup };
 +      return { state: 'KEEP', reason: 'canonical_member_present', lookup };
-@@ -4797 +5012 @@
+@@ -4797 +5029 @@
 -        .map(phone => state.cleanupCandidates[phone])
 +        .map(phone => state.cleanupCandidates[cleanupCandidateKey(phone, groupId)])
-@@ -4824 +5039 @@
+@@ -4824 +5056 @@
 -            settings.groupId,
 +            groupId,
-@@ -4856,0 +5072,7 @@
+@@ -4856,0 +5089,7 @@
 +      if (!scan.hygieneLedgerAvailable) {
 +        for (const phone of dueCandidatePhones) markHeld(phone, 'membership_ledger_unavailable');
 +        scan.held += dueCandidatePhones.size;
@@ -399,10 +416,10 @@
 +        scan.failed += 1;
 +        return;
 +      }
-@@ -4861 +5083 @@
+@@ -4861 +5100 @@
 -        freshGroup = await groupParticipants();
 +        freshGroup = await groupParticipants(groupId);
-@@ -4868,0 +5091,16 @@
+@@ -4868,0 +5108,16 @@
 +      if (freshGroup.metadata?.id !== groupId) {
 +        for (const phone of dueCandidatePhones) markHeld(phone, 'whatsapp_group_identity_unverified');
 +        scan.held += dueCandidatePhones.size;
@@ -419,15 +436,15 @@
 +        addItem('MANUAL_REVIEW', null, null, 'Bot tidak memiliki admin permission aktual pada group; removal ditahan.', null, null);
 +        return;
 +      }
-@@ -4872 +5110 @@
+@@ -4872 +5127 @@
 -        const candidate = state.cleanupCandidates[phone];
 +        const candidate = state.cleanupCandidates[cleanupCandidateKey(phone, groupId)];
-@@ -4880 +5118,3 @@
+@@ -4880 +5135,3 @@
 -        if (participantIsProtected(participant, phone, freshProtectedPhones)) {
 +        const owner = clean(freshGroup.metadata?.owner);
 +        if (participantIsProtected(participant, phone, freshProtectedPhones)
 +          || (owner && [participant.id, participant.jid, participant.lid].includes(owner))) {
-@@ -4909 +5149,8 @@
+@@ -4909 +5166,8 @@
 -          scan.memberActionRequired += 1;
 +          if (countIdentityReason(phone, identity.reason)) scan.memberActionRequired += 1;
 +        } else if (identity.reason === 'true_no_web_identity') {
@@ -437,10 +454,10 @@
 +          }
 +        } else if (identity.reason.startsWith('matched_')) {
 +          if (countIdentityReason(phone, identity.reason)) scan.confirmedIneligible += 1;
-@@ -4915 +5162 @@
+@@ -4915 +5179 @@
 -        if (scan.dryRun) {
 +        if (scan.dryRun || !groupEnforcementEnabled) {
-@@ -4933,0 +5181,15 @@
+@@ -4933,0 +5198,15 @@
 +        if (candidate.ngobrolRemovalRequestedAt) {
 +          scan.held += 1;
 +          markHeld(phone, 'removal_result_unknown', participant, tag);
@@ -456,18 +473,18 @@
 +          markHeld(phone, 'removal_ledger_unavailable', participant, tag);
 +          continue;
 +        }
-@@ -4937 +5199 @@
+@@ -4937 +5216 @@
 -            settings.groupId,
 +            groupId,
-@@ -4946,0 +5209 @@
+@@ -4946,0 +5226 @@
 +          save();
-@@ -4952 +5215 @@
+@@ -4952 +5232 @@
 -            dedupeKey: `group-remove-true-no-web:${settings.groupId}:${phone}`,
 +            dedupeKey: `group-remove-true-no-web:${groupId}:${phone}`,
-@@ -4958 +5221 @@
+@@ -4958 +5238 @@
 -              groupId: settings.groupId,
 +              groupId: groupId,
-@@ -4977,43 +5240,6 @@
+@@ -4977,43 +5257,6 @@
 -      const due = Object.values(state.cleanupCandidates || {}).filter(candidate => {
 -        const stateName = membershipHygieneState(candidate);
 -        const retryHeld = stateName === 'HELD'
@@ -517,7 +534,7 @@
 +        && Number(candidate?.communityGraceExpiresAt || 0) > 0
 +        && now() >= Number(candidate.communityGraceExpiresAt)
 +      ));
-@@ -5021,9 +5247,5 @@
+@@ -5021,9 +5264,5 @@
 -        const phone = candidate.phone;
 -        const stateName = membershipHygieneState(candidate);
 -        if (stateName === 'HELD' || stateName === 'PARTIAL_FAILURE') {
@@ -532,11 +549,11 @@
 +          candidate.holdReason = 'member_followup_detected';
 +          scan.followupHold += 1;
 +        } else {
-@@ -5032,2 +5254 @@
+@@ -5032,2 +5271 @@
 -          candidate.holdReason = 'duplicate_phone_identity';
 -          candidate.updatedAt = now();
 +          candidate.holdReason = 'independent_community_group_unverified';
-@@ -5035,33 +5255,0 @@
+@@ -5035,33 +5272,0 @@
 -          continue;
 -        }
 -        if (lookup?.found && isReminderExcludedMember(lookup.member)) {
@@ -570,7 +587,7 @@
 -          candidate.holdReason = 'COMMUNITY_REMOVAL_CAPABILITY_UNPROVEN';
 -          candidate.lastError = discovery?.reason || 'community_removal_capability_unproven';
 -          candidate.updatedAt = now();
-@@ -5069,92 +5257,2 @@
+@@ -5069,92 +5274,2 @@
 -          scan.held += 1;
 -          continue;
 -        }
@@ -665,25 +682,25 @@
 -        }
 +        }
 +        candidate.updatedAt = now();
-@@ -5167 +5265,2 @@
+@@ -5167 +5282,2 @@
 -        await pullMembershipHygieneCases();
 +        await pullMembershipHygieneCases(groupId);
 +        scan.hygieneLedgerAvailable = true;
-@@ -5168,0 +5268 @@
+@@ -5168,0 +5285 @@
 +        scan.hygieneLedgerAvailable = false;
-@@ -5169,0 +5270,2 @@
+@@ -5169,0 +5287,2 @@
 +        scan.errors += 1;
 +        scan.failed += 1;
-@@ -5195 +5297 @@
+@@ -5195 +5314 @@
 -      const group = await groupParticipants();
 +      const group = await groupParticipants(groupId);
-@@ -5199 +5301 @@
+@@ -5199 +5318 @@
 -      state.health.mainGroupAvailable = true;
 +      if (groupId === settings.groupId) state.health.mainGroupAvailable = true;
-@@ -5211 +5313 @@
+@@ -5211 +5330 @@
 -          if (participantPhone && state.cleanupCandidates[participantPhone]) {
 +          if (participantPhone && state.cleanupCandidates[cleanupCandidateKey(participantPhone, groupId)]) {
-@@ -5222,0 +5325,9 @@
+@@ -5222,0 +5342,9 @@
 +          continue;
 +        }
 +        const existingCandidate = state.cleanupCandidates[cleanupCandidateKey(participantPhone, groupId)];
@@ -693,7 +710,7 @@
 +          existingCandidate.updatedAt = now();
 +          scan.followupHold += 1;
 +          scan.held += 1;
-@@ -5236,0 +5348,13 @@
+@@ -5236,0 +5365,13 @@
 +          const status = clean(lookup.member?.memberStatus || lookup.member?.status).toLowerCase();
 +          const decision = clean(lookup.member?.accountDecision || lookup.member?.eligibility).toLowerCase();
 +          const explicitlyIneligible = ['banned', 'rejected', 'ineligible', 'not_eligible'].includes(status)
@@ -707,19 +724,19 @@
 +            if (countIdentityReason(participantPhone, reason)) scan.confirmedIneligible += 1;
 +            continue;
 +          }
-@@ -5288 +5412 @@
+@@ -5288 +5429 @@
 -            scan.memberActionRequired += 1;
 +            if (countIdentityReason(participantPhone, 'member_action_required')) scan.memberActionRequired += 1;
-@@ -5301,2 +5425 @@
+@@ -5301,2 +5442 @@
 -        if (!tag || tag.state === 'UNAVAILABLE') {
 -          scan.memberTagUnavailable += 1;
 +        if (identityIndex?.complete !== true) {
-@@ -5306,2 +5429,2 @@
+@@ -5306,2 +5446,2 @@
 -          markHeld(participantPhone, 'member_tag_unavailable', participant, tag);
 -          addItem('MEMBER_TAG_UNAVAILABLE', null, participantPhone, 'Member Tag aktual tidak tersedia; phone mismatch saja tidak memenuhi syarat cleanup.', participant.notify, tag?.label);
 +          markHeld(participantPhone, 'website_inventory_incomplete', participant, tag);
 +          addItem('MANUAL_REVIEW', null, participantPhone, 'Index website tidak lengkap; peserta dipertahankan.', participant.notify, tag?.label);
-@@ -5310,2 +5433,9 @@
+@@ -5310,2 +5450,9 @@
 -        if (tag.state === 'EMPTY') scan.memberTagEmpty += 1;
 -        const tagLookup = tag.normalized
 +        if (!resolveParticipantJid(participant, participantPhone, resolveLidPhone)) {
@@ -731,19 +748,19 @@
 +          continue;
 +        }
 +        const tagLookup = tag?.state === 'AVAILABLE' && tag.normalized
-@@ -5321 +5451 @@
+@@ -5321 +5468 @@
 -          addItem('AMBIGUOUS_LEGACY_MATCH', tagLookup.member, participantPhone, 'Member Tag cocok ke beberapa profil website; peserta dipertahankan.', participant.notify, tag?.label);
 +          addItem('MANUAL_REVIEW', tagLookup.member, participantPhone, 'Member Tag cocok ke beberapa profil website; peserta dipertahankan.', participant.notify, tag?.label);
-@@ -5338 +5468 @@
+@@ -5338 +5485 @@
 -        if (tagLookup?.found) {
 +        if (tagLookup?.found && tagLookup.member?.legacyWhatsAppMatch === true) {
-@@ -5345 +5475 @@
+@@ -5345 +5492 @@
 -          addItem('LEGACY_PHONE_REPAIR', member, participantPhone, 'Identity legacy cocok, tetapi belum ada phone canonical yang aman; peserta dipertahankan untuk review.', participant.notify || member?.displayName, tag?.label);
 +          addItem('LEGACY_PHONE_REPAIR', member, participantPhone, 'Legacy website phone text needs explicit repair confirmation; participant is retained.', participant.notify || member?.displayName, tag?.label);
-@@ -5352 +5482 @@
+@@ -5352 +5499 @@
 -            memberTag: tag.label,
 +            memberTag: tag?.label,
-@@ -5364,8 +5494,13 @@
+@@ -5364,8 +5511,13 @@
 -        scan.unauthorizedOrdinaryParticipants += 1;
 -        const candidate = candidateFor(
 -          participantPhone,
@@ -765,26 +782,26 @@
 +          scan.trueNoWebIdentity += 1;
 +          scan.noWebIdentity += 1;
 +        }
-@@ -5499 +5634 @@
+@@ -5499 +5651 @@
 -      await syncMembershipHygieneLedger();
 +      await syncMembershipHygieneLedger(groupId);
-@@ -5503 +5638 @@
+@@ -5503 +5655 @@
 -        if (reportEnabled) await reportCleanupBatch(scan);
 +        if (reportEnabled && groupEnforcementEnabled) await reportCleanupBatch(scan);
-@@ -5543 +5678 @@
+@@ -5543 +5695 @@
 -      dryRun: forcedDryRun || settings.dryRun || !settings.reconciliationWriteEnabled,
 +      dryRun: forcedDryRun || settings.dryRun || !settings.reconciliationWriteEnabled || settings.hygieneMode === 'DRY_RUN',
-@@ -5675 +5810 @@
+@@ -5675 +5827 @@
 -        if (scan.dryRun) {
 +        if (scan.dryRun || !settings.allowLegacyRemoval) {
-@@ -6552,0 +6688,2 @@
+@@ -6552,0 +6705,2 @@
 +      // shortcut: manual kicks wait for the shared verified reconciliation path.
 +      return holdActionCase(actionCase, 'verified_reconciliation_required', fresh, authorization, sourceMessageId);
-@@ -7125,0 +7263 @@
+@@ -7125,0 +7280 @@
 +    drainInvitationOutbox,
-@@ -7139,0 +7278 @@
+@@ -7139,0 +7295 @@
 +      hygieneMode: settings.hygieneMode,
-@@ -7142,0 +7282 @@
+@@ -7142,0 +7299 @@
 +      whatsappOutboxEnabled: settings.whatsappOutboxEnabled,
 --- a/scripts/whatsapp-bridge/bridge.js
 +++ b/scripts/whatsapp-bridge/bridge.js
@@ -1206,7 +1223,7 @@
 +    assert.equal(Object.values(automation._state.actionCases).filter(item => item.status === 'OPEN').length, 0);
 --- a/scripts/whatsapp-bridge/plp_recovery_safety.test.mjs
 +++ b/scripts/whatsapp-bridge/plp_recovery_safety.test.mjs
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,266 @@
 +import assert from 'node:assert/strict';
 +import { mkdtempSync, rmSync } from 'node:fs';
 +import { tmpdir } from 'node:os';
@@ -1224,6 +1241,7 @@
 +  const removed = [];
 +  let ledgerAvailable = true;
 +  let ledgerPartial = false;
++  let legacyUnscopedPhones = [];
 +  let inventoryAvailable = true;
 +  let transportFails = false;
 +  let time = Date.parse('2026-09-16T23:00:00+07:00');
@@ -1243,11 +1261,11 @@
 +      if (name === 'syncMembershipHygieneCases' && !ledgerAvailable) throw new Error('ledger_unavailable');
 +      if (name === 'inspectWhatsAppData' && !inventoryAvailable) throw new Error('inventory_unavailable');
 +      const caseCount = JSON.parse(options.body).args[0]?.cases?.length || 0;
-+      const value = name === 'inspectWhatsAppData' ? inventory : name === 'listMembershipHygieneCases' ? { complete: true, cases: [] } : name === 'syncMembershipHygieneCases' ? { synced: ledgerPartial ? Math.max(0, caseCount - 1) : caseCount } : { created: true };
++      const value = name === 'inspectWhatsAppData' ? inventory : name === 'listMembershipHygieneCases' ? { complete: true, cases: [], legacyUnscopedPhones } : name === 'syncMembershipHygieneCases' ? { synced: ledgerPartial ? Math.max(0, caseCount - 1) : caseCount } : { created: true };
 +      return { ok: true, status: 200, json: async () => ({ status: 'success', value }) };
 +    },
 +  });
-+  return { worker, removed, failLedger: () => { ledgerAvailable = false; }, failInventory: () => { inventoryAvailable = false; }, failTransport: () => { transportFails = true; }, partialLedger: () => { ledgerPartial = true; }, advance: ms => { time += ms; }, cleanup: () => rmSync(directory, { recursive: true, force: true }) };
++  return { worker, removed, failLedger: () => { ledgerAvailable = false; }, failInventory: () => { inventoryAvailable = false; }, failTransport: () => { transportFails = true; }, partialLedger: () => { ledgerPartial = true; }, addLegacyUnscopedPhone: phone => { legacyUnscopedPhones = [phone]; }, advance: ms => { time += ms; }, cleanup: () => rmSync(directory, { recursive: true, force: true }) };
 +}
 +
 +test('existing explicitly configured live hygiene remains in enforcement mode', () => {
@@ -1426,6 +1444,21 @@
 +    f.partialLedger();
 +    await f.worker.runGroupCleanup();
 +    assert.deepEqual(f.removed, []);
++  } finally { f.cleanup(); }
++});
++
++test('a legacy unscoped ledger row holds that identity without assigning it to a group', async () => {
++  const f = setup(
++    {},
++    { complete: true, recordsInspected: 1, members: [{ profileId: 'synthetic-profile', phoneNormalized: PHONE, memberStatus: 'banned' }] },
++  );
++  try {
++    f.addLegacyUnscopedPhone(PHONE);
++    await f.worker.runGroupCleanup();
++    f.advance(DAY);
++    await f.worker.runGroupCleanup();
++    assert.deepEqual(f.removed, []);
++    assert.equal(f.worker.health().membershipHygiene.stateCounts.HELD > 0, true);
 +  } finally { f.cleanup(); }
 +});
 +
