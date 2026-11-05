@@ -5,19 +5,22 @@ import schema from "./schema";
 import { convexModules } from "./test.setup";
 import { createTestAdmin } from "./test_admin_helpers";
 
-// Completeness stays true in every case. Approval admission independently follows
-// the exact existing Hermes state + timestamp + source predicate.
+// Completeness stays true; approval also requires recent Hermes proof.
+const proofNow = Date.now();
 const cases = [
   { name: "absent proof", proof: {}, canApprove: false },
   { name: "waiting state", proof: { whatsappReconciliationState: "WAITING_WHATSAPP_RECONCILIATION", whatsappMembershipProofAt: 1_000, whatsappMembershipProofSource: "hermes_group_presence" }, canApprove: false },
   { name: "missing timestamp", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofSource: "hermes_group_presence" }, canApprove: false },
   { name: "missing source", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: 1_000 }, canApprove: false },
-  { name: "canonical proof", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: 1_000, whatsappMembershipProofSource: "hermes_group_presence" }, canApprove: true },
+  { name: "stale proof", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: proofNow - 86_400_001, whatsappMembershipProofSource: "hermes_group_presence" }, canApprove: false },
+  { name: "wrong group", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: proofNow, whatsappMembershipProofSource: "hermes_group_presence", whatsappMembershipProofGroupId: "120363404273588698@g.us" }, canApprove: false },
+  { name: "eligibility not attested", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: proofNow, whatsappMembershipProofSource: "hermes_group_presence", whatsappMembershipProofGroupId: "120363404273588697@g.us", maritalStatus: undefined, eligibilityAttestedAt: undefined }, canApprove: false, expectedError: "Eligibility member belum dikonfirmasi melalui formulir." },
+  { name: "canonical proof", proof: { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: proofNow, whatsappMembershipProofSource: "hermes_group_presence", whatsappMembershipProofGroupId: "120363404273588697@g.us", maritalStatus: "married", eligibilityAttestedAt: 1_000 }, canApprove: true },
 ] as const;
 
 for (const status of ["pending_review", "needs_review"] as const) {
   describe(`${status} approval projection`, () => {
-    it.each(cases)("matches backend admission with $name without changing classification", async ({ proof, canApprove }) => {
+    it.each(cases)("matches backend admission with $name without changing classification", async ({ proof, canApprove, expectedError }) => {
       const t = convexTest(schema, convexModules);
       const adminToken = "review-admission-admin";
       const profileId = await t.run(async ctx => {
@@ -27,6 +30,7 @@ for (const status of ["pending_review", "needs_review"] as const) {
           ingameNickname: "review member", mobileLegendId: "123456789", mainRole: "Mid", currentRank: "Mythic",
           province: "DKI Jakarta", cityOrRegency: "Jakarta Selatan", reasonToJoin: "Mabar", cultureConsent: true,
           memberStatus: status, participationStatus: "active", allowNotifications: true, calendarConnected: false,
+          maritalStatus: "married", eligibilityAttestedAt: 1_000,
           registrationMode: "solo", submittedAt: 1_000, createdAt: 1_000, updatedAt: 1_000, ...proof,
         });
       });
@@ -40,8 +44,8 @@ for (const status of ["pending_review", "needs_review"] as const) {
       const dashboard = await t.query(api.profiles.listMemberVerificationProfiles, { adminToken });
       expect(status === "pending_review" ? dashboard.pendingReview[0] : dashboard.needsReview[0]).toMatchObject({ approvable: true, canApprove });
       if (!canApprove) {
-        expect(page.rows[0].nextAction).toContain("WhatsApp");
-        await expect(t.mutation(api.profiles.approveMemberVerificationProfile, { adminToken, profileId })).rejects.toThrow("Keanggotaan WhatsApp belum dibuktikan Hermes.");
+        expect(page.rows[0].nextAction.toLowerCase()).toContain(expectedError ? "eligibility" : "whatsapp");
+        await expect(t.mutation(api.profiles.approveMemberVerificationProfile, { adminToken, profileId })).rejects.toThrow(expectedError ?? "Keanggotaan WhatsApp belum dibuktikan Hermes.");
         await expect(t.run(ctx => ctx.db.get(profileId))).resolves.toEqual(before);
         await expect(t.run(ctx => ctx.db.query("profileVerificationAuditLogs").collect())).resolves.toEqual([]);
       } else {

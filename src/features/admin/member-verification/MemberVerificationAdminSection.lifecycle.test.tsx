@@ -11,6 +11,7 @@ const harness = vi.hoisted(() => {
     reject: {},
     ban: {},
     restorePending: {},
+    setDeactivation: {},
     approveUpdate: {},
     rejectUpdate: {},
     bulkVerify: {},
@@ -40,6 +41,7 @@ const harness = vi.hoisted(() => {
     errorKind: "unexpected" as "session_expired" | "transient" | "unexpected",
     successToast: vi.fn(),
     errorToast: vi.fn(),
+    membershipMutation: vi.fn(),
   };
 });
 
@@ -72,6 +74,7 @@ vi.mock("../../../../convex/_generated/api", () => ({
       rejectMemberVerificationProfile: harness.mutationRefs.reject,
       banMemberVerificationProfile: harness.mutationRefs.ban,
       restoreMemberVerificationPending: harness.mutationRefs.restorePending,
+      setMemberDeactivation: harness.mutationRefs.setDeactivation,
       approveProfileUpdateRequest: harness.mutationRefs.approveUpdate,
       rejectProfileUpdateRequest: harness.mutationRefs.rejectUpdate,
       bulkVerifyExistingProfiles: harness.mutationRefs.bulkVerify,
@@ -88,11 +91,15 @@ vi.mock("@/lib/admin-auth", () => ({
 vi.mock("@/lib/use-admin-mutation", () => ({
   useAdminMutation:
     (reference: unknown) =>
-    async ({ profileId }: { profileId: string }) => {
+    async (args: { profileId: string; deactivated?: boolean; reason?: string; expectedUpdatedAt?: number }) => {
       if (harness.mutationError) throw harness.mutationError;
+      if (reference === harness.mutationRefs.setDeactivation) {
+        harness.membershipMutation(args);
+        return { ok: true, deactivated: args.deactivated, updatedAt: 1235 };
+      }
       return {
         ok: true,
-        profileId,
+        profileId: args.profileId,
         memberStatus: harness.expectedStatus.get(reference),
       };
     },
@@ -136,6 +143,17 @@ function makeRows(count: number) {
 }
 
 describe("MemberVerificationAdminSection rendered action lifecycle", () => {
+  it("confirms the website-only impact and submits a reason for deactivation", async () => {
+    harness.snapshots.rows = [{ profileId: "deactivate-member", displayName: "Test Member", bucket: "verified_member", memberStatus: "verified_member", updatedAt: 1234 }];
+    const prompt = vi.fn(() => "Requested by admin");
+    const confirm = vi.fn((_message: string) => true);
+    Object.defineProperty(window, "prompt", { configurable: true, value: prompt });
+    Object.defineProperty(window, "confirm", { configurable: true, value: confirm });
+    render(<MemberVerificationAdminSection initialSection="verified" />);
+    fireEvent.click(screen.getByRole("button", { name: "Nonaktifkan Member" }));
+    await waitFor(() => expect(harness.membershipMutation).toHaveBeenCalledWith({ profileId: "deactivate-member", deactivated: true, expectedUpdatedAt: 1234, reason: "Requested by admin" }));
+    expect(confirm.mock.calls[0][0]).toContain("WhatsApp");
+  });
   afterEach(cleanup);
 
   beforeEach(() => {
@@ -197,7 +215,7 @@ describe("MemberVerificationAdminSection rendered action lifecycle", () => {
     expect(screen.queryByText("Halaman ini lagi ada kendala")).toBeNull();
   });
 
-  it("does not expose Approve for an incomplete Needs Review row", () => {
+  it("shows a disabled Approve with the reason for an incomplete Needs Review row", () => {
     harness.snapshots.rows = [
       {
         profileId: "reza",
@@ -212,13 +230,14 @@ describe("MemberVerificationAdminSection rendered action lifecycle", () => {
 
     render(<MemberVerificationAdminSection initialSection="needs" />);
 
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Lengkapi Consent kultur PLP lalu restore ke Pending Review.")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Restore Pending" })).toBeNull();
     expect(screen.getByRole("button", { name: "Reject" })).not.toBeNull();
     expect(screen.getByText("Consent kultur PLP")).not.toBeNull();
   });
 
-  it("does not expose Approve when a Pending row is not approvable", () => {
+  it("disables Approve when a Pending row is not approvable", () => {
     harness.snapshots.rows = [
       {
         profileId: "incomplete-pending",
@@ -234,7 +253,7 @@ describe("MemberVerificationAdminSection rendered action lifecycle", () => {
     const card = screen.getByRole("heading", { name: "Pending Reza" }).closest("article");
 
     expect(card).not.toBeNull();
-    expect(within(card as HTMLElement).queryByRole("button", { name: "Approve" })).toBeNull();
+    expect((within(card as HTMLElement).getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(true);
     expect(
       within(card as HTMLElement).getByRole("button", { name: "Needs Review" }),
     ).not.toBeNull();
@@ -273,7 +292,7 @@ describe("MemberVerificationAdminSection rendered action lifecycle", () => {
     };
     harness.snapshots.rows = [row];
     const view = render(<MemberVerificationAdminSection initialSection={section} />);
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(nextAction)).not.toBeNull();
     expect(screen.getByRole("button", { name: "Reject" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "Ban" })).not.toBeNull();
@@ -282,7 +301,7 @@ describe("MemberVerificationAdminSection rendered action lifecycle", () => {
     // Reactive proof readback enables approval; no member/profile sync command.
     harness.snapshots.rows = [{ ...row, canApprove: true, nextAction: "Admin dapat langsung approve setelah review." }];
     view.rerender(<MemberVerificationAdminSection initialSection={section} />);
-    expect(screen.getByRole("button", { name: "Approve" })).not.toBeNull();
+    expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false);
     expect(harness.successToast).not.toHaveBeenCalled();
   });
 

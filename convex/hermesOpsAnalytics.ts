@@ -1,4 +1,5 @@
 import type { QueryCtx } from "./_generated/server";
+import { readHermesOperationalLedgerMetrics } from "./hermesOpsLedgerMetrics";
 
 const MAX_OBSERVABILITY_ROWS = 5_000;
 export const SUPPORTED_INTENTS = [
@@ -291,6 +292,7 @@ export async function readOpsAnalytics(ctx: QueryCtx, agentId: string, now: numb
       .order("desc")
       .take(100),
   ]);
+  const ledgerWindow = await readHermesOperationalLedgerMetrics(ctx, thirtyDayStart, now);
   const windows = {
     today: { start: todayStart, end: now },
     days7: { start: todayStart - 7 * 24 * 60 * 60 * 1000, end: now },
@@ -303,6 +305,7 @@ export async function readOpsAnalytics(ctx: QueryCtx, agentId: string, now: numb
     operations: eventMetrics(
       inWindow(events as Parameters<typeof eventMetrics>[0], window.start, window.end),
     ),
+    ...(ledgerWindow(window.start, window.end)),
   });
   const periods = {
     today: period(windows.today),
@@ -381,10 +384,12 @@ export async function readOpsAnalytics(ctx: QueryCtx, agentId: string, now: numb
       assistant: interactionMetrics(
         inWindow(interactions as Parameters<typeof interactionMetrics>[0], start, end),
       ),
-      operations: eventMetrics(inWindow(events as Parameters<typeof eventMetrics>[0], start, end)),
+      operations: { ...eventMetrics(inWindow(events as Parameters<typeof eventMetrics>[0], start, end)), ...ledgerWindow(start, end) },
     }),
   };
 }
+
+type OperationalLedgerMetrics = Awaited<ReturnType<typeof readHermesOperationalLedgerMetrics>> extends (start: number, end: number) => infer Metrics ? Metrics : never;
 
 function reportPeriodLabel(reportType: "midday" | "daily" | "weekly") {
   return reportType === "midday" ? "12:10 WIB" : reportType === "daily" ? "00:10 WIB" : "Weekly";
@@ -395,13 +400,18 @@ export function formatOpsReport(
   period: { start: number; end: number },
   report: {
     assistant: ReturnType<typeof interactionMetrics>;
-    operations: ReturnType<typeof eventMetrics>;
+    operations: ReturnType<typeof eventMetrics> & OperationalLedgerMetrics;
   },
 ) {
   const assistant = report.assistant;
   const operations = report.operations;
   const onboarding = operations.onboarding;
   const joins = operations.joinRequests;
+  const invitations = operations.whatsappInvitations;
+  const approvals = operations.approvals;
+  const review = operations.memberReview;
+  const ngobrol = operations.reconciliation.ngobrol;
+  const komun = operations.reconciliation.komun;
   const lines = [
     `📋 PAKLOGINPAKINTERN OPS • ${reportPeriodLabel(reportType)}`,
     `_Periode: ${new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium" }).format(period.start)}–${new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium" }).format(period.end - 1)}_`,
@@ -412,6 +422,19 @@ export function formatOpsReport(
     `- Waiting eligibility: ${onboarding.waitingEligibility}`,
     `- Skipped by cooldown: ${onboarding.skippedCooldown}`,
     `- Invitation failures: ${onboarding.invitationFailures}`,
+    `- Need Review pending: ${review.available ? review.needsReview : "Unavailable"}`,
+    `- Member status changes reviewed: ${approvals.available ? approvals.membersReviewed : "Unavailable"}`,
+    `- Members approved automatically: ${approvals.available ? approvals.automatic : "Unavailable"}`,
+    `- Members approved manually: ${approvals.available ? approvals.manual : "Unavailable"}`,
+    `- WhatsApp invitations attempted: ${invitations.available ? invitations.attempted : "Unavailable"}`,
+    `- WhatsApp invitations delivered: ${invitations.available ? invitations.delivered : "Unavailable"}`,
+    `- WhatsApp invitations failed / unknown: ${invitations.available ? `${invitations.failed} / ${invitations.unknown}` : "Unavailable"}`,
+    `- WhatsApp invitations pending: ${invitations.available ? invitations.pending : "Unavailable"}`,
+    `- Ngobrol latest scan: ${ngobrol.scanAvailable ? `${ngobrol.participants} participants; ${ngobrol.held} held; ${ngobrol.removed} removed; ${ngobrol.errors} errors` : "Unavailable / stale"}`,
+    `- Ngobrol hygiene cases: ${ngobrol.available ? `${ngobrol.casesUpdated} updated; ${ngobrol.pendingReview} pending; ${ngobrol.removalsConfirmed} removed; ${ngobrol.blockedOperations} blocked` : "Unavailable"}`,
+    `- Ngobrol identity review: ${ngobrol.available ? `${ngobrol.missingIdentityReview} missing / ambiguous` : "Unavailable"}`,
+    `- Komun hygiene cases: ${komun.available ? `${komun.casesUpdated} updated; ${komun.pendingReview} pending; ${komun.removalsConfirmed} removed; ${komun.blockedOperations} blocked` : "Unverified / unavailable"}`,
+    `- Komun identity review: ${komun.available ? `${komun.missingIdentityReview} missing / ambiguous` : "Unverified / unavailable"}`,
     "",
     "WhatsApp Assistant",
     `- Conversations handled: ${assistant.totalConversations}`,

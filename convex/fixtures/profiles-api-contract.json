@@ -38,6 +38,7 @@
     "rejectMemberVerificationProfile",
     "rejectProfileUpdateRequest",
     "restoreMemberVerificationPending",
+    "setMemberDeactivation",
     "submitOnboarding",
     "updateMemberVerificationStatus",
     "updateProfile"
@@ -127,6 +128,10 @@
     "bulkVerifyExistingProfiles": {
       "kind": "mutation",
       "args": "{\n    adminToken: v.string(),\n    dryRun: v.optional(v.boolean()),\n    limit: v.optional(v.number()),\n}"
+    },
+    "setMemberDeactivation": {
+      "kind": "mutation",
+      "args": "{ adminToken: v.string(), profileId: v.id(\"profiles\"), expectedUpdatedAt: v.number(), deactivated: v.boolean(), reason: v.string() }"
     }
   }
 }

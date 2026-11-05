@@ -3,9 +3,11 @@ import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { constantTimeEqual } from "./hermesOps";
 import { applyMemberVerificationAction } from "./lib/profileVerificationActions";
-import { classifyMemberVerificationRow, hasCompleteVerificationSubmission } from "./lib/profileMembershipPolicy";
+import { CANONICAL_NGOBROL_GROUP_ID, classifyMemberVerificationRow, hasCompleteVerificationSubmission } from "./lib/profileMembershipPolicy";
 import { isPrivilegedClerkUser } from "./lib/profileMemberWorkflow";
 import { isEligibleMaritalStatus } from "../src/lib/onboarding-eligibility";
+import { requireHermesBridgeEnabled } from "./lib/runtimeEnvironment";
+import { HYGIENE_STATES, hygieneCaseValidator } from "./lib/hermesHygieneContract";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -38,7 +40,9 @@ function short(value: string | undefined, field: string) {
 
 /** Canonical PLP phone identity: 0812..., 62812..., and +62812... -> 62812.... */
 export function normalizePlpPhone(value: unknown): string | null {
-  let digits = String(value ?? "").trim().replace(/\D/g, "");
+  const input = String(value ?? "").trim();
+  if (!/^(?:\+|\(\+)?[\d\s()./-]+$/.test(input)) return null;
+  let digits = input.replace(/\D/g, "");
   if (digits.startsWith("00")) digits = digits.slice(2);
   if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
   if (!/^62\d{8,13}$/.test(digits)) return null;
@@ -63,6 +67,7 @@ function eligibilityFor(row: {
 function accountDecision(row: {
   memberStatus?: string;
   moderationStatus?: string;
+  membershipDeactivatedAt?: number;
   displayName?: string;
   whatsappName?: string;
   ingameNickname?: string;
@@ -77,6 +82,7 @@ function accountDecision(row: {
   maritalStatus?: string;
   eligibilityAttestedAt?: number;
 }): HermesMemberDecision {
+  if (row.membershipDeactivatedAt) return "suspended";
   if (row.memberStatus === "rejected") return "rejected";
   if (row.memberStatus === "banned" || row.moderationStatus === "blocked") return "suspended";
   if (row.moderationStatus === "security_review") return "manual_review";
@@ -204,6 +210,76 @@ export const listInvitationCandidates = action({
   handler: async (ctx, args): Promise<unknown> => {
     assertSecret(args.secret);
     return await ctx.runQuery(internal.hermesOnboarding._listInvitationCandidates, {});
+  },
+});
+
+export const _inspectWhatsAppData = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("profiles").take(MAX_SCAN + 1);
+    if (rows.length > MAX_SCAN) {
+      return { complete: false, recordsInspected: MAX_SCAN, members: [] };
+    }
+    const admins = await ctx.db.query("adminAccess").withIndex("by_status", (q) => q.eq("status", "active")).collect();
+    const privileged = new Set(admins.filter((admin) => admin.role === "admin" || admin.role === "superadmin").map((admin) => admin.clerkUserId));
+    const members = rows.flatMap((row) => {
+      const phone = normalizePlpPhone(row.whatsappName);
+      if (!phone || privileged.has(row.clerkUserId)) return [];
+      return [{ ...memberProjection(row, phone), mlbbNickname: row.ingameNickname }];
+    });
+    return { complete: true, recordsInspected: rows.length, members };
+  },
+});
+
+export const inspectWhatsAppData = action({
+  args: { secret: v.string() },
+  handler: async (ctx, args): Promise<unknown> => {
+    requireHermesBridgeEnabled();
+    assertSecret(args.secret);
+    if (process.env.PLP_HERMES_INVENTORY_ENABLED !== "true") {
+      throw new ConvexError("Hermes identity inventory is disabled.");
+    }
+    return await ctx.runQuery(internal.hermesOnboarding._inspectWhatsAppData, {});
+  },
+});
+
+export const consolidateDeterministicDuplicates = action({
+  args: { secret: v.string(), dryRun: v.boolean(), limit: v.number() },
+  handler: async (_ctx, args) => {
+    requireHermesBridgeEnabled();
+    assertSecret(args.secret);
+    return { skipped: true, reason: "automatic_duplicate_deletion_disabled", newerRecordsDeleted: 0, conflicts: 0 };
+  },
+});
+
+function assertHygieneGroup(secret: string, groupId: string) {
+  requireHermesBridgeEnabled();
+  assertSecret(secret);
+  if (process.env.PLP_HERMES_INVENTORY_ENABLED !== "true" || !/^\d{10,25}@g\.us$/.test(groupId)
+    || ![process.env.PLP_HERMES_NGOBROL_JID, process.env.PLP_HERMES_KOMUN_JID].includes(groupId)) {
+    throw new ConvexError("Hermes group reconciliation is disabled or unverified.");
+  }
+}
+
+export const syncMembershipHygieneCases = action({
+  args: { secret: v.string(), groupId: v.string(), cases: v.array(hygieneCaseValidator) },
+  handler: async (ctx, args): Promise<unknown> => {
+    assertHygieneGroup(args.secret, args.groupId);
+    if (args.cases.length > 50 || args.cases.some((item) =>
+      item.normalizedPhone !== normalizePlpPhone(item.normalizedPhone)
+      || !HYGIENE_STATES.has(item.state)
+      || !Number.isFinite(item.updatedAt) || item.updatedAt <= 0 || item.updatedAt > Date.now() + 300_000
+      || JSON.stringify(item).length > 2_000
+    )) throw new ConvexError("Invalid hygiene case batch.");
+    return await ctx.runMutation(internal.hermesHygiene.syncCases, { groupId: args.groupId, cases: args.cases });
+  },
+});
+
+export const listMembershipHygieneCases = action({
+  args: { secret: v.string(), groupId: v.string() },
+  handler: async (ctx, args): Promise<unknown> => {
+    assertHygieneGroup(args.secret, args.groupId);
+    return await ctx.runQuery(internal.hermesHygiene.listCases, { groupId: args.groupId });
   },
 });
 
@@ -365,6 +441,7 @@ export const _syncJoined = internalMutation({
     idempotencyKey: v.string(),
   },
   handler: async (ctx, args) => {
+    if (args.groupId !== CANONICAL_NGOBROL_GROUP_ID) return { ok: false, decision: "unverified_group" };
     const checked = await validateSyncMember(ctx, args.phoneNormalized);
     if (checked.result === "unknown_phone" || checked.result === "duplicate_block") {
       return { ok: false, decision: checked.result };
@@ -384,8 +461,9 @@ export const _syncJoined = internalMutation({
       whatsappReconciliationReason: "Actual participant membership observed by Hermes.",
       whatsappMembershipProofAt: now,
       whatsappMembershipProofSource: "hermes_group_presence",
+      whatsappMembershipProofGroupId: args.groupId,
     });
-    if (row.memberStatus === "pending_review" || row.memberStatus === "needs_review") {
+    if ((row.memberStatus === "pending_review" || row.memberStatus === "needs_review") && checked.result !== "unknown") {
       await applyMemberVerificationAction(ctx, { profileId: row._id }, "verified_member", {
         label: "PakLoginPakIntern",
       });
@@ -417,6 +495,7 @@ export const syncJoined = action({
   args: { secret: v.string(), phone: v.string(), groupId: v.string(), idempotencyKey: v.string() },
   handler: async (ctx, args): Promise<unknown> => {
     assertSecret(args.secret);
+    if (args.groupId !== CANONICAL_NGOBROL_GROUP_ID) return { ok: false, decision: "unverified_group" };
     const phoneNormalized = normalizePlpPhone(args.phone);
     if (!phoneNormalized) return { ok: false, decision: "unknown_phone" };
     return await ctx.runMutation(internal.hermesOnboarding._syncJoined, {

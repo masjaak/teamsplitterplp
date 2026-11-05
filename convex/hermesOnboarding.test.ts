@@ -48,6 +48,55 @@ describe("Hermes onboarding contract", () => {
     expect(normalizePlpPhone("628123456789")).toBe("628123456789");
   });
 
+  it("rejects LIDs and arbitrary text instead of guessing a phone identity", () => {
+    expect(normalizePlpPhone("628123456789@lid")).toBeNull();
+    expect(normalizePlpPhone("member 08123456789")).toBeNull();
+    expect(normalizePlpPhone("0812-3456-789")).toBe("628123456789");
+    expect(normalizePlpPhone("(+62) 812 3456 789")).toBe("628123456789");
+    expect(normalizePlpPhone("+62812+3456789")).toBeNull();
+  });
+
+  it("keeps the identity inventory disabled until explicitly enabled and authenticates the worker", async () => {
+    const t = createTest();
+    await seedProfile(t, "08123456789", "Inventory");
+    const previousSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    const previousGate = process.env.PLP_HERMES_INVENTORY_ENABLED;
+    process.env.HERMES_HEARTBEAT_SECRET = SECRET;
+    delete process.env.PLP_HERMES_INVENTORY_ENABLED;
+    try {
+      await expect(t.action(anyApi.hermesOnboarding.inspectWhatsAppData, { secret: SECRET })).rejects.toThrow();
+      process.env.PLP_HERMES_INVENTORY_ENABLED = "true";
+      await expect(t.action(anyApi.hermesOnboarding.inspectWhatsAppData, { secret: "wrong" })).rejects.toThrow();
+      await expect(t.action(anyApi.hermesOnboarding.inspectWhatsAppData, { secret: SECRET })).resolves.toMatchObject({
+        complete: true, recordsInspected: 1,
+        members: [{ phoneNormalized: "628123456789", memberStatus: "pending_review" }],
+      });
+    } finally {
+      if (previousSecret === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
+      else process.env.HERMES_HEARTBEAT_SECRET = previousSecret;
+      if (previousGate === undefined) delete process.env.PLP_HERMES_INVENTORY_ENABLED;
+      else process.env.PLP_HERMES_INVENTORY_ENABLED = previousGate;
+    }
+  });
+
+  it("never deletes duplicate members through the legacy worker endpoint", async () => {
+    const t = createTest();
+    const first = await seedProfile(t, "08123456789", "First");
+    const second = await seedProfile(t, "628123456789", "Second");
+    const previous = process.env.HERMES_HEARTBEAT_SECRET;
+    process.env.HERMES_HEARTBEAT_SECRET = SECRET;
+    try {
+      await expect(t.action(anyApi.hermesOnboarding.consolidateDeterministicDuplicates, {
+        secret: SECRET, dryRun: false, limit: 20,
+      })).resolves.toMatchObject({ skipped: true, newerRecordsDeleted: 0 });
+      expect(await t.run((ctx) => ctx.db.get(first))).not.toBeNull();
+      expect(await t.run((ctx) => ctx.db.get(second))).not.toBeNull();
+    } finally {
+      if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
+      else process.env.HERMES_HEARTBEAT_SECRET = previous;
+    }
+  });
+
   it("fails closed for duplicates and only syncs after the approved action", async () => {
     const t = createTest();
     const first = await seedProfile(t, "08123456789", "Satu");
@@ -175,6 +224,7 @@ describe("Hermes onboarding contract", () => {
       const row = await t.run((ctx) => ctx.db.get(profileId));
       expect(row?.memberStatus).toBe("verified_member");
       expect(row?.alreadyJoinedCommunityGroup).toBe("yes");
+      expect(row?.whatsappMembershipProofGroupId).toBe("120363404273588697@g.us");
     } finally {
       if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
       else process.env.HERMES_HEARTBEAT_SECRET = previous;
@@ -211,7 +261,7 @@ describe("Hermes onboarding contract", () => {
     }
   });
 
-  it("syncs confirmed group presence for a complete profile with unknown eligibility", async () => {
+  it("records confirmed group presence without auto-approving unknown eligibility", async () => {
     const t = createTest();
     const profileId = await seedProfile(t, "08123456789", "PendingPresence");
     await t.run(async (ctx) => {
@@ -227,8 +277,9 @@ describe("Hermes onboarding contract", () => {
         idempotencyKey: "join-confirmed:pending-presence",
       })).resolves.toMatchObject({ ok: true });
       const row = await t.run((ctx) => ctx.db.get(profileId));
-      expect(row?.memberStatus).toBe("verified_member");
+      expect(row?.memberStatus).toBe("pending_review");
       expect(row?.alreadyJoinedCommunityGroup).toBe("yes");
+      expect(row?.whatsappMembershipProofGroupId).toBe("120363404273588697@g.us");
     } finally {
       if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
       else process.env.HERMES_HEARTBEAT_SECRET = previous;

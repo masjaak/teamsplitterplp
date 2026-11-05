@@ -1,12 +1,25 @@
 import { MEMBER_STATUSES, PROFILE_ROLES, PROFILE_RANKS, type MemberStatus } from "../profileValidation";
 import type { ProfileDoc, AdminVerificationStatus } from "./profileModel";
+import { isEligibleMaritalStatus } from "../../src/lib/onboarding-eligibility";
 
-export function hasVerifiedMembershipProof(profile: ProfileDoc) {
+export const CANONICAL_NGOBROL_GROUP_ID = "120363404273588697@g.us";
+
+export function hasVerifiedMembershipProof(profile: ProfileDoc, now = Date.now()) {
   return (
     profile.whatsappReconciliationState === "VERIFIED" &&
     typeof profile.whatsappMembershipProofAt === "number" &&
-    profile.whatsappMembershipProofSource === "hermes_group_presence"
+    Number.isFinite(profile.whatsappMembershipProofAt) &&
+    profile.whatsappMembershipProofAt <= now &&
+    now - profile.whatsappMembershipProofAt <= 24 * 60 * 60 * 1000 &&
+    profile.whatsappMembershipProofSource === "hermes_group_presence" &&
+    profile.whatsappMembershipProofGroupId === CANONICAL_NGOBROL_GROUP_ID
   );
+}
+
+export function hasVerifiedEligibilityAttestation(profile: Pick<ProfileDoc, "maritalStatus" | "eligibilityAttestedAt">) {
+  return isEligibleMaritalStatus(profile.maritalStatus)
+    && Number.isFinite(profile.eligibilityAttestedAt)
+    && (profile.eligibilityAttestedAt ?? 0) > 0;
 }
 
 

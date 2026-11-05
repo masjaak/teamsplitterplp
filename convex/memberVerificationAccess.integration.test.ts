@@ -14,6 +14,7 @@ async function seedProfiles(t: Test) {
       displayName: "Review Member", whatsappName: "081234567890", ingameNickname: "review member",
       mobileLegendId: "123456789", mainRole: "Mid", currentRank: "Mythic", province: "DKI Jakarta",
       cityOrRegency: "Jakarta Selatan", reasonToJoin: "Mabar", cultureConsent: true,
+      maritalStatus: "married", eligibilityAttestedAt: 1_000,
       participationStatus: "active", allowNotifications: true, calendarConnected: false,
       registrationMode: "solo", createdAt: 1_000, updatedAt: 1_000,
     };
@@ -176,7 +177,7 @@ describe("Member Verification capability parity", () => {
     await t.mutation(api.communityInviteJoinClaims.confirmJoinClaim, { adminToken, claimId: claims[0] });
     // Confirmation requests Hermes reconciliation; it cannot itself supply proof.
     await expect(t.run(ctx => ctx.db.get(f.profileId))).resolves.toMatchObject({ memberStatus: "needs_review" });
-    await t.run(ctx => ctx.db.patch(f.profileId, { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: Date.now(), whatsappMembershipProofSource: "hermes_group_presence" }));
+    await t.run(ctx => ctx.db.patch(f.profileId, { whatsappReconciliationState: "VERIFIED", whatsappMembershipProofAt: Date.now(), whatsappMembershipProofSource: "hermes_group_presence", whatsappMembershipProofGroupId: "120363404273588697@g.us" }));
     await t.mutation(api.communityInviteJoinClaims.approveMemberFromJoinClaim, { adminToken, claimId: claims[0] });
     await t.mutation(api.communityInviteJoinClaims.rejectJoinClaim, { adminToken, claimId: claims[1], reviewNote: "Keanggotaan belum dikonfirmasi." });
     await expect(t.query(api.communityInviteJoinClaims.getJoinClaimForAdmin, { adminToken, claimId: claims[0] })).resolves.toMatchObject({ status: "confirmed", audit: expect.arrayContaining([expect.objectContaining({ actorLabel: label, action: "confirmed" })]) });

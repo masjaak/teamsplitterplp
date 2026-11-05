@@ -1,0 +1,98 @@
+--- a/cron/scheduler.py
++++ b/cron/scheduler.py
+@@ -4070 +4070 @@
+-        if period and success and (
++        if period and success and not job.get("no_agent") and (
+--- a/tests/cron/test_weekly_report_scheduler.py
++++ b/tests/cron/test_weekly_report_scheduler.py
+@@ -192,0 +193,18 @@
++
++
++def test_no_agent_weekly_empty_result_is_successful_noop(cron_store, monkeypatch):
++    now = _monday(1, 0)
++    job = _create_weekly(monkeypatch, now)
++    job = update_job(job["id"], {"no_agent": True, "script": "weekly.py"})
++    execution = scheduler.create_execution(job["id"], source="test")
++    monkeypatch.setattr(
++        scheduler,
++        "_run_job_script_with_claim_heartbeat",
++        lambda *args, **kwargs: (True, '{"wakeAgent":false,"noOp":true,"delivery":false}'),
++    )
++
++    assert scheduler.run_one_job({**job, "execution_id": execution["id"]}) is True
++    stored = get_job(job["id"])
++    assert stored["last_status"] == "ok"
++    assert stored["last_error"] is None
++    assert stored["last_successful_period_key"] == "weekly-report:2026-08-10:2026-08-16"
+--- a/plugins/platforms/whatsapp/adapter.py
++++ b/plugins/platforms/whatsapp/adapter.py
+@@ -705,0 +706,3 @@
++                bridge_env["HERMES_GUARDIAN_DESTINATION_VERIFIED"] = (
++                    "true" if _hermes_ops.get("guardian_destination_verified") is True else "false"
++                )
+--- a/scripts/plp_report_worker.py
++++ b/scripts/plp_report_worker.py
+@@ -1733,0 +1734,13 @@
++    for prefix in ("whatsappInvitations", "approvals"):
++        values = operations.get(prefix) or {}
++        if values.get("available") is True:
++            for key, value in values.items():
++                if key != "available" and isinstance(value, (int, float)) and value > 0:
++                    signals[f"{prefix}.{key}"] = int(value)
++    reconciliation = operations.get("reconciliation") or {}
++    for group in ("ngobrol", "komun"):
++        values = reconciliation.get(group) or {}
++        if values.get("available") is True:
++            for key, value in values.items():
++                if key != "available" and isinstance(value, (int, float)) and value > 0:
++                    signals[f"reconciliation.{group}.{key}"] = int(value)
+@@ -3591,0 +3605,22 @@
++        "whatsappInvitations.attempted": "WhatsApp invitations attempted",
++        "whatsappInvitations.delivered": "WhatsApp invitations delivered",
++        "whatsappInvitations.failed": "Issue: WhatsApp invitation failures",
++        "whatsappInvitations.unknown": "Issue: WhatsApp delivery needs reconciliation",
++        "whatsappInvitations.pending": "WhatsApp invitations pending",
++        "approvals.membersReviewed": "Member status changes reviewed",
++        "approvals.automatic": "Members approved automatically",
++        "approvals.manual": "Members approved manually",
++        "reconciliation.ngobrol.casesUpdated": "Ngobrol hygiene cases updated",
++        "reconciliation.ngobrol.participants": "Ngobrol participants scanned",
++        "reconciliation.ngobrol.held": "Ngobrol cases held",
++        "reconciliation.ngobrol.errors": "Issue: Ngobrol scan errors",
++        "reconciliation.ngobrol.removed": "Ngobrol members removed",
++        "reconciliation.ngobrol.pendingReview": "Ngobrol cases pending review",
++        "reconciliation.ngobrol.removalsConfirmed": "Ngobrol removals confirmed",
++        "reconciliation.ngobrol.blockedOperations": "Issue: Ngobrol operations blocked",
++        "reconciliation.ngobrol.missingIdentityReview": "Ngobrol identity cases need human review",
++        "reconciliation.komun.casesUpdated": "Komun hygiene cases updated",
++        "reconciliation.komun.pendingReview": "Komun cases pending review",
++        "reconciliation.komun.removalsConfirmed": "Komun removals confirmed",
++        "reconciliation.komun.blockedOperations": "Issue: Komun operations blocked",
++        "reconciliation.komun.missingIdentityReview": "Komun identity cases need human review",
+@@ -3593 +3628 @@
+-    action_keys = {"member.invitationFailures", "member.expired", "member.manualReview", "member.failed"}
++    action_keys = {"member.invitationFailures", "member.expired", "member.manualReview", "member.failed", "whatsappInvitations.failed", "whatsappInvitations.unknown", "reconciliation.ngobrol.blockedOperations", "reconciliation.komun.blockedOperations", "reconciliation.ngobrol.errors", "reconciliation.ngobrol.missingIdentityReview", "reconciliation.komun.missingIdentityReview"}
+--- a/tests/test_plp_report_worker.py
++++ b/tests/test_plp_report_worker.py
+@@ -1449,0 +1450,21 @@
++
++
++def test_ops_signals_only_use_available_canonical_delivery_and_review_metrics():
++    signals = worker.ops_signals({
++        "assistant": {},
++        "operations": {
++            "onboarding": {}, "joinRequests": {},
++            "whatsappInvitations": {"available": True, "attempted": 2, "delivered": 1, "failed": 0, "unknown": 1, "pending": 0},
++            "approvals": {"available": True, "membersReviewed": 3, "automatic": 1, "manual": 2},
++            "reconciliation": {
++                "ngobrol": {"available": True, "reviewed": 4, "pendingReview": 2, "missingIdentityReview": 1},
++                "komun": {"available": False, "reviewed": 0, "pendingReview": 0},
++            },
++        },
++    })
++    assert signals["whatsappInvitations.delivered"] == 1
++    assert signals["whatsappInvitations.unknown"] == 1
++    assert signals["approvals.manual"] == 2
++    assert signals["reconciliation.ngobrol.reviewed"] == 4
++    assert signals["reconciliation.ngobrol.missingIdentityReview"] == 1
++    assert "reconciliation.komun.reviewed" not in signals

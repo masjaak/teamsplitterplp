@@ -46,12 +46,14 @@ export type ProfileDoc = {
   whatsappReconciliationReason?: string;
   whatsappMembershipProofAt?: number;
   whatsappMembershipProofSource?: "hermes_group_presence";
+  whatsappMembershipProofGroupId?: string;
   needsReviewReason?: string;
   rejectedReason?: string;
   bannedReason?: string;
   submittedAt?: number;
   approvedAt?: number;
   approvedBy?: string;
+  membershipDeactivatedAt?: number;
   rejectedAt?: number;
   bannedAt?: number;
   moderationStatus?: string;

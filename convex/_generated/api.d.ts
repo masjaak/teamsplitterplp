@@ -50,9 +50,12 @@ import type * as devE2EFixtureCleanupHelpers from "../devE2EFixtureCleanupHelper
 import type * as devE2EFixtures from "../devE2EFixtures.js";
 import type * as distributionSnapshots from "../distributionSnapshots.js";
 import type * as double_elim_builder from "../double_elim_builder.js";
+import type * as hermesHygiene from "../hermesHygiene.js";
+import type * as hermesInvitations from "../hermesInvitations.js";
 import type * as hermesOnboarding from "../hermesOnboarding.js";
 import type * as hermesOps from "../hermesOps.js";
 import type * as hermesOpsAnalytics from "../hermesOpsAnalytics.js";
+import type * as hermesOpsLedgerMetrics from "../hermesOpsLedgerMetrics.js";
 import type * as hermesOpsFeatureControl from "../hermesOpsFeatureControl.js";
 import type * as hermesOpsLearning from "../hermesOpsLearning.js";
 import type * as hermesOpsModel from "../hermesOpsModel.js";
@@ -76,6 +79,9 @@ import type * as lib_communityInviteCampaignDelivery from "../lib/communityInvit
 import type * as lib_communityInviteJoinClaimReview from "../lib/communityInviteJoinClaimReview.js";
 import type * as lib_communityInviteReviewNotifications from "../lib/communityInviteReviewNotifications.js";
 import type * as lib_communityInviteSelection from "../lib/communityInviteSelection.js";
+import type * as lib_hermesHygieneContract from "../lib/hermesHygieneContract.js";
+import type * as lib_hermesInvitationPolicy from "../lib/hermesInvitationPolicy.js";
+import type * as lib_hermesInvitationProducer from "../lib/hermesInvitationProducer.js";
 import type * as lib_legacyBracketBuilder from "../lib/legacyBracketBuilder.js";
 import type * as lib_legacyBracketGraph from "../lib/legacyBracketGraph.js";
 import type * as lib_legacyBracketLifecycle from "../lib/legacyBracketLifecycle.js";
@@ -294,9 +300,12 @@ declare const fullApi: ApiFromModules<{
   devE2EFixtures: typeof devE2EFixtures;
   distributionSnapshots: typeof distributionSnapshots;
   double_elim_builder: typeof double_elim_builder;
+  hermesHygiene: typeof hermesHygiene;
+  hermesInvitations: typeof hermesInvitations;
   hermesOnboarding: typeof hermesOnboarding;
   hermesOps: typeof hermesOps;
   hermesOpsAnalytics: typeof hermesOpsAnalytics;
+  hermesOpsLedgerMetrics: typeof hermesOpsLedgerMetrics;
   hermesOpsFeatureControl: typeof hermesOpsFeatureControl;
   hermesOpsLearning: typeof hermesOpsLearning;
   hermesOpsModel: typeof hermesOpsModel;
@@ -320,6 +329,9 @@ declare const fullApi: ApiFromModules<{
   "lib/communityInviteJoinClaimReview": typeof lib_communityInviteJoinClaimReview;
   "lib/communityInviteReviewNotifications": typeof lib_communityInviteReviewNotifications;
   "lib/communityInviteSelection": typeof lib_communityInviteSelection;
+  "lib/hermesHygieneContract": typeof lib_hermesHygieneContract;
+  "lib/hermesInvitationPolicy": typeof lib_hermesInvitationPolicy;
+  "lib/hermesInvitationProducer": typeof lib_hermesInvitationProducer;
   "lib/legacyBracketBuilder": typeof lib_legacyBracketBuilder;
   "lib/legacyBracketGraph": typeof lib_legacyBracketGraph;
   "lib/legacyBracketLifecycle": typeof lib_legacyBracketLifecycle;

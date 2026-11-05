@@ -1,0 +1,41 @@
+--- a/plp_report_worker.py
++++ b/plp_report_worker.py
+@@ -1728,0 +1729,13 @@
++    for prefix in ("whatsappInvitations", "approvals"):
++        values = operations.get(prefix) or {}
++        if values.get("available") is True:
++            for key, value in values.items():
++                if key != "available" and isinstance(value, (int, float)) and value > 0:
++                    signals[f"{prefix}.{key}"] = int(value)
++    reconciliation = operations.get("reconciliation") or {}
++    for group in ("ngobrol", "komun"):
++        values = reconciliation.get(group) or {}
++        if values.get("available") is True:
++            for key, value in values.items():
++                if key != "available" and isinstance(value, (int, float)) and value > 0:
++                    signals[f"reconciliation.{group}.{key}"] = int(value)
+@@ -3563,0 +3577,21 @@
++        "whatsappInvitations.attempted": "WhatsApp invitations attempted",
++        "whatsappInvitations.delivered": "WhatsApp invitations delivered",
++        "whatsappInvitations.failed": "Issue: WhatsApp invitation failures",
++        "whatsappInvitations.unknown": "Issue: WhatsApp delivery needs reconciliation",
++        "whatsappInvitations.pending": "WhatsApp invitations pending",
++        "approvals.membersReviewed": "Member status changes reviewed",
++        "approvals.automatic": "Members approved automatically",
++        "approvals.manual": "Members approved manually",
++        "reconciliation.ngobrol.casesUpdated": "Ngobrol hygiene cases updated",
++        "reconciliation.ngobrol.participants": "Ngobrol participants scanned",
++        "reconciliation.ngobrol.held": "Ngobrol cases held",
++        "reconciliation.ngobrol.errors": "Issue: Ngobrol scan errors",
++        "reconciliation.ngobrol.removed": "Ngobrol members removed",
++        "reconciliation.ngobrol.pendingReview": "Ngobrol cases pending review",
++        "reconciliation.ngobrol.blockedOperations": "Issue: Ngobrol operations blocked",
++        "reconciliation.ngobrol.missingIdentityReview": "Ngobrol identity cases need human review",
++        "reconciliation.komun.casesUpdated": "Komun hygiene cases updated",
++        "reconciliation.komun.pendingReview": "Komun cases pending review",
++        "reconciliation.komun.removalsConfirmed": "Komun removals confirmed",
++        "reconciliation.komun.blockedOperations": "Issue: Komun operations blocked",
++        "reconciliation.komun.missingIdentityReview": "Komun identity cases need human review",
+@@ -3565 +3599 @@
+-    action_keys = {"member.invitationFailures", "member.expired", "member.manualReview", "member.failed"}
++    action_keys = {"member.invitationFailures", "member.expired", "member.manualReview", "member.failed", "whatsappInvitations.failed", "whatsappInvitations.unknown", "reconciliation.ngobrol.blockedOperations", "reconciliation.komun.blockedOperations", "reconciliation.ngobrol.errors", "reconciliation.ngobrol.missingIdentityReview", "reconciliation.komun.missingIdentityReview"}

@@ -5,6 +5,7 @@ import { isValidMood } from "./mood";
 import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
 import { isPortalMaintenance } from "../src/lib/portal-gate";
 import { requireAdminCapability } from "./admin_auth";
+import { rejectDeactivatedMemberIfAuthenticated } from "./authz";
 import { resolvePublicDisplayName } from "./dataStrip";
 import { assertRoomRegistrationAllowed, registrationError } from "./room_registration";
 import { cleanRankStars } from "./playersInput";
@@ -53,6 +54,7 @@ async function assertLegacyRoomFormAllowed(ctx: MutationCtx, roomCode: string) {
 }
 
 export const submitPlayerHandler = async (ctx: MutationCtx, args: SubmitPlayerArgs) => {
+  await rejectDeactivatedMemberIfAuthenticated(ctx);
   if (!args.roomCode?.trim()) {
     registrationError(
       "CLIENT_UPDATE_REQUIRED",
@@ -104,6 +106,7 @@ export const submitPlayerHandler = async (ctx: MutationCtx, args: SubmitPlayerAr
 };
 
 export const submitPlayerToRoomHandler = async (ctx: MutationCtx, args: SubmitPlayerToRoomArgs) => {
+  await rejectDeactivatedMemberIfAuthenticated(ctx);
   await rejectIfPortalMaintenance(ctx);
   await assertLegacyRoomFormAllowed(ctx, args.roomCode);
   const submittedName = args.name.trim();
@@ -150,6 +153,7 @@ export const submitPlayerToRoomHandler = async (ctx: MutationCtx, args: SubmitPl
 };
 
 export const submitTeamToRoomHandler = async (ctx: MutationCtx, args: SubmitTeamToRoomArgs) => {
+  await rejectDeactivatedMemberIfAuthenticated(ctx);
   await rejectIfPortalMaintenance(ctx);
   await assertLegacyRoomFormAllowed(ctx, args.roomCode);
 

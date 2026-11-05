@@ -37,6 +37,7 @@ export type VerificationProfile = {
   memberStatus: VerificationStatus;
   currentMemberStatus: Exclude<VerificationStatus, "needs_update"> | null;
   moderationStatus: string | null;
+  membershipDeactivatedAt?: number | null;
   missingRequiredFields: string[];
   approvable: boolean;
   canApprove: boolean;

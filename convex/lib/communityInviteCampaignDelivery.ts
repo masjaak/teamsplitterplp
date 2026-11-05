@@ -9,6 +9,7 @@ import { normalizePlpPhone } from "../hermesOnboarding";
 import { BATCH_SIZE, PROFILE_SCAN_LIMIT, WEB_INVITATION_BATCH_LIMIT, WEB_INVITATION_JOB_PREFIX, WEB_INVITATION_EXPIRY_MS, type Campaign, type Profile, effectiveRecipientLimit, isExpired, appendAudit, getSettings } from "./communityInviteCampaignCore";
 import { hasActiveInviteForProfile, buildSnapshot } from "./communityInviteSelection";
 import { isAutomationExecutionEnabled } from "./runtimeEnvironment";
+import { enqueueNoonWhatsAppInvitations } from "./hermesInvitationProducer";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -239,6 +240,7 @@ export async function runNoonInvitationJobImpl(ctx: MutationCtx) {
     batchSize: batchLimit,
     allowBlocked: true,
   });
+  if (queued.queued) await enqueueNoonWhatsAppInvitations(ctx, campaignId);
   const result = queued.queued ? "queued" : `blocked:${queued.blockedReason}`;
   await recordWebAutomationRun(ctx, { now, result, campaignId });
   return { created: true as const, ...queued, candidateCount: candidates.length, batchLimit, result };

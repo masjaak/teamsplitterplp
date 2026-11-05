@@ -43,6 +43,7 @@ async function seedProfile(
       whatsappReconciliationState: "VERIFIED",
       whatsappMembershipProofAt: now,
       whatsappMembershipProofSource: "hermes_group_presence",
+      whatsappMembershipProofGroupId: "120363404273588697@g.us",
       memberStatus: "needs_review",
       submittedAt: now,
       participationStatus: "active",
@@ -83,7 +84,7 @@ describe("Member Verification action contract", () => {
     expect((await t.run((ctx) => ctx.db.get(profileId)))?.memberStatus).toBe("needs_review");
   });
 
-  it("keeps complete legacy Needs Review rows approvable when the mutation permits approval", async () => {
+  it("requires explicit eligibility attestation on complete legacy Needs Review rows", async () => {
     const t = createTest();
     await t.run((ctx) => createTestSuperadmin(ctx, SUPERADMIN_TOKEN));
     const profileId = await seedProfile(t, {
@@ -101,14 +102,14 @@ describe("Member Verification action contract", () => {
       adminToken: SUPERADMIN_TOKEN,
       section: "needs",
     });
-    expect(page.rows[0]).toMatchObject({ bucket: "needs_review", approvable: true });
+    expect(page.rows[0]).toMatchObject({ bucket: "needs_review", approvable: true, canApprove: false });
 
     await expect(
       t.mutation(anyApi.profiles.approveMemberVerificationProfile, {
         adminToken: SUPERADMIN_TOKEN,
         profileId,
       }),
-    ).resolves.toMatchObject({ ok: true, memberStatus: "verified_member" });
+    ).rejects.toThrow("Eligibility member belum dikonfirmasi melalui formulir.");
   });
 
   it("requires member_review for a regular Admin before changing verification state", async () => {

@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { anyApi } from "convex/server";
+import { convexTest } from "convex-test";
+import schema from "./schema";
+import { convexModules } from "./test.setup";
+
+const secret = "synthetic-invitation-secret";
+const groupId = "120363404273588697@g.us";
+
+async function setup() {
+  const t = convexTest(schema, convexModules);
+  const ids = await t.run(async (ctx) => {
+    const now = Date.now();
+    const profileId = await ctx.db.insert("profiles", {
+      clerkUserId: "synthetic-invite-member", displayName: "Synthetic", whatsappName: "08123456789",
+      ingameNickname: "Synthetic", mobileLegendId: "123456789", mainRole: "Mid", currentRank: "Mythic",
+      province: "DKI Jakarta", cityOrRegency: "Jakarta", reasonToJoin: "Mabar", cultureConsent: true,
+      memberStatus: "needs_review", participationStatus: "active", allowNotifications: true,
+      calendarConnected: false, registrationMode: "solo", submittedAt: now, createdAt: now, updatedAt: now,
+      maritalStatus: "married", eligibilityAttestedAt: now, alreadyJoinedCommunityGroup: "no",
+    });
+    const campaignId = await ctx.db.insert("notificationCampaigns", {
+      type: "community_invite", title: "Synthetic", notificationTitle: "Synthetic", body: "Synthetic",
+      status: "queued", recipientMode: "selected", selectedProfileIds: [profileId], inviteUrl: "https://chat.whatsapp.com/Test123",
+      createdBy: "test", createdAt: now, updatedAt: now, idempotencyKey: "synthetic-campaign",
+    });
+    const invitationId = await ctx.db.insert("hermesInvitationOutbox", {
+      profileId, campaignId, groupId, status: "pending", attemptCount: 0, createdAt: now, updatedAt: now, availableAt: now,
+    });
+    return { profileId, invitationId };
+  });
+  return { t, ...ids };
+}
+
+async function withConfig(run: () => Promise<void>) {
+  const old = { ...process.env };
+  process.env.HERMES_HEARTBEAT_SECRET = secret;
+  process.env.PLP_WHATSAPP_INVITATIONS_ENABLED = "true";
+  process.env.PLP_WHATSAPP_INVITATION_GROUP_JID = groupId;
+  try { await run(); } finally {
+    for (const key of ["HERMES_HEARTBEAT_SECRET", "PLP_WHATSAPP_INVITATIONS_ENABLED", "PLP_WHATSAPP_INVITATION_GROUP_JID"]) {
+      if (old[key] === undefined) delete process.env[key]; else process.env[key] = old[key];
+    }
+  }
+}
+
+describe("WhatsApp invitation outbox", () => {
+  it("requires authorization, revalidates eligibility, and holds unknown acknowledgments", async () => withConfig(async () => {
+    const { t, invitationId } = await setup();
+    await expect(t.action(anyApi.hermesInvitations.claim, { secret: "wrong", leaseToken: "test-lease" })).rejects.toThrow();
+    const claim = await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "test-lease" });
+    expect(claim).toMatchObject({ invitationId, groupId });
+    await expect(t.action(anyApi.hermesInvitations.validate, { secret, invitationId, leaseToken: "test-lease" })).resolves.toMatchObject({ eligible: true, phone: "628123456789" });
+    await expect(t.action(anyApi.hermesInvitations.ack, { secret, invitationId, leaseToken: "test-lease", result: "unknown" })).resolves.toMatchObject({ status: "unknown" });
+    expect(await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "another-lease" })).toBeNull();
+    const attempts = await t.run((ctx) => ctx.db.query("hermesInvitationAttempts").collect());
+    expect(attempts).toMatchObject([{ attempt: 1, status: "unknown" }]);
+  }));
+
+  it("fails closed when a member is banned after the campaign was queued", async () => withConfig(async () => {
+    const { t, profileId, invitationId } = await setup();
+    await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "race-lease" });
+    await t.run((ctx) => ctx.db.patch(profileId, { memberStatus: "banned" }));
+    await expect(t.action(anyApi.hermesInvitations.validate, { secret, invitationId, leaseToken: "race-lease" })).resolves.toMatchObject({ eligible: false });
+  }));
+
+  it("retries only confirmed pre-send failures and stops after three attempts", async () => withConfig(async () => {
+    const { t, invitationId } = await setup();
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const leaseToken = `retry-${attempt}`;
+      await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken });
+      const result = await t.action(anyApi.hermesInvitations.ack, { secret, invitationId, leaseToken, result: "retry", errorCode: "backend_unavailable" });
+      expect(result.status).toBe(attempt === 3 ? "failed" : "retry");
+      if (attempt < 3) await t.run((ctx) => ctx.db.patch(invitationId, { availableAt: Date.now() }));
+    }
+    expect(await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "retry-4" })).toBeNull();
+  }));
+
+  it("holds an expired in-flight lease as unknown rather than sending again", async () => withConfig(async () => {
+    const { t, invitationId } = await setup();
+    await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "expired" });
+    await t.run((ctx) => ctx.db.patch(invitationId, { availableAt: Date.now() - 1, leaseExpiresAt: Date.now() - 1 }));
+    expect(await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "new" })).toBeNull();
+    expect((await t.run((ctx) => ctx.db.get(invitationId)))?.status).toBe("unknown");
+  }));
+});

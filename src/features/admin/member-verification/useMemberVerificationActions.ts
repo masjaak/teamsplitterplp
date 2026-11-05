@@ -8,7 +8,7 @@ import {
 } from "@/lib/admin-runtime";
 import { extractErrorMessage } from "@/lib/errors";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
-import type { VerificationDashboard, VerificationStatus } from "./memberVerificationState";
+import type { VerificationDashboard, VerificationProfile, VerificationStatus } from "./memberVerificationState";
 
 type MutationResult = { ok: true; profileId: string; memberStatus: VerificationStatus };
 type UpdateMutationResult = {
@@ -23,6 +23,10 @@ export function useMemberVerificationActions(result: VerificationDashboard | nul
   const approve = useAdminMutation<{ profileId: string }, MutationResult>(
     api.profiles.approveMemberVerificationProfile,
   );
+  const setMemberDeactivation = useAdminMutation<
+    { profileId: string; expectedUpdatedAt: number; deactivated: boolean; reason: string },
+    { ok: true; updatedAt: number; deactivated: boolean }
+  >(api.profiles.setMemberDeactivation);
   const markNeedsReview = useAdminMutation<{ profileId: string }, MutationResult>(
     api.profiles.markMemberVerificationNeedsReview,
   );
@@ -141,6 +145,38 @@ export function useMemberVerificationActions(result: VerificationDashboard | nul
     }
   }
 
+  async function runMembershipAction(row: VerificationProfile, deactivated: boolean) {
+    if (typeof row.updatedAt !== "number") {
+      toast.error("Data member belum siap. Muat ulang sebelum mengubah status.");
+      return;
+    }
+    const verb = deactivated ? "Nonaktifkan" : "Aktifkan kembali";
+    const reason = window.prompt(`Alasan ${verb.toLowerCase()} keanggotaan website?`)?.trim();
+    if (!reason) {
+      if (reason === "") toast.error("Alasan wajib diisi.");
+      return;
+    }
+    const impacts = deactivated
+      ? "Akses fitur member dan pendaftaran website akan dinonaktifkan. Riwayat turnamen tetap disimpan. WhatsApp group dan akun login tidak diubah."
+      : "Akses fitur member dapat pulih mengikuti status verifikasi saat ini. Riwayat turnamen dan WhatsApp group tidak diubah.";
+    if (!window.confirm(`${verb} ${row.displayName || "member"}?\n\n${impacts}\n\nAlasan: ${reason}`)) return;
+    setBusyId(row.profileId);
+    try {
+      const result = await setMemberDeactivation({
+        profileId: row.profileId,
+        expectedUpdatedAt: row.updatedAt,
+        deactivated,
+        reason,
+      });
+      if (result.ok && result.deactivated === deactivated) toast.success(deactivated ? "Keanggotaan website dinonaktifkan." : "Keanggotaan website diaktifkan kembali.");
+      else toast.error("Status member belum berubah. Muat ulang dan tinjau kembali.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, `Tidak dapat ${verb.toLowerCase()} keanggotaan.`));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   function actionConfig(action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending") {
     const configs = {
       approve: {
@@ -215,5 +251,5 @@ export function useMemberVerificationActions(result: VerificationDashboard | nul
     }
   }
 
-  return { busyId, runAction, runUpdateAction, handleBulkVerifyExistingProfiles };
+  return { busyId, runAction, runUpdateAction, runMembershipAction, handleBulkVerifyExistingProfiles };
 }

@@ -269,6 +269,37 @@ describe("community invite campaigns", () => {
     }
   });
 
+  it("hands eligible noon recipients to one disabled-by-default WhatsApp outbox without changing Inbox delivery", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const eligible = await seedNeedsReviewProfile(t, "wa-noon-eligible");
+    const rejected = await seedNeedsReviewProfile(t, "wa-noon-rejected", "rejected");
+    await t.run(async (ctx) => {
+      await ctx.db.patch(eligible, { whatsappName: "08123456789", maritalStatus: "married", eligibilityAttestedAt: Date.now(), alreadyJoinedCommunityGroup: "no" });
+      await ctx.db.patch(rejected, { whatsappName: "08123456788", maritalStatus: "married", eligibilityAttestedAt: Date.now(), alreadyJoinedCommunityGroup: "no" });
+    });
+    await createReadyCampaign(t, String(eligible), "wa-template");
+    const beforeEnabled = process.env.PLP_WHATSAPP_INVITATIONS_ENABLED;
+    const beforeTarget = process.env.PLP_WHATSAPP_INVITATION_GROUP_JID;
+    process.env.PLP_WHATSAPP_INVITATIONS_ENABLED = "true";
+    process.env.PLP_WHATSAPP_INVITATION_GROUP_JID = "120363404273588697@g.us";
+    try {
+      const first = await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
+      await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
+      await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, { campaignId: first.campaignId, batchToken: 1 });
+      const state = await t.run(async (ctx) => ({
+        outbox: await ctx.db.query("hermesInvitationOutbox" as never).collect(),
+        inbox: await ctx.db.query("userNotifications").collect(),
+      }));
+      expect(state.outbox).toHaveLength(1);
+      expect(state.outbox[0]).toMatchObject({ profileId: eligible, groupId: "120363404273588697@g.us", status: "pending" });
+      expect(state.inbox.filter((row) => row.type === "community_invite")).toHaveLength(1);
+    } finally {
+      if (beforeEnabled === undefined) delete process.env.PLP_WHATSAPP_INVITATIONS_ENABLED; else process.env.PLP_WHATSAPP_INVITATIONS_ENABLED = beforeEnabled;
+      if (beforeTarget === undefined) delete process.env.PLP_WHATSAPP_INVITATION_GROUP_JID; else process.env.PLP_WHATSAPP_INVITATION_GROUP_JID = beforeTarget;
+    }
+  });
+
   it("keeps manual and noon invitations on the same Inbox campaign lifecycle", async () => {
     const t = createTest();
     await seedAdmin(t);

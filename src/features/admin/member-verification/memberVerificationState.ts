@@ -328,6 +328,7 @@ function normalizeProfile(input: unknown): VerificationProfile | null {
     memberStatus: normalizeStatus(input.memberStatus),
     currentMemberStatus: normalizeCurrentMemberStatus(input.currentMemberStatus),
     moderationStatus: stringOrNull(input.moderationStatus),
+    membershipDeactivatedAt: numberOrNull(input.membershipDeactivatedAt),
     missingRequiredFields: Array.isArray(input.missingRequiredFields)
       ? input.missingRequiredFields.map(stringValue).filter(Boolean)
       : [],

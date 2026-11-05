@@ -4,7 +4,7 @@ import { type Id } from "../_generated/dataModel";
 import { resolveMemberReviewNotifications } from "../notifications";
 import { validateMemberStatus, type MemberStatus } from "../profileValidation";
 import { type ProfileDoc, type AdminVerificationStatus } from "./profileModel";
-import { storedMemberStatus, hasVerifiedMembershipProof, hasCompleteVerificationSubmission, isTrustedExistingMemberProfile, classifyMemberVerificationRow, getExistingUserImpact } from "./profileMembershipPolicy";
+import { storedMemberStatus, hasVerifiedMembershipProof, hasVerifiedEligibilityAttestation, hasCompleteVerificationSubmission, isTrustedExistingMemberProfile, classifyMemberVerificationRow, getExistingUserImpact } from "./profileMembershipPolicy";
 import { notifyAdminPendingReview, isPrivilegedClerkUser, assertMemberAutomationTarget } from "./profileMemberWorkflow";
 
 function verificationReason(defaultReason: string): string {
@@ -68,6 +68,9 @@ export async function applyMemberVerificationAction(
   const row = (await ctx.db.get(args.profileId)) as ProfileDoc | null;
   if (!row) throw new ConvexError("Profil tidak ditemukan.");
   await assertMemberAutomationTarget(ctx, row);
+  if (nextStatus === "verified_member" && row.membershipDeactivatedAt) {
+    throw new ConvexError("Keanggotaan dinonaktifkan. Aktifkan kembali sebelum approval.");
+  }
   const beforeStatus = classifyMemberVerificationRow(row).bucket;
   const currentStatus = storedMemberStatus(row);
   if (beforeStatus === nextStatus) {
@@ -94,6 +97,9 @@ export async function applyMemberVerificationAction(
   }
   if (nextStatus === "verified_member" && !hasVerifiedMembershipProof(row)) {
     throw new ConvexError("Keanggotaan WhatsApp belum dibuktikan Hermes.");
+  }
+  if (nextStatus === "verified_member" && !hasVerifiedEligibilityAttestation(row)) {
+    throw new ConvexError("Eligibility member belum dikonfirmasi melalui formulir.");
   }
 
   const now = Date.now();

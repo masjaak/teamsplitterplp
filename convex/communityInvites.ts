@@ -117,6 +117,7 @@ export type CommunityInviteSkipReason =
   | "suspended"
   | "not_needs_review"
   | "incomplete_profile"
+  | "deactivated"
   | "already_invited"
   | "already_joined";
 
@@ -129,6 +130,7 @@ export function evaluateCommunityInviteRecipient(
   profile: CommunityInviteProfile | null | undefined,
 ): CommunityInviteRecipientDecision {
   if (!profile?.clerkUserId?.trim()) return { status: "skipped_missing_identity" };
+  if (profile.membershipDeactivatedAt) return { status: "skipped_ineligible", reason: "deactivated" };
   if (profile.memberStatus === "verified_member") {
     return { status: "skipped_ineligible", reason: "already_approved" };
   }

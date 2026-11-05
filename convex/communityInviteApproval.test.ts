@@ -31,6 +31,8 @@ async function seedInvite(t: ReturnType<typeof createTest>, clerkUserId = "stage
       reasonToJoin: "Mabar",
       cultureConsent: true,
       memberStatus: "needs_review",
+      maritalStatus: "married",
+      eligibilityAttestedAt: now,
       submittedAt: now,
       participationStatus: "active",
       allowNotifications: true,
@@ -107,6 +109,7 @@ async function confirmClaim(t: ReturnType<typeof createTest>, invite: Awaited<Re
       whatsappReconciliationState: "VERIFIED",
       whatsappMembershipProofAt: Date.now(),
       whatsappMembershipProofSource: "hermes_group_presence",
+      whatsappMembershipProofGroupId: "120363404273588697@g.us",
     }),
   );
   return claim!._id;

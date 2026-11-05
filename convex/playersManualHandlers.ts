@@ -158,6 +158,7 @@ export const addManualPlayerToRoomHandler = async (
     if (!args.profileId) throw new ConvexError("Pilih profile dulu.");
     const profile = await ctx.db.get(args.profileId);
     if (!profile) throw new ConvexError("Profile tidak ditemukan.");
+    if (profile.membershipDeactivatedAt) throw new ConvexError("Keanggotaan website dinonaktifkan.");
     profileId = args.profileId;
     nickname = resolvePublicDisplayName({
       approvedNickname: profile.ingameNicknameDisplay ?? profile.ingameNickname,
@@ -179,6 +180,8 @@ export const addManualPlayerToRoomHandler = async (
     memberRowId = args.memberRowId;
     if (row.matchedProfileId) {
       profileId = row.matchedProfileId as Id<"profiles">;
+      const matchedProfile = await ctx.db.get(profileId);
+      if (matchedProfile?.membershipDeactivatedAt) throw new ConvexError("Keanggotaan website dinonaktifkan.");
     }
     const rowNickname = String(row.mlbbNickname ?? "").trim();
     const rowName = String(row.displayName ?? row.plpUsername ?? rowNickname).trim();

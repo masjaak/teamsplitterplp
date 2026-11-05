@@ -215,7 +215,7 @@ describe("admin shell architecture", () => {
         callers.add(`${module}.${name}`);
       }
     }
-    expect(callers.size).toBe(27);
+    expect(callers.size).toBe(28);
     for (const caller of callers) {
       const [module, name] = caller.split(".");
       const backend = readFileSync(`convex/${module}.ts`, "utf8");

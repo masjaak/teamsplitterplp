@@ -82,6 +82,7 @@ export function VerificationProfileCard({
   section,
   busy,
   onAction,
+  onMembershipAction,
 }: {
   row: VerificationProfile;
   section: SectionId;
@@ -90,6 +91,7 @@ export function VerificationProfileCard({
     profileId: string,
     action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending",
   ) => void;
+  onMembershipAction: (row: VerificationProfile, deactivated: boolean) => void;
 }) {
   const actions = getActionsForSection(section, row);
   return (
@@ -119,11 +121,17 @@ export function VerificationProfileCard({
           ) : null}
         </div>
         <div className="flex flex-wrap gap-1.5">
+          <StatusAction
+            label={row.membershipDeactivatedAt ? "Aktifkan Kembali" : "Nonaktifkan Member"}
+            disabled={busy}
+            onClick={() => onMembershipAction(row, !row.membershipDeactivatedAt)}
+          />
           {actions.map((action) => (
             <StatusAction
               key={action.action}
               label={action.label}
-              disabled={busy}
+              disabled={busy || (action.action === "approve" && !row.canApprove)}
+              disabledReason={action.action === "approve" && !row.canApprove ? describeNextAction(row) : undefined}
               onClick={() => onAction(row.profileId, action.action)}
             />
           ))}
@@ -226,7 +234,7 @@ function getActionsForSection(section: SectionId, row: VerificationProfile) {
       { label: "Reject", action: "reject" as const },
       { label: "Ban", action: "ban" as const },
     ];
-    if (row.canApprove) actions.unshift({ label: "Approve", action: "approve" as const });
+    actions.unshift({ label: "Approve", action: "approve" as const });
     return actions;
   }
   if (section === "needs") {
@@ -237,9 +245,9 @@ function getActionsForSection(section: SectionId, row: VerificationProfile) {
       { label: "Reject", action: "reject" as const },
       { label: "Ban", action: "ban" as const },
     ];
-    if (row.canApprove) actions.unshift({ label: "Approve", action: "approve" as const });
+    actions.unshift({ label: "Approve", action: "approve" as const });
     if (row.missingRequiredFields.length === 0) {
-      actions.splice(row.canApprove ? 1 : 0, 0, {
+      actions.splice(1, 0, {
         label: "Restore Pending",
         action: "restore_pending" as const,
       });
@@ -271,20 +279,23 @@ function getActionsForSection(section: SectionId, row: VerificationProfile) {
 function StatusAction({
   label,
   disabled,
+  disabledReason,
   onClick,
 }: {
   label: string;
   disabled: boolean;
+  disabledReason?: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
+      title={disabledReason}
       onClick={onClick}
       className="soft-button-secondary px-2.5 py-1.5 text-[11px] disabled:opacity-50"
     >
-      {disabled ? "..." : label}
+      {disabled && !disabledReason ? "..." : label}
     </button>
   );
 }

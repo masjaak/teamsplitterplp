@@ -53,6 +53,15 @@ export async function getServerClerkUserId(ctx: AuthCtx): Promise<string | null>
   }
 }
 
+export async function rejectDeactivatedMemberIfAuthenticated(ctx: QueryCtx | MutationCtx) {
+  const clerkUserId = await getServerClerkUserId(ctx);
+  if (!clerkUserId) return;
+  const profiles = await ctx.db.query("profiles")
+    .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId)).take(2);
+  if (profiles.length > 1) throw new ConvexError("Linkage profile History ambigu.");
+  if (profiles[0]?.membershipDeactivatedAt) throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
+}
+
 /**
  * Strict current-user identity for member-owned "my" functions.
  *

@@ -84,6 +84,7 @@ async function submitMember(
       whatsappReconciliationState: "VERIFIED",
       whatsappMembershipProofAt: Date.now(),
       whatsappMembershipProofSource: "hermes_group_presence",
+      whatsappMembershipProofGroupId: "120363404273588697@g.us",
     }),
   );
   return result.profileId;

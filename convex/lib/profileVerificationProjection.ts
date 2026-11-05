@@ -2,7 +2,7 @@ import { getCommunityFitFlags, type MaritalStatus } from "../../src/lib/onboardi
 import { resolveMlbbIdentity } from "../../src/lib/mlbb-identity";
 import { type MemberStatus } from "../profileValidation";
 import type { ProfileDoc, SignedUserDoc, AdminVerificationStatus, ProfileUpdateRequestStatus, ProfileUpdateRequestDoc } from "./profileModel";
-import { storedMemberStatus, classifyMemberVerificationRow, getExistingUserImpact, hasVerifiedMembershipProof, type MemberVerificationClassification } from "./profileMembershipPolicy";
+import { storedMemberStatus, classifyMemberVerificationRow, getExistingUserImpact, hasVerifiedMembershipProof, hasVerifiedEligibilityAttestation, type MemberVerificationClassification } from "./profileMembershipPolicy";
 import { matchesVerificationSearch, matchesProfileUpdateSearch } from "./profileVerificationSearch";
 
 export type MemberVerificationAdminProfile = {
@@ -36,6 +36,7 @@ export type MemberVerificationAdminProfile = {
   memberStatus: AdminVerificationStatus;
   currentMemberStatus: MemberStatus | null;
   moderationStatus: string | null;
+  membershipDeactivatedAt: number | null;
   missingRequiredFields: string[];
   approvable: boolean;
   canApprove: boolean;
@@ -249,7 +250,7 @@ export function publicSafeMemberVerificationProfile(
   classification: MemberVerificationClassification,
 ): MemberVerificationAdminProfile {
   const mlbb = resolveMlbbIdentity(row);
-  const canApprove = classification.approvable && hasVerifiedMembershipProof(row);
+  const canApprove = classification.approvable && !row.membershipDeactivatedAt && hasVerifiedMembershipProof(row) && hasVerifiedEligibilityAttestation(row);
   return {
     profileId: row._id,
     bucket: classification.bucket,
@@ -281,13 +282,18 @@ export function publicSafeMemberVerificationProfile(
     memberStatus: classification.bucket,
     currentMemberStatus: classification.currentMemberStatus,
     moderationStatus: row.moderationStatus ?? null,
+    membershipDeactivatedAt: row.membershipDeactivatedAt ?? null,
     missingRequiredFields: classification.missingRequiredFields,
     approvable: classification.approvable,
     canApprove,
     reasonLabel: getVerificationReasonLabel(row, classification),
-    nextAction: classification.approvable && !canApprove
-      ? "Menunggu bukti keanggotaan WhatsApp dari Hermes sebelum approval."
-      : getVerificationNextAction(classification),
+    nextAction: row.membershipDeactivatedAt
+      ? "Keanggotaan website dinonaktifkan. Aktifkan kembali melalui tindakan admin untuk memulihkan akses."
+      : classification.approvable && !canApprove && !hasVerifiedMembershipProof(row)
+        ? "Menunggu bukti keanggotaan WhatsApp terbaru dari grup Ngobrol."
+        : classification.approvable && !canApprove && !hasVerifiedEligibilityAttestation(row)
+          ? "Konfirmasi eligibility member melalui formulir sebelum approval."
+          : getVerificationNextAction(classification),
     submittedAt: row.submittedAt ?? row.createdAt ?? null,
     updatedAt: row.updatedAt ?? row.createdAt ?? null,
     approvedAt: row.approvedAt ?? null,

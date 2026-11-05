@@ -14,6 +14,7 @@ import { listMemberVerificationProfilesImpl, getMemberVerificationCountsImpl, ge
 import { listMapAggregateExportRowsImpl, listMemberDetailExportRowsImpl, listPublicMapAggregateImpl } from "./lib/profileMapExports";
 import { createProfileImpl, submitOnboardingImpl } from "./lib/profileOnboarding";
 import { updateMemberVerificationStatusImpl, bulkVerifyExistingProfilesImpl } from "./lib/profileVerificationActions";
+import { setMemberDeactivationImpl } from "./lib/profileMembershipLifecycle";
 
 export type { MemberVerificationAdminProfile, MemberVerificationProfileUpdateRequest, MemberVerificationCounts } from "./lib/profileVerificationProjection";
 export { buildMemberVerificationDashboard } from "./lib/profileVerificationProjection";
@@ -326,6 +327,14 @@ export const approveMemberVerificationProfile = mutation({
   handler: async (ctx, args) => {
     const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
     return applyMemberVerificationAction(ctx, args, "verified_member", admin);
+  },
+});
+
+export const setMemberDeactivation = mutation({
+  args: { adminToken: v.string(), profileId: v.id("profiles"), expectedUpdatedAt: v.number(), deactivated: v.boolean(), reason: v.string() },
+  handler: async (ctx, args) => {
+    const admin = await requireAdminCapability(ctx, args.adminToken, "member_review");
+    return setMemberDeactivationImpl(ctx, args, { adminId: admin.adminId, label: admin.session.label });
   },
 });
 

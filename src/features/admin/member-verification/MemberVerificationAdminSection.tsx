@@ -54,7 +54,7 @@ export function MemberVerificationAdminSection({
     result, activeRows, bodyIsLoading, bodyHasError, rowsAreRenderable, pageResult, nextCursor,
     retryingCounts, retryingRows, retryCountsQuery, retryRows, clearSearch, loadMore,
   } = useMemberVerificationRows(adminToken, initialSection);
-  const { busyId, runAction, runUpdateAction, handleBulkVerifyExistingProfiles } =
+  const { busyId, runAction, runUpdateAction, runMembershipAction, handleBulkVerifyExistingProfiles } =
     useMemberVerificationActions(result);
 
   return (
@@ -180,6 +180,7 @@ export function MemberVerificationAdminSection({
               section="needs"
               busy={busyId === row.profileId}
               onAction={runAction}
+              onMembershipAction={runMembershipAction}
             />
           )}
         />
@@ -201,6 +202,7 @@ export function MemberVerificationAdminSection({
               section={section}
               busy={busyId === row.profileId}
               onAction={runAction}
+              onMembershipAction={runMembershipAction}
             />
           ))}
         </div>

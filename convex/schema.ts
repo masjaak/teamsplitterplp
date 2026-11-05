@@ -2,6 +2,7 @@ import { tournamentTables } from "./tournament_schema";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { notificationAction, notificationAttachment } from "./notificationContract";
+import { hygieneCaseValidator } from "./lib/hermesHygieneContract";
 
 export default defineSchema({
   // ---------------------------------------------------------------------------
@@ -611,6 +612,7 @@ export default defineSchema({
             unauthorizedOrdinaryParticipants: v.optional(v.number()),
             wouldRemove: v.optional(v.number()),
             removed: v.optional(v.number()),
+            participantsTotal: v.optional(v.number()),
             privilegedExcluded: v.optional(v.number()),
             ambiguousHeld: v.optional(v.number()),
             ambiguousTag: v.optional(v.number()),
@@ -648,6 +650,41 @@ export default defineSchema({
   })
     .index("by_agentId", ["agentId"])
     .index("by_agentId_updatedAt", ["agentId", "updatedAt"]),
+
+  hermesMembershipHygieneCases: defineTable({
+    groupId: v.string(),
+    normalizedPhone: v.string(),
+    record: hygieneCaseValidator,
+  }).index("by_group_phone", ["groupId", "normalizedPhone"]),
+
+  hermesInvitationOutbox: defineTable({
+    profileId: v.id("profiles"),
+    campaignId: v.id("notificationCampaigns"),
+    groupId: v.string(),
+    status: v.union(v.literal("pending"), v.literal("processing"), v.literal("delivered"), v.literal("retry"), v.literal("failed"), v.literal("unknown"), v.literal("skipped")),
+    attemptCount: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    availableAt: v.number(),
+    leaseToken: v.optional(v.string()),
+    leaseExpiresAt: v.optional(v.number()),
+    lastErrorCode: v.optional(v.string()),
+    deliveredAt: v.optional(v.number()),
+    messageId: v.optional(v.string()),
+  }).index("by_profile_group", ["profileId", "groupId"])
+    .index("by_status_availableAt", ["status", "availableAt"])
+    .index("by_createdAt", ["createdAt"]),
+
+  hermesInvitationAttempts: defineTable({
+    invitationId: v.id("hermesInvitationOutbox"),
+    attempt: v.number(),
+    status: v.string(),
+    startedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+    errorCode: v.optional(v.string()),
+    messageId: v.optional(v.string()),
+  }).index("by_invitation_attempt", ["invitationId", "attempt"])
+    .index("by_startedAt", ["startedAt"]),
 
   hermesFeatureFlags: defineTable({
     agentId: v.string(),
@@ -865,12 +902,14 @@ export default defineSchema({
     whatsappReconciliationReason: v.optional(v.string()),
     whatsappMembershipProofAt: v.optional(v.number()),
     whatsappMembershipProofSource: v.optional(v.literal("hermes_group_presence")),
+    whatsappMembershipProofGroupId: v.optional(v.string()),
     needsReviewReason: v.optional(v.string()),
     rejectedReason: v.optional(v.string()),
     bannedReason: v.optional(v.string()),
     submittedAt: v.optional(v.number()),
     approvedAt: v.optional(v.number()),
     approvedBy: v.optional(v.string()),
+    membershipDeactivatedAt: v.optional(v.number()),
     // Historical approval marker retained in existing production profiles.
     approvalSourceType: v.optional(v.literal("MANUAL_ADMIN_APPROVAL")),
     rejectedAt: v.optional(v.number()),
@@ -905,6 +944,7 @@ export default defineSchema({
     profileId: v.id("profiles"),
     action: v.string(),
     actorLabel: v.optional(v.string()),
+    actorAdminId: v.optional(v.id("admins")),
     beforeStatus: v.optional(v.string()),
     afterStatus: v.optional(v.string()),
     reason: v.optional(v.string()),
@@ -1459,6 +1499,7 @@ export default defineSchema({
         v.literal("suspended"),
         v.literal("not_needs_review"),
         v.literal("incomplete_profile"),
+      v.literal("deactivated"),
         v.literal("already_invited"),
         v.literal("already_joined"),
       ),

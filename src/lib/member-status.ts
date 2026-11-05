@@ -29,6 +29,7 @@ export type MemberStatusProfile = {
   currentRank?: string | null;
   participationStatus?: string | null;
   moderationStatus?: string | null;
+  membershipDeactivatedAt?: number | null;
   province?: string | null;
   cityOrRegency?: string | null;
   reasonToJoin?: string | null;
@@ -124,7 +125,7 @@ export function isLegacyVerifiedProfile(profile: MemberStatusProfile | null | un
 }
 
 export function canAccessMemberFeature(profile: MemberStatusProfile | null | undefined): boolean {
-  if (profile?.moderationStatus === "blocked") return false;
+  if (profile?.moderationStatus === "blocked" || profile?.membershipDeactivatedAt) return false;
   return storedMemberStatus(profile) === "verified_member";
 }
 
@@ -137,7 +138,8 @@ export function getEffectiveAccessTier(
     profile.moderationStatus === "blocked" ||
     profile.moderationStatus === "security_review" ||
     profile.memberStatus === "rejected" ||
-    profile.memberStatus === "banned"
+    profile.memberStatus === "banned" ||
+    Boolean(profile.membershipDeactivatedAt)
   ) {
     return "blocked";
   }

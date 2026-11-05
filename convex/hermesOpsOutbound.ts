@@ -270,9 +270,16 @@ export async function claimOutboundHandler(ctx: MutationCtx, args: ClaimOutbound
     )
     .order("desc")
     .first();
+  const adminFlag = await ctx.db
+    .query("hermesFeatureFlags")
+    .withIndex("by_agentId_featureKey", (q) =>
+      q.eq("agentId", HERMES_AGENT_ID).eq("featureKey", "admin_bridge"),
+    )
+    .order("desc")
+    .first();
   const candidates: (typeof pending)[number][] = [];
   for (const row of [...pending, ...retry]) {
-    if (row.eventType.startsWith(TOURNAMENT_EVENT_PREFIX) && tournamentFlag?.enabled !== true) {
+    if (adminFlag?.enabled !== true || (row.eventType.startsWith(TOURNAMENT_EVENT_PREFIX) && tournamentFlag?.enabled !== true)) {
       await ctx.db.patch(row._id, {
         status: "suppressed",
         availableAt: now,
@@ -346,6 +353,20 @@ export async function ackOutboundHandler(ctx: MutationCtx, args: AckOutboundArgs
 
   const errorCode = safeErrorSummary(args.errorCode) ?? "delivery_failed";
   const errorSummary = safeErrorSummary(args.errorSummary) ?? "Admin Bridge delivery failed";
+  const adminFlag = await ctx.db
+    .query("hermesFeatureFlags")
+    .withIndex("by_agentId_featureKey", (q) =>
+      q.eq("agentId", HERMES_AGENT_ID).eq("featureKey", "admin_bridge"),
+    )
+    .order("desc")
+    .first();
+  if (adminFlag?.enabled !== true || ["admin_bridge_disabled", "admin_bridge_state_unavailable", "guardian_destination_unverified"].includes(errorCode)) {
+    await ctx.db.patch(row._id, {
+      status: "suppressed", availableAt: now, leaseExpiresAt: 0, leaseToken: "",
+      lastErrorCode: errorCode, lastErrorSummary: errorSummary,
+    });
+    return { ok: true as const, status: "suppressed" as const };
+  }
   const terminal = row.attemptCount >= OUTBOUND_MAX_ATTEMPTS;
   const status = terminal ? ("failed" as const) : ("retry" as const);
   await ctx.db.patch(row._id, {
