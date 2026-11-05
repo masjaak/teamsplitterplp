@@ -35,10 +35,15 @@ export const syncCases = internalMutation({
 export const listCases = internalQuery({
   args: { groupId: v.string() },
   handler: async (ctx, args) => {
-    const rows = await ctx.db.query("hermesMembershipHygieneCases")
-      .withIndex("by_group_phone", (q) => q.eq("groupId", args.groupId)).take(201);
-    if (rows.length > 200) return { complete: false, cases: [] };
-    if (rows.some((row) => !isHygieneCaseRecord(row.record))) return { complete: false, cases: [] };
-    return { complete: true, cases: rows.map((row) => row.record) };
+    const rows = await ctx.db.query("hermesMembershipHygieneCases").take(2_001);
+    if (rows.length > 2_000) return { complete: false, cases: [], legacyUnscopedPhones: [] };
+    const scoped = rows.filter((row) => row.groupId === args.groupId);
+    if (scoped.length > 200 || scoped.some((row) => !isHygieneCaseRecord(row.record))) {
+      return { complete: false, cases: [], legacyUnscopedPhones: [] };
+    }
+    const legacyUnscopedPhones = [...new Set(rows
+      .filter((row) => typeof row.groupId !== "string" && typeof row.normalizedPhone === "string" && /^\d{10,15}$/.test(row.normalizedPhone))
+      .map((row) => row.normalizedPhone))];
+    return { complete: true, cases: scoped.map((row) => row.record), legacyUnscopedPhones };
   },
 });

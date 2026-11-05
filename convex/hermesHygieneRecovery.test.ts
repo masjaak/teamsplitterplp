@@ -70,7 +70,7 @@ describe("group-specific hygiene ledger", () => {
         });
       });
       await expect(t.action(anyApi.hermesOnboarding.listMembershipHygieneCases, { secret, groupId }))
-        .resolves.toMatchObject({ complete: true, cases: [] });
+        .resolves.toMatchObject({ complete: true, cases: [], legacyUnscopedPhones: [normalizedPhone] });
       await t.action(anyApi.hermesOnboarding.syncMembershipHygieneCases, {
         secret,
         groupId,
