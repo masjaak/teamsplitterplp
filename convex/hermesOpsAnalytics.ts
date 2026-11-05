@@ -431,7 +431,7 @@ export function formatOpsReport(
     `- WhatsApp invitations delivered: ${invitations.available ? invitations.delivered : "Unavailable"}`,
     `- WhatsApp invitations failed / unknown: ${invitations.available ? `${invitations.failed} / ${invitations.unknown}` : "Unavailable"}`,
     `- WhatsApp invitations pending: ${invitations.available ? invitations.pending : "Unavailable"}`,
-    `- Ngobrol latest scan: ${ngobrol.scanAvailable ? `${ngobrol.participants} participants; ${ngobrol.held} held; ${ngobrol.removed} removed; ${ngobrol.errors} errors` : "Unavailable / stale"}`,
+    `- Ngobrol latest scan: ${ngobrol.scanAvailable ? `${ngobrol.participants} participants; ${ngobrol.held} held; ${ngobrol.removed} removed; ${ngobrol.errors ?? "Unavailable"} errors; ${ngobrol.failed ?? "Unavailable"} failed` : "Unavailable / stale"}`,
     `- Ngobrol hygiene cases: ${ngobrol.available ? `${ngobrol.casesUpdated} updated; ${ngobrol.pendingReview} pending; ${ngobrol.removalsConfirmed} removed; ${ngobrol.blockedOperations} blocked` : "Unavailable"}`,
     `- Ngobrol identity review: ${ngobrol.available ? `${ngobrol.missingIdentityReview} missing / ambiguous` : "Unavailable"}`,
     `- Komun hygiene cases: ${komun.available ? `${komun.casesUpdated} updated; ${komun.pendingReview} pending; ${komun.removalsConfirmed} removed; ${komun.blockedOperations} blocked` : "Unverified / unavailable"}`,

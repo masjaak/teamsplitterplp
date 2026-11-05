@@ -28,7 +28,14 @@ describe("confirmed operational digest metrics", () => {
         await ctx.db.insert("hermesMembershipHygieneCases", { groupId: "120363404273588697@g.us", normalizedPhone: "628123456789", record: { normalizedPhone: "628123456789", state: "HELD", reasonCode: "website_identity_missing", updatedAt: now } });
         await ctx.db.insert("hermesAgents", {
           agentId: "plp-hermes", name: "Synthetic", environment: "test", whatsappConnected: true,
-          opsHealth: { reconciliation: { lastScanAt: now, dryRun: true, participantsTotal: 2, held: 1, errors: 1, removed: 0 } },
+          opsHealth: {
+            cleanup: { status: "completed", lastScanAt: now, groups: { ngobrol: {
+              groupId: "120363404273588697@g.us", available: true, participants: 0, valid: 1,
+              invalidCandidates: 0, memberActionRequired: 0, held: 1, errors: 1, failed: 1, removed: 0,
+            } } },
+            membershipHygiene: { lastFreshCheckAt: now, totalTracked: 2 },
+            reconciliation: { lastScanAt: now, dryRun: true, participantsTotal: 99, held: 99, errors: 99, removed: 99 },
+          },
           createdAt: now, updatedAt: now,
         });
         return true;
@@ -41,7 +48,7 @@ describe("confirmed operational digest metrics", () => {
       expect(report.operations.approvals).toMatchObject({ available: true, manual: 1, automatic: 0 });
       expect(report.operations.memberManagement).toMatchObject({ available: true, deactivated: 1, reactivated: 0 });
       expect(report.operations.reconciliation.ngobrol).toMatchObject({ available: true, pendingReview: 1, missingIdentityReview: 1, casesUpdated: 1 });
-      expect(report.operations.reconciliation.ngobrol).toMatchObject({ scanAvailable: true, participants: 2, held: 1, errors: 1, removed: 0 });
+      expect(report.operations.reconciliation.ngobrol).toMatchObject({ scanAvailable: true, participants: 2, held: 1, errors: 1, failed: 1, removed: 0 });
       expect(report.operations.reconciliation.komun).toMatchObject({ available: false });
     } finally {
       for (const key of ["PLP_HERMES_NGOBROL_JID", "PLP_HERMES_KOMUN_JID"]) {

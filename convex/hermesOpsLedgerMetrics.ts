@@ -40,9 +40,38 @@ export async function readHermesOperationalLedgerMetrics(ctx: QueryCtx, start30d
     const periodAudits = audits.filter((row) => row.createdAt >= start && row.createdAt < end && row.action === "member_status_changed");
     const periodMembershipAudits = audits.filter((row) => row.createdAt >= start && row.createdAt < end
       && ["membership_deactivated", "membership_reactivated"].includes(row.action));
-    const scan = agent?.opsHealth?.reconciliation as Record<string, unknown> | undefined;
-    const scanAt = typeof scan?.lastScanAt === "number" ? scan.lastScanAt : 0;
-    const freshScan = ngobrolJid === NGOBROL_JID && scanAt >= now - 24 * 60 * 60 * 1000;
+    const opsHealth = agent?.opsHealth as Record<string, unknown> | undefined;
+    const scan = opsHealth?.reconciliation as Record<string, unknown> | undefined;
+    const cleanup = opsHealth?.cleanup as Record<string, unknown> | undefined;
+    const cleanupGroups = cleanup?.groups as Record<string, Record<string, unknown>> | undefined;
+    const cleanupNgobrol = cleanupGroups?.ngobrol;
+    const membershipHygiene = opsHealth?.membershipHygiene as Record<string, unknown> | undefined;
+    const cleanupAt = typeof cleanup?.lastScanAt === "number" ? cleanup.lastScanAt : 0;
+    const sameCleanupMembershipSnapshot = cleanupAt > 0 && membershipHygiene?.lastFreshCheckAt === cleanupAt;
+    const cleanupReportedParticipants = typeof cleanupNgobrol?.participants === "number" ? cleanupNgobrol.participants : null;
+    const cleanupParticipants = cleanupReportedParticipants !== null && cleanupReportedParticipants > 0
+      ? cleanupReportedParticipants
+      : sameCleanupMembershipSnapshot && typeof membershipHygiene?.totalTracked === "number"
+        ? membershipHygiene.totalTracked
+        : cleanupReportedParticipants;
+    const cleanupSnapshotFresh = cleanup?.status === "completed"
+      && cleanupAt >= now - 24 * 60 * 60 * 1000
+      && cleanupNgobrol?.groupId === NGOBROL_JID;
+    const useCleanupSnapshot = ngobrolJid === NGOBROL_JID && cleanupSnapshotFresh;
+    const legacyScanAt = typeof scan?.lastScanAt === "number" ? scan.lastScanAt : 0;
+    const legacyScanFresh = ngobrolJid === NGOBROL_JID && legacyScanAt >= now - 24 * 60 * 60 * 1000;
+    const cleanupCountsConsistent = typeof cleanupParticipants === "number"
+      && (cleanupParticipants > 0
+        || (Number(cleanupNgobrol?.valid || 0) === 0
+          && Number(cleanupNgobrol?.invalidCandidates || 0) === 0
+          && Number(cleanupNgobrol?.held || 0) === 0
+          && Number(cleanupNgobrol?.removed || 0) === 0
+          && Number(cleanupNgobrol?.failed || 0) === 0
+          && Number(cleanupNgobrol?.errors || 0) === 0));
+    const freshScan = useCleanupSnapshot
+      ? cleanupNgobrol?.available === true && cleanupCountsConsistent
+      : legacyScanFresh;
+    const scanSource = useCleanupSnapshot ? cleanupNgobrol : scan;
     return {
       whatsappInvitations: {
         available: complete,
@@ -73,10 +102,17 @@ export async function readHermesOperationalLedgerMetrics(ctx: QueryCtx, start30d
         ngobrol: {
           ...groupCases(ngobrol, ngobrolJid === NGOBROL_JID, start, end),
           scanAvailable: freshScan,
-          participants: freshScan && typeof scan?.participantsTotal === "number" ? scan.participantsTotal : null,
-          held: freshScan && typeof scan?.held === "number" ? scan.held : null,
-          errors: freshScan && typeof scan?.errors === "number" ? scan.errors : null,
-          removed: freshScan && typeof scan?.removed === "number" ? scan.removed : null,
+          participants: freshScan
+            ? useCleanupSnapshot ? cleanupParticipants : typeof scanSource?.participantsTotal === "number" ? scanSource.participantsTotal : null
+            : null,
+          held: freshScan && typeof scanSource?.held === "number" ? scanSource.held : null,
+          errors: useCleanupSnapshot && typeof cleanupNgobrol?.errors === "number"
+            ? cleanupNgobrol.errors
+            : !useCleanupSnapshot && legacyScanFresh && typeof scan?.errors === "number" ? scan.errors : null,
+          failed: useCleanupSnapshot && typeof cleanupNgobrol?.failed === "number"
+            ? cleanupNgobrol.failed
+            : !useCleanupSnapshot && legacyScanFresh && typeof scan?.failed === "number" ? scan.failed : null,
+          removed: freshScan && typeof scanSource?.removed === "number" ? scanSource.removed : null,
         },
         komun: groupCases(komun, Boolean(komunJid), start, end),
       },
