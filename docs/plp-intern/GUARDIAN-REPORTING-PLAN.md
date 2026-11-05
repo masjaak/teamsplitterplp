@@ -2,13 +2,7 @@
 
 ## Production release update — 2026-11-05
 
-The user confirmed the current destination, INTERN LOG (120363429136855480@g.us), for operational reports. The live config and connected bridge now report guardian_destination_verified=true. Scheduled reports use only available canonical metrics and suppress empty output; technical traces remain in logs. The first post-release scheduled report has not run yet.
-
-Invitation metrics distinguish send acknowledgment (SENT) from a Baileys delivery receipt (DELIVERED). Neither status is treated as a group JOIN; group participation comes from a fresh participant snapshot.
-
-## Production release update — 2026-11-05
-
-The user confirmed the current destination, INTERN LOG (120363429136855480@g.us), for operational reports. The live config and connected bridge now report guardian_destination_verified=true. Scheduled reports use only available canonical metrics and suppress empty output; technical traces remain in logs. The first post-release scheduled report has not run yet.
+The user confirmed the current destination, INTERN LOG (120363429136855480@g.us), for operational reports. The live config and connected bridge now report guardian_destination_verified=true. Scheduled reports use only available canonical metrics and suppress empty output; technical traces remain in logs. The cleanup-metric projection now reads the timestamp-matched per-group run summary and failure count. The first post-release scheduled report is pending at 23:10 WIB.
 
 Invitation metrics distinguish send acknowledgment (SENT) from a Baileys delivery receipt (DELIVERED). Neither status is treated as a group JOIN; group participation comes from a fresh participant snapshot.
 

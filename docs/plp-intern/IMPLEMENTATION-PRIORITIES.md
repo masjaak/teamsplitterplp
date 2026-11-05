@@ -4,23 +4,11 @@
 
 Canonical release commit: a315e6a. Convex is deployed to mellow-ermine-742; Vercel UI deployment dpl_2B58snnxpPgMyR3jrd5qPmqK3qmD is ready on pakloginpak.web.id. The active Hermes checkout remains dirty and its existing changes were preserved; the connected gateway loaded the reviewed worker changes without re-pairing.
 
-Hygiene job 976a0270af0d remains active at 21:20 WIB in ENFORCE. Deterministic missing website records require a complete inventory and same-run fresh recheck but no universal 24-hour wait; other violation categories keep their established grace. A removal counts only after a successful WhatsApp acknowledgment and fresh group absence.
+Hygiene job 976a0270af0d remains active at 21:20 WIB in ENFORCE. Its Nov 5 post-release run completed with the website inventory available, 108 held, zero confirmed removals, and one internal failure; the next run is Nov 6 at 21:20 WIB. Deterministic missing website records require a complete inventory and same-run fresh recheck but no universal 24-hour wait; other violation categories keep their established grace. A removal counts only after a successful WhatsApp acknowledgment and fresh group absence.
 
 The existing Convex noon producer, Ngobrol JID, WhatsApp outbox, and Hermes worker are enabled. The legacy direct invitation path remains off. The first post-activation campaign is pending at 12:00 WIB on Nov 6.
 
 Live metadata classified the two PAK LOGIN PAK candidates as a community container and an announcement group, not a Komun member chat. Komun remains unconfigured. The user confirmed INTERN LOG as the Guardian destination; destination verification is enabled, with the first scheduled report pending at 23:10 WIB.
-
-Manual Approve and reversible member deactivation are deployed. No live approval, deactivation, invitation, kick, or report was manually triggered. Scheduled runtime effects remain pending.
-
-## Production release update — 2026-11-05
-
-Canonical release commit: a315e6a. Convex is deployed to mellow-ermine-742; Vercel UI deployment dpl_2B58snnxpPgMyR3jrd5qPmqK3qmD is ready on pakloginpak.web.id. The active Hermes checkout remains dirty and its existing changes were preserved; the connected gateway loaded the reviewed worker changes without re-pairing.
-
-Hygiene job 976a0270af0d remains active at 21:20 WIB in ENFORCE. Deterministic missing website records now require a complete inventory and same-run fresh recheck but no universal 24-hour wait; other violation categories keep their established grace. Removal metrics require both a successful WhatsApp acknowledgment and fresh group absence.
-
-The existing Convex noon producer, Ngobrol JID, WhatsApp outbox, and Hermes worker are enabled. The legacy direct invitation path remains off. The first post-activation campaign is pending at 12:00 WIB on Nov 6.
-
-Live metadata classified the two PAK LOGIN PAK candidates as a community container and an announcement group, not a Komun member chat. Komun remains unconfigured. The user confirmed INTERN LOG as the Guardian destination; the destination verification flag is enabled, with the first scheduled report pending at 23:10 WIB.
 
 Manual Approve and reversible member deactivation are deployed. No live approval, deactivation, invitation, kick, or report was manually triggered. Scheduled runtime effects remain pending.
 

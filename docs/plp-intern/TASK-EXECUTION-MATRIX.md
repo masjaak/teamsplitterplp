@@ -2,11 +2,7 @@
 
 ## Post-release status — 2026-11-05
 
-The dated matrix below is a pre-release snapshot. Current production state is in IMPLEMENTATION-PRIORITIES.md: Ngobrol Hygiene, its inventory contract, the canonical noon outbox, Admin Member Management, and the confirmed Guardian destination are deployed/enabled. Komun remains off because the connected session has no verified Komun member group. First post-release Hygiene, Guardian, and invitation executions are pending their schedules.
-
-## Post-release status — 2026-11-05
-
-The dated snapshot below records pre-release evidence. Current production state is in IMPLEMENTATION-PRIORITIES.md: Ngobrol Hygiene, its inventory contract, the canonical noon outbox, Admin Member Management, and the confirmed Guardian destination are deployed/enabled. Komun remains off because the connected session has no verified Komun member group. First post-release Hygiene, Guardian, and invitation executions are still pending their schedules.
+The dated matrix below is a pre-release snapshot. Current production state is in IMPLEMENTATION-PRIORITIES.md: Ngobrol Hygiene, its inventory contract, the canonical noon outbox, Admin Member Management, and the confirmed Guardian destination are deployed/enabled. The Nov 5 Hygiene run was observed; the next Guardian report and noon invitation delivery remain scheduled. Komun remains off because the connected session has no verified Komun member group.
 
 Snapshot 2026-11-04 approximately 21:20–21:30 WIB. Times are WIB unless UTC is stated. `RUNNING_VERIFIED` means the named stage had recent execution or acknowledgment evidence; it does not imply an external recipient received or read anything. `UNKNOWN` includes missing execution evidence. “Disabled” means an explicit configuration/guard was observed; the reason is stated only where source records it. Last-success/last-error entries are bounded to the available records and are not a full historical audit.
 
