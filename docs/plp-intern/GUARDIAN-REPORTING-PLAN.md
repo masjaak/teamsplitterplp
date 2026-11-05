@@ -1,5 +1,17 @@
 # Guardian reporting plan
 
+## Production release update — 2026-11-05
+
+The user confirmed the current destination, INTERN LOG (120363429136855480@g.us), for operational reports. The live config and connected bridge now report guardian_destination_verified=true. Scheduled reports use only available canonical metrics and suppress empty output; technical traces remain in logs. The first post-release scheduled report has not run yet.
+
+Invitation metrics distinguish send acknowledgment (SENT) from a Baileys delivery receipt (DELIVERED). Neither status is treated as a group JOIN; group participation comes from a fresh participant snapshot.
+
+## Production release update — 2026-11-05
+
+The user confirmed the current destination, INTERN LOG (120363429136855480@g.us), for operational reports. The live config and connected bridge now report guardian_destination_verified=true. Scheduled reports use only available canonical metrics and suppress empty output; technical traces remain in logs. The first post-release scheduled report has not run yet.
+
+Invitation metrics distinguish send acknowledgment (SENT) from a Baileys delivery receipt (DELIVERED). Neither status is treated as a group JOIN; group participation comes from a fresh participant snapshot.
+
 ## Observed behavior
 
 At the 2026-11-04 audit, production `admin_bridge` was enabled. The bridge reported configured and connected, and the outbound-event ledger included recent delivered member-review and profile-update events. The 200 newest event sample contained 19 such events created within seven days; they may have been batched. At the same snapshot there were zero pending, processing or retry rows, 94 retained terminal failures and 61 suppressed rows. Those latter counts cover retained history, not just seven days.

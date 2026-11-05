@@ -1,5 +1,13 @@
 # Approval and member lifecycle
 
+## Production release update — 2026-11-05
+
+The Admin Member Management UI and backend are deployed. Approve reuses the canonical guarded member-verification transition. The member action is reversible website-membership deactivation with a required reason and audit actor/time; it does not erase member data, delete Clerk identities, or remove WhatsApp participants. No live member was approved or deactivated for verification.
+
+## Production release update — 2026-11-05
+
+The Admin Member Management UI and backend are deployed. Approve reuses the canonical guarded member-verification transition. The member action is reversible website-membership deactivation with a required reason and audit actor/time; it does not erase member data, delete Clerk identities, or remove WhatsApp participants. No live member was approved or deactivated for verification.
+
 Audit snapshot: 2026-11-04. This document specifies proposed work; no member state was changed.
 
 ## Manual and bot approval

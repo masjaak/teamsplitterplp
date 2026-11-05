@@ -1,5 +1,21 @@
 # Member reconciliation plan
 
+## Production execution update — 2026-11-05
+
+This release supersedes the proposal-only removal timing below. A deterministically resolved participant absent from a complete website identity inventory may be removed in the same Hygiene execution after a fresh website and WhatsApp recheck, exact member-group metadata, current bot admin permission, protected-identity checks, write-ahead ledger acknowledgment, successful WhatsApp removal acknowledgment, and a fresh participant snapshot confirming absence. An API failure, incomplete inventory, unresolved LID, duplicate, tag conflict, or unknown removal outcome remains held. Banned, rejected, and profile-action cases retain their established sounding/grace policy where applicable.
+
+The live Ngobrol target is 120363404273588697@g.us and is a community member group. Live metadata identifies 120363406476456502@g.us as the 11-participant community container and 120363409334589269@g.us as its 696-participant announcement group. Neither is a Komun member chat. Komun remains unconfigured because no Komun member group is present in the connected session's participating-group metadata.
+
+Hygiene remains enabled in ENFORCE for 21:20 WIB. Its first post-release execution is pending; the last failed scan predates the deployed contract. No production kick was manually triggered by this release.
+
+## Production execution update — 2026-11-05
+
+This release supersedes the proposal-only removal timing below. A deterministically resolved participant absent from a complete website identity inventory may be removed in the same Hygiene execution after a fresh website and WhatsApp recheck, exact member-group metadata, current bot admin permission, protected-identity checks, write-ahead ledger acknowledgment, successful WhatsApp removal acknowledgment, and a fresh participant snapshot confirming absence. An API failure, incomplete inventory, unresolved LID, duplicate, tag conflict, or unknown removal outcome remains held. Banned, rejected, and profile-action cases retain their established sounding/grace policy where applicable.
+
+The live Ngobrol target is 120363404273588697@g.us and is a community member group. The two other identically named candidates are not Komun member groups: 120363406476456502@g.us is the community container and 120363409334589269@g.us is its announcement group. Komun remains unconfigured because no Komun member chat is present in the connected session's participating-group metadata.
+
+Hygiene remains enabled in ENFORCE for 21:20 WIB. Its first post-release execution is pending; the last failed scan predates the deployed contract. No production kick was manually triggered by this release.
+
 This is a proposal only. The active nightly cleanup must not be treated as safe merely because its most recent run held everyone. At 2026-11-04 21:20 WIB it inspected 537 Ngobrol participants, excluded 11 protected identities, could not load the website inventory, held 526 ordinary participants and removed zero. The separately persisted hygiene state showed 120 held cases; those figures describe different snapshots and must not be added. The bot-admin flag for Ngobrol is a cached health value, not a freshly verified permission. Komun identity, list access and bot permissions remain unverified.
 
 ## Recovery alignment — 2026-11-05
