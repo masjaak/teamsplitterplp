@@ -49,4 +49,42 @@ describe("group-specific hygiene ledger", () => {
       }
     }
   });
+
+  it("preserves legacy unscoped rows without assigning them to either group", async () => {
+    const t = convexTest(schema, convexModules);
+    const old = { ...process.env };
+    process.env.HERMES_HEARTBEAT_SECRET = secret;
+    process.env.PLP_HERMES_INVENTORY_ENABLED = "true";
+    process.env.PLP_HERMES_NGOBROL_JID = groupId;
+    const normalizedPhone = "628123456789";
+    try {
+      await t.run(async (ctx) => {
+        await ctx.db.insert("hermesMembershipHygieneCases", {
+          agentId: "plp-hermes",
+          normalizedPhone,
+          state: "HELD",
+          holdReason: "member_tag_unavailable",
+          manualHold: false,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+      });
+      await expect(t.action(anyApi.hermesOnboarding.listMembershipHygieneCases, { secret, groupId }))
+        .resolves.toMatchObject({ complete: true, cases: [] });
+      await t.action(anyApi.hermesOnboarding.syncMembershipHygieneCases, {
+        secret,
+        groupId,
+        cases: [{ normalizedPhone, state: "HELD", updatedAt: Date.now() }],
+      });
+      await expect(t.action(anyApi.hermesOnboarding.listMembershipHygieneCases, { secret, groupId }))
+        .resolves.toMatchObject({ complete: true, cases: [{ normalizedPhone, state: "HELD" }] });
+      const rows = await t.run((ctx) => ctx.db.query("hermesMembershipHygieneCases").collect());
+      expect(rows).toHaveLength(2);
+      expect(rows.find((row) => !row.groupId)).toMatchObject({ state: "HELD", holdReason: "member_tag_unavailable" });
+    } finally {
+      for (const key of ["HERMES_HEARTBEAT_SECRET", "PLP_HERMES_INVENTORY_ENABLED", "PLP_HERMES_NGOBROL_JID"]) {
+        if (old[key] === undefined) delete process.env[key]; else process.env[key] = old[key];
+      }
+    }
+  });
 });

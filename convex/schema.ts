@@ -651,11 +651,9 @@ export default defineSchema({
     .index("by_agentId", ["agentId"])
     .index("by_agentId_updatedAt", ["agentId", "updatedAt"]),
 
-  hermesMembershipHygieneCases: defineTable({
-    groupId: v.string(),
-    normalizedPhone: v.string(),
-    record: hygieneCaseValidator,
-  }).index("by_group_phone", ["groupId", "normalizedPhone"]),
+  // shortcut: retain legacy flat, unscoped hygiene rows without attributing them to a group; remove this only after an audited classification.
+  hermesMembershipHygieneCases: defineTable(v.any())
+    .index("by_group_phone", ["groupId", "normalizedPhone"]),
 
   hermesInvitationOutbox: defineTable({
     profileId: v.id("profiles"),

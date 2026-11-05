@@ -1,6 +1,16 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { hygieneCaseValidator } from "./lib/hermesHygieneContract";
+import { HYGIENE_STATES, hygieneCaseValidator } from "./lib/hermesHygieneContract";
+
+function isHygieneCaseRecord(value: unknown): value is { normalizedPhone: string; state: string; updatedAt: number } {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return typeof record.normalizedPhone === "string"
+    && typeof record.state === "string"
+    && HYGIENE_STATES.has(record.state)
+    && typeof record.updatedAt === "number"
+    && Number.isFinite(record.updatedAt);
+}
 
 export const syncCases = internalMutation({
   args: { groupId: v.string(), cases: v.array(hygieneCaseValidator) },
@@ -10,6 +20,9 @@ export const syncCases = internalMutation({
       const existing = await ctx.db.query("hermesMembershipHygieneCases")
         .withIndex("by_group_phone", (q) => q.eq("groupId", args.groupId).eq("normalizedPhone", item.normalizedPhone))
         .unique();
+      if (existing && !isHygieneCaseRecord(existing.record)) {
+        throw new ConvexError("Legacy hygiene row is not group-scoped and cannot be overwritten.");
+      }
       if (existing && existing.record.updatedAt >= item.updatedAt) continue;
       if (existing) await ctx.db.patch(existing._id, { record: item });
       else await ctx.db.insert("hermesMembershipHygieneCases", { groupId: args.groupId, normalizedPhone: item.normalizedPhone, record: item });
@@ -25,6 +38,7 @@ export const listCases = internalQuery({
     const rows = await ctx.db.query("hermesMembershipHygieneCases")
       .withIndex("by_group_phone", (q) => q.eq("groupId", args.groupId)).take(201);
     if (rows.length > 200) return { complete: false, cases: [] };
+    if (rows.some((row) => !isHygieneCaseRecord(row.record))) return { complete: false, cases: [] };
     return { complete: true, cases: rows.map((row) => row.record) };
   },
 });
