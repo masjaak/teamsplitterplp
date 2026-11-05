@@ -38,6 +38,8 @@ export async function readHermesOperationalLedgerMetrics(ctx: QueryCtx, start30d
     const periodAttempts = attempts.filter((row) => row.startedAt >= start && row.startedAt < end
       && invitationById.get(String(row.invitationId))?.groupId === NGOBROL_JID);
     const periodAudits = audits.filter((row) => row.createdAt >= start && row.createdAt < end && row.action === "member_status_changed");
+    const periodMembershipAudits = audits.filter((row) => row.createdAt >= start && row.createdAt < end
+      && ["membership_deactivated", "membership_reactivated"].includes(row.action));
     const scan = agent?.opsHealth?.reconciliation as Record<string, unknown> | undefined;
     const scanAt = typeof scan?.lastScanAt === "number" ? scan.lastScanAt : 0;
     const freshScan = ngobrolJid === NGOBROL_JID && scanAt >= now - 24 * 60 * 60 * 1000;
@@ -55,6 +57,11 @@ export async function readHermesOperationalLedgerMetrics(ctx: QueryCtx, start30d
         membersReviewed: complete ? periodAudits.length : null,
         automatic: complete ? periodAudits.filter((row) => row.afterStatus === "verified_member" && row.actorLabel === "PakLoginPakIntern").length : null,
         manual: complete ? periodAudits.filter((row) => row.afterStatus === "verified_member" && row.actorLabel !== "PakLoginPakIntern").length : null,
+      },
+      memberManagement: {
+        available: complete,
+        deactivated: complete ? periodMembershipAudits.filter((row) => row.action === "membership_deactivated").length : null,
+        reactivated: complete ? periodMembershipAudits.filter((row) => row.action === "membership_reactivated").length : null,
       },
       memberReview: {
         available: pending.length <= LIMIT && needs.length <= LIMIT,

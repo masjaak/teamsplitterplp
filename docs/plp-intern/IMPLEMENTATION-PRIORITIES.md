@@ -17,7 +17,7 @@ Validation: Vitest **4,308/4,308 PASS**; TypeScript/API contract **PASS**; Vite 
 | Komun reconciliation | Parent-community removal is held. A loopback-only read endpoint is implemented to discover participating-group JIDs and bot permissions without returning participant identities. | BLOCKED until the endpoint is loaded and the exact Komun group and removal permission are verified. |
 | Manual Approve | IMPLEMENTED_LOCALLY; existing button stays visible, disabled with a reason until fresh group proof, eligibility attestation and completeness pass; existing backend transition is reused. | Production UI/source remains unchanged until deployment. |
 | Member deactivation | IMPLEMENTED_LOCALLY; soft state, required reason, member_review permission, expectedUpdatedAt race guard, actor/timestamp audit, historical tournament preservation, registration/member guards, no auth deletion or WhatsApp action. | Production action not deployed or invoked. |
-| Guardian reporting | IMPLEMENTED_LOCALLY for bounded canonical invitation, approval, Need Review and per-group case metrics, weekly no-agent empty success, and destination-gated egress. | “INTERN LOG 😁” is not yet approved as Guardian of PLP. Keep `guardian_destination_verified` false until the owner confirms the target. No events/reports were sent by this work. |
+| Guardian reporting | IMPLEMENTED_LOCALLY and TESTED for bounded invitation, approval, deactivation, and per-group reconciliation metrics. Scheduled Ops reports are suppressed until the configured destination is verified; existing Admin Bridge event delivery remains under its `admin_bridge` gate. | “INTERN LOG 😁” is configured but its operations role is unverified. `guardian_destination_verified` remains false/unset; no new report was sent. |
 
 `HERMES-CRON-NOOP.patch` changes a period job’s silent no-agent result from a false failure into a successful suppressed run. It does not convert script exceptions or nonzero exits into success. The Python regression test covers the scheduler transition; this source is integrated locally but the scheduler process has not been restarted.
 
@@ -40,7 +40,7 @@ Tests: candidate gates for banned/rejected/invalid/duplicate/already joined, hum
 
 ## P2 — reporting and observability
 
-Local `convex/hermesOpsAnalytics.ts` and `plp_report_worker.py` add bounded invitation/approval/reconciliation ledger metrics with explicit unavailable states. Empty weekly no-agent output is handled by the separate scheduler patch. Local bridge egress is held until the Guardian destination is explicitly verified. A meaningful digest format and source metrics are prepared; real reports remain disabled pending destination verification. Audit the 94 retained terminal failures before any disposition. Tests cover source metrics, no-op, missing ledgers, feature-off, batch and restart behavior. Roll back formatting independently of retained source events.
+Local `convex/hermesOpsAnalytics.ts` and `plp_report_worker.py` add bounded invitation/approval/deactivation/reconciliation ledger metrics with explicit unavailable states. Empty weekly no-agent output is handled by the separate scheduler patch. Scheduled report egress is held until the Guardian destination is explicitly verified; existing Admin Bridge events remain under their separate feature gate. Audit the 94 retained terminal failures before any disposition. Tests cover source metrics, no-op, missing ledgers, feature-off, batch and restart behavior.
 
 ## P3 — optimization
 

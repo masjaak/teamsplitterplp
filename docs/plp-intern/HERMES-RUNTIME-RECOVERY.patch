@@ -28,6 +28,9 @@
 +    whatsappOutboxEnabled: config.whatsapp_outbox_enabled === true
 +      && clean(config.whatsapp_invitation_group_jid) === DEFAULT_PLP_GROUP_ID
 +      && groupId === DEFAULT_PLP_GROUP_ID,
+@@ -2475 +2496 @@
+-      const delivery = await sendGuardian(message, { automatic: true });
++      const delivery = await sendGuardian(message, { automatic: true, requireVerifiedDestination: true });
 @@ -2570 +2591 @@
 -  const groupParticipants = async () => {
 +  const groupParticipants = async (groupId = settings.groupId) => {
@@ -815,8 +818,7 @@
 +  guardianDestinationVerified,
 @@ -905,0 +910 @@
 +    guardianDestinationVerified,
-@@ -1552,0 +1558,9 @@
-+
+@@ -1553,0 +1559,9 @@
 +const invitationOutboxTimer = setInterval(() => {
 +  if (!PAIR_ONLY && plpOnboarding?.enabled && sock && connectionState === 'connected') {
 +    void plpOnboarding.drainInvitationOutbox().catch(() => {
@@ -825,6 +827,10 @@
 +  }
 +}, 60_000);
 +invitationOutboxTimer.unref?.();
++
+@@ -1738 +1752 @@
+-  const result = await guardianGate.sendGuardianIfAllowed(String(message), { automatic: true });
++  const result = await guardianGate.sendGuardianIfAllowed(String(message), { automatic: true, requireVerifiedDestination: true });
 @@ -1993,0 +2008,34 @@
 +app.get('/plp/onboarding/participating-groups', async (_req, res) => {
 +  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(_req.socket.remoteAddress)) {
@@ -1590,7 +1596,7 @@
 +    guardianDestinationVerified,
 @@ -538,0 +540,27 @@
 +
-+test('unverified Guardian destination claims no message delivery and suppresses the event', async () => {
++test('existing Admin Bridge events keep the configured destination while scheduled reports require verification', async () => {
 +  const nowRef = { value: 0 };
 +  const requests = [];
 +  const calls = [];
@@ -1611,8 +1617,8 @@
 +  });
 +  await bridge.pollNow();
 +  await bridge.flushBatches(true);
-+  assert.equal(calls.length, 0);
-+  assert.equal(requests.find((request) => request.path === 'hermesOps:ackOutbound')?.args[0].errorCode, 'guardian_destination_unverified');
++  assert.equal(calls.length, 1);
++  assert.equal(requests.find((request) => request.path === 'hermesOps:ackOutbound')?.args[0].delivered, true);
 +  bridge.stop();
 +});
 +
@@ -1622,10 +1628,14 @@
 +export const SKIP_SEND_GUARDIAN_DESTINATION_UNVERIFIED = 'SKIP_SEND_GUARDIAN_DESTINATION_UNVERIFIED';
 @@ -13,0 +15 @@
 +  isDestinationVerified = () => true,
-@@ -18,0 +21,3 @@
-+    let destinationVerified = false;
-+    try { destinationVerified = isDestinationVerified() === true; } catch {}
-+    if (!destinationVerified) return { status: 'SKIPPED', skipped: SKIP_SEND_GUARDIAN_DESTINATION_UNVERIFIED };
+@@ -17,0 +20 @@
++    requireVerifiedDestination = false,
+@@ -18,0 +22,5 @@
++    if (requireVerifiedDestination) {
++      let destinationVerified = false;
++      try { destinationVerified = isDestinationVerified() === true; } catch {}
++      if (!destinationVerified) return { status: 'SKIPPED', skipped: SKIP_SEND_GUARDIAN_DESTINATION_UNVERIFIED };
++    }
 --- a/scripts/whatsapp-bridge/guardian_delivery.test.mjs
 +++ b/scripts/whatsapp-bridge/guardian_delivery.test.mjs
 @@ -5,0 +6 @@
@@ -1633,7 +1643,7 @@
 @@ -36,0 +38,14 @@
 +
 +
-+test('unverified Guardian destination suppresses automatic and human delivery', async () => {
++test('existing Admin Bridge events remain available while unverified scheduled reports are held', async () => {
 +  let sends = 0;
 +  const gate = createGuardianGate({
 +    guardianJid: '120363429136855480@g.us',
@@ -1641,7 +1651,7 @@
 +    isAdminBridgeEnabled: async () => true,
 +    sendMessage: async () => { sends += 1; return { key: { id: 'unexpected' } }; },
 +  });
-+  assert.deepEqual(await gate.sendGuardianIfAllowed('digest'), { status: 'SKIPPED', skipped: SKIP_SEND_GUARDIAN_DESTINATION_UNVERIFIED });
-+  assert.deepEqual(await gate.sendGuardianIfAllowed('manual', { automatic: false }), { status: 'SKIPPED', skipped: SKIP_SEND_GUARDIAN_DESTINATION_UNVERIFIED });
-+  assert.equal(sends, 0);
++  assert.equal((await gate.sendGuardianIfAllowed('existing-admin-event')).status, 'SENT');
++  assert.deepEqual(await gate.sendGuardianIfAllowed('scheduled-digest', { requireVerifiedDestination: true }), { status: 'SKIPPED', skipped: SKIP_SEND_GUARDIAN_DESTINATION_UNVERIFIED });
++  assert.equal(sends, 1);
 +});

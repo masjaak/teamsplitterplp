@@ -33,7 +33,7 @@
 --- a/scripts/plp_report_worker.py
 +++ b/scripts/plp_report_worker.py
 @@ -1733,0 +1734,13 @@
-+    for prefix in ("whatsappInvitations", "approvals"):
++    for prefix in ("whatsappInvitations", "approvals", "memberManagement"):
 +        values = operations.get(prefix) or {}
 +        if values.get("available") is True:
 +            for key, value in values.items():
@@ -46,7 +46,19 @@
 +            for key, value in values.items():
 +                if key != "available" and isinstance(value, (int, float)) and value > 0:
 +                    signals[f"reconciliation.{group}.{key}"] = int(value)
-@@ -3591,0 +3605,22 @@
+@@ -2705,0 +2719,11 @@
++
++
++def guardian_destination_is_verified(home: Path) -> bool:
++    try:
++        import yaml
++
++        config = yaml.safe_load((Path(home) / "config.yaml").read_text(encoding="utf-8")) or {}
++        ops = config.get("platforms", {}).get("whatsapp", {}).get("extra", {}).get("hermes_ops", {})
++        return ops.get("guardian_destination_verified") is True and ops.get("admin_group_jid") == GUARDIAN_ID
++    except Exception:
++        return False
+@@ -3591,0 +3616,24 @@
 +        "whatsappInvitations.attempted": "WhatsApp invitations attempted",
 +        "whatsappInvitations.delivered": "WhatsApp invitations delivered",
 +        "whatsappInvitations.failed": "Issue: WhatsApp invitation failures",
@@ -55,6 +67,8 @@
 +        "approvals.membersReviewed": "Member status changes reviewed",
 +        "approvals.automatic": "Members approved automatically",
 +        "approvals.manual": "Members approved manually",
++        "memberManagement.deactivated": "Members deactivated",
++        "memberManagement.reactivated": "Members reactivated",
 +        "reconciliation.ngobrol.casesUpdated": "Ngobrol hygiene cases updated",
 +        "reconciliation.ngobrol.participants": "Ngobrol participants scanned",
 +        "reconciliation.ngobrol.held": "Ngobrol cases held",
@@ -69,12 +83,128 @@
 +        "reconciliation.komun.removalsConfirmed": "Komun removals confirmed",
 +        "reconciliation.komun.blockedOperations": "Issue: Komun operations blocked",
 +        "reconciliation.komun.missingIdentityReview": "Komun identity cases need human review",
-@@ -3593 +3628 @@
+@@ -3593 +3641 @@
 -    action_keys = {"member.invitationFailures", "member.expired", "member.manualReview", "member.failed"}
 +    action_keys = {"member.invitationFailures", "member.expired", "member.manualReview", "member.failed", "whatsappInvitations.failed", "whatsappInvitations.unknown", "reconciliation.ngobrol.blockedOperations", "reconciliation.komun.blockedOperations", "reconciliation.ngobrol.errors", "reconciliation.ngobrol.missingIdentityReview", "reconciliation.komun.missingIdentityReview"}
+@@ -3620,0 +3669,18 @@
++    if not guardian_destination_is_verified(root):
++        reminder_result = member_reminder_result()
++        ledger_for(root).finish(
++            key,
++            "SKIP_SEND_DESTINATION_UNVERIFIED",
++            report_type=f"{report_type}_ops",
++            priority="P2",
++            period_start=start_ms,
++            period_end=end_ms,
++            destination=GUARDIAN_ID,
++            content_hash="",
++            created_at=dt.datetime.now(dt.timezone.utc).isoformat(),
++            send_attempt=0,
++            message_id=None,
++            last_error=None,
++        )
++        outcome(root, report_type, GUARDIAN_ID, start_ms, end_ms, "SKIP_SEND_DESTINATION_UNVERIFIED", reason="DESTINATION_UNVERIFIED")
++        return {"result": "SKIP_SEND_DESTINATION_UNVERIFIED", "sent": False, **reminder_result}
 --- a/tests/test_plp_report_worker.py
 +++ b/tests/test_plp_report_worker.py
-@@ -1449,0 +1450,21 @@
+@@ -25,0 +26,9 @@
++        encoding="utf-8",
++    )
++
++
++def verify_guardian_destination(home):
++    (home / "config.yaml").write_text(
++        "platforms:\n  whatsapp:\n    extra:\n      hermes_ops:\n"
++        f"        admin_group_jid: {worker.GUARDIAN_ID}\n"
++        "        guardian_destination_verified: true\n",
+@@ -908,0 +918,10 @@
++def test_ops_report_includes_confirmed_member_deactivation_metrics():
++    signals = worker.ops_signals({
++        "assistant": {},
++        "operations": {"memberManagement": {"available": True, "deactivated": 2, "reactivated": 1}},
++    })
++    assert signals == {"memberManagement.deactivated": 2, "memberManagement.reactivated": 1}
++    lines = worker.deterministic_ops_lines(signals)
++    assert any("Members deactivated: 2" in line["text"] for line in lines)
++
++
+@@ -909,0 +929 @@
++    verify_guardian_destination(tmp_path)
+@@ -926,0 +947,67 @@
++
++
++def test_daily_ops_requires_the_configured_guardian_destination_to_be_verified(tmp_path, monkeypatch):
++    sends = []
++    monkeypatch.setattr(worker, "convex_action", lambda *_args, **_kwargs: {
++        "metrics": {"assistant": {"humanHandoffs": 1}, "operations": {"available": True}},
++    })
++    (tmp_path / "config.yaml").write_text(
++        "platforms:\n  whatsapp:\n    extra:\n      hermes_ops:\n"
++        f"        admin_group_jid: {worker.GUARDIAN_ID}\n"
++        "        guardian_destination_verified: false\n",
++        encoding="utf-8",
++    )
++    result = worker.run_ops(
++        "daily",
++        now=NOW,
++        home=tmp_path,
++        call=lambda *_: json.dumps({"lines": [{"text": "Handoff: 1", "source": "assistant.humanHandoffs", "priority": "action"}]}),
++        send=lambda destination, message: sends.append((destination, message)) or "unexpected-send",
++    )
++    assert result["result"] == "SKIP_SEND_DESTINATION_UNVERIFIED"
++    assert sends == []
++
++
++def test_unverified_midday_guardian_suppression_is_silent(tmp_path, monkeypatch):
++    sends = []
++    monkeypatch.setattr(worker, "convex_action", lambda *_args, **_kwargs: {
++        "metrics": {"assistant": {"humanHandoffs": 1}, "operations": {"available": True}},
++    })
++    (tmp_path / "config.yaml").write_text(
++        "platforms:\n  whatsapp:\n    extra:\n      hermes_ops:\n"
++        f"        admin_group_jid: {worker.GUARDIAN_ID}\n"
++        "        guardian_destination_verified: false\n",
++        encoding="utf-8",
++    )
++    result = worker.run_ops(
++        "midday",
++        now=NOW,
++        home=tmp_path,
++        call=lambda *_: "{}",
++        send=lambda destination, message: sends.append((destination, message)) or "unexpected-send",
++        member_reminders=lambda cycle: {"queued": True},
++    )
++    assert result["result"] == "SKIP_SEND_DESTINATION_UNVERIFIED"
++    assert sends == []
++
++
++def test_verified_guardian_destination_delivers_the_existing_ops_report(tmp_path, monkeypatch):
++    sends = []
++    monkeypatch.setattr(worker, "convex_action", lambda *_args, **_kwargs: {
++        "metrics": {"assistant": {"humanHandoffs": 1}, "operations": {"available": True}},
++    })
++    (tmp_path / "config.yaml").write_text(
++        "platforms:\n  whatsapp:\n    extra:\n      hermes_ops:\n"
++        f"        admin_group_jid: {worker.GUARDIAN_ID}\n"
++        "        guardian_destination_verified: true\n",
++        encoding="utf-8",
++    )
++    result = worker.run_ops(
++        "daily",
++        now=NOW,
++        home=tmp_path,
++        call=lambda *_: json.dumps({"lines": [{"text": "Handoff: 1", "source": "assistant.humanHandoffs", "priority": "action"}]}),
++        send=lambda destination, message: sends.append((destination, message)) or "synthetic-message-id",
++    )
++    assert result["result"] == "SENT"
++    assert sends and sends[0][0] == worker.GUARDIAN_ID
+@@ -972,0 +1060 @@
++    verify_guardian_destination(tmp_path)
+@@ -1008,0 +1097 @@
++    verify_guardian_destination(tmp_path)
+@@ -1043,0 +1133 @@
++    verify_guardian_destination(tmp_path)
+@@ -1449,0 +1540,21 @@
 +
 +
 +def test_ops_signals_only_use_available_canonical_delivery_and_review_metrics():

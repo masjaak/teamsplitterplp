@@ -22,7 +22,9 @@ describe("confirmed operational digest metrics", () => {
         const campaignId = await ctx.db.insert("notificationCampaigns", { type: "community_invite", title: "t", notificationTitle: "t", body: "b", status: "completed", recipientMode: "selected", selectedProfileIds: [profileId], inviteUrl: "https://chat.whatsapp.com/Test123", createdBy: "test", createdAt: now, updatedAt: now, idempotencyKey: "metrics" });
         const invitationId = await ctx.db.insert("hermesInvitationOutbox", { profileId, campaignId, groupId: "120363404273588697@g.us", status: "delivered", attemptCount: 1, createdAt: now, updatedAt: now, availableAt: now, deliveredAt: now, messageId: "synthetic-message" });
         await ctx.db.insert("hermesInvitationAttempts", { invitationId, attempt: 1, status: "delivered", startedAt: now - 100, finishedAt: now, messageId: "synthetic-message" });
-        await ctx.db.insert("profileVerificationAuditLogs", { profileId, action: "member_status_changed", actorLabel: "Admin Review", actorAdminId: await ctx.db.insert("admins", { username: "metrics", passwordHash: "x", salt: "x", iterations: 1, label: "Metrics", createdAt: now }), beforeStatus: "pending_review", afterStatus: "verified_member", reason: "Synthetic", createdAt: now });
+        const actorAdminId = await ctx.db.insert("admins", { username: "metrics", passwordHash: "x", salt: "x", iterations: 1, label: "Metrics", createdAt: now });
+        await ctx.db.insert("profileVerificationAuditLogs", { profileId, action: "member_status_changed", actorLabel: "Admin Review", actorAdminId, beforeStatus: "pending_review", afterStatus: "verified_member", reason: "Synthetic", createdAt: now });
+        await ctx.db.insert("profileVerificationAuditLogs", { profileId, action: "membership_deactivated", actorLabel: "Admin Review", actorAdminId, reason: "Synthetic deactivation", createdAt: now });
         await ctx.db.insert("hermesMembershipHygieneCases", { groupId: "120363404273588697@g.us", normalizedPhone: "628123456789", record: { normalizedPhone: "628123456789", state: "HELD", reasonCode: "website_identity_missing", updatedAt: now } });
         await ctx.db.insert("hermesAgents", {
           agentId: "plp-hermes", name: "Synthetic", environment: "test", whatsappConnected: true,
@@ -37,6 +39,7 @@ describe("confirmed operational digest metrics", () => {
       });
       expect(report.operations.whatsappInvitations).toMatchObject({ available: true, delivered: 1, attempted: 1 });
       expect(report.operations.approvals).toMatchObject({ available: true, manual: 1, automatic: 0 });
+      expect(report.operations.memberManagement).toMatchObject({ available: true, deactivated: 1, reactivated: 0 });
       expect(report.operations.reconciliation.ngobrol).toMatchObject({ available: true, pendingReview: 1, missingIdentityReview: 1, casesUpdated: 1 });
       expect(report.operations.reconciliation.ngobrol).toMatchObject({ scanAvailable: true, participants: 2, held: 1, errors: 1, removed: 0 });
       expect(report.operations.reconciliation.komun).toMatchObject({ available: false });
