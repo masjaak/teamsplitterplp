@@ -32,6 +32,20 @@ async function setup() {
   return { t, ...ids };
 }
 
+async function addVerifiedProfile(t: ReturnType<typeof convexTest>, clerkUserId: string, whatsappName: string) {
+  return await t.run(async (ctx) => {
+    const now = Date.now();
+    return await ctx.db.insert("profiles", {
+      clerkUserId, displayName: "Synthetic", whatsappName,
+      ingameNickname: `verified-${clerkUserId}`, mobileLegendId: "123456789",
+      mainRole: "Mid", currentRank: "Mythic", province: "DKI Jakarta",
+      cityOrRegency: "Jakarta", reasonToJoin: "Mabar", cultureConsent: true,
+      memberStatus: "verified_member", participationStatus: "active", allowNotifications: true,
+      calendarConnected: false, registrationMode: "solo", createdAt: now, updatedAt: now,
+    });
+  });
+}
+
 async function withConfig(run: () => Promise<void>) {
   const old = { ...process.env };
   process.env.HERMES_HEARTBEAT_SECRET = secret;
@@ -96,6 +110,24 @@ describe("WhatsApp invitation outbox", () => {
     await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "race-lease" });
     await t.run((ctx) => ctx.db.patch(profileId, { memberStatus: "banned" }));
     await expect(t.action(anyApi.hermesInvitations.validate, { secret, invitationId, leaseToken: "race-lease" })).resolves.toMatchObject({ eligible: false });
+  }));
+
+  it("allows a unique valid recipient when an unrelated profile has malformed numeric identity data", async () => withConfig(async () => {
+    const { t, invitationId } = await setup();
+    await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "unrelated-malformed-lease" });
+    await addVerifiedProfile(t, "synthetic-malformed-unrelated", "legacy-user2026");
+    await expect(t.action(anyApi.hermesInvitations.validate, {
+      secret, invitationId, leaseToken: "unrelated-malformed-lease",
+    })).resolves.toMatchObject({ eligible: true, phone: "628123456789", groupId });
+  }));
+
+  it("holds a recipient when an unresolved identity has the exact same normalized phone digits", async () => withConfig(async () => {
+    const { t, invitationId } = await setup();
+    await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "exact-duplicate-lease" });
+    await addVerifiedProfile(t, "synthetic-malformed-collision", "legacy 628123456789");
+    await expect(t.action(anyApi.hermesInvitations.validate, {
+      secret, invitationId, leaseToken: "exact-duplicate-lease",
+    })).resolves.toMatchObject({ eligible: false });
   }));
 
   it("retries only confirmed pre-send failures and stops after three attempts", async () => withConfig(async () => {

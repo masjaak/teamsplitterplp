@@ -18,3 +18,20 @@ export function invitationPhone(profile: Doc<"profiles"> | null) {
     || !(typeof profile.eligibilityAttestedAt === "number" && profile.eligibilityAttestedAt > 0)) return null;
   return normalizePlpPhone(profile.whatsappName);
 }
+
+export function invitationPhoneIsUnique(phone: string, profiles: Array<Pick<Doc<"profiles">, "whatsappName">>) {
+  if (profiles.length > 5_000) return false;
+  let matches = 0;
+  const unresolvedDigits = new Set<string>();
+  for (const profile of profiles) {
+    const normalized = normalizePlpPhone(profile.whatsappName);
+    if (normalized === phone) matches += 1;
+    else if (!normalized) {
+      const digits = String(profile.whatsappName ?? "").replace(/\D/g, "");
+      if (digits) unresolvedDigits.add(digits);
+    }
+  }
+  return matches === 1
+    && !unresolvedDigits.has(phone)
+    && !unresolvedDigits.has(`0${phone.slice(2)}`);
+}

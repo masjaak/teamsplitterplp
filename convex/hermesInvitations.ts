@@ -2,8 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { constantTimeEqual } from "./hermesOps";
-import { normalizePlpPhone } from "./hermesOnboarding";
-import { INVITATION_GROUP_ID, invitationPhone, whatsappInvitationEnabled } from "./lib/hermesInvitationPolicy";
+import { INVITATION_GROUP_ID, invitationPhone, invitationPhoneIsUnique, whatsappInvitationEnabled } from "./lib/hermesInvitationPolicy";
 import { requireHermesBridgeEnabled } from "./lib/runtimeEnvironment";
 
 declare const process: { env: Record<string, string | undefined> };
@@ -54,8 +53,7 @@ export const _validate = internalQuery({
     const phone = invitationPhone(profile);
     if (!phone || !campaign || !["queued", "sending", "completed"].includes(campaign.status) || (campaign.expiresAt !== undefined && campaign.expiresAt <= Date.now())) return { eligible: false };
     const profiles = await ctx.db.query("profiles").take(5_001);
-    if (profiles.length > 5_000 || profiles.some((item) => /\d/.test(item.whatsappName || "") && !normalizePlpPhone(item.whatsappName))) return { eligible: false };
-    if (profiles.filter((item) => normalizePlpPhone(item.whatsappName) === phone).length !== 1) return { eligible: false };
+    if (!invitationPhoneIsUnique(phone, profiles)) return { eligible: false };
     return { eligible: true, phone, groupId: row.groupId };
   },
 });
