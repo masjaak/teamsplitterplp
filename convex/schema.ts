@@ -1452,6 +1452,11 @@ export default defineSchema({
     broadNeedsReview: v.optional(v.number()),
     batchSize: v.optional(v.number()),
     scheduledBatchToken: v.optional(v.number()),
+    whatsappOutboxQueuedCount: v.optional(v.number()),
+    whatsappOutboxHeldCount: v.optional(v.number()),
+    whatsappOutboxDeduplicatedCount: v.optional(v.number()),
+    whatsappOutboxHandoffAt: v.optional(v.number()),
+    whatsappOutboxHandoffReason: v.optional(v.string()),
     lastErrorCategory: v.optional(v.string()),
   })
     .index("by_idempotencyKey", ["idempotencyKey"])

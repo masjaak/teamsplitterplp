@@ -134,6 +134,18 @@ export async function recordWebAutomationRun(
   }
 }
 
+async function handoffNoonWhatsAppInvitations(ctx: MutationCtx, campaignId: Id<"notificationCampaigns">) {
+  const result = await enqueueNoonWhatsAppInvitations(ctx, campaignId);
+  await ctx.db.patch(campaignId, {
+    whatsappOutboxQueuedCount: result.queued,
+    whatsappOutboxHeldCount: result.held,
+    whatsappOutboxDeduplicatedCount: result.deduplicated,
+    whatsappOutboxHandoffAt: Date.now(),
+    whatsappOutboxHandoffReason: result.reason,
+  });
+  return result;
+}
+
 export async function latestWebInviteTemplate(ctx: MutationCtx) {
   const campaigns = await ctx.db
     .query("notificationCampaigns")
@@ -197,11 +209,15 @@ export async function runNoonInvitationJobImpl(ctx: MutationCtx) {
     .withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempotencyKey))
     .unique();
   if (existing) {
+    const whatsappOutbox = ["queued", "sending", "completed", "partial_failed"].includes(existing.status)
+      ? await handoffNoonWhatsAppInvitations(ctx, existing._id)
+      : undefined;
     return {
       created: false as const,
       campaignId: existing._id,
       status: existing.status,
       batchLimit,
+      ...(whatsappOutbox ? { whatsappOutbox } : {}),
     };
   }
 
@@ -240,10 +256,12 @@ export async function runNoonInvitationJobImpl(ctx: MutationCtx) {
     batchSize: batchLimit,
     allowBlocked: true,
   });
-  if (queued.queued) await enqueueNoonWhatsAppInvitations(ctx, campaignId);
+  const whatsappOutbox = queued.queued
+    ? await handoffNoonWhatsAppInvitations(ctx, campaignId)
+    : undefined;
   const result = queued.queued ? "queued" : `blocked:${queued.blockedReason}`;
   await recordWebAutomationRun(ctx, { now, result, campaignId });
-  return { created: true as const, ...queued, candidateCount: candidates.length, batchLimit, result };
+  return { created: true as const, ...queued, candidateCount: candidates.length, batchLimit, result, whatsappOutbox };
 }
 
 export async function processCampaignBatchImpl(ctx: MutationCtx, args: { campaignId: Id<"notificationCampaigns">; batchToken: number }) {

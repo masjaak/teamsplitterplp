@@ -269,14 +269,16 @@ describe("community invite campaigns", () => {
     }
   });
 
-  it("hands eligible noon recipients to one disabled-by-default WhatsApp outbox without changing Inbox delivery", async () => {
+  it("hands eligible noon recipients to one WhatsApp outbox and recovers a missing handoff without repeating Inbox delivery", async () => {
     const t = createTest();
     await seedAdmin(t);
     const eligible = await seedNeedsReviewProfile(t, "wa-noon-eligible");
     const rejected = await seedNeedsReviewProfile(t, "wa-noon-rejected", "rejected");
+    const malformedUnrelated = await seedNeedsReviewProfile(t, "wa-noon-malformed-unrelated", "verified_member");
     await t.run(async (ctx) => {
       await ctx.db.patch(eligible, { whatsappName: "08123456789", maritalStatus: "married", eligibilityAttestedAt: Date.now(), alreadyJoinedCommunityGroup: "no" });
       await ctx.db.patch(rejected, { whatsappName: "08123456788", maritalStatus: "married", eligibilityAttestedAt: Date.now(), alreadyJoinedCommunityGroup: "no" });
+      await ctx.db.patch(malformedUnrelated, { whatsappName: "legacy-user2026" });
     });
     await createReadyCampaign(t, String(eligible), "wa-template");
     const beforeEnabled = process.env.PLP_WHATSAPP_INVITATIONS_ENABLED;
@@ -285,15 +287,61 @@ describe("community invite campaigns", () => {
     process.env.PLP_WHATSAPP_INVITATION_GROUP_JID = "120363404273588697@g.us";
     try {
       const first = await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
+      expect(first).toMatchObject({ whatsappOutbox: { queued: 1, held: 0, deduplicated: 0 } });
       await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
       await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, { campaignId: first.campaignId, batchToken: 1 });
       const state = await t.run(async (ctx) => ({
+        campaign: await ctx.db.get(first.campaignId),
         outbox: await ctx.db.query("hermesInvitationOutbox" as never).collect(),
         inbox: await ctx.db.query("userNotifications").collect(),
       }));
       expect(state.outbox).toHaveLength(1);
       expect(state.outbox[0]).toMatchObject({ profileId: eligible, groupId: "120363404273588697@g.us", status: "pending" });
       expect(state.inbox.filter((row) => row.type === "community_invite")).toHaveLength(1);
+
+      await t.run(async (ctx) => ctx.db.delete(state.outbox[0]._id));
+      const recovered = await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
+      expect(recovered).toMatchObject({ created: false, campaignId: first.campaignId, whatsappOutbox: { queued: 1 } });
+      const recoveredState = await t.run(async (ctx) => ({
+        campaign: await ctx.db.get(first.campaignId),
+        outbox: await ctx.db.query("hermesInvitationOutbox" as never).collect(),
+        inbox: await ctx.db.query("userNotifications").collect(),
+        noonCampaigns: (await ctx.db.query("notificationCampaigns").collect()).filter((row) => row.idempotencyKey.startsWith("web-community-invite:")),
+      }));
+      expect(recoveredState.outbox).toHaveLength(1);
+      expect(recoveredState.inbox.filter((row) => row.type === "community_invite")).toHaveLength(1);
+      expect(recoveredState.noonCampaigns).toHaveLength(1);
+      expect(recoveredState.campaign).toMatchObject({ whatsappOutboxQueuedCount: 1, whatsappOutboxHeldCount: 0 });
+    } finally {
+      if (beforeEnabled === undefined) delete process.env.PLP_WHATSAPP_INVITATIONS_ENABLED; else process.env.PLP_WHATSAPP_INVITATIONS_ENABLED = beforeEnabled;
+      if (beforeTarget === undefined) delete process.env.PLP_WHATSAPP_INVITATION_GROUP_JID; else process.env.PLP_WHATSAPP_INVITATION_GROUP_JID = beforeTarget;
+    }
+  });
+
+  it("holds a malformed identity whose exact digits collide with the eligible recipient", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const eligible = await seedNeedsReviewProfile(t, "wa-noon-exact-collision");
+    const malformed = await seedNeedsReviewProfile(t, "wa-noon-malformed-collision", "verified_member");
+    await t.run(async (ctx) => {
+      await ctx.db.patch(eligible, { whatsappName: "08123456789", maritalStatus: "married", eligibilityAttestedAt: Date.now(), alreadyJoinedCommunityGroup: "no" });
+      await ctx.db.patch(malformed, { whatsappName: "legacy 628123456789" });
+    });
+    await createReadyCampaign(t, String(eligible), "wa-exact-collision-template");
+    const beforeEnabled = process.env.PLP_WHATSAPP_INVITATIONS_ENABLED;
+    const beforeTarget = process.env.PLP_WHATSAPP_INVITATION_GROUP_JID;
+    process.env.PLP_WHATSAPP_INVITATIONS_ENABLED = "true";
+    process.env.PLP_WHATSAPP_INVITATION_GROUP_JID = "120363404273588697@g.us";
+    try {
+      const result = await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
+      expect(result).toMatchObject({ whatsappOutbox: { queued: 0, held: 1 } });
+      const state = await t.run(async (ctx) => ({
+        outbox: await ctx.db.query("hermesInvitationOutbox" as never).collect(),
+        inbox: await ctx.db.query("userNotifications").collect(),
+      }));
+      expect(state.outbox).toHaveLength(0);
+      await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, { campaignId: result.campaignId, batchToken: 1 });
+      expect((await t.run((ctx) => ctx.db.query("userNotifications").collect())).filter((row) => row.type === "community_invite")).toHaveLength(1);
     } finally {
       if (beforeEnabled === undefined) delete process.env.PLP_WHATSAPP_INVITATIONS_ENABLED; else process.env.PLP_WHATSAPP_INVITATIONS_ENABLED = beforeEnabled;
       if (beforeTarget === undefined) delete process.env.PLP_WHATSAPP_INVITATION_GROUP_JID; else process.env.PLP_WHATSAPP_INVITATION_GROUP_JID = beforeTarget;
