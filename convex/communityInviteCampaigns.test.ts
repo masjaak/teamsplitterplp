@@ -348,37 +348,60 @@ describe("community invite campaigns", () => {
     }
   });
 
-  it("keeps manual and noon invitations on the same Inbox campaign lifecycle", async () => {
+  it("hands manual and noon campaigns to the canonical Hermes outbox without duplicating Inbox notifications", async () => {
     const t = createTest();
     await seedAdmin(t);
     const manualProfileId = await seedNeedsReviewProfile(t, "parity-manual");
-    await seedNeedsReviewProfile(t, "parity-scheduled");
+    const scheduledProfileId = await seedNeedsReviewProfile(t, "parity-scheduled");
+    const beforeEnabled = process.env.PLP_WHATSAPP_INVITATIONS_ENABLED;
+    const beforeTarget = process.env.PLP_WHATSAPP_INVITATION_GROUP_JID;
+    process.env.PLP_WHATSAPP_INVITATIONS_ENABLED = "true";
+    process.env.PLP_WHATSAPP_INVITATION_GROUP_JID = "120363404273588697@g.us";
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.patch(manualProfileId, { whatsappName: "08123456780", maritalStatus: "married", eligibilityAttestedAt: now, alreadyJoinedCommunityGroup: "no" });
+      await ctx.db.patch(scheduledProfileId, { whatsappName: "08123456781", maritalStatus: "married", eligibilityAttestedAt: now, alreadyJoinedCommunityGroup: "no" });
+    });
     const manual = await createReadyCampaign(t, String(manualProfileId), "manual-parity");
 
-    await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
-      adminToken: ADMIN_TOKEN,
-      campaignId: manual.campaignId,
-    });
-    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
-      campaignId: manual.campaignId,
-      batchToken: 1,
-    });
-    const scheduled = await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
-    await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
-      campaignId: scheduled.campaignId,
-      batchToken: 1,
-    });
+    try {
+      const manualQueue = await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+        adminToken: ADMIN_TOKEN,
+        campaignId: manual.campaignId,
+      });
+      expect(manualQueue).toMatchObject({ queued: true, whatsappOutbox: { queued: 1, held: 0, deduplicated: 0 } });
+      await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+        campaignId: manual.campaignId,
+        batchToken: 1,
+      });
+      const scheduled = await t.mutation(anyApi.communityInviteCampaigns.runNoonInvitationJob, {});
+      await t.mutation(anyApi.communityInviteCampaigns.processCampaignBatch, {
+        campaignId: scheduled.campaignId,
+        batchToken: 1,
+      });
+      await t.mutation(anyApi.communityInviteCampaigns.queueCampaign, {
+        adminToken: ADMIN_TOKEN,
+        campaignId: manual.campaignId,
+      });
 
-    const state = await t.run(async (ctx) => ({
-      manual: await ctx.db.get(manual.campaignId),
-      scheduled: scheduled.campaignId ? await ctx.db.get(scheduled.campaignId) : null,
-      invites: (await ctx.db.query("userNotifications").collect()).filter(
-        (row) => row.type === "community_invite",
-      ),
-    }));
-    expect(state.manual).toMatchObject({ status: "completed", snapshotRecipientCount: 1, inboxCreatedCount: 1 });
-    expect(state.scheduled).toMatchObject({ status: "completed", snapshotRecipientCount: 1, inboxCreatedCount: 1 });
-    expect(state.invites).toHaveLength(2);
+      const state = await t.run(async (ctx) => ({
+        manual: await ctx.db.get(manual.campaignId),
+        scheduled: scheduled.campaignId ? await ctx.db.get(scheduled.campaignId) : null,
+        outbox: await ctx.db.query("hermesInvitationOutbox" as never).collect(),
+        invites: (await ctx.db.query("userNotifications").collect()).filter((row) => row.type === "community_invite"),
+      }));
+      expect(state.manual).toMatchObject({ status: "completed", snapshotRecipientCount: 1, inboxCreatedCount: 1 });
+      expect(state.scheduled).toMatchObject({ status: "completed", snapshotRecipientCount: 1, inboxCreatedCount: 1 });
+      expect(state.outbox).toHaveLength(2);
+      expect(state.outbox.map((row: { profileId: unknown; status: string }) => [row.profileId, row.status])).toEqual([
+        [manualProfileId, "pending"],
+        [scheduledProfileId, "pending"],
+      ]);
+      expect(state.invites).toHaveLength(2);
+    } finally {
+      if (beforeEnabled === undefined) delete process.env.PLP_WHATSAPP_INVITATIONS_ENABLED; else process.env.PLP_WHATSAPP_INVITATIONS_ENABLED = beforeEnabled;
+      if (beforeTarget === undefined) delete process.env.PLP_WHATSAPP_INVITATION_GROUP_JID; else process.env.PLP_WHATSAPP_INVITATION_GROUP_JID = beforeTarget;
+    }
   });
 
   it("normalizes a legacy zero maximum so an admin-selected Inbox campaign can proceed", async () => {

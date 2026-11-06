@@ -2,7 +2,7 @@ import { getCommunityFitFlags, type MaritalStatus } from "../../src/lib/onboardi
 import { resolveMlbbIdentity } from "../../src/lib/mlbb-identity";
 import { type MemberStatus } from "../profileValidation";
 import type { ProfileDoc, SignedUserDoc, AdminVerificationStatus, ProfileUpdateRequestStatus, ProfileUpdateRequestDoc } from "./profileModel";
-import { storedMemberStatus, classifyMemberVerificationRow, getExistingUserImpact, hasVerifiedMembershipProof, hasVerifiedEligibilityAttestation, type MemberVerificationClassification } from "./profileMembershipPolicy";
+import { storedMemberStatus, classifyMemberVerificationRow, getExistingUserImpact, hasVerifiedEligibilityAttestation, canManuallyApproveMemberProfile, type MemberVerificationClassification } from "./profileMembershipPolicy";
 import { matchesVerificationSearch, matchesProfileUpdateSearch } from "./profileVerificationSearch";
 
 export type MemberVerificationAdminProfile = {
@@ -250,7 +250,7 @@ export function publicSafeMemberVerificationProfile(
   classification: MemberVerificationClassification,
 ): MemberVerificationAdminProfile {
   const mlbb = resolveMlbbIdentity(row);
-  const canApprove = classification.approvable && !row.membershipDeactivatedAt && hasVerifiedMembershipProof(row) && hasVerifiedEligibilityAttestation(row);
+  const canApprove = canManuallyApproveMemberProfile(row);
   return {
     profileId: row._id,
     bucket: classification.bucket,
@@ -289,10 +289,10 @@ export function publicSafeMemberVerificationProfile(
     reasonLabel: getVerificationReasonLabel(row, classification),
     nextAction: row.membershipDeactivatedAt
       ? "Keanggotaan website dinonaktifkan. Aktifkan kembali melalui tindakan admin untuk memulihkan akses."
-      : classification.approvable && !canApprove && !hasVerifiedMembershipProof(row)
-        ? "Menunggu bukti keanggotaan WhatsApp terbaru dari grup Ngobrol."
-        : classification.approvable && !canApprove && !hasVerifiedEligibilityAttestation(row)
-          ? "Konfirmasi eligibility member melalui formulir sebelum approval."
+      : classification.approvable && !canApprove && !hasVerifiedEligibilityAttestation(row)
+        ? "Konfirmasi eligibility member melalui formulir sebelum Manual Approve."
+        : classification.approvable && !canApprove && row.moderationStatus === "security_review"
+          ? "Manual Approve ditahan selama security review."
           : getVerificationNextAction(classification),
     submittedAt: row.submittedAt ?? row.createdAt ?? null,
     updatedAt: row.updatedAt ?? row.createdAt ?? null,
@@ -336,7 +336,8 @@ export function buildMemberVerificationDashboard(
 ): MemberVerificationDashboard {
   const search = (options.search ?? "").trim().toLowerCase();
   const limit = Math.min(Math.max(options.limit ?? 1000, 1), 2000);
-  const filtered = rows.filter((row) => matchesVerificationSearch(row, search)).slice(0, limit);
+  const activeRows = rows.filter((row) => !row.membershipDeletedAt);
+  const filtered = activeRows.filter((row) => matchesVerificationSearch(row, search)).slice(0, limit);
   const dashboard: MemberVerificationDashboard = {
     counts: {
       needsUpdate: 0,
@@ -354,8 +355,8 @@ export function buildMemberVerificationDashboard(
     verified: [],
     rejected: [],
     banned: [],
-    rolloutReport: getExistingUserImpact(rows),
-    diagnostics: buildMemberVerificationDiagnostics(rows, options.signedUsers ?? []),
+    rolloutReport: getExistingUserImpact(activeRows),
+    diagnostics: buildMemberVerificationDiagnostics(activeRows, options.signedUsers ?? []),
   };
 
   for (const row of filtered) {
@@ -387,7 +388,7 @@ export function buildMemberVerificationDashboard(
     }
   }
 
-  const rowsById = new Map(rows.map((row) => [String(row._id), row]));
+  const rowsById = new Map(activeRows.map((row) => [String(row._id), row]));
   for (const request of options.profileUpdateRequests ?? []) {
     if (request.status !== "pending") continue;
     const profile = rowsById.get(String(request.profileId));
@@ -406,7 +407,7 @@ export function buildMemberVerificationDashboard(
   dashboard.counts.rejected = dashboard.rejected.length;
   dashboard.counts.banned = dashboard.banned.length;
   dashboard.diagnostics = buildMemberVerificationDiagnostics(
-    rows,
+    activeRows,
     options.signedUsers ?? [],
     dashboard,
   );

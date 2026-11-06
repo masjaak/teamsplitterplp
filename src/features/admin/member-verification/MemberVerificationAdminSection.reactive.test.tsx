@@ -7,6 +7,7 @@ let snapshot: Snapshot;
 let queryCall = 0;
 
 vi.mock("convex/react", () => ({
+  useQuery: () => ({ role: "admin", status: "active", permissions: [] }),
   useConvex: () => ({ query: vi.fn() }),
   useQuery_experimental: () => {
     const isCountsQuery = queryCall++ % 2 === 0;
@@ -42,7 +43,11 @@ vi.mock("convex/react", () => ({
 vi.mock("@/lib/admin-auth", () => ({ getAdminToken: () => "admin-token" }));
 vi.mock("../../../../convex/_generated/api", () => ({
   api: {
+    auth: { getCurrentAdminAccess: {} },
     profiles: {
+      manualApproveMemberVerificationProfile: {},
+      previewMemberDeletion: {},
+      deleteMember: {},
       approveMemberVerificationProfile: {},
       markMemberVerificationNeedsReview: {},
       rejectMemberVerificationProfile: {},
@@ -129,7 +134,7 @@ describe("MemberVerificationAdminSection reactive count/row snapshots", () => {
     expect(cardCount(renderSnapshot(snapshot.count, snapshot.rows.length))).toBe(9);
   });
 
-  it.each(["Approve", "Needs Review", "Reject", "Ban"])(
+  it.each(["Manual Approve", "Needs Review", "Reject", "Ban"])(
     "keeps the selected bucket renderable after %s removes a row",
     (actionLabel) => {
       expect(renderSnapshot(10, 10)).toContain(actionLabel);

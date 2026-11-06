@@ -653,7 +653,8 @@ export default defineSchema({
 
   // shortcut: retain legacy flat, unscoped hygiene rows without attributing them to a group; remove this only after an audited classification.
   hermesMembershipHygieneCases: defineTable(v.any())
-    .index("by_group_phone", ["groupId", "normalizedPhone"]),
+    .index("by_group_phone", ["groupId", "normalizedPhone"])
+    .index("by_normalizedPhone", ["normalizedPhone"]),
 
   hermesInvitationOutbox: defineTable({
     profileId: v.id("profiles"),
@@ -670,6 +671,11 @@ export default defineSchema({
     sentAt: v.optional(v.number()),
     deliveredAt: v.optional(v.number()),
     messageId: v.optional(v.string()),
+    requeueCount: v.optional(v.number()),
+    requeuedAt: v.optional(v.number()),
+    groupPresenceUncertain: v.optional(v.boolean()),
+    unresolvedGroupLidCount: v.optional(v.number()),
+    groupPresenceCheckedAt: v.optional(v.number()),
   }).index("by_profile_group", ["profileId", "groupId"])
     .index("by_status_availableAt", ["status", "availableAt"])
     .index("by_messageId", ["messageId"])
@@ -684,6 +690,9 @@ export default defineSchema({
     deliveredAt: v.optional(v.number()),
     errorCode: v.optional(v.string()),
     messageId: v.optional(v.string()),
+    groupPresenceUncertain: v.optional(v.boolean()),
+    unresolvedGroupLidCount: v.optional(v.number()),
+    groupPresenceCheckedAt: v.optional(v.number()),
   }).index("by_invitation_attempt", ["invitationId", "attempt"])
     .index("by_startedAt", ["startedAt"]),
 
@@ -911,6 +920,8 @@ export default defineSchema({
     approvedAt: v.optional(v.number()),
     approvedBy: v.optional(v.string()),
     membershipDeactivatedAt: v.optional(v.number()),
+    membershipDeletedAt: v.optional(v.number()),
+    membershipDeletedByAdminId: v.optional(v.id("admins")),
     // Historical approval marker retained in existing production profiles.
     approvalSourceType: v.optional(v.literal("MANUAL_ADMIN_APPROVAL")),
     rejectedAt: v.optional(v.number()),
@@ -1093,6 +1104,7 @@ export default defineSchema({
     eventId: v.optional(v.string()),
     createdAt: v.number(),
   })
+    .index("by_clerkUserId", ["clerkUserId"])
     .index("by_eventType", ["eventType"])
     .index("by_eventType_createdAt", ["eventType", "createdAt"])
     .index("by_createdAt", ["createdAt"])
@@ -1663,6 +1675,7 @@ export default defineSchema({
     errorMessage: v.optional(v.string()),
     createdAt: v.number(),
   })
+    .index("by_clerkUserId", ["clerkUserId"])
     .index("by_announcement", ["announcementId"])
     .index("by_status", ["status"]),
 
@@ -1809,6 +1822,7 @@ export default defineSchema({
     .index("by_plpUsername", ["plpUsername"])
     .index("by_duplicateKey", ["duplicateKey"])
     .index("by_matchedClerkUserId", ["matchedClerkUserId"])
+    .index("by_matchedProfileId", ["matchedProfileId"])
     .index("by_createdAt", ["createdAt"])
     .searchIndex("search_normalized", {
       searchField: "normalizedSearchText",
@@ -2098,6 +2112,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_orderNumber", ["orderNumber"])
+    .index("by_profileId", ["profileId"])
     .index("by_owner_submittedAt", ["ownerSubject", "submittedAt"])
     .index("by_owner_idempotencyKey", ["ownerSubject", "idempotencyKey"])
     .index("by_status_submittedAt", ["status", "submittedAt"]),

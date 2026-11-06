@@ -98,6 +98,7 @@ export async function listMemberVerificationProfilesImpl(ctx: QueryCtx, args: Me
     }> = [];
 
     for (const row of scanned as ProfileDoc[]) {
+      if (row.membershipDeletedAt) continue;
       const classification = classifyMemberVerificationRow(row);
       if (classification.bucket !== expectedBucket) continue;
       const match = search
@@ -139,7 +140,7 @@ export async function listMemberVerificationProfilesImpl(ctx: QueryCtx, args: Me
   // Temporary legacy response for the already-deployed frontend. Phase 4A
   // frontend calls always include `section`, so this expensive path stops
   // receiving reactive traffic after the backward-compatible rollout.
-  const allRows = (await ctx.db.query("profiles").collect()) as ProfileDoc[];
+  const allRows = ((await ctx.db.query("profiles").collect()) as ProfileDoc[]).filter((row) => !row.membershipDeletedAt);
   const signedUsers = (await ctx.db.query("signedUsers").collect()) as SignedUserDoc[];
   const profileUpdateRequests = (await ctx.db
     .query("profileUpdateRequests")
@@ -182,6 +183,7 @@ export async function getMemberVerificationCountsImpl(ctx: QueryCtx) {
     banned: 0,
   };
   for (const row of rows as ProfileDoc[]) {
+    if (row.membershipDeletedAt) continue;
     const bucket = classifyMemberVerificationRow(row).bucket;
     if (bucket === "needs_update") counts.needsUpdate += 1;
     if (bucket === "pending_review") counts.pendingReview += 1;
@@ -203,7 +205,7 @@ export async function getMemberVerificationCountsImpl(ctx: QueryCtx) {
 }
 
 export async function getExistingUserImpactReportImpl(ctx: QueryCtx) {
-  const rows = (await ctx.db.query("profiles").collect()) as ProfileDoc[];
+  const rows = ((await ctx.db.query("profiles").collect()) as ProfileDoc[]).filter((row) => !row.membershipDeletedAt);
   return getExistingUserImpact(rows);
 }
 

@@ -556,7 +556,7 @@ export async function getCanonicalCommunityCensus(
   ]);
   return buildCanonicalCommunityCensus({
     signedUsers: signedUsers as CensusSignedUserInput[],
-    profiles: profiles as CensusProfileInput[],
+    profiles: profiles.filter((profile) => !profile.membershipDeletedAt) as CensusProfileInput[],
     memberRows: memberRows.map((row) => ({ ...row, id: String(row._id) })) as CensusMemberRowInput[],
     generatedAt,
   });

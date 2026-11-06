@@ -2,6 +2,7 @@ export const ADMIN_CAPABILITIES = [
   { id: "dashboard", label: "Dashboard" },
   { id: "tournament_management", label: "Tournament Management" },
   { id: "member_review", label: "Review & Approve Member" },
+  { id: "member_delete", label: "Delete Member" },
   { id: "member_database", label: "Database Member" },
   { id: "announcements", label: "Announcements" },
   { id: "review_approval", label: "Review Approval" },

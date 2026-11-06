@@ -123,7 +123,9 @@ export function isTrustedExistingMemberProfile(row: {
   currentRank?: string | null;
   participationStatus?: string | null;
   moderationStatus?: string | null;
+  membershipDeletedAt?: number | null;
 }): boolean {
+  if (row.membershipDeletedAt) return false;
   if (row.memberStatus) return false;
   if (row.participationStatus !== "active") return false;
   if (row.moderationStatus === "blocked") return false;
@@ -226,6 +228,15 @@ export function classifyMemberVerificationRow(row: ProfileDoc): MemberVerificati
     approvable: false,
     hasVerificationActivity,
   };
+}
+
+export function canManuallyApproveMemberProfile(row: ProfileDoc): boolean {
+  const classification = classifyMemberVerificationRow(row);
+  return classification.approvable
+    && !row.membershipDeactivatedAt
+    && !row.membershipDeletedAt
+    && row.moderationStatus !== "security_review"
+    && hasVerifiedEligibilityAttestation(row);
 }
 
 

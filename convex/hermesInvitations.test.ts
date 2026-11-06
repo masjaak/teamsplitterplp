@@ -27,7 +27,7 @@ async function setup() {
     const invitationId = await ctx.db.insert("hermesInvitationOutbox", {
       profileId, campaignId, groupId, status: "pending", attemptCount: 0, createdAt: now, updatedAt: now, availableAt: now,
     });
-    return { profileId, invitationId };
+    return { profileId, campaignId, invitationId };
   });
   return { t, ...ids };
 }
@@ -92,6 +92,87 @@ describe("WhatsApp invitation outbox", () => {
     await expect(t.action(anyApi.hermesInvitations.recordDelivery, {
       secret, messageId: "synthetic-sent-message",
     })).resolves.toMatchObject({ updated: false, status: "delivered" });
+  }));
+
+  it("requeues the same unresolved-LID outbox once without creating another Inbox notification", async () => withConfig(async () => {
+    const { t, profileId, campaignId, invitationId } = await setup();
+    const now = Date.now();
+    await t.run(async (ctx) => {
+      const notificationId = await ctx.db.insert("userNotifications", {
+        recipientClerkUserId: "synthetic-invite-member",
+        type: "community_invite",
+        title: "Synthetic invite",
+        body: "Synthetic invite",
+        priority: "normal",
+        actionType: "community_invite",
+        createdAt: now,
+      });
+      await ctx.db.patch(campaignId, { status: "completed", expiresAt: now + 60_000 });
+      await ctx.db.patch(invitationId, { status: "skipped", attemptCount: 1, lastErrorCode: "unresolved_group_identity", updatedAt: now });
+      await ctx.db.insert("notificationCampaignRecipients", {
+        campaignId,
+        profileId,
+        recipientClerkUserId: "synthetic-invite-member",
+        eligibilitySnapshot: "eligible",
+        processingState: "inbox_created",
+        createdAt: now,
+        notificationId,
+        inboxCreatedAt: now,
+      });
+      await ctx.db.insert("hermesInvitationAttempts", {
+        invitationId,
+        attempt: 1,
+        status: "skipped",
+        startedAt: now - 1000,
+        finishedAt: now,
+        errorCode: "unresolved_group_identity",
+      });
+    });
+
+    await expect(t.action(anyApi.hermesInvitations.requeueSkipped, {
+      secret: "wrong",
+      invitationId,
+    })).rejects.toThrow();
+    await expect(t.action(anyApi.hermesInvitations.requeueSkipped, { secret, invitationId }))
+      .resolves.toMatchObject({ requeued: true, reason: "unresolved_group_identity" });
+    await expect(t.action(anyApi.hermesInvitations.requeueSkipped, { secret, invitationId }))
+      .resolves.toMatchObject({ requeued: false, reason: "not_skipped" });
+
+    const state = await t.run(async (ctx) => ({
+      outbox: await ctx.db.get(invitationId),
+      outboxCount: (await ctx.db.query("hermesInvitationOutbox").collect()).length,
+      inboxCount: (await ctx.db.query("userNotifications").collect()).filter((row) => row.type === "community_invite").length,
+      attemptCount: (await ctx.db.query("hermesInvitationAttempts").collect()).length,
+    }));
+    expect(state.outbox).toMatchObject({ status: "pending", attemptCount: 1, requeueCount: 1 });
+    expect(state.outboxCount).toBe(1);
+    expect(state.inboxCount).toBe(1);
+    expect(state.attemptCount).toBe(1);
+
+    const claim = await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "manual-requeue-lease" });
+    expect(claim).toMatchObject({ invitationId, groupId });
+    await expect(t.action(anyApi.hermesInvitations.validate, { secret, invitationId, leaseToken: "manual-requeue-lease" }))
+      .resolves.toMatchObject({ eligible: true, phone: "628123456789", groupId });
+  }));
+
+  it("records invitation group-presence uncertainty on the outbox and attempt", async () => withConfig(async () => {
+    const { t, invitationId } = await setup();
+    await t.action(anyApi.hermesInvitations.claim, { secret, leaseToken: "uncertain-presence-lease" });
+    await t.action(anyApi.hermesInvitations.ack, {
+      secret,
+      invitationId,
+      leaseToken: "uncertain-presence-lease",
+      result: "sent",
+      messageId: "uncertain-presence-message",
+      groupPresenceUncertain: true,
+      unresolvedGroupLidCount: 14,
+    });
+    const state = await t.run(async (ctx) => ({
+      outbox: await ctx.db.get(invitationId),
+      attempts: await ctx.db.query("hermesInvitationAttempts").collect(),
+    }));
+    expect(state.outbox).toMatchObject({ status: "sent", groupPresenceUncertain: true, unresolvedGroupLidCount: 14 });
+    expect(state.attempts[0]).toMatchObject({ status: "sent", groupPresenceUncertain: true, unresolvedGroupLidCount: 14 });
   }));
 
   it("treats the legacy sender delivered acknowledgment as sent until a real receipt arrives", async () => withConfig(async () => {
