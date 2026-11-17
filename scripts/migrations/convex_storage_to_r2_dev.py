@@ -57,7 +57,10 @@ def expected_hash(value):
     if re.fullmatch(r"[a-fA-F0-9]{64}", value):
         return value.lower()
     try:
-        decoded = base64.b64decode(value, validate=True)
+        # Convex metadata hashes can be standard Base64 or URL-safe Base64.
+        # Normalize absent padding without changing the decoded digest.
+        padded = value + "=" * (-len(value) % 4)
+        decoded = base64.b64decode(padded, altchars=b"-_", validate=True)
     except (ValueError, base64.binascii.Error) as exc:
         raise StoragePreflightError("STORAGE_HASH_ENCODING_INVALID") from exc
     if len(decoded) != 32:
