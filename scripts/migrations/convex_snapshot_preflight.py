@@ -94,8 +94,19 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--snapshot", type=Path, required=True)
     ap.add_argument("--schema", type=Path, required=True)
+    ap.add_argument("--brief", action="store_true", help="Only print safe migration readiness fields")
     args = ap.parse_args()
     result = summarize(args.snapshot, args.schema)
+    if args.brief:
+        result = {
+            "ready_for_private_import": result["ready_for_private_import"],
+            "exported_user_table_count": result["exported_user_table_count"],
+            "exported_user_document_count": result["exported_user_document_count"],
+            "exported_system_table_counts": result["exported_system_table_counts"],
+            "reference_schema_table_count": result["reference_schema_table_count"],
+            "reference_schema_git_blob_sha": result["reference_schema_git_blob_sha"],
+            "unexpected_tables": result["unexpected_tables"],
+        }
     print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
     if result["unexpected_tables"]:
         print("BLOCKED: export includes collections absent from chosen schema",
