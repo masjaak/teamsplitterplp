@@ -40,6 +40,53 @@ class StoragePreflightError(ValueError):
         super().__init__(code)
 
 
+class R2StepError(Exception):
+    """Keep the S3 error object private; report only fixed phase and code."""
+    def __init__(self, phase, original):
+        self.phase = phase
+        self.original = original
+        super().__init__(phase)
+
+
+def s3_call(phase, func, *args, **kwargs):
+    try:
+        return func(*args, **kwargs)
+    except Exception as exc:
+        raise R2StepError(phase, exc) from None
+
+
+def safe_r2_error(exc):
+    """Return only allowlisted stage, sanitized service code and HTTP status.
+
+    No exception message, URL, storage key, key ID, password, or member data.
+    """
+    steps = {
+        "LIST_OBJECTS", "HEAD_OBJECT", "UPLOAD_OBJECT",
+        "READBACK_OBJECT", "LEDGER_WRITE",
+    }
+    stage = exc.phase if isinstance(exc, R2StepError) and exc.phase in steps else "UNKNOWN"
+    underlying = exc.original if isinstance(exc, R2StepError) else exc
+    response = getattr(underlying, "response", None)
+    response = response if isinstance(response, dict) else {}
+    error = response.get("Error", {})
+    error = error if isinstance(error, dict) else {}
+    code = error.get("Code", "unknown")
+    if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", code):
+        code = "unknown"
+    meta = response.get("ResponseMetadata", {})
+    meta = meta if isinstance(meta, dict) else {}
+    http = meta.get("HTTPStatusCode", 0)
+    http = http if isinstance(http, int) and 100 <= http <= 599 else 0
+    cls = type(underlying).__name__
+    if cls not in {
+        "ClientError", "EndpointConnectionError", "ConnectTimeoutError",
+        "ReadTimeoutError", "SSLError", "NoCredentialsError",
+        "PartialCredentialsError", "HTTPClientError",
+    }:
+        cls = "other"
+    return f"R2_STAGE={stage} S3_CODE={code} HTTP={http} ERROR_CLASS={cls}"
+
+
 def checksum_reader(reader):
     digest = hashlib.sha256()
     size = 0
@@ -165,7 +212,8 @@ def r2_client(access_key, secret):
 
 
 def verify_r2_bytes(client, item):
-    with_client = client.get_object(Bucket=BUCKET, Key=item["r2_key"])
+    with_client = s3_call("READBACK_OBJECT", client.get_object,
+                          Bucket=BUCKET, Key=item["r2_key"])
     stream = with_client["Body"]
     try:
         sha, size = checksum_reader(stream)
@@ -183,9 +231,12 @@ def ensure_r2_files(client, snapshot, entries):
         for position, item in enumerate(entries, start=1):
             key = item["r2_key"]
             try:
-                head = client.head_object(Bucket=BUCKET, Key=key)
-            except Exception as err:
-                code = getattr(err, "response", {}).get("Error", {}).get("Code", "")
+                head = s3_call("HEAD_OBJECT", client.head_object,
+                               Bucket=BUCKET, Key=key)
+            except R2StepError as err:
+                response = getattr(err.original, "response", {})
+                response = response if isinstance(response, dict) else {}
+                code = response.get("Error", {}).get("Code", "")
                 if code in ("404", "NoSuchKey", "NotFound"):
                     head = None
                 else:
@@ -196,7 +247,8 @@ def ensure_r2_files(client, snapshot, entries):
                     raise RuntimeError("Existing R2 object conflicts with snapshot; refusing overwrite")
             else:
                 with archive.open(item["zip_path"]) as file:
-                    client.upload_fileobj(
+                    s3_call(
+                        "UPLOAD_OBJECT", client.upload_fileobj,
                         file, BUCKET, key,
                         ExtraArgs={
                             "ContentType": item["content_type"],
@@ -293,7 +345,12 @@ def main():
     if not key or not secret:
         raise ValueError("Missing R2 S3 API credentials")
     client = r2_client(key, secret)
-    client.head_bucket(Bucket=BUCKET)
+    # Bucket was independently verified through Cloudflare's account API.
+    # Use an S3 operation that tests the *local* S3 credentials plus the
+    # Object Read permission required by the migration. ListObjectsV2
+    # is supported by R2 and is safer than relying on HeadBucket semantics.
+    s3_call("LIST_OBJECTS", client.list_objects_v2,
+            Bucket=BUCKET, Prefix="convex/", MaxKeys=1)
     ensure_r2_files(client, args.snapshot, entries)
     record_verified_in_supabase(entries)
 
@@ -303,6 +360,11 @@ if __name__ == "__main__":
         main()
     except Exception as exc:
         # Never print a secret, URL, source payload or untrusted exception text.
+        if isinstance(exc, R2StepError):
+            print("PLP MEDIA MIGRATION BLOCKED: " + safe_r2_error(exc)
+                  + ". No production changes; do not share credentials.",
+                  file=sys.stderr)
+            raise SystemExit(1) from None
         name = type(exc).__name__
         s3_code = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
         safe_s3_codes = {
