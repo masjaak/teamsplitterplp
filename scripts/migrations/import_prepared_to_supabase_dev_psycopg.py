@@ -86,7 +86,10 @@ def read_dev_connection():
     if not uri:
         raise ValueError("URI_EMPTY: copy the upper Connection string field in Supabase DEV Connect.")
     try:
-        parsed = urlsplit(uri)
+        # The dashboard template literally contains square brackets in the
+        # password slot. urllib.parse.urlsplit may treat them as malformed
+        # IPv6 brackets even though they are a password placeholder.
+        parsed = urlsplit(uri.replace("[YOUR-PASSWORD]", "placeholder", 1))
         if parsed.scheme not in ("postgresql", "postgres"):
             raise ValueError("invalid scheme")
         if not parsed.hostname or not parsed.username:
