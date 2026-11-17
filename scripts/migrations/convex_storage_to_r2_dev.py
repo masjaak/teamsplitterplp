@@ -224,10 +224,23 @@ def record_verified_in_supabase(entries):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", type=Path, required=True)
+    parser.add_argument("--prepared", type=Path,
+                        help="Prepared private CSV folder (default: next to ZIP)")
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
     if not args.snapshot.is_file():
         raise FileNotFoundError("Local Convex snapshot ZIP not found")
+    prepared_dir = args.prepared or args.snapshot.parent / "prepared-20261117"
+    manifest = json.loads((prepared_dir / "manifest.json").read_text(encoding="utf-8"))
+    if (manifest.get("run_id") != RUN_ID
+            or manifest.get("source_deployment") != "mellow-ermine-742"
+            or manifest.get("total_documents") != EXPECTED_APP_DOCS
+            or manifest.get("media_metadata_records") != EXPECTED_MEDIA):
+        raise ValueError("Prepared PLP source manifest mismatch")
+    with args.snapshot.open("rb") as file:
+        source_sha256, _ = checksum_reader(file)
+    if source_sha256 != manifest.get("snapshot_sha256"):
+        raise ValueError("ZIP checksum differs from successfully imported source snapshot")
     entries, total_bytes = zip_inventory(args.snapshot)
     print(json.dumps({
         "destination": BUCKET,
@@ -238,9 +251,7 @@ def main():
     }, indent=2))
     if not args.execute:
         return
-    print("Verify source mellow-ermine-742 belongs to PLP production.")
-    if input("Type its verified deployment name: ").strip() != "mellow-ermine-742":
-        raise ValueError("Source deployment not confirmed")
+    print("PLP source ZIP checksum matches previously imported verified snapshot.")
     key = getpass.getpass("Cloudflare R2 DEV Access Key ID (hidden): ").strip()
     secret = getpass.getpass("Cloudflare R2 DEV Secret Access Key (hidden): ").strip()
     if not key or not secret:
