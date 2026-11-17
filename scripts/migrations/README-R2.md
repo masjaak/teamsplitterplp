@@ -84,6 +84,31 @@ The local ZIP remains necessary: the connected Cloudflare API can administer
 R2, but it cannot read the owner's private file bytes on the Mac. Do not
 upload the ZIP, secret tokens or private member data to GitHub/ChatGPT.
 
+## 18 Nov 2026: S3 ListObjectsV2 HTTP 400
+
+The owner's local boto3 SDK returned
+`R2_STAGE=LIST_OBJECTS S3_CODE=InvalidArgument HTTP=400`
+for `ListObjectsV2(Bucket=plp-media-dev,Prefix=convex/,MaxKeys=1)`.
+Cloudflare documents support for all three parameters, and account REST
+checks show the DEV bucket exists and is empty. **Do not assume the key
+pair is invalid**, overwrite the bucket, or bypass checksum checks.
+
+Run the added **read-only** `diagnose_r2_s3_dev.py` with local hidden S3
+credentials. It tries (1) minimal ListObjectsV2, (2) list with prefix/maxkeys,
+and (3) HEAD on a guaranteed diagnostic-only absent object. It never uploads,
+deletes, reads the source ZIP, or attempts Supabase writes. It prints only
+the allowlisted S3 error code, HTTP status and argument category derived
+without showing the raw, potentially sensitive server error message.
+
+If the sanitized category is `AUTHORIZATION` or `CREDENTIAL`, verify that
+the user copied actual Cloudflare R2 S3 Access Key ID and corresponding Secret
+Access Key (not a Cloudflare account API token). `SESSION_TOKEN` indicates
+temporary S3 credentials needing a third session token. These are possible
+interpretations, not diagnoses until the local probe returns results.
+
+Use the diagnostic before the next --execute attempt; do not repeatedly try
+the upload without changing the identified cause.
+
 ## Run in private local environment
 
 Run on the Mac that already holds the validated Convex snapshot:
