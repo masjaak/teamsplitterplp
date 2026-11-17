@@ -27,6 +27,21 @@ In Cloudflare Dashboard → R2 Object Storage → Manage R2 API Tokens:
 
 Official guide: https://developers.cloudflare.com/r2/get-started/s3/
 
+## 2026-11-18: real Convex ZIP preflight fix
+
+Actual 162MB Convex export passed raw staging, but the original R2 loader
+failed before entering any R2 credentials with a generic validation error.
+The loader treated _storage/generated_schema.jsonl (Convex schema metadata)
+as an extra user-uploaded blob. The revised loader ignores only that exact
+generated schema filename and still requires every actual blob to match the
+_storage/documents.jsonl metadata inventory, size and hash checks.
+
+Unknown extra blobs remain blocked. Every source validation error now has
+a sanitized stable error code without personal data or storage IDs.
+
+RUN THE UNIT TESTS AND LOCAL PREFLIGHT WITHOUT --execute FIRST.
+Only proceed when both pass and local_integrity is PASS. If preflight fails,
+share just the sanitized code after PLP MEDIA MIGRATION BLOCKED.
 ## Run in private local environment
 
 Run on the Mac that already holds the validated Convex snapshot:
