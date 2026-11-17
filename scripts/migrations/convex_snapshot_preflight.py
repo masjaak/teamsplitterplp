@@ -121,7 +121,7 @@ def summarize(snapshot, schema, inventory_path=None):
         "unexpected_tables": unexpected,
         "schema_tables_not_in_snapshot": not_exported,
         "non_document_zip_entries": other_zip_members,
-        "ready_for_private_import": not unexpected and inventory_count_match and not not_exported,
+        "ready_for_private_import": not unexpected and inventory_count_match and (inventory is None or not not_exported),
     }
 
 
