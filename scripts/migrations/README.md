@@ -117,6 +117,45 @@ Output:
 The script validates the real schema's collection names, but it does not
 transform the documents or transmit anything.
 
+## Mac without Homebrew / psql: use Python-only importer (recommended)
+
+The owner reported 'brew: command not found' and 'psql is missing' on the Intel Mac.
+The existing import was blocked BEFORE any data was transferred. Instead of
+installing a full PostgreSQL CLI toolchain, use the new psycopg-based importer
+in a private Python virtual environment.
+
+Run these from the owner's Mac:
+
+    ROOT="$HOME/Developer/teamsplitterplp-hermes-release"
+    PRIVATE="$HOME/.plp-secure-export"
+    git -C "$ROOT" fetch origin 'refs/heads/migration/plp-supabase-r2:refs/remotes/origin/migration/plp-supabase-r2'
+    git -C "$ROOT" show 'origin/migration/plp-supabase-r2:scripts/migrations/import_prepared_to_supabase_dev_psycopg.py' > "$PRIVATE/import_prepared_to_supabase_dev_psycopg.py"
+    git -C "$ROOT" show 'origin/migration/plp-supabase-r2:scripts/migrations/test_import_prepared_to_supabase_dev_psycopg.py' > "$PRIVATE/test_import_prepared_to_supabase_dev_psycopg.py"
+    python3 -m venv "$PRIVATE/pg-venv"
+    "$PRIVATE/pg-venv/bin/python" -m pip install --disable-pip-version-check 'psycopg[binary]>=3.2,<3.4'
+    "$PRIVATE/pg-venv/bin/python" "$PRIVATE/test_import_prepared_to_supabase_dev_psycopg.py"
+    "$PRIVATE/pg-venv/bin/python" "$PRIVATE/import_prepared_to_supabase_dev_psycopg.py" --prepared "$PRIVATE/prepared-20261117" --execute
+
+The original importer file import_prepared_to_supabase_dev.py must remain in
+$PRIVATE next to the new importer (it contains the already-tested CSV
+preflight and strict PostgreSQL DEV URI validation). Fetch that file from the
+same branch if it is absent.
+
+At the interactive prompts:
+1. Independently verify 'mellow-ermine-742' really is the PLP production
+   Convex deployment, then type its name to continue.
+2. From Supabase 'pakloginpak-dev' → Connect → Session pooler, copy the
+   Connection string (the upper field, not 'Copy all' parameters).
+3. Replace the literal placeholder '[YOUR-PASSWORD]' in the URI with the DEV
+   database password, ensuring special characters are URL-encoded.
+4. Paste the completed connection URI at the hidden Terminal prompt. Do not
+   paste credentials into ChatGPT, GitHub, or normal shell commands.
+
+One transactional PostgreSQL connection imports all 71 collections and
+137 storage metadata rows, checks counts, and commits once. Any validation or
+COPY error rolls back the entire transaction. It does not transfer 137 media
+file bytes to R2. Production remains unchanged.
+
 ## Load verified local CSVs into Supabase DEV only
 
 The snapshot has already been prepared locally in
