@@ -117,34 +117,51 @@ Output:
 The script validates the real schema's collection names, but it does not
 transform the documents or transmit anything.
 
-## Load into development ONLY
+## Load verified local CSVs into Supabase DEV only
 
-Use a secure direct PostgreSQL connection to **pakloginpak-dev**, not
-pakloginpak-prod. Do not put database passwords into source control.
+The snapshot has already been prepared locally in
+`$HOME/.plp-secure-export/prepared-20261117` with run ID
+`9285d269-f05e-41c3-92d7-353559a62d1f`. Do not export it again.
 
-After examining manifest.json and verifying its source and counts:
+First independently confirm `mellow-ermine-742` is the intended live PLP
+Convex production deployment. The pinned 71-table inventory and source name
+cannot alone establish ownership of a live deployment.
 
-    psql "$PLP_DEV_DATABASE_URL" -v ON_ERROR_STOP=1 \
-      -f /secure/path/prepared-plp-import/register_run.sql
+Use the **single-transaction importer**, not the older manual register_run.sql
+and separate \copy commands: that older sequence can leave partially
+imported records.
 
-    psql "$PLP_DEV_DATABASE_URL" -v ON_ERROR_STOP=1 \
-      -c "\copy plp_migration.documents(run_id,collection_name,convex_id,creation_time_ms,payload) FROM '/secure/path/prepared-plp-import/documents.csv' WITH (FORMAT csv, HEADER true)"
+1. Fetch the latest importer and its synthetic tests into the private local
+   directory. Do not `git checkout`, `git push`, or commit private CSVs.
+2. Run its Python unit tests and then its no-network `--prepared` check.
+3. Ensure `psql` is installed (`brew install libpq` and put the libpq bin
+   directory on your PATH if needed).
+4. In the Supabase dashboard, open the **pakloginpak-dev** project and choose
+   Connect → Session pooler → URI. Use its database password; never put it
+   in chat, logs, shell history or repository.
+5. Run `import_prepared_to_supabase_dev.py --prepared ... --execute`. The
+   script prompts for the URI using hidden terminal input; its URL validation
+   rejects connections to other Supabase project refs and the transaction
+   checks all 71 collection counts before committing.
+6. Verify the exact imported counts through Supabase MCP read-only SQL.
 
-    psql "$PLP_DEV_DATABASE_URL" -v ON_ERROR_STOP=1 \
-      -c "\copy plp_migration.media_objects(run_id,convex_storage_id,mime_type,byte_count,status) FROM '/secure/path/prepared-plp-import/storage_inventory.csv' WITH (FORMAT csv, HEADER true)"
+The DEV project ref is `rlbyswuwtbhssbicgeao`.
+The PROD project ref `suvtgnqkjbafvaqcnpes` must NEVER be used for this import.
 
-Important: this import is NOT idempotent for an existing run ID: use a distinct
-run ID when retrying or implement a controlled staging/upsert protocol first.
+The importer requires explicit `--execute`; without it, only private CSV
+counts and manifest are validated locally. It refuses duplicate run IDs.
+Do not repeat an import after success. Stop on any error and investigate the
+error first.
 
-Check imported counts against the manifest. Verify the identity mapping,
-scheduled jobs and media separately. Do not perform production cutover merely
-because these commands complete.
+**No data is sent to GitHub or ChatGPT**. This intentionally imports private
+source JSON to a locked-down Supabase DEV schema over a password-protected TLS
+PostgreSQL connection. It does not migrate R2 file bytes, implement auth,
+transform application tables, or change production traffic.
 
 ## Remaining work
 
-- Export the real source snapshot (cannot be done by the ChatGPT Convex
-  guidance connector; requires an authenticated Convex CLI/export endpoint).
-- Fully transform 67 Convex collections into reviewed relational models.
+- Verify Convex deployment identity and load prepared snapshot into DEV.
+- Fully transform 71 snapshot collections into reviewed relational models.
 - Import and checksum-verify file bytes into R2.
 - Migrate Convex queries/mutations and Hermes/Guardian job ownership.
 - Implement Clerk-compatible authorization, RLS policies, realtime behavior
