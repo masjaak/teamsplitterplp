@@ -83,6 +83,15 @@ class ConvexStorageToR2Tests(unittest.TestCase):
                 migration.ensure_r2_files(client, zip_file, items)
             self.assertEqual(client.uploads, 0)
 
+    def test_unexpected_storage_blob_fails_closed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            zip_file = self.fixture(folder)
+            with ZipFile(zip_file, "a") as file:
+                file.writestr("_storage/unlisted_blob", b"not in metadata")
+            with mock.patch.object(migration, "EXPECTED_MEDIA", 1):
+                with self.assertRaisesRegex(ValueError, "inventory differs"):
+                    migration.zip_inventory(zip_file)
+
     def test_source_metadata_mismatch_blocks_upload(self):
         with tempfile.TemporaryDirectory() as folder:
             zip_file = self.fixture(folder)
