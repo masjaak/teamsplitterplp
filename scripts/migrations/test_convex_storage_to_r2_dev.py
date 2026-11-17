@@ -101,6 +101,79 @@ class ConvexStorageToR2Tests(unittest.TestCase):
                 items, _ = migration.zip_inventory(zip_file)
             self.assertEqual(len(items), 1)
 
+    def test_extension_filename_with_hash_is_valid(self):
+        with tempfile.TemporaryDirectory() as folder:
+            zip_file = Path(folder) / "with_extension.zip"
+            payload = b"synthetic-photo-bytes"
+            digest = hashlib.sha256(payload).hexdigest()
+            with ZipFile(zip_file, "w") as archive:
+                archive.writestr(
+                    "_storage/documents.jsonl",
+                    json.dumps({
+                        "_id": "fake_blob_id",
+                        "size": len(payload),
+                        "sha256": digest,
+                        "contentType": "image/jpeg",
+                    }) + "\n")
+                archive.writestr("_storage/fake_blob_id.jpg", payload)
+            with mock.patch.object(migration, "EXPECTED_MEDIA", 1):
+                items, length = migration.zip_inventory(zip_file)
+            self.assertEqual(length, len(payload))
+            self.assertEqual(items[0]["zip_path"], "_storage/fake_blob_id.jpg")
+            self.assertEqual(items[0]["r2_key"], "convex/fake_blob_id")
+            self.assertEqual(items[0]["sha256"], digest)
+
+    def test_two_storage_ids_may_have_identical_file_bytes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            zip_file = Path(folder) / "duplicate_content.zip"
+            payload = b"same-image-bytes"
+            digest = hashlib.sha256(payload).hexdigest()
+            with ZipFile(zip_file, "w") as archive:
+                archive.writestr(
+                    "_storage/documents.jsonl",
+                    "".join(json.dumps({
+                        "_id": ident, "size": len(payload),
+                        "sha256": digest, "contentType": "image/png",
+                    }) + "\n" for ident in ("storage_a", "storage_b"))
+                )
+                archive.writestr("_storage/storage_a.png", payload)
+                archive.writestr("_storage/storage_b.png", payload)
+            with mock.patch.object(migration, "EXPECTED_MEDIA", 2):
+                items, length = migration.zip_inventory(zip_file)
+            self.assertEqual(len(items), 2)
+            self.assertEqual(length, 2 * len(payload))
+            self.assertEqual(len({item["r2_key"] for item in items}), 2)
+
+    def test_extension_name_ambiguity_blocks_import(self):
+        with tempfile.TemporaryDirectory() as folder:
+            zip_file = Path(folder) / "ambiguous.zip"
+            payload = b"synthetic-image"
+            with ZipFile(zip_file, "w") as archive:
+                archive.writestr("_storage/documents.jsonl",
+                    json.dumps({"_id": "fake_blob_id", "size": len(payload)})+"\n")
+                archive.writestr("_storage/fake_blob_id.png", payload)
+                archive.writestr("_storage/fake_blob_id.jpg", payload)
+            with mock.patch.object(migration, "EXPECTED_MEDIA", 1):
+                with self.assertRaisesRegex(
+                    migration.StoragePreflightError, "STORAGE_BLOB_FILENAME_AMBIGUOUS"
+                ):
+                    migration.zip_inventory(zip_file)
+
+    def test_wrong_extension_file_content_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            zip_file = Path(folder) / "bad_hash.zip"
+            expected = hashlib.sha256(b"correct").hexdigest()
+            with ZipFile(zip_file, "w") as archive:
+                archive.writestr("_storage/documents.jsonl",
+                    json.dumps({"_id": "fake_blob_id", "size": 5,
+                                "sha256": expected})+"\n")
+                archive.writestr("_storage/fake_blob_id.bin", b"wrong")
+            with mock.patch.object(migration, "EXPECTED_MEDIA", 1):
+                with self.assertRaisesRegex(
+                    migration.StoragePreflightError, "STORAGE_BLOB_HASH_MISMATCH"
+                ):
+                    migration.zip_inventory(zip_file)
+
     def test_unexpected_storage_blob_fails_closed(self):
         with tempfile.TemporaryDirectory() as folder:
             zip_file = self.fixture(folder)
