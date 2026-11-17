@@ -36,6 +36,10 @@ class ConvexSnapshotPreflightTest(unittest.TestCase):
             )
             archive.writestr("_storage/documents.jsonl",
                              json.dumps({"_id": "synthetic_blob", "size": 1}) + "\n")
+            # Convex _tables contains internal metadata, not application
+            # documents, and can legitimately omit _id.
+            archive.writestr("_tables/documents.jsonl",
+                             json.dumps({"name": "rooms", "tableNumber": 1}) + "\n")
             archive.writestr("manifest.json", "{}")
         return snapshot, schema
 
@@ -46,9 +50,18 @@ class ConvexSnapshotPreflightTest(unittest.TestCase):
             self.assertTrue(result["ready_for_private_import"])
             self.assertEqual(result["exported_user_table_counts"]["rooms"], 1)
             self.assertEqual(result["exported_system_table_counts"]["_storage"], 1)
+            self.assertEqual(result["exported_system_table_counts"]["_tables"], 1)
             self.assertEqual(result["schema_tables_not_in_snapshot"], ["profiles"])
             self.assertNotIn("Fake room", json.dumps(result))
             self.assertEqual(result["reference_schema_table_count"], 2)
+
+    def test_internal_metadata_without_id_is_not_a_validation_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot, schema = self.build(directory)
+            result = MOD.summarize(snapshot, schema)
+            self.assertTrue(result["ready_for_private_import"])
+            self.assertEqual(result["exported_user_document_count"], 1)
+            self.assertEqual(result["exported_system_table_counts"]["_tables"], 1)
 
     def test_schema_mismatch_stops_import(self):
         with tempfile.TemporaryDirectory() as directory:
