@@ -146,10 +146,14 @@ At the interactive prompts:
    Convex deployment, then type its name to continue.
 2. From Supabase 'pakloginpak-dev' → Connect → Session pooler, copy the
    Connection string (the upper field, not 'Copy all' parameters).
-3. Replace the literal placeholder '[YOUR-PASSWORD]' in the URI with the DEV
-   database password, ensuring special characters are URL-encoded.
-4. Paste the completed connection URI at the hidden Terminal prompt. Do not
-   paste credentials into ChatGPT, GitHub, or normal shell commands.
+3. Paste the connection string **unchanged**, including '[YOUR-PASSWORD]',
+   into the **hidden** URI prompt. Do not attempt to URL-encode the password
+   or replace the template placeholder yourself.
+4. At the *second hidden prompt*, enter the database password of
+   **pakloginpak-dev** separately. Special characters are supported as-is.
+   If forgotten, reset only the DEV project's password through the dashboard.
+5. Do not paste passwords or full connection URIs into ChatGPT, GitHub,
+   screenshots, or unprotected shell commands.
 
 One transactional PostgreSQL connection imports all 71 collections and
 137 storage metadata rows, checks counts, and commits once. Any validation or
