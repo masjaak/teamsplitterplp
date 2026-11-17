@@ -4,7 +4,7 @@ This workflow migrates **binary file bytes** from a validated private Convex
 snapshot ZIP on the owner's Mac into the private **plp-media-dev** R2 bucket.
 
 - It reads the ZIP without extracting it into a public directory.
-- It requires exactly 137 metadata entries and matching actual blob filenames.
+- It requires exactly 137 metadata entries and a one-to-one mapping to blob filenames.
 - It verifies Convex source metadata size/SHA-256 where present.
 - It uploads under \`convex/<original storage id>\` to preserve stable mappings.
 - It downloads each R2 object to verify actual SHA-256 and byte count.
@@ -27,30 +27,27 @@ In Cloudflare Dashboard → R2 Object Storage → Manage R2 API Tokens:
 
 Official guide: https://developers.cloudflare.com/r2/get-started/s3/
 
-## 2026-11-18: storage ZIP source preflight blocker
+## 2026-11-18: real snapshot layout resolved
 
-The real ZIP is known to contain 137 _storage metadata records. The previous
-script raised STORAGE_BLOB_MISSING on the first attempted mapping, before any
-R2 credentials, upload or backend ledger change. The prior guess that
-generated_schema.jsonl caused this particular error was **incorrect**:
-STORAGE_BLOB_MISSING occurs before unrelated member-inventory checks.
+The owner's privacy-preserving diagnostic of the actual ZIP confirms:
+- 137 metadata entries, all with size and SHA-256.
+- 137 actual binary ZIP members (158.34 MiB total).
+- 0 bare _storage/<id> paths; 137 names begin _storage/<id>.
+- 137 contents match source hashes and sizes; 74 distinct hashes (duplicate
+  binary content is expected and must not collapse separate storage IDs).
 
-Official Convex backup documentation generally specifies _storage/<id> for
-storage file bytes, but the real ZIP layout has not yet been inspected.
-Do not guess paths, copy storage metadata without bytes, or skip checks.
+The uploader now resolves either exact _storage/<id> or exactly one
+_storage/<id>.<extension> for each stored file. It refuses ambiguities, missing
+or extra files, and validates the SHA-256 and size of every resolved blob.
+R2 object keys deliberately remain extension-free convex/<id>, preserving
+the original source ID independent of ZIP filename. Added synthetic tests
+for extension names, duplicated content, hash mismatch and ambiguous suffixes.
 
-A dedicated offline, privacy-safe `diagnose_convex_storage_layout.py`
-reports ONLY aggregate counts of storage files, direct-ID filename matches,
-metadata SHA-256 vs actual ZIP member-byte matches, unique size matches,
-and whether blobs appear absent. It **never** outputs real ZIP filenames,
-storage IDs, member data, hashes, passwords, or URLs. This is the next action.
-
-Copy and test this diagnostic on the owner's Mac, then run it on the private
-ZIP with NO --execute and NO credentials. If all binary bytes are present but
-named differently, fix the uploader using verified cryptographic mapping;
-if absent, obtain a fresh complete backup. Do not run the R2 uploader until
-the source mapping is resolved, and preserve the existing source ZIP.
-
+Next: refresh both scripts locally, run all 11 offline synthetic tests and
+then the real ZIP CHECK ONLY preflight. Only if local_integrity=PASS should
+the owner run --execute to copy to the private DEV bucket. All secrets
+remain hidden local inputs. Production must not be switched yet; backend
+parity and final source delta sync remain mandatory release blockers.
 ## Run in private local environment
 
 Run on the Mac that already holds the validated Convex snapshot:
@@ -67,8 +64,6 @@ Run on the Mac that already holds the validated Convex snapshot:
 
 If all tests and preflight checks are successful, the final command asks:
 
-- Verified Convex deployment name: enter \`mellow-ermine-742\` only if it
-  really is PLP production.
 - R2 DEV Access Key ID: paste in the hidden input.
 - R2 DEV Secret Access Key: paste in the hidden input.
 - After verifying all R2 objects, paste the upper Supabase DEV Session Pooler
