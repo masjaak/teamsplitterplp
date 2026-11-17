@@ -47,6 +47,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--snapshot", required=True, type=Path)
     ap.add_argument("--schema", type=Path, default=Path("convex/schema.ts"))
+    ap.add_argument("--inventory", type=Path,
+                    help="Explicit snapshot collection allowlist; validated against base schema")
     ap.add_argument("--output", required=True, type=Path)
     ap.add_argument("--source-deployment", required=True)
     ap.add_argument("--source-environment", required=True,
@@ -62,6 +64,29 @@ def main():
     allowed = set(SCHEMA_PATTERN.findall(schema_bytes.decode("utf-8")))
     if not allowed:
         raise RuntimeError("No Convex tables found in source schema")
+    source_version_bytes = schema_bytes
+    if args.inventory is not None:
+        inventory_bytes = args.inventory.read_bytes()
+        inventory = json.loads(inventory_bytes.decode("utf8"))
+        base_git_sha = hashlib.sha1(
+            b"blob " + str(len(schema_bytes)).encode("ascii") + b"\0" + schema_bytes
+        ).hexdigest()
+        if (inventory.get("format") != "plp-convex-snapshot-collection-inventory-v1"
+                or inventory.get("base_schema_git_blob_sha") != base_git_sha):
+            raise ValueError("Selected collection inventory does not match source schema")
+        collection_names = inventory.get("collection_names")
+        additions = inventory.get("additional_collections")
+        if (not isinstance(collection_names, list) or not isinstance(additions, list)
+                or not all(isinstance(n, str) and n.isidentifier()
+                           for n in collection_names + additions)
+                or len(collection_names) != len(set(collection_names))
+                or set(collection_names) != allowed | set(additions)
+                or set(additions) & allowed
+                or len(collection_names) !=
+                    inventory.get("expected_exported_application_collections")):
+            raise ValueError("Inventory is not an exact extension of the source schema")
+        allowed = set(collection_names)
+        source_version_bytes = inventory_bytes
     if not args.snapshot.is_file():
         raise FileNotFoundError(args.snapshot)
 
@@ -69,6 +94,7 @@ def main():
     args.output.chmod(0o700)
     totals = {name: 0 for name in sorted(allowed)}
     media_count = 0
+    observed = set()
     with zipfile.ZipFile(args.snapshot) as zf:
         names = zf.namelist()
         if len(set(names)) != len(names):
@@ -97,21 +123,28 @@ def main():
                     continue
                 if collection not in allowed:
                     raise ValueError(f"Unknown source table {collection}")
+                observed.add(collection)
                 for entry in documents(zf, name):
                     writer.writerow([run_id, collection, entry["_id"],
                                      entry.get("_creationTime", ""),
                                      json.dumps(entry, ensure_ascii=False, separators=(",", ":"))])
                     totals[collection] += 1
 
+    if args.inventory is not None:
+        if (observed != allowed or sum(totals.values()) !=
+                inventory["expected_exported_application_documents"]
+                or media_count != inventory["expected_system_table_counts"]["_storage"]):
+            raise ValueError("Snapshot collection, document or media count mismatches pinned inventory")
     schema_git_blob_sha = hashlib.sha1(
-        b"blob " + str(len(schema_bytes)).encode("ascii") + b"\0" + schema_bytes
+        b"blob " + str(len(source_version_bytes)).encode("ascii") + b"\0" + source_version_bytes
     ).hexdigest()
     manifest = {
         "run_id": run_id,
         "environment": args.source_environment,
         "source_deployment": args.source_deployment,
         "snapshot_sha256": sha256(args.snapshot),
-        "schema_sha256": hashlib.sha256(schema_bytes).hexdigest(),
+        "schema_sha256": hashlib.sha256(source_version_bytes).hexdigest(),
+        "source_version_type": "snapshot_inventory" if args.inventory else "repository_schema",
         "schema_git_blob_sha": schema_git_blob_sha,
         "collections": len(allowed),
         "total_documents": sum(totals.values()),
