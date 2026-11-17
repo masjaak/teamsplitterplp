@@ -201,6 +201,51 @@ source JSON to a locked-down Supabase DEV schema over a password-protected TLS
 PostgreSQL connection. It does not migrate R2 file bytes, implement auth,
 transform application tables, or change production traffic.
 
+## Verified domain projection (Supabase DEV only)
+
+Nine initial relational tables have been populated in a **single transaction**
+from the imported source JSON using source-preserving Convex IDs and FK checks.
+The mapping SQL is committed in project_core9_dev.sql, and is a ONE-SHOT
+replay on a clean DEV database. Do not execute a second time on populated
+tables. It is not a complete representation of all source fields or tables.
+
+Source vs. typed row counts (independently queried from Supabase DEV):
+
+- profiles: 873
+- rooms: 8
+- players: 412
+- tournaments: 12
+- tournamentStages: 22
+- tournamentParticipants: 256
+- tournamentMatches: 2,638
+- publicReviews: 75
+- landingImageAssets: 7
+- Total: 4,303 typed rows. All nine source counts equal target counts.
+
+The other 62 source collections remain in plp_migration.documents as original
+JSONB records. Do not claim that this domain projection completes application
+query/mutation migration.
+
+## Cloudflare R2 media transfer
+
+See README-R2.md for bucket-scoped S3 credential setup, local SHA-256
+preflight, private 137-file transfer, full remote readback verification and
+atomic Supabase DEV media ledger updates.
+
+The script and tests are committed but MUST be executed on the owner's Mac
+that holds the private 162MB source ZIP. Until that step, all 137 media
+metadata rows remain pending and zero stored file bytes have been verified.
+
+## Cutover readiness gates
+
+The private table plp_migration.cutover_gates tracks required release criteria
+as fail-closed. Current status: raw_snapshot_import and
+core_domain_projection passed; source identity, post-snapshot delta sync,
+media transfer, remaining collection modeling, Clerk authorization,
+app backend replacement, Hermes jobs, E2E regression and rollback remain
+blocked. No live deployment will be performed until the gates have verified
+evidence and the release is explicitly approved.
+
 ## Remaining work
 
 - Verify Convex deployment identity and load prepared snapshot into DEV.
