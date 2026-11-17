@@ -71,6 +71,31 @@ class R2DiagnosticTests(unittest.TestCase):
         ex=FakeS3Exception(message="X-Amz-Security-Token invalid")
         self.assertEqual(diag.safe_result("LIST_MINIMAL",ex)["argument_category"],"SESSION_TOKEN")
 
+    def test_swapped_key_detection_prevents_any_network_requests(self):
+        from unittest import mock
+        from contextlib import redirect_stdout
+        import io
+        out = io.StringIO()
+        with mock.patch.object(diag.getpass, "getpass", side_effect=["b"*64, "a"*32]):
+            with mock.patch.object(diag, "r2_client") as client:
+                with redirect_stdout(out):
+                    result = diag.main()
+                client.assert_not_called()
+        self.assertEqual(result, 0)
+        parsed = json.loads(out.getvalue()[out.getvalue().index("{"):])
+        self.assertEqual(parsed["credential_shape"], "ACCESS_AND_SECRET_KEYS_APPEAR_SWAPPED")
+        self.assertEqual(parsed["network_requests_sent"], 0)
+        self.assertNotIn("b"*64, out.getvalue())
+
+    def test_server_access_key_length_hint_is_sanitized(self):
+        error = FakeS3Exception(
+            code="InvalidArgument", status=400,
+            message="Credential access key has length 64, should be 32; PRIVATE_DATA"
+        )
+        safe = diag.safe_result("LIST_MINIMAL", error)
+        self.assertEqual(safe["argument_category"], "ACCESS_KEY_LENGTH")
+        self.assertNotIn("PRIVATE_DATA", json.dumps(safe))
+
     def test_unknown_exceptions_result_in_opaque_code(self):
         result=diag.safe_result("LIST_MINIMAL",RuntimeError("secret request headers"))
         self.assertEqual(result["s3_code"],"unknown")
