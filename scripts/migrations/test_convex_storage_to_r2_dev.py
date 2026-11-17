@@ -52,6 +52,33 @@ class ConvexStorageToR2Tests(unittest.TestCase):
             file.writestr("_storage/fake_blob_id", contents)
         return zip_file
 
+    def test_s3_diagnostic_is_stage_specific_and_redacts_private_input(self):
+        class FakeS3Exception(Exception):
+            response = {
+                "Error": {"Code": "AccessDenied", "Message": "SECRET-NEVER-SHOW"},
+                "ResponseMetadata": {"HTTPStatusCode": 403},
+            }
+        original = FakeS3Exception(
+            "SECRET-NEVER-SHOW object=private-storage-id"
+        )
+        wrapped = migration.R2StepError("LIST_OBJECTS", original)
+        diagnostic = migration.safe_r2_error(wrapped)
+        self.assertEqual(
+            diagnostic,
+            "R2_STAGE=LIST_OBJECTS S3_CODE=AccessDenied HTTP=403 ERROR_CLASS=other",
+        )
+        self.assertNotIn("SECRET", diagnostic)
+        self.assertNotIn("private-storage-id", diagnostic)
+
+    def test_s3_operation_error_is_wrapped_with_phase(self):
+        def denied(*args, **kwargs):
+            raise RuntimeError("sensitive-member-file")
+        with self.assertRaises(migration.R2StepError) as caught:
+            migration.s3_call("LIST_OBJECTS", denied, Bucket=migration.BUCKET)
+        self.assertEqual(caught.exception.phase, "LIST_OBJECTS")
+        self.assertNotIn("sensitive-member-file",
+                         migration.safe_r2_error(caught.exception))
+
     def test_inventory_verifies_zip_bytes_and_checksums(self):
         with tempfile.TemporaryDirectory() as folder:
             zip_file = self.fixture(folder)
