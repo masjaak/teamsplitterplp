@@ -13,7 +13,9 @@ traffic. The canonical site currently uses TanStack Start + Convex + Clerk.
   - plp_convex_private_import_foundation
   - plp_domain_initial_relational_core
   - plp_source_schema_version_registry
-- Dev schema: plp_migration (70 names across two schema versions, raw import, media inventory,
+  - plp_guard_convex_import_source_schema
+  - plp_register_snapshot71_collection_inventory
+- Dev schema: plp_migration (71 distinct names across two repository schemas plus one pinned snapshot inventory, raw import, media inventory,
   ID mapping and reconciliation) + plp_domain (9 initial relational tables).
 - Both schemas are **private**; anon and authenticated do not have schema USAGE.
 - Supabase prod has not been migrated. No Convex data has been copied.
@@ -23,8 +25,14 @@ traffic. The canonical site currently uses TanStack Start + Convex + Clerk.
 - GitHub main has 67 Convex collections (including four new tournament tables).
 - GitHub production/plp-canonical has 66 collections (including three Hermes
   collections absent from main).
-- The private migration schema registers 70 distinct collection names and
+- The private migration schema registers 71 distinct collection names and
   separately records the exact membership of each source version.
+- The Nov 17 snapshot contains 71 application tables, 63,571 application
+  documents, and 137 _storage metadata entries. Five additional tables not
+  in canonical are hermesRuntimeControl and four new tournament tables.
+- The snapshot-derived manifest is a strict name/count allowlist, **not** a
+  verified source schema declaration. Deployment mellow-ermine-742 must be
+  confirmed as PLP production before any remote import.
 - Choose the schema file from the same deployment/version as the snapshot;
   the converter writes a Git blob SHA to the run manifest for review.
 - Repository schema and live Convex deployment schema may differ: inspect the
@@ -48,6 +56,34 @@ not print actual member records. Save or share the short result only. If
 do not match. Even if true, confirm the source Convex deployment belongs to
 PLP (the export was requested for deployment mellow-ermine-742). Matching
 schema alone does NOT prove deployment identity.
+
+## Pin the user-verified snapshot inventory before private staging
+
+The user's **read-only** preflight found five additional production collections
+beyond the 66 declared in the canonical repository schema. The pinned inventory
+file `known_snapshot_inventory_20261117.json` lists exactly 71 application
+collections and checks 63,571 document records plus 137 storage metadata rows.
+
+To re-run local preflight against the pinned snapshot and prepare private CSVs:
+
+    ROOT="$HOME/Developer/teamsplitterplp-hermes-release"
+    PRIVATE="$HOME/.plp-secure-export"
+    git -C "$ROOT" fetch origin 'refs/heads/migration/plp-supabase-r2:refs/remotes/origin/migration/plp-supabase-r2'
+    git -C "$ROOT" show 'origin/migration/plp-supabase-r2:scripts/migrations/convex_snapshot_preflight.py' > "$PRIVATE/preflight.py"
+    git -C "$ROOT" show 'origin/migration/plp-supabase-r2:scripts/migrations/convex_snapshot_to_csv.py' > "$PRIVATE/prepare.py"
+    git -C "$ROOT" show 'origin/migration/plp-supabase-r2:scripts/migrations/known_snapshot_inventory_20261117.json' > "$PRIVATE/known-inventory.json"
+    python3 "$PRIVATE/preflight.py" --snapshot "$PRIVATE/plp-convex-prod.zip" --schema "$PRIVATE/schema-production.ts" --inventory "$PRIVATE/known-inventory.json" --brief
+    python3 "$PRIVATE/prepare.py" --snapshot "$PRIVATE/plp-convex-prod.zip" --schema "$PRIVATE/schema-production.ts" --inventory "$PRIVATE/known-inventory.json" --output "$PRIVATE/prepared-20261117" --source-environment production --source-deployment mellow-ermine-742
+
+Preflight `ready_for_private_import=true` only means **collection names and
+record counts agree** with the pinned inventory. It does not independently
+verify that mellow-ermine-742 is PLP production, nor validate each document
+against the full source field schema. CSV generation is strictly local.
+Do not send documents.csv or the ZIP to chat, GitHub, or public storage.
+
+Only the brief preflight JSON and the small, **counts-only** prepare summary
+may be shared for review. Do not execute the database commands below until
+source deployment identity and secure DEV credentials are verified.
 
 ## Get a source snapshot
 
