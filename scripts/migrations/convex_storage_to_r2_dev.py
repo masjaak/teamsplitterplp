@@ -40,6 +40,37 @@ class StoragePreflightError(ValueError):
         super().__init__(code)
 
 
+class R2CredentialShapeError(ValueError):
+    """Static non-secret failure category for common R2 S3 input errors."""
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
+def check_r2_credential_shape(access_key, secret_key):
+    """Only test standard long-lived R2 S3 key formats, never print raw values.
+
+    This importer intentionally does not support temporary session credentials.
+    Cloudflare R2 account/user S3 keys normally have a 32-hex-character
+    access-key ID and 64-hex-character secret.
+    """
+    a = access_key.strip()
+    b = secret_key.strip()
+    if not a or not b:
+        return "CREDENTIAL_MISSING"
+    if len(a) == 64 and len(b) == 32:
+        return "ACCESS_AND_SECRET_KEYS_APPEAR_SWAPPED"
+    if a.lower() == ACCOUNT_ID.lower():
+        return "ACCOUNT_ID_USED_INSTEAD_OF_ACCESS_KEY"
+    if re.fullmatch(r"[0-9a-fA-F]{32}", a) is None:
+        return "ACCESS_KEY_NOT_32_HEX"
+    if re.fullmatch(r"[0-9a-fA-F]{64}", b) is None:
+        return "SECRET_KEY_NOT_64_HEX"
+    if a == b:
+        return "ACCESS_AND_SECRET_KEYS_IDENTICAL"
+    return "STANDARD_R2_S3_KEY_SHAPE_OK"
+
+
 class R2StepError(Exception):
     """Keep the S3 error object private; report only fixed phase and code."""
     def __init__(self, phase, original):
@@ -198,6 +229,9 @@ def zip_inventory(snapshot):
 
 
 def r2_client(access_key, secret):
+    shape = check_r2_credential_shape(access_key, secret)
+    if shape != "STANDARD_R2_S3_KEY_SHAPE_OK":
+        raise R2CredentialShapeError(shape)
     import boto3
     from botocore.config import Config
     return boto3.client(
@@ -377,6 +411,8 @@ if __name__ == "__main__":
             category = "SNAPSHOT_IO_OR_FORMAT"
         elif isinstance(exc, StoragePreflightError):
             category = exc.code
+        elif isinstance(exc, R2CredentialShapeError):
+            category = "R2_S3_CREDENTIALS_" + exc.code
         elif isinstance(exc, ValueError):
             category = "SNAPSHOT_OR_INPUT_VALIDATION"
         elif name in ("OperationalError", "InterfaceError"):
