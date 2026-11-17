@@ -109,6 +109,32 @@ interpretations, not diagnoses until the local probe returns results.
 Use the diagnostic before the next --execute attempt; do not repeatedly try
 the upload without changing the identified cause.
 
+## 18 Nov 2026: three read-only S3 operations all reject with HTTP 400
+
+Local diagnostic output (sanitized) confirmed LIST_MINIMAL,
+LIST_WITH_PREFIX and HEAD_MISSING_SENTINEL all failed with HTTP 400;
+both listing requests returned InvalidArgument. That rules out Prefix and
+MaxKeys as sole causes. No objects were uploaded.
+
+Cloudflare R2 long-lived S3 API token credentials use a 32-character
+hex Access Key ID (token ID) and a 64-character hex Secret Access Key
+(SHA-256 of the token value). The account ID is NOT the S3 Access Key ID.
+Entering the 64-char secret at the Access Key prompt can produce
+InvalidArgument on all S3 operations. Another possibility is pasting a
+Cloudflare general API token or temporary S3 credentials (session-token
+required) instead of the two long-lived S3 values.
+
+The uploader and diagnostic now check the key/secret **shapes locally,
+without printing values or issuing network requests**. Failure categories
+include ACCESS_AND_SECRET_KEYS_APPEAR_SWAPPED,
+ACCOUNT_ID_USED_INSTEAD_OF_ACCESS_KEY, ACCESS_KEY_NOT_32_HEX and
+SECRET_KEY_NOT_64_HEX. Correct shapes do not prove token validity;
+Cloudflare policy, token pairing and account scope still must be verified.
+
+Important: Do not auto-swap credentials or weaken server-side authentication.
+If the shape checks pass but InvalidArgument persists, investigate the
+Cloudflare S3 service error using the sanitized argument-category classifier;
+do not copy raw response headers or credentials to chat/GitHub.
 ## Run in private local environment
 
 Run on the Mac that already holds the validated Convex snapshot:
