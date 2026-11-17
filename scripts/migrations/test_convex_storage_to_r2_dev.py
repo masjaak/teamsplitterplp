@@ -101,6 +101,13 @@ class ConvexStorageToR2Tests(unittest.TestCase):
                 items, _ = migration.zip_inventory(zip_file)
             self.assertEqual(len(items), 1)
 
+    def test_urlsafe_unpadded_source_sha256_is_supported(self):
+        import base64
+        from hashlib import sha256
+        content = b"synthetic-digest-test"
+        encoded = base64.urlsafe_b64encode(sha256(content).digest()).decode().rstrip("=")
+        self.assertEqual(migration.expected_hash(encoded), sha256(content).hexdigest())
+
     def test_extension_filename_with_hash_is_valid(self):
         with tempfile.TemporaryDirectory() as folder:
             zip_file = Path(folder) / "with_extension.zip"
