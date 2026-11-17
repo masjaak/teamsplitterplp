@@ -103,12 +103,16 @@ def main():
                                      json.dumps(entry, ensure_ascii=False, separators=(",", ":"))])
                     totals[collection] += 1
 
+    schema_git_blob_sha = hashlib.sha1(
+        b"blob " + str(len(schema_bytes)).encode("ascii") + b"\0" + schema_bytes
+    ).hexdigest()
     manifest = {
         "run_id": run_id,
         "environment": args.source_environment,
         "source_deployment": args.source_deployment,
         "snapshot_sha256": sha256(args.snapshot),
         "schema_sha256": hashlib.sha256(schema_bytes).hexdigest(),
+        "schema_git_blob_sha": schema_git_blob_sha,
         "collections": len(allowed),
         "total_documents": sum(totals.values()),
         "media_metadata_records": media_count,
@@ -119,11 +123,11 @@ def main():
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
     query = (
         "insert into plp_migration.import_runs "
-        "(run_id,source_deployment,source_environment,export_sha256,source_schema_sha,status) "
+        "(run_id,source_deployment,source_environment,export_sha256,source_schema_sha,source_git_blob_sha,status) "
         "values ("
         + ", ".join([sql_string(run_id), sql_string(args.source_deployment),
                      sql_string(args.source_environment), sql_string(manifest["snapshot_sha256"]),
-                     sql_string(manifest["schema_sha256"]), "'prepared'"])
+                     sql_string(manifest["schema_sha256"]), sql_string(schema_git_blob_sha), "'prepared'"])
         + ") on conflict (run_id) do nothing;\n"
     )
     (args.output / "register_run.sql").write_text(query, encoding="utf8")
