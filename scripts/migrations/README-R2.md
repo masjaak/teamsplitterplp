@@ -48,6 +48,42 @@ then the real ZIP CHECK ONLY preflight. Only if local_integrity=PASS should
 the owner run --execute to copy to the private DEV bucket. All secrets
 remain hidden local inputs. Production must not be switched yet; backend
 parity and final source delta sync remain mandatory release blockers.
+## 18 Nov 2026: S3 connection blocker isolated
+
+Cloudflare connected account API confirmed the `plp-media-dev` bucket
+exists in APAC; a non-personal probe object was created, read and deleted
+successfully through the connected Cloudflare REST API. Listing
+`convex/` objects found **zero** migrated objects. Supabase DEV media
+ledger still lists **137 pending**.
+
+The local user's previous boto3 uploader gave `R2_S3_OPERATION` after
+entering S3 credentials, before printing the first uploaded/verified object.
+This **does not imply** the bucket is broken: connector REST access and
+independent local S3 credentials use separate auth. The prior error reporter
+suppressed the exact phase and Cloudflare S3 error code.
+
+The updated uploader now tests S3 Object Read access via the supported
+`ListObjectsV2` call (not the older `HeadBucket` probe), and on
+failure reports only `R2_STAGE`, sanitized `S3_CODE`, HTTP status and
+exception class. It never prints credentials, private storage IDs, URLs or
+member data. It still targets only `plp-media-dev` and verifies every
+byte by SHA-256 readback.
+
+If this stage fails, diagnose the **R2 S3 credential pair**:
+- `LIST_OBJECTS` with `InvalidAccessKeyId` or `SignatureDoesNotMatch`
+  means wrong/revoked/mismatched credentials.
+- `AccessDenied` generally means incorrect token permissions or bucket
+  scope. It must have Object Read & Write restricted to `plp-media-dev`.
+- `NoSuchBucket` means the S3 request is not reaching the intended
+  bucket/account. The bucket's existence was independently verified.
+- `HEAD_OBJECT` after successful LIST_OBJECTS indicates a different
+  object operation failure. Do not broadly reset credentials until
+  the exact code is known.
+
+The local ZIP remains necessary: the connected Cloudflare API can administer
+R2, but it cannot read the owner's private file bytes on the Mac. Do not
+upload the ZIP, secret tokens or private member data to GitHub/ChatGPT.
+
 ## Run in private local environment
 
 Run on the Mac that already holds the validated Convex snapshot:
