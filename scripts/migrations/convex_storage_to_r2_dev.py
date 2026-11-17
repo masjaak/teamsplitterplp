@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Private, resumable Convex ZIP -> Cloudflare R2 DEV media migration.
+
+No secrets or file payloads are uploaded to GitHub/ChatGPT. Exact destination
+is the PLP DEV bucket. Full SHA-256 verification by R2 readback is mandatory.
+The Supabase migration ledger is updated only after ALL media are verified.
+
+Python 3.9+; install 'boto3>=1.35,<2' into existing private pg-venv.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import getpass
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+import zipfile
+
+BUCKET = "plp-media-dev"
+ACCOUNT_ID = "65fb03db407b74efcf6b3949a394becd"
+RUN_ID = "9285d269-f05e-41c3-92d7-353559a62d1f"
+EXPECTED_MEDIA = 137
+EXPECTED_APP_DOCS = 63571
+STORAGE_ID = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
+
+
+def checksum_reader(reader):
+    digest = hashlib.sha256()
+    size = 0
+    for chunk in iter(lambda: reader.read(1024 * 1024), b""):
+        digest.update(chunk)
+        size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def expected_hash(value):
+    if not value:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("Storage sha256 metadata is not a string")
+    if re.fullmatch(r"[a-fA-F0-9]{64}", value):
+        return value.lower()
+    try:
+        decoded = base64.b64decode(value, validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise ValueError("Unrecognized source sha256 encoding") from exc
+    if len(decoded) != 32:
+        raise ValueError("Unrecognized source SHA-256 length")
+    return decoded.hex()
+
+
+def zip_inventory(snapshot):
+    with zipfile.ZipFile(snapshot) as archive:
+        names = archive.namelist()
+        if len(names) != len(set(names)):
+            raise ValueError("Duplicate ZIP entry names")
+        metadata_path = "_storage/documents.jsonl"
+        if metadata_path not in names:
+            raise ValueError("Convex file-storage metadata missing")
+        entries = []
+        ids = set()
+        with archive.open(metadata_path) as file:
+            for raw in file:
+                if not raw.strip():
+                    continue
+                m = json.loads(raw)
+                if not isinstance(m, dict) or not isinstance(m.get("_id"), str):
+                    raise ValueError("Invalid storage metadata entry")
+                ident = m["_id"]
+                if not STORAGE_ID.fullmatch(ident) or ident in ids:
+                    raise ValueError("Unsafe or duplicate storage ID")
+                ids.add(ident)
+                entry_path = f"_storage/{ident}"
+                if entry_path not in names:
+                    raise ValueError("Storage file missing from ZIP")
+                size = m.get("size")
+                if size is not None and (isinstance(size, bool)
+                                         or not isinstance(size, int) or size < 0):
+                    raise ValueError("Invalid source file length")
+                content_type = m.get("contentType") or "application/octet-stream"
+                if not isinstance(content_type, str) or "\r" in content_type or "\n" in content_type:
+                    raise ValueError("Invalid content type")
+                entries.append({
+                    "id": ident,
+                    "zip_path": entry_path,
+                    "expected_size": size,
+                    "expected_sha256": expected_hash(m.get("sha256")),
+                    "content_type": content_type,
+                })
+        if len(entries) != EXPECTED_MEDIA:
+            raise ValueError("Expected exactly 137 Convex stored files")
+        total_bytes = 0
+        for item in entries:
+            with archive.open(item["zip_path"]) as f:
+                actual_sha, actual_size = checksum_reader(f)
+            if item["expected_size"] is not None and item["expected_size"] != actual_size:
+                raise ValueError("Convex file size differs from snapshot metadata")
+            if item["expected_sha256"] and item["expected_sha256"] != actual_sha:
+                raise ValueError("Convex file checksum differs from snapshot metadata")
+            item["size"] = actual_size
+            item["sha256"] = actual_sha
+            item["r2_key"] = f"convex/{item['id']}"
+            total_bytes += actual_size
+    return entries, total_bytes
+
+
+def r2_client(access_key, secret):
+    import boto3
+    from botocore.config import Config
+    return boto3.client(
+        "s3",
+        endpoint_url=f"https://{ACCOUNT_ID}.r2.cloudflarestorage.com",
+        aws_access_key_id=access_key,
+        aws_secret_access_key=secret,
+        region_name="auto",
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"},
+                      retries={"max_attempts": 3, "mode": "standard"}),
+    )
+
+
+def verify_r2_bytes(client, item):
+    with_client = client.get_object(Bucket=BUCKET, Key=item["r2_key"])
+    stream = with_client["Body"]
+    try:
+        sha, size = checksum_reader(stream)
+    finally:
+        stream.close()
+    if sha != item["sha256"] or size != item["size"]:
+        raise RuntimeError("Remote R2 file checksum/size mismatch")
+    return True
+
+
+def ensure_r2_files(client, snapshot, entries):
+    from boto3.s3.transfer import TransferConfig
+    transfer = TransferConfig(use_threads=False)
+    with zipfile.ZipFile(snapshot) as archive:
+        for position, item in enumerate(entries, start=1):
+            key = item["r2_key"]
+            try:
+                head = client.head_object(Bucket=BUCKET, Key=key)
+            except Exception as err:
+                code = getattr(err, "response", {}).get("Error", {}).get("Code", "")
+                if code in ("404", "NoSuchKey", "NotFound"):
+                    head = None
+                else:
+                    raise
+            if head is not None:
+                if (int(head["ContentLength"]) != item["size"]
+                        or head.get("Metadata", {}).get("sha256") != item["sha256"]):
+                    raise RuntimeError("Existing R2 object conflicts with snapshot; refusing overwrite")
+            else:
+                with archive.open(item["zip_path"]) as file:
+                    client.upload_fileobj(
+                        file, BUCKET, key,
+                        ExtraArgs={
+                            "ContentType": item["content_type"],
+                            "Metadata": {"sha256": item["sha256"]},
+                        },
+                        Config=transfer,
+                    )
+            verify_r2_bytes(client, item)
+            print(f"Verified R2 objects: {position}/{len(entries)}", flush=True)
+
+
+def record_verified_in_supabase(entries):
+    import psycopg
+    from import_prepared_to_supabase_dev_psycopg import read_dev_connection
+    env = read_dev_connection()
+    with psycopg.connect(
+        host=env["PGHOST"],
+        port=int(env["PGPORT"]),
+        dbname=env["PGDATABASE"],
+        user=env["PGUSER"],
+        password=env["PGPASSWORD"],
+        sslmode="require",
+        connect_timeout=20,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute("select pg_advisory_xact_lock(hashtext(%s))",
+                        ("plp-media-dev-verification",))
+            cur.execute(
+                "select count(*),count(*) filter (where status='verified') "
+                "from plp_migration.media_objects where run_id=%s::uuid",
+                (RUN_ID,))
+            count, already_verified = cur.fetchone()
+            if count != EXPECTED_MEDIA:
+                raise ValueError("Supabase DEV media ledger count mismatch")
+            for item in entries:
+                cur.execute(
+                    """UPDATE plp_migration.media_objects
+                       SET r2_bucket=%s, r2_object_key=%s, mime_type=%s,
+                           byte_count=%s, sha256=%s, status='verified',
+                           error_detail=NULL, updated_at=now()
+                       WHERE run_id=%s::uuid AND convex_storage_id=%s
+                         AND (status='pending' OR
+                              (status='verified' AND r2_bucket=%s
+                               AND r2_object_key=%s AND sha256=%s))""",
+                    (BUCKET, item["r2_key"], item["content_type"], item["size"],
+                     item["sha256"], RUN_ID, item["id"], BUCKET,
+                     item["r2_key"], item["sha256"]),
+                )
+                if cur.rowcount != 1:
+                    raise ValueError("Supabase media entry missing/conflicting")
+            cur.execute(
+                "select count(*) from plp_migration.media_objects "
+                "where run_id=%s::uuid and status='verified' and r2_bucket=%s",
+                (RUN_ID, BUCKET),
+            )
+            if cur.fetchone()[0] != EXPECTED_MEDIA:
+                raise ValueError("Not all Supabase media records reconciled")
+    print("R2 DEV MEDIA VERIFIED: 137/137 source files uploaded and readback-verified.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--snapshot", type=Path, required=True)
+    parser.add_argument("--execute", action="store_true")
+    args = parser.parse_args()
+    if not args.snapshot.is_file():
+        raise FileNotFoundError("Local Convex snapshot ZIP not found")
+    entries, total_bytes = zip_inventory(args.snapshot)
+    print(json.dumps({
+        "destination": BUCKET,
+        "source_storage_files": len(entries),
+        "total_mib": round(total_bytes / 1024 / 1024, 2),
+        "local_integrity": "PASS",
+        "mode": "EXECUTE" if args.execute else "CHECK ONLY",
+    }, indent=2))
+    if not args.execute:
+        return
+    print("Verify source mellow-ermine-742 belongs to PLP production.")
+    if input("Type its verified deployment name: ").strip() != "mellow-ermine-742":
+        raise ValueError("Source deployment not confirmed")
+    key = getpass.getpass("Cloudflare R2 DEV Access Key ID (hidden): ").strip()
+    secret = getpass.getpass("Cloudflare R2 DEV Secret Access Key (hidden): ").strip()
+    if not key or not secret:
+        raise ValueError("Missing R2 S3 API credentials")
+    client = r2_client(key, secret)
+    client.head_bucket(Bucket=BUCKET)
+    ensure_r2_files(client, args.snapshot, entries)
+    record_verified_in_supabase(entries)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print(
+            "PLP MEDIA MIGRATION BLOCKED: " + type(exc).__name__
+            + " (credentials, source integrity, R2 access or DB ledger check). "
+            "Don't delete the ZIP or repeat in production. Review privately.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1) from None
