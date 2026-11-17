@@ -52,6 +52,14 @@ def summarize(snapshot, schema):
                 other_zip_members += 1
                 continue
             collection = matched.group(1)
+            if collection.startswith("_"):
+                # Convex system metadata (for example _tables) is not a
+                # user document and is not guaranteed to carry an _id.
+                # Keep an inventory count, but validate _id only for
+                # application collections. No system rows are printed.
+                with archive.open(info) as handle:
+                    systems[collection] = sum(1 for raw in handle if raw.strip())
+                continue
             count = 0
             with archive.open(info) as handle:
                 for position, raw in enumerate(handle, 1):
@@ -68,10 +76,7 @@ def summarize(snapshot, schema):
                             f"Invalid _id in {collection} at row {position}"
                         )
                     count += 1
-            if collection.startswith("_"):
-                systems[collection] = count
-            else:
-                counts[collection] = count
+            counts[collection] = count
     unexpected = sorted(set(counts) - expected)
     not_exported = sorted(expected - set(counts))
     return {
