@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Offline unit tests for Convex snapshot preflight (synthetic records only)."""
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+MODULE_PATH = Path(__file__).with_name("convex_snapshot_preflight.py")
+SPEC = importlib.util.spec_from_file_location("convex_snapshot_preflight", MODULE_PATH)
+MOD = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MOD)
+
+
+class ConvexSnapshotPreflightTest(unittest.TestCase):
+    def build(self, directory, collection="rooms", broken=False):
+        root = Path(directory)
+        schema = root / "schema.ts"
+        schema.write_text(
+            "import { defineTable } from 'convex/server';\n"
+            "export default {\n"
+            "  rooms: defineTable({ title: v.string() }),\n"
+            "  profiles: defineTable({ name: v.string() }),\n"
+            "};\n",
+            encoding="utf8",
+        )
+        snapshot = root / "export.zip"
+        record = {"_id": "synthetic123", "_creationTime": 123, "title": "Fake room"}
+        if broken:
+            record.pop("_id")
+        with ZipFile(snapshot, "w") as archive:
+            archive.writestr(
+                f"{collection}/documents.jsonl",
+                json.dumps(record) + "\n",
+            )
+            archive.writestr("_storage/documents.jsonl",
+                             json.dumps({"_id": "synthetic_blob", "size": 1}) + "\n")
+            archive.writestr("manifest.json", "{}")
+        return snapshot, schema
+
+    def test_valid_snapshot_reports_counts_without_private_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot, schema = self.build(directory)
+            result = MOD.summarize(snapshot, schema)
+            self.assertTrue(result["ready_for_private_import"])
+            self.assertEqual(result["exported_user_table_counts"]["rooms"], 1)
+            self.assertEqual(result["exported_system_table_counts"]["_storage"], 1)
+            self.assertEqual(result["schema_tables_not_in_snapshot"], ["profiles"])
+            self.assertNotIn("Fake room", json.dumps(result))
+            self.assertEqual(result["reference_schema_table_count"], 2)
+
+    def test_schema_mismatch_stops_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot, schema = self.build(directory, collection="notPLP")
+            result = MOD.summarize(snapshot, schema)
+            self.assertFalse(result["ready_for_private_import"])
+            self.assertEqual(result["unexpected_tables"], ["notPLP"])
+
+    def test_rejects_invalid_convex_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot, schema = self.build(directory, broken=True)
+            with self.assertRaisesRegex(ValueError, "Invalid _id"):
+                MOD.summarize(snapshot, schema)
+
+
+if __name__ == "__main__":
+    unittest.main()
