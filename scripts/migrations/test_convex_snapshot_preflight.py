@@ -70,6 +70,51 @@ class ConvexSnapshotPreflightTest(unittest.TestCase):
             self.assertFalse(result["ready_for_private_import"])
             self.assertEqual(result["unexpected_tables"], ["notPLP"])
 
+    def test_explicit_inventory_accepts_only_exact_known_drift(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            snapshot, schema = self.build(directory)
+            with ZipFile(snapshot, "a") as archive:
+                archive.writestr("newThing/documents.jsonl",
+                                 json.dumps({"_id": "fake-extra"}) + "\n")
+            _, sha = MOD.read_schema(schema)
+            inventory = root / "inventory.json"
+            inventory.write_text(json.dumps({
+                "format": "plp-convex-snapshot-collection-inventory-v1",
+                "base_schema_git_blob_sha": sha,
+                "collection_names": ["rooms", "profiles", "newThing"],
+                "additional_collections": ["newThing"],
+                "expected_exported_application_collections": 2,
+                "expected_exported_application_documents": 2,
+                "expected_system_table_counts": {"_storage": 1, "_tables": 1}
+            }))
+            with self.assertRaisesRegex(ValueError, "exact extension"):
+                MOD.summarize(snapshot, schema, inventory)
+            approved = json.loads(inventory.read_text())
+            approved["expected_exported_application_collections"] = 3
+            inventory.write_text(json.dumps(approved))
+            result = MOD.summarize(snapshot, schema, inventory)
+            self.assertFalse(result["ready_for_private_import"])
+            self.assertEqual(result["schema_tables_not_in_snapshot"], ["profiles"])
+
+    def test_inventory_detects_document_count_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            snapshot, schema = self.build(directory)
+            _, sha = MOD.read_schema(schema)
+            inventory = root / "inventory.json"
+            inventory.write_text(json.dumps({
+                "format": "plp-convex-snapshot-collection-inventory-v1",
+                "base_schema_git_blob_sha": sha,
+                "collection_names": ["rooms", "profiles"],
+                "additional_collections": [],
+                "expected_exported_application_collections": 2,
+                "expected_exported_application_documents": 99,
+                "expected_system_table_counts": {"_storage": 1, "_tables": 1}
+            }))
+            result = MOD.summarize(snapshot, schema, inventory)
+            self.assertFalse(result["inventory_counts_match"])
+
     def test_rejects_invalid_convex_records(self):
         with tempfile.TemporaryDirectory() as directory:
             snapshot, schema = self.build(directory, broken=True)
