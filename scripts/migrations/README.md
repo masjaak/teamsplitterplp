@@ -30,6 +30,25 @@ traffic. The canonical site currently uses TanStack Start + Convex + Clerk.
 - Repository schema and live Convex deployment schema may differ: inspect the
   actual snapshot inventory before committing to transformation or cutover.
 
+## Read-only source check (run before attempting any import)
+
+The Convex ZIP is only on the owner's Mac. The ChatGPT connector cannot read it.
+Run this exact block on the owner's Mac; it fetches migration **code**, not private
+data, and does not switch branches or deploy the website.
+
+    ROOT="$HOME/Developer/teamsplitterplp-hermes-release"
+    git -C "$ROOT" fetch origin production/plp-canonical migration/plp-supabase-r2
+    git -C "$ROOT" show origin/migration/plp-supabase-r2:scripts/migrations/convex_snapshot_preflight.py > "$HOME/.plp-secure-export/convex_snapshot_preflight.py"
+    git -C "$ROOT" show origin/production/plp-canonical:convex/schema.ts > "$HOME/.plp-secure-export/convex-production-schema.ts"
+    python3 "$HOME/.plp-secure-export/convex_snapshot_preflight.py" --snapshot "$HOME/.plp-secure-export/plp-convex-prod.zip" --schema "$HOME/.plp-secure-export/convex-production-schema.ts" --brief
+
+This prints only counts, source Git blob hash, and unexpected table names. It does
+not print actual member records. Save or share the short result only. If
+"ready_for_private_import" is false, stop: the export and repository schema
+do not match. Even if true, confirm the source Convex deployment belongs to
+PLP (the export was requested for deployment mellow-ermine-742). Matching
+schema alone does NOT prove deployment identity.
+
 ## Get a source snapshot
 
 Run only from an authenticated checkout targeting the **correct PLP Convex
