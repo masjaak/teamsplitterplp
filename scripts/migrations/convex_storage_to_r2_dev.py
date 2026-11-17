@@ -65,6 +65,27 @@ def expected_hash(value):
     return decoded.hex()
 
 
+def resolve_storage_blob_path(storage_id, archive_members):
+    """Resolve the exact or extension-bearing Convex ZIP entry, fail-closed.
+
+    Production diagnostics confirmed 137/137 files are prefixed with
+    '_storage/<storage_id>.' (not bare IDs). Never guess by hash alone:
+    duplicated byte content across IDs is legitimate (74 unique digests).
+    """
+    base = "_storage/" + storage_id
+    candidates = [name for name in archive_members
+                  if name == base or (
+                      name.startswith(base + ".")
+                      and "/" not in name[len(base) + 1:]
+                      and len(name) > len(base) + 1
+                  )]
+    if len(candidates) == 0:
+        raise StoragePreflightError("STORAGE_BLOB_MISSING")
+    if len(candidates) != 1:
+        raise StoragePreflightError("STORAGE_BLOB_FILENAME_AMBIGUOUS")
+    return candidates[0]
+
+
 def zip_inventory(snapshot):
     with zipfile.ZipFile(snapshot) as archive:
         names = archive.namelist()
@@ -86,9 +107,7 @@ def zip_inventory(snapshot):
                 if not STORAGE_ID.fullmatch(ident) or ident in ids:
                     raise StoragePreflightError("STORAGE_ID_INVALID_OR_DUPLICATE")
                 ids.add(ident)
-                entry_path = f"_storage/{ident}"
-                if entry_path not in names:
-                    raise StoragePreflightError("STORAGE_BLOB_MISSING")
+                entry_path = resolve_storage_blob_path(ident, names)
                 size = m.get("size")
                 if size is not None and (isinstance(size, bool)
                                          or not isinstance(size, int) or size < 0):
@@ -111,7 +130,7 @@ def zip_inventory(snapshot):
             if name.startswith("_storage/") and not name.endswith("/")
             and name not in NON_BLOB_STORAGE_FILES
         }
-        if known_blobs != observed_blobs:
+        if len(known_blobs) != len(entries) or known_blobs != observed_blobs:
             raise StoragePreflightError("STORAGE_BLOB_INVENTORY_MISMATCH")
         total_bytes = 0
         for item in entries:
