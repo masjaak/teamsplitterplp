@@ -213,7 +213,7 @@ def main():
         return
     if not shutil.which("psql"):
         raise RuntimeError("psql is missing. Install PostgreSQL client first "
-                           "(Homebrew: brew install libpq; brew link --force libpq).")
+                           "(Homebrew: brew install libpq; then add $(brew --prefix libpq)/bin to PATH).")
     uri = getpass.getpass("Paste PLP DEV Session pooler URI from Supabase Connect (hidden): ")
     env = postgres_env(uri)
     del uri
