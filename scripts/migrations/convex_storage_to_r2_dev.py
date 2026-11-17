@@ -25,6 +25,19 @@ RUN_ID = "9285d269-f05e-41c3-92d7-353559a62d1f"
 EXPECTED_MEDIA = 137
 EXPECTED_APP_DOCS = 63571
 STORAGE_ID = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
+# Convex ZIPs can carry generated type metadata in collection folders.
+# This is NOT a stored user file and must not be transferred to R2.
+NON_BLOB_STORAGE_FILES = {
+    "_storage/documents.jsonl",
+    "_storage/generated_schema.jsonl",
+}
+
+
+class StoragePreflightError(ValueError):
+    """A code-only failure. Never include a private storage ID/path."""
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
 
 
 def checksum_reader(reader):
@@ -40,15 +53,15 @@ def expected_hash(value):
     if not value:
         return None
     if not isinstance(value, str):
-        raise ValueError("Storage sha256 metadata is not a string")
+        raise StoragePreflightError("STORAGE_HASH_FIELD_WRONG_TYPE")
     if re.fullmatch(r"[a-fA-F0-9]{64}", value):
         return value.lower()
     try:
         decoded = base64.b64decode(value, validate=True)
     except (ValueError, base64.binascii.Error) as exc:
-        raise ValueError("Unrecognized source sha256 encoding") from exc
+        raise StoragePreflightError("STORAGE_HASH_ENCODING_INVALID") from exc
     if len(decoded) != 32:
-        raise ValueError("Unrecognized source SHA-256 length")
+        raise StoragePreflightError("STORAGE_HASH_LENGTH_INVALID")
     return decoded.hex()
 
 
@@ -56,10 +69,10 @@ def zip_inventory(snapshot):
     with zipfile.ZipFile(snapshot) as archive:
         names = archive.namelist()
         if len(names) != len(set(names)):
-            raise ValueError("Duplicate ZIP entry names")
+            raise StoragePreflightError("ZIP_DUPLICATE_ENTRIES")
         metadata_path = "_storage/documents.jsonl"
         if metadata_path not in names:
-            raise ValueError("Convex file-storage metadata missing")
+            raise StoragePreflightError("ZIP_STORAGE_METADATA_MISSING")
         entries = []
         ids = set()
         with archive.open(metadata_path) as file:
@@ -68,21 +81,21 @@ def zip_inventory(snapshot):
                     continue
                 m = json.loads(raw)
                 if not isinstance(m, dict) or not isinstance(m.get("_id"), str):
-                    raise ValueError("Invalid storage metadata entry")
+                    raise StoragePreflightError("STORAGE_METADATA_DOCUMENT_INVALID")
                 ident = m["_id"]
                 if not STORAGE_ID.fullmatch(ident) or ident in ids:
-                    raise ValueError("Unsafe or duplicate storage ID")
+                    raise StoragePreflightError("STORAGE_ID_INVALID_OR_DUPLICATE")
                 ids.add(ident)
                 entry_path = f"_storage/{ident}"
                 if entry_path not in names:
-                    raise ValueError("Storage file missing from ZIP")
+                    raise StoragePreflightError("STORAGE_BLOB_MISSING")
                 size = m.get("size")
                 if size is not None and (isinstance(size, bool)
                                          or not isinstance(size, int) or size < 0):
-                    raise ValueError("Invalid source file length")
+                    raise StoragePreflightError("STORAGE_SIZE_FIELD_INVALID")
                 content_type = m.get("contentType") or "application/octet-stream"
                 if not isinstance(content_type, str) or "\r" in content_type or "\n" in content_type:
-                    raise ValueError("Invalid content type")
+                    raise StoragePreflightError("STORAGE_CONTENT_TYPE_INVALID")
                 entries.append({
                     "id": ident,
                     "zip_path": entry_path,
@@ -91,23 +104,23 @@ def zip_inventory(snapshot):
                     "content_type": content_type,
                 })
         if len(entries) != EXPECTED_MEDIA:
-            raise ValueError("Expected exactly 137 Convex stored files")
+            raise StoragePreflightError("STORAGE_METADATA_COUNT_NOT_137")
         known_blobs = {entry["zip_path"] for entry in entries}
         observed_blobs = {
             name for name in names
             if name.startswith("_storage/") and not name.endswith("/")
-            and name != metadata_path
+            and name not in NON_BLOB_STORAGE_FILES
         }
         if known_blobs != observed_blobs:
-            raise ValueError("Storage file inventory differs from ZIP blob entries")
+            raise StoragePreflightError("STORAGE_BLOB_INVENTORY_MISMATCH")
         total_bytes = 0
         for item in entries:
             with archive.open(item["zip_path"]) as f:
                 actual_sha, actual_size = checksum_reader(f)
             if item["expected_size"] is not None and item["expected_size"] != actual_size:
-                raise ValueError("Convex file size differs from snapshot metadata")
+                raise StoragePreflightError("STORAGE_BLOB_SIZE_MISMATCH")
             if item["expected_sha256"] and item["expected_sha256"] != actual_sha:
-                raise ValueError("Convex file checksum differs from snapshot metadata")
+                raise StoragePreflightError("STORAGE_BLOB_HASH_MISMATCH")
             item["size"] = actual_size
             item["sha256"] = actual_sha
             item["r2_key"] = f"convex/{item['id']}"
@@ -237,11 +250,11 @@ def main():
             or manifest.get("source_deployment") != "mellow-ermine-742"
             or manifest.get("total_documents") != EXPECTED_APP_DOCS
             or manifest.get("media_metadata_records") != EXPECTED_MEDIA):
-        raise ValueError("Prepared PLP source manifest mismatch")
+        raise StoragePreflightError("SOURCE_MANIFEST_MISMATCH")
     with args.snapshot.open("rb") as file:
         source_sha256, _ = checksum_reader(file)
     if source_sha256 != manifest.get("snapshot_sha256"):
-        raise ValueError("ZIP checksum differs from successfully imported source snapshot")
+        raise StoragePreflightError("SOURCE_ARCHIVE_HASH_MISMATCH")
     entries, total_bytes = zip_inventory(args.snapshot)
     print(json.dumps({
         "destination": BUCKET,
@@ -278,6 +291,8 @@ if __name__ == "__main__":
             category = "R2_" + s3_code
         elif name in ("OSError", "FileNotFoundError", "BadZipFile"):
             category = "SNAPSHOT_IO_OR_FORMAT"
+        elif isinstance(exc, StoragePreflightError):
+            category = exc.code
         elif isinstance(exc, ValueError):
             category = "SNAPSHOT_OR_INPUT_VALIDATION"
         elif name in ("OperationalError", "InterfaceError"):
