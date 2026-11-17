@@ -97,6 +97,50 @@ class PythonImporterTests(unittest.TestCase):
         self.assertEqual(cursor.reconciled[0][0], manifest["run_id"])
         self.assertTrue(any("UPDATE plp_migration.import_runs" in q for q, _ in cursor.executed))
 
+    def test_dashboard_uri_placeholder_with_special_password(self):
+        template = (
+            "postgresql://postgres.rlbyswuwtbhssbicgeao:[YOUR-PASSWORD]@"
+            "aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+        )
+        with mock.patch.object(loader.getpass, "getpass", side_effect=[
+            template, "a@b#c%$!q"
+        ]) as ask:
+            env = loader.read_dev_connection()
+        self.assertEqual(env["PGUSER"], "postgres.rlbyswuwtbhssbicgeao")
+        self.assertEqual(env["PGPASSWORD"], "a@b#c%$!q")
+        self.assertEqual(env["PGDATABASE"], "postgres")
+        self.assertEqual(ask.call_count, 2)
+
+    def test_refuses_prod_uri_before_asking_password(self):
+        production_uri = (
+            "postgresql://postgres.suvtgnqkjbafvaqcnpes:[YOUR-PASSWORD]@"
+            "aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+        )
+        with mock.patch.object(loader.getpass, "getpass", return_value=production_uri) as ask:
+            with self.assertRaisesRegex(ValueError, "URI_INVALID_OR_WRONG_PROJECT"):
+                loader.read_dev_connection()
+        self.assertEqual(ask.call_count, 1)
+
+    def test_refuses_copy_all_text_and_direct_wrong_port(self):
+        for wrong in [
+            "host: aws-0-ap-southeast-1.pooler.supabase.com\\nport: 5432",
+            "postgresql://postgres.rlbyswuwtbhssbicgeao:[YOUR-PASSWORD]@"
+            "aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres",
+        ]:
+            with self.subTest(value=wrong[:15]):
+                with mock.patch.object(loader.getpass, "getpass", return_value=wrong):
+                    with self.assertRaisesRegex(ValueError, "URI_INVALID_OR_WRONG_PROJECT"):
+                        loader.read_dev_connection()
+
+    def test_missing_password_fails_before_connect(self):
+        template = (
+            "postgresql://postgres.rlbyswuwtbhssbicgeao:[YOUR-PASSWORD]@"
+            "aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+        )
+        with mock.patch.object(loader.getpass, "getpass", side_effect=[template, ""]):
+            with self.assertRaisesRegex(ValueError, "PASSWORD_MISSING"):
+                loader.read_dev_connection()
+
     def test_import_refuses_run_id_already_in_ledger(self):
         cursor = FakeCursor(already_exists=True)
         fake_conn = FakeConn(cursor)
