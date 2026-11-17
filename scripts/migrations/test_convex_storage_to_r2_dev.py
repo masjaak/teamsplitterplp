@@ -79,6 +79,35 @@ class ConvexStorageToR2Tests(unittest.TestCase):
         self.assertNotIn("sensitive-member-file",
                          migration.safe_r2_error(caught.exception))
 
+    def test_r2_credential_validation_detects_swapped_key_and_secret(self):
+        key = "a" * 32
+        secret = "b" * 64
+        self.assertEqual(
+            migration.check_r2_credential_shape(secret, key),
+            "ACCESS_AND_SECRET_KEYS_APPEAR_SWAPPED"
+        )
+        self.assertEqual(
+            migration.check_r2_credential_shape(key, secret),
+            "STANDARD_R2_S3_KEY_SHAPE_OK"
+        )
+
+    def test_r2_credential_validation_detects_wrong_account_id(self):
+        self.assertEqual(
+            migration.check_r2_credential_shape(migration.ACCOUNT_ID, "b"*64),
+            "ACCOUNT_ID_USED_INSTEAD_OF_ACCESS_KEY"
+        )
+
+    def test_r2_credential_validation_rejects_bad_format_without_network(self):
+        for access, secret, expected in (
+            ("not-an-access-key", "b"*64, "ACCESS_KEY_NOT_32_HEX"),
+            ("a"*32, "short-secret", "SECRET_KEY_NOT_64_HEX"),
+            ("", "b"*64, "CREDENTIAL_MISSING"),
+        ):
+            with self.subTest(expected=expected):
+                self.assertEqual(migration.check_r2_credential_shape(access, secret), expected)
+                with self.assertRaises(migration.R2CredentialShapeError):
+                    migration.r2_client(access, secret)
+
     def test_inventory_verifies_zip_bytes_and_checksums(self):
         with tempfile.TemporaryDirectory() as folder:
             zip_file = self.fixture(folder)
