@@ -255,10 +255,25 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        print(
-            "PLP MEDIA MIGRATION BLOCKED: " + type(exc).__name__
-            + " (credentials, source integrity, R2 access or DB ledger check). "
-            "Don't delete the ZIP or repeat in production. Review privately.",
-            file=sys.stderr,
-        )
+        # Never print a secret, URL, source payload or untrusted exception text.
+        name = type(exc).__name__
+        s3_code = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
+        safe_s3_codes = {
+            "AccessDenied", "InvalidAccessKeyId", "SignatureDoesNotMatch",
+            "NoSuchBucket", "ExpiredToken", "InvalidToken", "RequestTimeTooSkewed",
+        }
+        if s3_code in safe_s3_codes:
+            category = "R2_" + s3_code
+        elif name in ("OSError", "FileNotFoundError", "BadZipFile"):
+            category = "SNAPSHOT_IO_OR_FORMAT"
+        elif isinstance(exc, ValueError):
+            category = "SNAPSHOT_OR_INPUT_VALIDATION"
+        elif name in ("OperationalError", "InterfaceError"):
+            category = "DEV_DATABASE_CONNECTION"
+        elif name == "ClientError":
+            category = "R2_S3_OPERATION"
+        else:
+            category = "TRANSFER_OR_CHECKSUM_FAILURE"
+        print("PLP MEDIA MIGRATION BLOCKED: " + category
+              + ". Keep ZIP safe; never retry using PROD.", file=sys.stderr)
         raise SystemExit(1) from None
