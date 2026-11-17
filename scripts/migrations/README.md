@@ -12,10 +12,23 @@ traffic. The canonical site currently uses TanStack Start + Convex + Clerk.
 - Dev-only migration history:
   - plp_convex_private_import_foundation
   - plp_domain_initial_relational_core
-- Dev schema: plp_migration (67 source collections, raw import, media inventory,
+  - plp_source_schema_version_registry
+- Dev schema: plp_migration (70 names across two schema versions, raw import, media inventory,
   ID mapping and reconciliation) + plp_domain (9 initial relational tables).
 - Both schemas are **private**; anon and authenticated do not have schema USAGE.
 - Supabase prod has not been migrated. No Convex data has been copied.
+
+## Important source-schema drift
+
+- GitHub main has 67 Convex collections (including four new tournament tables).
+- GitHub production/plp-canonical has 66 collections (including three Hermes
+  collections absent from main).
+- The private migration schema registers 70 distinct collection names and
+  separately records the exact membership of each source version.
+- Choose the schema file from the same deployment/version as the snapshot;
+  the converter writes a Git blob SHA to the run manifest for review.
+- Repository schema and live Convex deployment schema may differ: inspect the
+  actual snapshot inventory before committing to transformation or cutover.
 
 ## Get a source snapshot
 
