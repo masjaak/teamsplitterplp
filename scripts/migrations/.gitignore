@@ -1,0 +1,7 @@
+# Never commit exported member data, backups or generated import artifacts.
+*.zip
+*.csv
+manifest.json
+register_run.sql
+private-output/
+prepared-*/
