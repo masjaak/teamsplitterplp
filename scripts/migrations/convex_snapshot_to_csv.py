@@ -8,6 +8,7 @@ Python 3.10+ standard library only.
 import argparse
 import csv
 import hashlib
+import os
 import json
 from pathlib import Path
 import re
@@ -52,6 +53,7 @@ def main():
                     choices=["production", "development"])
     ap.add_argument("--run-id", default=None)
     args = ap.parse_args()
+    os.umask(0o077)  # Snapshot CSV may contain private member data.
     run_id = str(uuid.UUID(args.run_id)) if args.run_id else str(uuid.uuid4())
 
     if args.output.exists() and any(args.output.iterdir()):
