@@ -11,9 +11,16 @@ import json
 import re
 import sys
 
-from convex_storage_to_r2_dev import BUCKET, r2_client
+from convex_storage_to_r2_dev import (
+    BUCKET, r2_client, check_r2_credential_shape,
+)
 
 KNOWN_ERROR_HINTS = (
+    ("credential access key has length", "ACCESS_KEY_LENGTH"),
+    ("access key has length", "ACCESS_KEY_LENGTH"),
+    ("access key length", "ACCESS_KEY_LENGTH"),
+    ("access key id", "ACCESS_KEY_ID"),
+    ("invalid argument: credential", "CREDENTIAL"),
     ("x-amz-security-token", "SESSION_TOKEN"),
     ("authorization", "AUTHORIZATION"),
     ("x-amz-credential", "CREDENTIAL"),
@@ -81,6 +88,17 @@ def main():
     if not access or not secret or "://" in access or "://" in secret or "\n" in access or "\n" in secret:
         print("DIAGNOSTIC_BLOCKED: INPUT_MISSING_OR_NOT_S3_CREDENTIALS",file=sys.stderr)
         return 1
+    shape = check_r2_credential_shape(access, secret)
+    if shape != "STANDARD_R2_S3_KEY_SHAPE_OK":
+        print(json.dumps({
+            "project": "PLP DEV",
+            "bucket": BUCKET,
+            "read_only": True,
+            "credential_shape": shape,
+            "network_requests_sent": 0,
+            "note": "Use the R2 S3 Access Key ID (32 hex) and Secret Access Key (64 hex) from the SAME token; never paste credentials into chat.",
+        }, indent=2))
+        return 0
     client = r2_client(access, secret)
     results = probe(client)
     print(json.dumps({
