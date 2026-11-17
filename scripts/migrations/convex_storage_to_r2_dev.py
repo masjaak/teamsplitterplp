@@ -92,6 +92,13 @@ def zip_inventory(snapshot):
                 })
         if len(entries) != EXPECTED_MEDIA:
             raise ValueError("Expected exactly 137 Convex stored files")
+        known_blobs = {entry["zip_path"] for entry in entries}
+        observed_blobs = {
+            name for name in names
+            if name.startswith("_storage/") and name != metadata_path
+        }
+        if known_blobs != observed_blobs:
+            raise ValueError("Storage file inventory differs from ZIP blob entries")
         total_bytes = 0
         for item in entries:
             with archive.open(item["zip_path"]) as f:
