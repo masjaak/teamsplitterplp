@@ -27,21 +27,30 @@ In Cloudflare Dashboard → R2 Object Storage → Manage R2 API Tokens:
 
 Official guide: https://developers.cloudflare.com/r2/get-started/s3/
 
-## 2026-11-18: real Convex ZIP preflight fix
+## 2026-11-18: storage ZIP source preflight blocker
 
-Actual 162MB Convex export passed raw staging, but the original R2 loader
-failed before entering any R2 credentials with a generic validation error.
-The loader treated _storage/generated_schema.jsonl (Convex schema metadata)
-as an extra user-uploaded blob. The revised loader ignores only that exact
-generated schema filename and still requires every actual blob to match the
-_storage/documents.jsonl metadata inventory, size and hash checks.
+The real ZIP is known to contain 137 _storage metadata records. The previous
+script raised STORAGE_BLOB_MISSING on the first attempted mapping, before any
+R2 credentials, upload or backend ledger change. The prior guess that
+generated_schema.jsonl caused this particular error was **incorrect**:
+STORAGE_BLOB_MISSING occurs before unrelated member-inventory checks.
 
-Unknown extra blobs remain blocked. Every source validation error now has
-a sanitized stable error code without personal data or storage IDs.
+Official Convex backup documentation generally specifies _storage/<id> for
+storage file bytes, but the real ZIP layout has not yet been inspected.
+Do not guess paths, copy storage metadata without bytes, or skip checks.
 
-RUN THE UNIT TESTS AND LOCAL PREFLIGHT WITHOUT --execute FIRST.
-Only proceed when both pass and local_integrity is PASS. If preflight fails,
-share just the sanitized code after PLP MEDIA MIGRATION BLOCKED.
+A dedicated offline, privacy-safe `diagnose_convex_storage_layout.py`
+reports ONLY aggregate counts of storage files, direct-ID filename matches,
+metadata SHA-256 vs actual ZIP member-byte matches, unique size matches,
+and whether blobs appear absent. It **never** outputs real ZIP filenames,
+storage IDs, member data, hashes, passwords, or URLs. This is the next action.
+
+Copy and test this diagnostic on the owner's Mac, then run it on the private
+ZIP with NO --execute and NO credentials. If all binary bytes are present but
+named differently, fix the uploader using verified cryptographic mapping;
+if absent, obtain a fresh complete backup. Do not run the R2 uploader until
+the source mapping is resolved, and preserve the existing source ZIP.
+
 ## Run in private local environment
 
 Run on the Mac that already holds the validated Convex snapshot:
