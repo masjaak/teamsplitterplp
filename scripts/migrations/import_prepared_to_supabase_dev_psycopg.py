@@ -15,6 +15,7 @@ import getpass
 import json
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit, unquote
 
 from import_prepared_to_supabase_dev import (
     inspect,
@@ -70,6 +71,50 @@ def stream_csv(cur, table, columns, csv_path):
         with cur.copy(statement) as sink:
             for chunk in iter(lambda: fh.read(1024 * 1024), b""):
                 sink.write(chunk)
+
+
+def read_dev_connection():
+    """Validate the dashboard URI without embedding or displaying its secret.
+
+    Users may paste Supabase's template with [YOUR-PASSWORD] unchanged.
+    The database password is always collected in a separate hidden prompt;
+    special characters in that password do not need URL encoding.
+    """
+    uri = getpass.getpass(
+        "Paste Supabase DEV Session pooler Connection string (hidden, keep [YOUR-PASSWORD]): "
+    ).strip()
+    if not uri:
+        raise ValueError("URI_EMPTY: copy the upper Connection string field in Supabase DEV Connect.")
+    try:
+        parsed = urlsplit(uri)
+        if parsed.scheme not in ("postgresql", "postgres"):
+            raise ValueError("invalid scheme")
+        if not parsed.hostname or not parsed.username:
+            raise ValueError("missing host or username")
+        if parsed.query or parsed.fragment:
+            raise ValueError("URI has query or fragment; paste the untouched dashboard template")
+        port = parsed.port or 5432
+        # A dummy password makes target validation independent of whatever
+        # password or placeholder was pasted in the dashboard URI.
+        probe = (
+            f"{parsed.scheme}://{parsed.username}:dummy@{parsed.hostname}:{port}"
+            f"{parsed.path}"
+        )
+        env = postgres_env(probe)
+    except (ValueError, TypeError):
+        raise ValueError(
+            "URI_INVALID_OR_WRONG_PROJECT: paste the exact Connection string from "
+            "pakloginpak-dev > Connect > Session pooler (port 5432). "
+            "Do not use the PROD URI, Copy all, or Direct connection."
+        ) from None
+    password = getpass.getpass("Enter the PLP DEV database password (hidden): ")
+    if not password or "YOUR-PASSWORD" in password.upper():
+        raise ValueError(
+            "PASSWORD_MISSING: enter the real database password from pakloginpak-dev. "
+            "If unknown, reset only the DEV project's database password."
+        )
+    env["PGPASSWORD"] = password
+    return env
 
 
 def import_snapshot(conn, manifest, document_path, storage_path, source_counts):
@@ -192,15 +237,7 @@ def main():
     if typed != "mellow-ermine-742":
         raise RuntimeError("Deployment identity not confirmed; import cancelled.")
 
-    uri = getpass.getpass(
-        "Paste Supabase DEV Session pooler URI with database password (hidden): "
-    )
-    try:
-        env = postgres_env(uri)
-    finally:
-        del uri
-    if "YOUR-PASSWORD" in env["PGPASSWORD"].upper():
-        raise ValueError("Replace [YOUR-PASSWORD] with the real DEV DB password.")
+    env = read_dev_connection()
     args_db = dict(
         host=env["PGHOST"],
         port=int(env["PGPORT"]),
@@ -224,11 +261,28 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except ValueError as exc:
+        # Only curated categories can be printed. Never echo URI/password.
+        reason = str(exc)
+        allowed_codes = ("URI_EMPTY:", "URI_INVALID_OR_WRONG_PROJECT:", "PASSWORD_MISSING:")
+        category = reason if reason.startswith(allowed_codes) else "INPUT_VALIDATION_FAILED"
+        print("PLP DEV IMPORT BLOCKED: " + category, file=sys.stderr)
+        raise SystemExit(1) from None
     except Exception as exc:
-        print(
-            "PLP DEV IMPORT BLOCKED (" + type(exc).__name__ + "). "
-            "Do not rerun blindly. Confirm project/URI/credentials and share "
-            "only a redacted error category, never passwords or private data.",
-            file=sys.stderr,
-        )
+        # Psycopg exceptions may embed connection strings, sensitive JSON,
+        # database names, or private member records. Never print raw details.
+        code = str(getattr(exc, "sqlstate", "") or "")
+        if code == "28P01":
+            category = "AUTH_FAILED: database password rejected. Check/reset ONLY the DEV password."
+        elif code in ("08001", "08006", "08000"):
+            category = "CONNECT_FAILED: check Session pooler host, network, or project status."
+        elif code == "42501":
+            category = "PERMISSION_DENIED: database role cannot write to the private import schema."
+        elif code == "23505":
+            category = "DUPLICATE_KEY: import run or original Convex document ID already exists."
+        else:
+            category = "DB_OR_IMPORT_FAILURE: connection/import validation failed; no success confirmed."
+        print("PLP DEV IMPORT BLOCKED: " + category
+              + (f" [SQLSTATE={code}]" if code.isalnum() and len(code) == 5 else ""),
+              file=sys.stderr)
         raise SystemExit(1) from None
