@@ -95,7 +95,8 @@ def zip_inventory(snapshot):
         known_blobs = {entry["zip_path"] for entry in entries}
         observed_blobs = {
             name for name in names
-            if name.startswith("_storage/") and name != metadata_path
+            if name.startswith("_storage/") and not name.endswith("/")
+            and name != metadata_path
         }
         if known_blobs != observed_blobs:
             raise ValueError("Storage file inventory differs from ZIP blob entries")
