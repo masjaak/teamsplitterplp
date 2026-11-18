@@ -64,6 +64,8 @@ jobs:
         run: node --test scripts/migrations/test_plp_convex_dependency_inventory.mjs
       - name: Test all 71 original collection inventory
         run: node --test scripts/migrations/test_plp_collection_parity.mjs
+      - name: Test isolated live Supabase REST smoke contract (synthetic only)
+        run: node --test scripts/migrations/test_verify_supabase_dev_data_api.mjs
       - name: Report remaining Convex runtime migration scope
         run: node scripts/migrations/plp_convex_dependency_inventory.mjs
 
