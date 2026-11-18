@@ -1,0 +1,84 @@
+"""Synthetic, no-private-data tests for full PLP snapshot delta inventory."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from zipfile import ZipFile
+import compare_convex_export_deltas as delta
+
+
+def make_export(root, name, collections):
+    path = Path(root) / name
+    with ZipFile(path, "w") as archive:
+        for collection, docs in collections.items():
+            archive.writestr(
+                f"{collection}/documents.jsonl",
+                "".join(json.dumps(doc, separators=(",", ":")) + "\n" for doc in docs),
+            )
+    return path
+
+
+class ConvexFullSnapshotDeltaTests(unittest.TestCase):
+    def test_insert_update_delete_and_unchanged_detected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            original = make_export(tmp, "old.zip", {
+                "rooms": [
+                    {"_id": "room_a", "value": 1},
+                    {"_id": "room_b", "value": 2},
+                    {"_id": "room_deleted", "value": 3}
+                ],
+            })
+            fresh = make_export(tmp, "new.zip", {
+                "rooms": [
+                    {"_id": "room_a", "value": 1},
+                    {"_id": "room_b", "value": 20},
+                    {"_id": "room_added", "value": 4},
+                ],
+            })
+            rows = delta.compare_collections(
+                delta.inventory(original), delta.inventory(fresh),
+            )
+            self.assertEqual(rows, [{
+                "collection": "rooms", "old": 3, "new": 3,
+                "inserted": 1, "updated": 1, "deleted": 1, "unchanged": 1,
+            }])
+
+    def test_same_content_with_different_json_key_order_is_unchanged(self):
+        a = {"_id": "x", "createdAt": 2, "value": {"b": 1, "a": 2}}
+        b = {"value": {"a": 2, "b": 1}, "_id": "x", "createdAt": 2}
+        self.assertEqual(delta.stable_fingerprint(a), delta.stable_fingerprint(b))
+
+    def test_duplicate_ids_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = make_export(tmp, "duplicated.zip", {
+                "rooms": [{"_id": "same"}, {"_id": "same"}],
+            })
+            with self.assertRaisesRegex(delta.DeltaError, "DUPLICATE_DOCUMENT_ID"):
+                delta.inventory(path)
+
+    def test_missing_collections_are_zero_count_only_with_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = make_export(tmp, "partial.zip", {"rooms": [{"_id": "a"}]})
+            result = delta.inventory(path, {"rooms", "profiles"})
+            self.assertEqual(len(result["profiles"]), 0)
+            self.assertEqual(len(result["rooms"]), 1)
+
+    def test_unknown_collection_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = make_export(tmp, "unknown.zip", {"surprise": [{"_id": "a"}]})
+            with self.assertRaisesRegex(delta.DeltaError, "UNKNOWN_COLLECTIONS_IN_ZIP"):
+                delta.inventory(path, {"rooms"})
+
+    def test_snapshot_diff_output_has_aggregates_not_private_ids(self):
+        rows = delta.compare_collections(
+            {"rooms": {"private_id": b"abc"}},
+            {"rooms": {"private_id": b"xyz", "new_private_id": b"def"}},
+        )
+        printed = json.dumps(rows)
+        self.assertNotIn("private_id", printed)
+        self.assertEqual(rows[0]["updated"], 1)
+        self.assertEqual(rows[0]["inserted"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
