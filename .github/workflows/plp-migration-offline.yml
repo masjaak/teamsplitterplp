@@ -11,6 +11,8 @@ on:
       - "src/features/landing/LandingPage.tsx"
       - "src/lib/plp-supabase-member-self*"
       - "src/lib/plp-supabase-public-tournaments*"
+      - "src/lib/plp-supabase-public-tournament-cards*"
+      - "src/routes/turnamen.tsx"
       - "docs/migration/plp-collection-parity-71.json"
       - "src/lib/rooms.ts"
       - "supabase/migrations/**"
@@ -58,7 +60,7 @@ jobs:
       - name: Install pinned app dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run Supabase DEV staging auth and public room tests
-        run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts src/lib/plp-supabase-member-self.test.ts src/lib/plp-supabase-public-tournaments.test.ts src/lib/plp-supabase-public-reviews.test.ts
+        run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts src/lib/plp-supabase-member-self.test.ts src/lib/plp-supabase-public-tournaments.test.ts src/lib/plp-supabase-public-reviews.test.ts src/lib/plp-supabase-public-tournament-cards.test.ts
       - name: Typecheck TanStack Start integration
         run: ./node_modules/.bin/tsc --noEmit --pretty false
       - name: Test full Convex dependency audit
