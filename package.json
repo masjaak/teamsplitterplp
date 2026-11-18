@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "prebuild": "node scripts/migrations/verify-supabase-dev-data-api.mjs",
     "build": "vite build",
     "build:production": "VITE_CONVEX_URL=https://mellow-ermine-742.convex.cloud VITE_CONVEX_SITE_URL=https://mellow-ermine-742.convex.site npm run build",
     "postbuild": "node scripts/trim-modulepreloads.mjs",
