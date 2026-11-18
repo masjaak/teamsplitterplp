@@ -54,5 +54,10 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run Supabase DEV room adapter synthetic tests
         run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts
+      - name: Test full Convex dependency audit
+        run: node --test scripts/migrations/test_plp_convex_dependency_inventory.mjs
+      - name: Report remaining Convex runtime migration scope
+        run: node scripts/migrations/plp_convex_dependency_inventory.mjs
+
 
 # No Supabase credentials, client secrets, live site requests, or prod deployment.
