@@ -4,6 +4,11 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
+import { useQuery as useTanStackQuery } from "@tanstack/react-query";
+import {
+  listSupabaseDevPublicTournamentCards,
+  useSupabaseDevPublicTournamentCards,
+} from "@/lib/plp-supabase-public-tournament-cards";
 import { anyApi } from "convex/server";
 import { Trophy } from "lucide-react";
 import { useSlowLoading } from "@/lib/use-slow-loading";
@@ -37,8 +42,30 @@ type Tournament = {
 };
 
 function TurnamenPage() {
-  const list = useQuery(anyApi.publicContent.publicTournamentList, {}) as Tournament[] | undefined;
-  const loading = list === undefined;
+  const supabaseEnv = {
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+  };
+  const stagingSupabase = useSupabaseDevPublicTournamentCards(supabaseEnv);
+  // Skip the Convex request entirely while the staging Supabase read is active.
+  // Do not silently fall back to the old backend after a failed Supabase request.
+  const convexList = useQuery(
+    anyApi.publicContent.publicTournamentList,
+    stagingSupabase ? "skip" : {},
+  ) as Tournament[] | undefined;
+  const supabaseList = useTanStackQuery({
+    queryKey: ["plp", "staging", "supabase-dev", "publicTournamentList"],
+    queryFn: () => listSupabaseDevPublicTournamentCards(supabaseEnv),
+    enabled: stagingSupabase,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const list: Tournament[] | undefined =
+    stagingSupabase ? supabaseList.data : convexList;
+  const loading = stagingSupabase ? supabaseList.isPending : list === undefined;
+  const failed = stagingSupabase && supabaseList.isError;
   const slowLoading = useSlowLoading(loading);
   const items = list ?? [];
 
@@ -54,7 +81,13 @@ function TurnamenPage() {
           <p className="text-sm text-[var(--ink-muted)]">Memuat turnamen…</p>
         )}
 
-        {!loading && items.length === 0 && (
+        {failed && (
+          <div role="alert" className="soft-card p-6 text-sm text-[var(--ink-secondary)]">
+            Data turnamen belum tersedia di staging Supabase. Periksa konfigurasi dan akses RLS.
+          </div>
+        )}
+
+        {!failed && !loading && items.length === 0 && (
           <div className="soft-card p-8 text-center text-sm text-[var(--ink-secondary)]">
             Belum ada turnamen yang bisa ditampilkan. Pantau terus, pak.
           </div>
