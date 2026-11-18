@@ -45,7 +45,7 @@ describe("PLP Supabase DEV public room read adapter", () => {
   });
 
   it("reads only public room fields via the publishable key", async () => {
-    const request = vi.fn(async () => ({
+    const request = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
       ok: true,
       json: async () => [row],
       status: 200,
