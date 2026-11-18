@@ -66,7 +66,7 @@ export async function inventory(root) {
       const body = await readFile(file, "utf8");
       const counts = summarizeText(body, patterns);
       if (group === "frontend") {
-        const references = [...body.matchAll(/\\b(?:api|internal)\\.([A-Za-z_$][\\w$]*)\\.([A-Za-z_$][\\w$]*)/g)];
+        const references = [...body.matchAll(/\b(?:api|internal)\.([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)/g)];
         for (const m of references) {
           const key = m[1] + "." + m[2];
           const entry = clientApiContracts.get(key) ?? { module: m[1], operation: m[2], references: 0, files: new Set() };
