@@ -1,4 +1,4 @@
-import { describe, it, expect } from "node:test";
+import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
