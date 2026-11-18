@@ -6,6 +6,7 @@
 import { anyApi } from "convex/server";
 import { getConvexClient, getConvexHttpClient } from "./convex";
 import { adminMutation } from "./admin-auth";
+import { listSupabaseDevRooms, useSupabaseDevRooms } from "./plp-supabase-public-rooms";
 
 const api = anyApi;
 
@@ -117,6 +118,13 @@ export async function listRooms(): Promise<Room[]> {
 }
 
 export async function listRoomsHttp(): Promise<Room[]> {
+  // Public-read parity pilot only. Production NEVER reads stale Supabase DEV.
+  // Other queries/mutations intentionally remain on Convex until equivalent
+  // Supabase contracts are reviewed, tested and atomically cut over.
+  if (useSupabaseDevRooms(import.meta.env)) {
+    const rows = await listSupabaseDevRooms(import.meta.env);
+    return rows.map(rowToRoom);
+  }
   const rows = (await httpClient().query(api.rooms.listRooms, {})) as ConvexRoomRow[] | null;
   return (rows ?? []).map(rowToRoom);
 }
