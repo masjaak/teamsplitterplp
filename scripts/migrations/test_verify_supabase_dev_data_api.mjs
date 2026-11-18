@@ -14,7 +14,7 @@ const env = {
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture",
 };
 
-function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=72}={}) {
+function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=72,cardCount=8}={}) {
   const calls=[];
   const fetcher=async(url,options)=>{
     calls.push({url,options});
