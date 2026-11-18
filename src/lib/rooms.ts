@@ -6,7 +6,12 @@
 import { anyApi } from "convex/server";
 import { getConvexClient, getConvexHttpClient } from "./convex";
 import { adminMutation } from "./admin-auth";
-import { listSupabaseDevRooms, useSupabaseDevRooms } from "./plp-supabase-public-rooms";
+import {
+  listSupabaseDevRooms,
+  getLatestActiveSupabaseDevRoom,
+  getSupabaseDevRoomByCode,
+  useSupabaseDevRooms,
+} from "./plp-supabase-public-rooms";
 
 const api = anyApi;
 
@@ -112,23 +117,30 @@ function httpClient() {
 // Queries
 // ---------------------------------------------------------------------------
 
-export async function listRooms(): Promise<Room[]> {
-  const rows = (await client().query(api.rooms.listRooms, {})) as ConvexRoomRow[] | null;
-  return (rows ?? []).map(rowToRoom);
-}
-
-export async function listRoomsHttp(): Promise<Room[]> {
-  // Public-read parity pilot only. Production NEVER reads stale Supabase DEV.
-  // Other queries/mutations intentionally remain on Convex until equivalent
-  // Supabase contracts are reviewed, tested and atomically cut over.
-  const supabaseStagingEnv = {
+function supabaseRoomStagingEnv() {
+  return {
     VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
     VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
   };
-  if (useSupabaseDevRooms(supabaseStagingEnv)) {
-    const rows = await listSupabaseDevRooms(supabaseStagingEnv);
+}
+
+export async function listRooms(): Promise<Room[]> {
+  const env = supabaseRoomStagingEnv();
+  if (useSupabaseDevRooms(env)) {
+    const rows = await listSupabaseDevRooms(env);
+    return rows.map(rowToRoom);
+  }
+  const rows = (await client().query(api.rooms.listRooms, {})) as ConvexRoomRow[] | null;
+  return (rows ?? []).map(rowToRoom);
+}
+
+export async function listRoomsHttp(): Promise<Room[]> {
+  // Staging-only public-read pilot. Production never reads stale DEV data.
+  const env = supabaseRoomStagingEnv();
+  if (useSupabaseDevRooms(env)) {
+    const rows = await listSupabaseDevRooms(env);
     return rows.map(rowToRoom);
   }
   const rows = (await httpClient().query(api.rooms.listRooms, {})) as ConvexRoomRow[] | null;
@@ -136,11 +148,21 @@ export async function listRoomsHttp(): Promise<Room[]> {
 }
 
 export async function getRoomByCode(roomCode: string): Promise<Room | null> {
+  const env = supabaseRoomStagingEnv();
+  if (useSupabaseDevRooms(env)) {
+    const row = await getSupabaseDevRoomByCode(env, roomCode);
+    return row ? rowToRoom(row) : null;
+  }
   const row = (await client().query(api.rooms.getRoomByCode, { roomCode })) as ConvexRoomRow | null;
   return row ? rowToRoom(row) : null;
 }
 
 export async function getLatestActiveRoom(): Promise<Room | null> {
+  const env = supabaseRoomStagingEnv();
+  if (useSupabaseDevRooms(env)) {
+    const row = await getLatestActiveSupabaseDevRoom(env);
+    return row ? rowToRoom(row) : null;
+  }
   const row = (await client().query(api.rooms.getLatestActiveRoom, {})) as ConvexRoomRow | null;
   return row ? rowToRoom(row) : null;
 }
