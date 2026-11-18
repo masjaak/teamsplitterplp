@@ -121,8 +121,14 @@ export async function listRoomsHttp(): Promise<Room[]> {
   // Public-read parity pilot only. Production NEVER reads stale Supabase DEV.
   // Other queries/mutations intentionally remain on Convex until equivalent
   // Supabase contracts are reviewed, tested and atomically cut over.
-  if (useSupabaseDevRooms(import.meta.env)) {
-    const rows = await listSupabaseDevRooms(import.meta.env);
+  const supabaseStagingEnv = {
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+  };
+  if (useSupabaseDevRooms(supabaseStagingEnv)) {
+    const rows = await listSupabaseDevRooms(supabaseStagingEnv);
     return rows.map(rowToRoom);
   }
   const rows = (await httpClient().query(api.rooms.listRooms, {})) as ConvexRoomRow[] | null;
