@@ -1,0 +1,439 @@
+{
+  "snapshot": "2026-11-17 production export",
+  "deployment": "mellow-ermine-742",
+  "runId": "9285d269-f05e-41c3-92d7-353559a62d1f",
+  "sourceSchemaSha": "042a1afb576c2c4d5a5876d393ca09ff5977e6f8",
+  "totalCollections": 71,
+  "totalDocuments": 63571,
+  "typedCollections": 9,
+  "rawOnlyCollections": 62,
+  "note": "Typed projection means staging schema only; app query/mutation parity is NOT achieved. Source counts are from the pinned verified snapshot, not the current live Convex database.",
+  "collections": [
+    {
+      "name": "adminAccess",
+      "sourceDocuments": 5,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "adminAuditLogs",
+      "sourceDocuments": 14,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "adminInvites",
+      "sourceDocuments": 6,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "admins",
+      "sourceDocuments": 8,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "adminSessions",
+      "sourceDocuments": 238,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "analyticsCounters",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "analyticsEvents",
+      "sourceDocuments": 15742,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "announcementDeliveries",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "auditLogs",
+      "sourceDocuments": 402,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "backupExports",
+      "sourceDocuments": 5,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "bracketMatches",
+      "sourceDocuments": 30,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "brackets",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "calendarEngagement",
+      "sourceDocuments": 93,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "communityInviteAuditLogs",
+      "sourceDocuments": 805,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "communityInviteJoinClaimAuditLogs",
+      "sourceDocuments": 41,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "communityInviteJoinClaims",
+      "sourceDocuments": 29,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "communityInviteSettings",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "communitySettings",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "distributionSnapshots",
+      "sourceDocuments": 18,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesAgents",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesChatInteractions",
+      "sourceDocuments": 20,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesEventLog",
+      "sourceDocuments": 31399,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesFeatureFlags",
+      "sourceDocuments": 2,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesInvitationAttempts",
+      "sourceDocuments": 31,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesInvitationOutbox",
+      "sourceDocuments": 30,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesLearningPatterns",
+      "sourceDocuments": 3,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesMembershipHygieneCases",
+      "sourceDocuments": 230,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesOutboundEvents",
+      "sourceDocuments": 591,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "hermesRuntimeControl",
+      "sourceDocuments": 2,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "landingAssetMigrations",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "landingImageAssets",
+      "sourceDocuments": 7,
+      "typedTable": "landing_image_assets",
+      "contractStatus": "typed_core_projected"
+    },
+    {
+      "name": "mabarSettings",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "matchAttendance",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "memberClaims",
+      "sourceDocuments": 3,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "memberDatabaseAuditLogs",
+      "sourceDocuments": 49,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "memberDatabaseRows",
+      "sourceDocuments": 582,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "memberImports",
+      "sourceDocuments": 2,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "merchOrderEvents",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "merchOrderItems",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "merchOrders",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "merchProductImages",
+      "sourceDocuments": 9,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "merchProducts",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "merchProductVariants",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "merchSettings",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "notificationCampaignRecipients",
+      "sourceDocuments": 3375,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "notificationCampaigns",
+      "sourceDocuments": 172,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "notificationDeliveries",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "pinAttempts",
+      "sourceDocuments": 679,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "playerBadges",
+      "sourceDocuments": 7,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "playerMatchHistory",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "players",
+      "sourceDocuments": 412,
+      "typedTable": "players",
+      "contractStatus": "typed_core_projected"
+    },
+    {
+      "name": "playerTournamentHistory",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "profiles",
+      "sourceDocuments": 873,
+      "typedTable": "profiles",
+      "contractStatus": "typed_core_projected"
+    },
+    {
+      "name": "profileUpdateRequests",
+      "sourceDocuments": 473,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "profileVerificationAuditLogs",
+      "sourceDocuments": 2284,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "publicReviews",
+      "sourceDocuments": 75,
+      "typedTable": "public_reviews",
+      "contractStatus": "typed_core_projected"
+    },
+    {
+      "name": "pushAnnouncements",
+      "sourceDocuments": 3,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "pushSubscriptions",
+      "sourceDocuments": 494,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "roomCompetitiveSelections",
+      "sourceDocuments": 278,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "roomCompetitiveTeamGenerations",
+      "sourceDocuments": 28,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "rooms",
+      "sourceDocuments": 8,
+      "typedTable": "rooms",
+      "contractStatus": "typed_core_projected"
+    },
+    {
+      "name": "signedUsers",
+      "sourceDocuments": 995,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "storageAuditHistory",
+      "sourceDocuments": 28,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "teamCatalog",
+      "sourceDocuments": 40,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "teamCatalogSettings",
+      "sourceDocuments": 1,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "tournamentMatches",
+      "sourceDocuments": 2638,
+      "typedTable": "tournament_matches",
+      "contractStatus": "typed_core_projected"
+    },
+    {
+      "name": "tournamentParticipants",
+      "sourceDocuments": 256,
+      "typedTable": "tournament_participants",
+      "contractStatus": "typed_core_projected"
+    },
+    {
+      "name": "tournamentResponses",
+      "sourceDocuments": 0,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    },
+    {
+      "name": "tournaments",
+      "sourceDocuments": 12,
+      "typedTable": "tournaments",
+      "contractStatus": "typed_core_projected"
+    },
+    {
+      "name": "tournamentStages",
+      "sourceDocuments": 22,
+      "typedTable": "tournament_stages",
+      "contractStatus": "typed_core_projected"
+    },
+    {
+      "name": "userNotifications",
+      "sourceDocuments": 13,
+      "typedTable": null,
+      "contractStatus": "raw_staging_only"
+    }
+  ]
+}
