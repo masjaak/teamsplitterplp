@@ -5,9 +5,9 @@
   "sourceSchemaSha": "042a1afb576c2c4d5a5876d393ca09ff5977e6f8",
   "totalCollections": 71,
   "totalDocuments": 63571,
-  "typedCollections": 9,
-  "rawOnlyCollections": 62,
-  "note": "Typed projection means staging schema only; app query/mutation parity is NOT achieved. Source counts are from the pinned verified snapshot, not the current live Convex database.",
+  "typedCollections": 10,
+  "rawOnlyCollections": 61,
+  "note": "Ten collections have typed PostgreSQL projections, including 591 Hermes events as immutable non-dispatchable data. Typed projection is NOT production API/job parity. Source counts are pinned to the 2026-11-17 backup.",
   "collections": [
     {
       "name": "adminAccess",
@@ -174,8 +174,8 @@
     {
       "name": "hermesOutboundEvents",
       "sourceDocuments": 591,
-      "typedTable": null,
-      "contractStatus": "raw_staging_only"
+      "typedTable": "plp_ops.hermes_outbound_events",
+      "contractStatus": "typed_data_only_dispatch_disabled"
     },
     {
       "name": "hermesRuntimeControl",
