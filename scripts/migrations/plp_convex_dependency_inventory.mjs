@@ -57,6 +57,7 @@ async function* walk(dir) {
 
 export async function inventory(root) {
   const byGroup = { frontend: [], backend: [] };
+  const clientApiContracts = new Map();
   for (const [group, dirname, patterns] of [
     ["frontend", "src", SOURCE_PATTERNS],
     ["backend", "convex", BACKEND_PATTERNS],
@@ -64,6 +65,16 @@ export async function inventory(root) {
     for await (const file of walk(join(root, dirname))) {
       const body = await readFile(file, "utf8");
       const counts = summarizeText(body, patterns);
+      if (group === "frontend") {
+        const references = [...body.matchAll(/\\b(?:api|internal)\\.([A-Za-z_$][\\w$]*)\\.([A-Za-z_$][\\w$]*)/g)];
+        for (const m of references) {
+          const key = m[1] + "." + m[2];
+          const entry = clientApiContracts.get(key) ?? { module: m[1], operation: m[2], references: 0, files: new Set() };
+          entry.references++;
+          entry.files.add(relative(root, file));
+          clientApiContracts.set(key, entry);
+        }
+      }
       if (Object.values(counts).some(Boolean)) {
         byGroup[group].push({ file: relative(root, file), matches: counts });
       }
@@ -78,10 +89,26 @@ export async function inventory(root) {
     }
     totals[group] = { affectedFiles: entries.length, matches: counts };
   }
+  const contracts = [...clientApiContracts.values()].map(entry => ({
+    module: entry.module, operation: entry.operation,
+    references: entry.references, impactedFiles: entry.files.size,
+  })).sort((a,b) => b.references - a.references || a.module.localeCompare(b.module) || a.operation.localeCompare(b.operation));
+  const modules = [...new Set(contracts.map(x=>x.module))].sort();
   return {
     scope: "production/plp-canonical source baseline plus migration branch changes",
     method: "static literal source matches; excludes tests and generated files; does not infer dynamic API calls",
     totals,
+    clientApiContractInventory: {
+      distinctModules: modules.length,
+      distinctStaticOperations: contracts.length,
+      referenceOccurrences: contracts.reduce((sum,x)=>sum+x.references,0),
+      byModule: modules.map(module => ({
+        module, distinctOperations: contracts.filter(x=>x.module===module).length,
+        references: contracts.filter(x=>x.module===module).reduce((sum,x)=>sum+x.references,0),
+      })),
+      mostReferencedOperations: contracts.slice(0,30),
+      note: "Static api.module.operation references only. Dynamic anyApi and internal runtime calls require separate tracing.",
+    },
     productionSupabaseCutoverReadyByDependencyCheck:
       totals.frontend.affectedFiles === 0 && totals.backend.affectedFiles === 0,
     samples: {
