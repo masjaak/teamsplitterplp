@@ -82,7 +82,7 @@ diff AS (
 )
 SELECT
  (SELECT count(*) FROM actual)::int AS populated_collections,
- (SELECT count(*) FROM plp_migration.collections WHERE run_id='9285d269-f05e-41c3-92d7-353559a62d1f'::uuid)::int AS declared_collections,
+ (SELECT count(*) FROM plp_migration.collections)::int AS declared_collections,
  (SELECT coalesce(sum(source_count),0) FROM actual)::int AS documents,
  (SELECT bad_collections FROM diff) AS mismatched_collection_digests,
  (SELECT count(*) FROM plp_migration.reconciliation WHERE run_id='9285d269-f05e-41c3-92d7-353559a62d1f'::uuid AND status='matched' AND source_document_count=imported_document_count)::int AS reconciled_collections,
