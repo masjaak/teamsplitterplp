@@ -20,6 +20,7 @@ function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=
     calls.push({url,options});
     if(url.includes("plp_public_rooms_v1"))return {ok:true,status:200,json:async()=>Array.from({length:roomCount},(_,i)=>({convex_id:"room_"+i}))};
     if(url.includes("plp_public_reviews_v1"))return {ok:true,status:200,json:async()=>Array.from({length:reviewCount},(_,i)=>({review_id:"review_"+i}))};
+    if(url.includes("plp_public_tournament_cards_v1"))return {ok:true,status:200,json:async()=>Array.from({length:cardCount},(_,i)=>({room_id:"room_"+i}))};
     if(url.includes("plp_member_self_v1"))return {ok:memberStatus===200,status:memberStatus,json:async()=>exposeMember?[{convex_id:"PRIVATE"}]:[]};
     throw new Error("Unexpected URL");
   };
@@ -39,11 +40,15 @@ describe("Supabase DEV Data API production-safety probe",()=>{
     const f=fakeFetch();
     const result=await validateSupabasePreview(env,f.fetcher);
     assert.equal(result.mode,"PLP_SUPABASE_DEV_DATA_API_PASS");
-    assert.deepEqual(result.counts,{plp_public_rooms_v1:8,plp_public_reviews_v1:72});
+    assert.deepEqual(result.counts,{plp_public_rooms_v1:8,plp_public_reviews_v1:72,plp_public_tournament_cards_v1:8});
     assert.equal(result.memberPrivacy,"ANON_DENIED");
-    assert.equal(f.calls.length,3);
+    assert.equal(f.calls.length,4);
     assert.ok(f.calls.every(c=>c.options.method==="GET"));
     assert.ok(f.calls.every(c=>c.options.headers.apikey==="sb_publishable_fixture"));
+  });
+  it("refuses stale tournament projection counts", async()=>{
+    const f=fakeFetch({cardCount:7});
+    await assert.rejects(()=>validateSupabasePreview(env,f.fetcher),/count\/schema mismatch/);
   });
   it("fails if actual counts drift without final source reconciliation",async()=>{
     const f=fakeFetch({roomCount:7});
