@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+/**
+ * PLP migration-preview REAL Supabase REST read probe.
+ *
+ * Runs only on the precise preview branch + verified Supabase DEV runtime.
+ * Never uses service_role, member JWTs or writable operations. Prints only
+ * table names/counts/errors, never row content or credentials.
+ */
+const MIGRATION_BRANCH = "migration/plp-supabase-r2";
+const DEV_ORIGIN = "https://rlbyswuwtbhssbicgeao.supabase.co";
+const EXPECTED = [
+  { table: "plp_public_rooms_v1", id: "convex_id", count: 8 },
+  { table: "plp_public_reviews_v1", id: "review_id", count: 72 },
+];
+
+export function isMigrationPreview(env) {
+  return env.VERCEL_ENV === "preview" &&
+    env.VERCEL_GIT_COMMIT_REF === MIGRATION_BRANCH;
+}
+
+async function getRows(url, publishableKey, fetcher) {
+  const response = await fetcher(url, {
+    method: "GET",
+    headers: { apikey: publishableKey, accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    throw new Error("Supabase DEV Data API request failed, HTTP " + response.status);
+  }
+  const rows = await response.json();
+  if (!Array.isArray(rows)) {
+    throw new Error("Supabase DEV Data API response was not an array");
+  }
+  return rows;
+}
+
+export async function validateSupabasePreview(env, fetcher = fetch) {
+  if (!isMigrationPreview(env)) return { mode: "SKIPPED_OTHER_BUILD" };
+  if (env.VITE_PLP_RUNTIME_ENVIRONMENT !== "staging" ||
+      env.VITE_PLP_BACKEND_SOURCE !== "supabase_dev_rooms" ||
+      env.VITE_SUPABASE_URL !== DEV_ORIGIN) {
+    throw new Error("PLP migration preview requires isolated Supabase DEV staging");
+  }
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!key || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
+    throw new Error("PLP migration preview missing Supabase DEV public key");
+  }
+
+  const counts = {};
+  for (const {table,id,count} of EXPECTED) {
+    const url = DEV_ORIGIN + "/rest/v1/" + table +
+      "?" + new URLSearchParams({ select: id, limit: "1000" }).toString();
+    const rows = await getRows(url,key,fetcher);
+    if (rows.length !== count || rows.some(row =>
+      row === null || typeof row !== "object" || typeof row[id] !== "string")) {
+      throw new Error("PLP DEV snapshot Data API count/schema mismatch for " + table);
+    }
+    counts[table] = rows.length;
+  }
+
+  // Anon must not see any member records. Treat HTTP 401/403 or empty 200
+  // as successful denial; fail closed if even one private row is returned.
+  const member = await fetcher(
+    DEV_ORIGIN + "/rest/v1/plp_member_self_v1?select=convex_id&limit=1",
+    {
+      method: "GET",
+      headers: { apikey: key, accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    },
+  );
+  if (member.status === 200) {
+    const rows = await member.json();
+    if (!Array.isArray(rows) || rows.length !== 0) {
+      throw new Error("SECURITY FAIL: anonymous member profile data exposed");
+    }
+  } else if (member.status !== 401 && member.status !== 403) {
+    throw new Error("Unrecognized anonymous member-profile response HTTP " + member.status);
+  }
+
+  return { mode: "PLP_SUPABASE_DEV_DATA_API_PASS", counts, memberPrivacy: "ANON_DENIED" };
+}
+
+if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {
+  try {
+    const result = await validateSupabasePreview(process.env);
+    console.log(JSON.stringify(result));
+  } catch (err) {
+    console.error("PLP DEV REST SMOKE BLOCKED: " +
+      (err instanceof Error ? err.message : "UNEXPECTED_FAILURE"));
+    process.exitCode = 1;
+  }
+}
