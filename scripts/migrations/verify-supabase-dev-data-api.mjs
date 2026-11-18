@@ -11,6 +11,7 @@ const DEV_ORIGIN = "https://rlbyswuwtbhssbicgeao.supabase.co";
 const EXPECTED = [
   { table: "plp_public_rooms_v1", id: "convex_id", count: 8 },
   { table: "plp_public_reviews_v1", id: "review_id", count: 72 },
+  { table: "plp_public_tournament_cards_v1", id: "room_id", count: 8 },
 ];
 
 export function isMigrationPreview(env) {
