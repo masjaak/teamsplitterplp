@@ -6,6 +6,8 @@ on:
       - production/plp-canonical
     paths:
       - "scripts/migrations/**"
+      - "src/lib/plp-supabase-public-rooms*"
+      - "src/lib/rooms.ts"
       - "supabase/migrations/**"
       - ".github/workflows/plp-migration-offline.yml"
   workflow_dispatch:
@@ -34,3 +36,23 @@ jobs:
 
 # No runtime secrets, Supabase connections, Convex exports or R2 writes.
 # Tests use synthetic, non-personal ZIP files and fake S3 clients.
+
+  supabase-room-contract-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - name: Install pinned app dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run Supabase DEV room adapter synthetic tests
+        run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts
+
+# No Supabase credentials, client secrets, live site requests, or prod deployment.
