@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Offline privacy-safe delta inventory for two Convex export ZIPs.
+
+This DOES NOT apply a delta, write to Supabase, delete files, or enable
+production cutover. It proves only aggregate ID/content differences
+between a pinned snapshot and a fresh source export.
+"""
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+from zipfile import ZipFile, BadZipFile
+
+COLLECTION_PATH = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)/documents\.jsonl$")
+SAFE_COLLECTION_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+META_FILE = "_storage/documents.jsonl"
+
+
+class DeltaError(ValueError):
+    """Fixed code only. Never include IDs, ZIP paths or document values."""
+
+
+def stable_fingerprint(document):
+    canonical = json.dumps(document, sort_keys=True, ensure_ascii=False,
+                           separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(canonical.encode("utf-8")).digest()
+
+
+def inventory(zip_path, expected_collections=None):
+    if not zip_path.is_file():
+        raise DeltaError("ZIP_NOT_FOUND")
+    by_collection = {}
+    with ZipFile(zip_path) as zf:
+        paths = [name for name in zf.namelist() if not name.endswith("/")]
+        if len(set(paths)) != len(paths):
+            raise DeltaError("DUPLICATE_ZIP_MEMBERS")
+        for name in paths:
+            match = COLLECTION_PATH.fullmatch(name)
+            if not match and name != META_FILE:
+                continue
+            collection = "_storage" if name == META_FILE else match.group(1)
+            if collection in by_collection:
+                raise DeltaError("DUPLICATE_COLLECTION")
+            rows = {}
+            with zf.open(name) as stream:
+                for raw in stream:
+                    if not raw.strip():
+                        continue
+                    try:
+                        doc = json.loads(raw)
+                        ident = doc.get("_id")
+                        if not isinstance(ident, str) or not ident:
+                            raise ValueError()
+                        if ident in rows:
+                            raise DeltaError("DUPLICATE_DOCUMENT_ID")
+                        rows[ident] = stable_fingerprint(doc)
+                    except (ValueError, TypeError, KeyError) as exc:
+                        if isinstance(exc, DeltaError):
+                            raise
+                        raise DeltaError("UNREADABLE_DOCUMENT_ROW") from None
+            by_collection[collection] = rows
+    if expected_collections is not None:
+        unknown = set(by_collection) - set(expected_collections) - {"_storage"}
+        if unknown:
+            raise DeltaError("UNKNOWN_COLLECTIONS_IN_ZIP")
+        for c in expected_collections:
+            by_collection.setdefault(c, {})
+    return by_collection
+
+
+def compare_collections(before, after):
+    rows = []
+    for name in sorted(set(before) | set(after)):
+        old, new = before.get(name, {}), after.get(name, {})
+        ids_old, ids_new = set(old), set(new)
+        inserted_ids = ids_new - ids_old
+        deleted_ids = ids_old - ids_new
+        shared = ids_old & ids_new
+        changed = sum(old[x] != new[x] for x in shared)
+        rows.append({
+            "collection": name,
+            "old": len(ids_old),
+            "new": len(ids_new),
+            "inserted": len(inserted_ids),
+            "updated": changed,
+            "deleted": len(deleted_ids),
+            "unchanged": len(shared) - changed,
+        })
+    return rows
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--baseline", type=Path, required=True)
+    p.add_argument("--fresh", type=Path, required=True)
+    p.add_argument("--manifest", type=Path,
+                   help="Pinned non-PII 71-collection manifest JSON")
+    opts = p.parse_args()
+    try:
+        expected = None
+        if opts.manifest:
+            manifest = json.loads(opts.manifest.read_text("utf-8"))
+            expected = {x["name"] for x in manifest["collections"]}
+            if (len(expected) != 71 or
+                    any(SAFE_COLLECTION_NAME.fullmatch(x) is None for x in expected)):
+                raise DeltaError("SOURCE_MANIFEST_INVALID")
+        original = inventory(opts.baseline, expected)
+        latest = inventory(opts.fresh, expected)
+        results = compare_collections(original, latest)
+        if expected is not None:
+            older_count = sum(len(original.get(x, {})) for x in expected)
+            if older_count != 63571:
+                raise DeltaError("BASELINE_SNAPSHOT_COUNT_MISMATCH")
+        totals = {
+            key: sum(row[key] for row in results) for key in
+            ("old", "new", "inserted", "updated", "deleted", "unchanged")
+        }
+        print(json.dumps({
+            "mode": "READ_ONLY",
+            "scope": "PLP Convex production snapshot deltas",
+            "collections": len(results),
+            "totals": totals,
+            "by_collection": results,
+            "note": "Content fingerprints include all fields. A new export must be taken under a write freeze. A delta report is not a completed sync.",
+        }, indent=2))
+    except (DeltaError, OSError, BadZipFile, ValueError) as exc:
+        code = str(exc) if isinstance(exc, DeltaError) else "ZIP_OR_MANIFEST_READ_ERROR"
+        print("PLP CONVEX DELTA BLOCKED: " + code, file=sys.stderr)
+        raise SystemExit(1) from None
+
+
+if __name__ == "__main__":
+    main()
