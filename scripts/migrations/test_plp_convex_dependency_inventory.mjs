@@ -37,6 +37,15 @@ describe("PLP migration dependency inventory", () => {
       assert.equal(report.totals.backend.affectedFiles, 1);
       assert.equal(report.totals.frontend.matches.reactiveQuery, 1);
       assert.equal(report.totals.backend.matches.convexDatabase, 1);
+      assert.equal(report.clientApiContractInventory.distinctModules, 1);
+      assert.equal(report.clientApiContractInventory.distinctStaticOperations, 1);
+      assert.equal(report.clientApiContractInventory.referenceOccurrences, 1);
+      assert.deepEqual(report.clientApiContractInventory.mostReferencedOperations[0], {
+        module: "rooms",
+        operation: "listRooms",
+        references: 1,
+        impactedFiles: 1,
+      });
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -50,6 +59,7 @@ describe("PLP migration dependency inventory", () => {
       await writeFile(join(root, "src", "read.ts"), "export const x = () => fetch('/api/rooms');");
       const report = await inventory(root);
       assert.equal(report.productionSupabaseCutoverReadyByDependencyCheck, true);
+      assert.equal(report.clientApiContractInventory.distinctStaticOperations, 0);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
