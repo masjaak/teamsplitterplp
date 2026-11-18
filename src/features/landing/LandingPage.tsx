@@ -1,5 +1,10 @@
 import { useEffect } from "react";
 import { useMutation, useQuery } from "convex/react";
+import { useQuery as useReactQuery } from "@tanstack/react-query";
+import {
+  listSupabaseDevPublicReviews,
+  useSupabaseDevPublicReviews,
+} from "@/lib/plp-supabase-public-reviews";
 import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -44,7 +49,27 @@ function PublicLandingWithQueries() {
   const tournaments = useQuery(anyApi.publicContent.publicTournamentList, {}) as
     | Tournament[]
     | undefined;
-  const reviews = useQuery(anyApi.publicReviews.listApproved, {}) as PublicReview[] | undefined;
+  // Staging-only Supabase public reviews; all other landing reads remain on
+  // isolated Convex staging until their replacement contracts are verified.
+  const reviewsStagingEnv = {
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+  };
+  const reviewsFromSupabase = useSupabaseDevPublicReviews(reviewsStagingEnv);
+  const convexReviews = useQuery(
+    anyApi.publicReviews.listApproved,
+    reviewsFromSupabase ? "skip" : {},
+  ) as PublicReview[] | undefined;
+  const { data: supabaseReviews } = useReactQuery({
+    queryKey: ["plp", "supabase-dev", "public-reviews"],
+    queryFn: () => listSupabaseDevPublicReviews(reviewsStagingEnv),
+    enabled: reviewsFromSupabase,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const reviews = reviewsFromSupabase ? supabaseReviews : convexReviews;
   const assets = useQuery(api.landingAssets.listPublic, {});
   const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
   const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
