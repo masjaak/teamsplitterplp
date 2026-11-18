@@ -76,9 +76,12 @@ BEGIN
  INTO n,bad FROM plp_ops.hermes_outbound_events;
  IF n<>591 OR bad<>0 THEN RAISE EXCEPTION 'Hermes projection or dispatch disabled invariant failed'; END IF;
  IF EXISTS(
- SELECT 1 FROM plp_ops.hermes_outbound_events t FULL JOIN plp_migration.documents d
- ON t.convex_id=d.convex_id AND d.collection_name='hermesOutboundEvents'
- AND d.run_id='9285d269-f05e-41c3-92d7-353559a62d1f'::uuid
+ SELECT 1 FROM plp_ops.hermes_outbound_events t
+ FULL JOIN (
+   SELECT convex_id,payload FROM plp_migration.documents
+   WHERE collection_name='hermesOutboundEvents'
+     AND run_id='9285d269-f05e-41c3-92d7-353559a62d1f'::uuid
+ ) d ON t.convex_id=d.convex_id
  WHERE (t.convex_id IS NULL OR d.convex_id IS NULL OR t.source_document IS DISTINCT FROM d.payload)
  ) THEN RAISE EXCEPTION 'Hermes source content mismatch'; END IF;
  IF has_table_privilege('anon','plp_ops.hermes_outbound_events','SELECT')
