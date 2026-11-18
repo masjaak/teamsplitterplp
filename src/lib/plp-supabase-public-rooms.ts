@@ -118,3 +118,41 @@ export async function listSupabaseDevRooms(
     ogImageUrl: null,
   }));
 }
+
+/** Matches Convex's active-room definition: Open or Closed. */
+export function isSupabaseActiveRoomStatus(status: string): boolean {
+  return status === "Open" || status === "Closed";
+}
+
+/** Mirrors Convex `sortRoomsByCreatedAtDesc` including tie order. */
+export function sortSupabaseDevRooms<T extends { createdAt: number; roomCode: string }>(
+  rows: readonly T[],
+): T[] {
+  return [...rows].sort((a,b) =>
+    b.createdAt - a.createdAt || a.roomCode.localeCompare(b.roomCode));
+}
+
+/** Staging-only public query parity. No private data or mutations. */
+export async function listActiveSupabaseDevRooms(
+  env: Env, fetcher: typeof fetch = fetch,
+): Promise<SupabaseDevConvexCompatibleRoom[]> {
+  const all = await listSupabaseDevRooms(env, fetcher);
+  return sortSupabaseDevRooms(all.filter(x => isSupabaseActiveRoomStatus(x.status)));
+}
+
+export async function getLatestActiveSupabaseDevRoom(
+  env: Env, fetcher: typeof fetch = fetch,
+): Promise<SupabaseDevConvexCompatibleRoom | null> {
+  return (await listActiveSupabaseDevRooms(env,fetcher))[0] ?? null;
+}
+
+export async function getSupabaseDevRoomByCode(
+  env: Env, roomCode: string, fetcher: typeof fetch = fetch,
+): Promise<SupabaseDevConvexCompatibleRoom | null> {
+  const normalized = roomCode.trim();
+  if (!normalized || normalized.length > 100) return null;
+  const rows = await listSupabaseDevRooms(env,fetcher);
+  const matched = rows.filter(x=>x.roomCode===normalized);
+  if (matched.length > 1) throw new Error("Supabase DEV duplicate room code");
+  return matched[0] ?? null;
+}
