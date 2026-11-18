@@ -71,7 +71,7 @@ describe("PLP Supabase DEV public room read adapter", () => {
     }]);
     const [url, init] = request.mock.calls[0];
     expect(String(url)).toContain("plp_public_rooms_v1");
-    expect(init.headers).toEqual({ apikey: config.VITE_SUPABASE_PUBLISHABLE_KEY, accept: "application/json" });
+    expect(init?.headers).toEqual({ apikey: config.VITE_SUPABASE_PUBLISHABLE_KEY, accept: "application/json" });
     expect(JSON.stringify(init)).not.toContain("service_role");
   });
 
