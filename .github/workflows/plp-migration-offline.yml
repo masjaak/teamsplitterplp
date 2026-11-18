@@ -7,6 +7,7 @@ on:
     paths:
       - "scripts/migrations/**"
       - "src/lib/plp-supabase-public-rooms*"
+      - "docs/migration/plp-collection-parity-71.json"
       - "src/lib/rooms.ts"
       - "supabase/migrations/**"
       - ".github/workflows/plp-migration-offline.yml"
@@ -56,6 +57,8 @@ jobs:
         run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts
       - name: Test full Convex dependency audit
         run: node --test scripts/migrations/test_plp_convex_dependency_inventory.mjs
+      - name: Test all 71 original collection inventory
+        run: node --test scripts/migrations/test_plp_collection_parity.mjs
       - name: Report remaining Convex runtime migration scope
         run: node scripts/migrations/plp_convex_dependency_inventory.mjs
 
