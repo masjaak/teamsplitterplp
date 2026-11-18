@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   listSupabaseDevRooms,
+  listActiveSupabaseDevRooms,
+  getLatestActiveSupabaseDevRoom,
+  getSupabaseDevRoomByCode,
+  sortSupabaseDevRooms,
   useSupabaseDevRooms,
   validatedDevConfig,
 } from "./plp-supabase-public-rooms";
@@ -83,5 +87,57 @@ describe("PLP Supabase DEV public room read adapter", () => {
     await expect(listSupabaseDevRooms(config, vi.fn(async () => ({
       ok: false, status: 401, json: async () => ({ token: "secret" }),
     })) as unknown as typeof fetch)).rejects.toThrow("HTTP 401");
+  });
+});
+
+describe("Supabase DEV room-query behavior parity", () => {
+  const fixtures = [
+    { ...row, convex_id: "id_z", room_code: "zz9999", status: "Finished", created_at_ms: 300 },
+    { ...row, convex_id: "id_c", room_code: "cc3333", status: "Closed", created_at_ms: 200 },
+    { ...row, convex_id: "id_a", room_code: "aa1111", status: "Open", created_at_ms: 200 },
+    { ...row, convex_id: "id_o", room_code: "oo1111", status: "Archived", created_at_ms: 50 },
+  ];
+  const fetchFixtures = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+    ok: true, status: 200, json: async () => fixtures,
+  })) as unknown as typeof fetch;
+
+  it("uses Open and Closed as active, excluding Finished and Archived", async () => {
+    const live = await listActiveSupabaseDevRooms(config, fetchFixtures);
+    expect(live.map(x => x.roomCode)).toEqual(["aa1111", "cc3333"]);
+  });
+
+  it("picks newest active room and matches Convex room-code tie-break", async () => {
+    const newest = await getLatestActiveSupabaseDevRoom(config, fetchFixtures);
+    expect(newest?.roomCode).toBe("aa1111");
+    expect(sortSupabaseDevRooms([
+      { createdAt: 42, roomCode: "z" },
+      { createdAt: 42, roomCode: "a" },
+      { createdAt: 10, roomCode: "b" },
+    ]).map(x => x.roomCode)).toEqual(["a","z","b"]);
+  });
+
+  it("reads by exact normalized code, never fuzzy matching", async () => {
+    const actual = await getSupabaseDevRoomByCode(config, " cc3333 ", fetchFixtures);
+    expect(actual?._id).toBe("id_c");
+    expect(await getSupabaseDevRoomByCode(config, "CC3333", fetchFixtures)).toBeNull();
+    expect(await getSupabaseDevRoomByCode(config, "", fetchFixtures)).toBeNull();
+  });
+
+  it("fails closed if two rows unexpectedly share one room code", async () => {
+    const duplicate = vi.fn(async () => ({
+      ok: true, status: 200, json: async () => [
+        fixtures[0], { ...fixtures[0], convex_id: "id_duplicate" },
+      ],
+    })) as unknown as typeof fetch;
+    await expect(getSupabaseDevRoomByCode(config, "zz9999", duplicate))
+      .rejects.toThrow("duplicate room code");
+  });
+
+  it("rejects all DEV room calls when the environment is production", async () => {
+    const production = { ...config, VITE_PLP_RUNTIME_ENVIRONMENT: "production" };
+    const fetcher = vi.fn() as unknown as typeof fetch;
+    await expect(getLatestActiveSupabaseDevRoom(production, fetcher))
+      .rejects.toThrow(/staging opt-in/);
+    expect(vi.mocked(fetcher)).not.toHaveBeenCalled();
   });
 });
