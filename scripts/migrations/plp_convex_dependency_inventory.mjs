@@ -20,6 +20,7 @@ const SOURCE_PATTERNS = {
   convexApiRef: /\b(?:api|internal)\.[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*/g,
 };
 const BACKEND_PATTERNS = {
+  convexBackendModule: /from\s*["'](?:\.\/_generated\/server|convex\/[^"']+)["']/g,
   convexDatabase: /\bctx\.db\./g,
   convexScheduler: /\bctx\.scheduler\./g,
   convexStorage: /\bctx\.storage\./g,
