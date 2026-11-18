@@ -55,6 +55,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run Supabase DEV room adapter synthetic tests
         run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts
+      - name: Typecheck TanStack Start integration
+        run: ./node_modules/.bin/tsc --noEmit --pretty false
       - name: Test full Convex dependency audit
         run: node --test scripts/migrations/test_plp_convex_dependency_inventory.mjs
       - name: Test all 71 original collection inventory
