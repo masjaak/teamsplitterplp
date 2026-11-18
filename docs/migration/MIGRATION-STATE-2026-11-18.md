@@ -11,12 +11,26 @@ These are *truthfully blocked*, despite partial implementation.
 
 - Original Convex export: 63,571 rows across 71 source collections,
   source identity `mellow-ermine-742`, run `9285d269-f05e-41c3-92d7-353559a62d1f`.
+- R2 PROD `plp-media-prod`: copied **137/137** archived media objects from
+  R2 DEV through the connected Cloudflare account API on 2026-11-18.
+  Every object was immediately read back and SHA-256 matched to its
+  source. Final separate inventory check: 137 unique keys, 166,028,343
+  bytes, zero missing/extra keys, zero size or MIME mismatches;
+  62 WebP, 71 PNG, 4 JPEG. R2 bucket stays private; no website
+  URLs or traffic changed. This is a snapshot-only media transfer,
+  NOT final post-snapshot media delta synchronization.
 - R2 DEV: 137/137 source blobs, 166,028,343 bytes, each file SHA-256
   independently read back and matched against its source storage ID.
 - Domain: 9 initial core relational tables, 4,303 source-matched rows.
 - Public room read: 8 rows in `public.plp_public_rooms_v1`, RLS allows anon
   SELECT only, no client writes. Staging-only adapter in
   `src/lib/plp-supabase-public-rooms.ts`; production still calls Convex.
+- Public tournament summary: `public.plp_public_tournaments_v1`
+  contains **2** user-visible tournament rows from 12 source tournaments.
+  Mirrors Convex's exclusion of `draft` and `archived` records,
+  anonymous SELECT under RLS, no client mutation. Staging-only
+  `src/lib/plp-supabase-public-tournaments.ts` adapter and tests.
+  NOT full tournament bracket/participant/score API parity.
 - Member self read: 873 rows and unique Clerk IDs in
   `public.plp_member_self_v1`. RLS owner-only SELECT; SQL simulation:
   matched session reads exactly one row, spoofed ID zero; anonymous SELECT
