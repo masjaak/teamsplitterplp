@@ -102,11 +102,17 @@ Hermes proof, rejection, profile update review, bulk verification and actor labe
 ## Approval admission projection
 
 Submission completeness (`approvable`) retains its existing classification/count
-meaning. Direct approval admission (`canApprove`) additionally requires the existing
-canonical Hermes proof predicate: VERIFIED reconciliation state, numeric proof
-timestamp and hermes_group_presence source. Both paged and compatibility diagnostic
-queries derive this boolean; it is not stored on the profile. Review cards use
-canApprove and projected nextAction, leaving unrelated review actions available.
+meaning. Manual approval admission (`canApprove`) requires a complete submission,
+eligibility attestation, and an allowed member state; it does not wait for Hermes
+membership proof. The `manualApproveMemberVerificationProfile` mutation requires
+`member_review`, a current `updatedAt`, an explicit confirmation and reason, and
+records the admin ID, label, reason and timestamp. Rejected, banned, deactivated,
+deleted and security-review profiles remain blocked.
+
+Automatic approval, Hermes approval and confirmed-claim approval continue to require
+the fresh canonical Hermes proof predicate: VERIFIED reconciliation state, numeric
+proof timestamp and `hermes_group_presence` source. Paged and compatibility queries
+derive the manual `canApprove` boolean; it is not stored on the profile.
 
 Confirmed join claims are ready for explicit approval only when the same proof exists.
 Confirmation itself enqueues reconciliation and clears old proof; it does not approve

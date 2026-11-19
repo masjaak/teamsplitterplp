@@ -59,7 +59,7 @@ export async function rejectDeactivatedMemberIfAuthenticated(ctx: QueryCtx | Mut
   const profiles = await ctx.db.query("profiles")
     .withIndex("by_clerkUserId", (q) => q.eq("clerkUserId", clerkUserId)).take(2);
   if (profiles.length > 1) throw new ConvexError("Linkage profile History ambigu.");
-  if (profiles[0]?.membershipDeactivatedAt) throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
+  if (profiles[0]?.membershipDeactivatedAt || profiles[0]?.membershipDeletedAt) throw new ConvexError(MEMBER_ELIGIBILITY_ERROR);
 }
 
 /**
@@ -84,6 +84,7 @@ export const MEMBER_ELIGIBILITY_ERROR = "Akses member belum tersedia.";
 export function isEligibleMemberProfile(
   profile: MemberStatusProfile | null | undefined,
 ): boolean {
+  if (profile?.membershipDeletedAt) return false;
   return (
     canAccessMemberFeature(profile) &&
     profile?.moderationStatus !== "security_review" &&

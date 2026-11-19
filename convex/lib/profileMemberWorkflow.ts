@@ -79,6 +79,9 @@ export async function isPrivilegedClerkUser(
 
 
 export async function assertMemberAutomationTarget(ctx: MutationCtx, profile: ProfileDoc) {
+  if (profile.membershipDeletedAt) {
+    throw new ConvexError("Profil member telah dihapus.");
+  }
   if (await isPrivilegedClerkUser(ctx, profile.clerkUserId)) {
     throw new ConvexError("Akun admin tidak diproses sebagai member.");
   }

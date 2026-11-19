@@ -1,0 +1,87 @@
+name: PLP migration offline regression
+
+on:
+  pull_request:
+    branches:
+      - production/plp-canonical
+    paths:
+      - "scripts/migrations/**"
+      - "src/lib/plp-supabase-public-rooms*"
+      - "src/lib/plp-supabase-public-reviews*"
+      - "src/features/landing/LandingPage.tsx"
+      - "src/lib/plp-supabase-member-self*"
+      - "src/lib/plp-supabase-public-tournaments*"
+      - "src/lib/plp-supabase-public-tournament-cards*"
+      - "src/routes/turnamen.tsx"
+      - "docs/migration/plp-collection-parity-71.json"
+      - "src/lib/rooms.ts"
+      - "supabase/migrations/**"
+      - "supabase/functions/**"
+      - "tsconfig.migration.json"
+      - "src/lib/admin-capabilities.ts"
+      - "src/lib/supabase-csp.test.ts"
+      - "vercel.json"
+      - ".github/workflows/plp-migration-offline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-python-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies only
+        run: python -m pip install --disable-pip-version-check "boto3>=1.35,<2" "psycopg[binary]>=3.2,<3.4"
+      - name: Test synthetic migration fixtures offline
+        run: python -m unittest discover -s scripts/migrations -p "test_*.py" -v
+
+# No runtime secrets, Supabase connections, Convex exports or R2 writes.
+# Tests use synthetic, non-personal ZIP files and fake S3 clients.
+
+  supabase-room-contract-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - name: Install pinned app dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run Supabase DEV staging auth and public room tests
+        run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts src/lib/plp-supabase-member-self.test.ts src/lib/plp-supabase-public-tournaments.test.ts src/lib/plp-supabase-public-reviews.test.ts src/lib/plp-supabase-public-tournament-cards.test.ts
+      - name: Typecheck TanStack Start integration
+        run: ./node_modules/.bin/tsc --noEmit --pretty false
+      - name: Typecheck replacement Edge runtime
+        run: npm run typecheck:migration
+      - name: Test replacement admin and deployment boundaries without credentials
+        run: ./node_modules/.bin/vitest run scripts/migrations/test_admin_edge.test.ts src/lib/supabase-csp.test.ts
+      - name: Test native Clerk JWT diagnostic offline (synthetic tokens only)
+        run: node --test scripts/migrations/test_verify_clerk_supabase_dev_native_auth.mjs
+      - name: Test full Convex dependency audit
+        run: node --test scripts/migrations/test_plp_convex_dependency_inventory.mjs
+      - name: Test all 71 original collection inventory
+        run: node --test scripts/migrations/test_plp_collection_parity.mjs
+      - name: Test isolated live Supabase REST smoke contract (synthetic only)
+        run: node --test scripts/migrations/test_verify_supabase_dev_data_api.mjs
+      - name: Report remaining Convex runtime migration scope
+        run: node scripts/migrations/plp_convex_dependency_inventory.mjs
+
+
+# No Supabase credentials, client secrets, live site requests, or prod deployment.

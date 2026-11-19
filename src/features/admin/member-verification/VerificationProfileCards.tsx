@@ -81,17 +81,22 @@ export function VerificationProfileCard({
   row,
   section,
   busy,
+  canDeleteMember,
   onAction,
   onMembershipAction,
+  onDeleteMember,
 }: {
   row: VerificationProfile;
   section: SectionId;
   busy: boolean;
+  canDeleteMember: boolean;
   onAction: (
     profileId: string,
     action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending",
+    manualApprovalRow?: VerificationProfile,
   ) => void;
   onMembershipAction: (row: VerificationProfile, deactivated: boolean) => void;
+  onDeleteMember: (row: VerificationProfile) => void;
 }) {
   const actions = getActionsForSection(section, row);
   return (
@@ -126,13 +131,20 @@ export function VerificationProfileCard({
             disabled={busy}
             onClick={() => onMembershipAction(row, !row.membershipDeactivatedAt)}
           />
+          {canDeleteMember ? (
+            <StatusAction
+              label="Hapus Member"
+              disabled={busy}
+              onClick={() => onDeleteMember(row)}
+            />
+          ) : null}
           {actions.map((action) => (
             <StatusAction
               key={action.action}
-              label={action.label}
+              label={action.action === "approve" ? "Manual Approve" : action.label}
               disabled={busy || (action.action === "approve" && !row.canApprove)}
               disabledReason={action.action === "approve" && !row.canApprove ? describeNextAction(row) : undefined}
-              onClick={() => onAction(row.profileId, action.action)}
+              onClick={() => onAction(row.profileId, action.action, action.action === "approve" ? row : undefined)}
             />
           ))}
         </div>
