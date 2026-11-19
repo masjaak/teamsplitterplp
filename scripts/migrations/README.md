@@ -18,7 +18,7 @@ traffic. The canonical site currently uses TanStack Start + Convex + Clerk.
 - Dev schema: plp_migration (71 distinct names across two repository schemas plus one pinned snapshot inventory, raw import, media inventory,
   ID mapping and reconciliation) + plp_domain (9 initial relational tables).
 - Both schemas are **private**; anon and authenticated do not have schema USAGE.
-- Supabase prod has not been migrated. No Convex data has been copied.
+- Supabase PROD already has the pinned 2026-11-17 raw import and private runtime copy (63,571 documents, 71 collections) plus 137 media registry entries. This is historical staging data, **not** proof the live backend has switched.
 
 ## Important source-schema drift
 
@@ -232,29 +232,46 @@ See README-R2.md for bucket-scoped S3 credential setup, local SHA-256
 preflight, private 137-file transfer, full remote readback verification and
 atomic Supabase DEV media ledger updates.
 
-The script and tests are committed but MUST be executed on the owner's Mac
-that holds the private 162MB source ZIP. Until that step, all 137 media
-metadata rows remain pending and zero stored file bytes have been verified.
+The pinned snapshot's 137 objects have already been uploaded to both R2 buckets.
+On 2026-11-19, direct Cloudflare inventory verified 137 objects and 166,028,343
+bytes in **each** bucket, with zero missing keys, size differences or ETag
+differences. Both Supabase registries contain 137 SHA-256 metadata entries.
+The PROD cutover ledger records independent full remote SHA-256 readback for
+the pinned PROD snapshot. **A new live Convex delta and any changed media
+must still be imported and verified before cutover.** Do not re-upload
+pinned files indiscriminately or treat snapshot proof as final live sync.
 
 ## Cutover readiness gates
 
-The private table plp_migration.cutover_gates tracks required release criteria
-as fail-closed. Current status: raw_snapshot_import and
-core_domain_projection passed; source identity, post-snapshot delta sync,
-media transfer, remaining collection modeling, Clerk authorization,
-app backend replacement, Hermes jobs, E2E regression and rollback remain
-blocked. No live deployment will be performed until the gates have verified
-evidence and the release is explicitly approved.
+The private table plp_migration.cutover_gates is fail-closed. Verified live
+on 2026-11-19: 4 of 11 gates passed in DEV and PROD, 7 blocked. Passed:
+source_identity_verified, raw_snapshot_import, core_domain_projection,
+r2_file_bytes_verified. Blocked: all_collections_modeled,
+clerk_auth_rls_verified, app_backend_replaced, hermes_guardian_jobs_verified,
+source_deltas_synced, full_e2e_regression_verified, rollback_plan_verified.
+Clerk PROD now has the role=authenticated session claim, but this is **not**
+a completed Clerk Third-Party Auth integration or live JWT acceptance test.
+Supabase PROD has no deployed Edge Functions. Production app remains Convex.
+Re-run scripts/migrations/verify_plp_snapshot_runtime_integrity.sql via the
+Supabase SQL connector against each project to check historical parity, private
+media registry integrity, dispatcher OFF and 11/11 cutover conditions. Passing
+snapshot parity does **not** override blocked gates.
+No source deletion, backend cutover, or scheduler handover is authorized.
 
 ## Remaining work
 
-- Verify Convex deployment identity and load prepared snapshot into DEV.
-- Fully transform 71 snapshot collections into reviewed relational models.
-- Import and checksum-verify file bytes into R2.
-- Migrate Convex queries/mutations and Hermes/Guardian job ownership.
-- Implement Clerk-compatible authorization, RLS policies, realtime behavior
-  and frontend services.
-- Run authenticated end-to-end tests and prepare a reversible production cutover.
+- Preserve the verified historical DEV/PROD import and full R2 snapshot; avoid a second import.
+- Complete relational domain model, indexes, and all Convex query/mutation/realtime adapters.
+- Configure and test Clerk Third-Party Auth in Supabase DEV and PROD with
+  authentic user tokens; prove owner, non-owner, admin, unauthenticated access.
+- Move Hermes/Guardian scheduler ownership with leases, deduplication and
+  externally observable no-double-send tests; keep new dispatchers OFF until then.
+- Take a fresh private Convex production export under a planned write freeze;
+  reconcile INSERT/UPDATE/DELETE and media deltas idempotently.
+- Run full production-like authenticated browser E2E, load checks, failback drill,
+  and reversible release checklist before switching traffic.
+- Only after all 11/11 gates passed, cut over behind a reversible release flag.
+  Retain Convex data intact through the rollback window.
 
 **Never push snapshot ZIPs, private CSVs, database credentials or member
 identity documents into Git.**
