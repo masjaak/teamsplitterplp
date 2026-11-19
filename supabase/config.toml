@@ -1,3 +1,8 @@
 [functions.plp-admin]
 # Custom opaque admin sessions and password verification, independent of Clerk.
 verify_jwt = false
+
+# Local Supabase CLI auth only; hosted projects need their own TPA registration.
+[auth.third_party.clerk]
+enabled = true
+domain = "renewing-colt-76.clerk.accounts.dev"
