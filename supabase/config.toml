@@ -6,3 +6,7 @@ verify_jwt = false
 [auth.third_party.clerk]
 enabled = true
 domain = "renewing-colt-76.clerk.accounts.dev"
+
+[functions.plp-media]
+# Public landing images only; the SQL lookup rejects inactive and private media IDs.
+verify_jwt = false
