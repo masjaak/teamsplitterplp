@@ -72,6 +72,8 @@ jobs:
         run: npm run typecheck:migration
       - name: Test replacement admin and deployment boundaries without credentials
         run: ./node_modules/.bin/vitest run scripts/migrations/test_admin_edge.test.ts src/lib/supabase-csp.test.ts
+      - name: Test native Clerk JWT diagnostic offline (synthetic tokens only)
+        run: node --test scripts/migrations/test_verify_clerk_supabase_dev_native_auth.mjs
       - name: Test full Convex dependency audit
         run: node --test scripts/migrations/test_plp_convex_dependency_inventory.mjs
       - name: Test all 71 original collection inventory
