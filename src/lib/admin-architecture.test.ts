@@ -215,12 +215,13 @@ describe("admin shell architecture", () => {
         callers.add(`${module}.${name}`);
       }
     }
-    expect(callers.size).toBe(28);
+    expect(callers.size).toBe(30);
     for (const caller of callers) {
       const [module, name] = caller.split(".");
       const backend = readFileSync(`convex/${module}.ts`, "utf8");
       const registration = backend.split("export const ").find(source => source.startsWith(`${name} =`));
-      expect(registration, caller).toMatch(/requireAdminCapability\(ctx, (?:args\.)?adminToken, "member_review"\)/);
+      const capability = name === "previewMemberDeletion" || name === "deleteMember" ? "member_delete" : "member_review";
+      expect(registration, caller).toMatch(new RegExp(`requireAdminCapability\\(ctx, (?:args\\.)?adminToken, "${capability}"\\)`));
     }
   });
 

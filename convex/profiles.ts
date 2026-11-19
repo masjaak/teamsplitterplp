@@ -15,6 +15,7 @@ import { listMapAggregateExportRowsImpl, listMemberDetailExportRowsImpl, listPub
 import { createProfileImpl, submitOnboardingImpl } from "./lib/profileOnboarding";
 import { updateMemberVerificationStatusImpl, bulkVerifyExistingProfilesImpl } from "./lib/profileVerificationActions";
 import { setMemberDeactivationImpl } from "./lib/profileMembershipLifecycle";
+import { deleteMemberImpl, getMemberDeletionPreviewImpl } from "./lib/profileDeletion";
 
 export type { MemberVerificationAdminProfile, MemberVerificationProfileUpdateRequest, MemberVerificationCounts } from "./lib/profileVerificationProjection";
 export { buildMemberVerificationDashboard } from "./lib/profileVerificationProjection";
@@ -330,11 +331,60 @@ export const approveMemberVerificationProfile = mutation({
   },
 });
 
+export const manualApproveMemberVerificationProfile = mutation({
+  args: {
+    adminToken: v.string(),
+    profileId: v.id("profiles"),
+    expectedUpdatedAt: v.number(),
+    reason: v.string(),
+    confirmed: v.literal(true),
+  },
+  handler: async (ctx, args) => {
+    const admin = (await requireAdminCapability(ctx, args.adminToken, "member_review")).session;
+    const reason = args.reason.trim();
+    if (!reason || reason.length > 500) {
+      throw new ConvexError("Alasan Manual Approve wajib diisi (maksimal 500 karakter).");
+    }
+    return applyMemberVerificationAction(ctx, {
+      profileId: args.profileId,
+      expectedUpdatedAt: args.expectedUpdatedAt,
+    }, "verified_member", admin, {
+      sourceType: "MANUAL_ADMIN_APPROVAL",
+      sourceId: `${String(args.profileId)}:${args.expectedUpdatedAt}`,
+      idempotencyKey: `manual-admin-approval:${String(args.profileId)}:${args.expectedUpdatedAt}`,
+      reason,
+    });
+  },
+});
+
 export const setMemberDeactivation = mutation({
   args: { adminToken: v.string(), profileId: v.id("profiles"), expectedUpdatedAt: v.number(), deactivated: v.boolean(), reason: v.string() },
   handler: async (ctx, args) => {
     const admin = await requireAdminCapability(ctx, args.adminToken, "member_review");
     return setMemberDeactivationImpl(ctx, args, { adminId: admin.adminId, label: admin.session.label });
+  },
+});
+
+export const previewMemberDeletion = query({
+  args: { adminToken: v.string(), profileId: v.id("profiles") },
+  handler: async (ctx, args) => {
+    await requireAdminCapability(ctx, args.adminToken, "member_delete");
+    return getMemberDeletionPreviewImpl(ctx, args.profileId);
+  },
+});
+
+export const deleteMember = mutation({
+  args: {
+    adminToken: v.string(),
+    profileId: v.id("profiles"),
+    expectedUpdatedAt: v.number(),
+    previewToken: v.string(),
+    reason: v.string(),
+    confirmationPhrase: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdminCapability(ctx, args.adminToken, "member_delete");
+    return deleteMemberImpl(ctx, args, { adminId: admin.adminId, label: admin.session.label });
   },
 });
 

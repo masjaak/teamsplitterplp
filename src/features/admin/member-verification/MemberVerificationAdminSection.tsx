@@ -1,5 +1,8 @@
+import { useQuery } from "convex/react";
 import { Search, ShieldCheck } from "lucide-react";
+import { api } from "../../../../convex/_generated/api";
 import { getAdminToken } from "@/lib/admin-auth";
+import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access-state";
 import { CommunityInviteNeedsReviewTools } from "./CommunityInviteNeedsReviewTools";
 import { useMemberVerificationRows } from "./useMemberVerificationRows";
 import { useMemberVerificationActions } from "./useMemberVerificationActions";
@@ -49,13 +52,18 @@ export function MemberVerificationAdminSection({
   initialClaimId?: string;
 } = {}) {
   const adminToken = getAdminToken();
+  const adminAccess = useQuery(
+    api.auth.getCurrentAdminAccess,
+    adminToken ? { adminToken } : "skip",
+  ) as AdminAccessSnapshot | null | undefined;
+  const canDeleteMember = hasAdminCapability(adminAccess, "member_delete");
   const {
     search, setSearch, section, setSection, debouncedSearch, globalCounts, lifecycle,
     result, activeRows, bodyIsLoading, bodyHasError, rowsAreRenderable, pageResult, nextCursor,
     retryingCounts, retryingRows, retryCountsQuery, retryRows, clearSearch, loadMore,
   } = useMemberVerificationRows(adminToken, initialSection);
-  const { busyId, runAction, runUpdateAction, runMembershipAction, handleBulkVerifyExistingProfiles } =
-    useMemberVerificationActions(result);
+  const { busyId, runAction, runUpdateAction, runMembershipAction, runDeleteMember, handleBulkVerifyExistingProfiles } =
+    useMemberVerificationActions(result, adminToken);
 
   return (
     <section className="soft-card p-5 sm:p-6">
@@ -179,8 +187,10 @@ export function MemberVerificationAdminSection({
               row={row}
               section="needs"
               busy={busyId === row.profileId}
+              canDeleteMember={canDeleteMember}
               onAction={runAction}
               onMembershipAction={runMembershipAction}
+              onDeleteMember={runDeleteMember}
             />
           )}
         />
@@ -201,8 +211,10 @@ export function MemberVerificationAdminSection({
               row={row}
               section={section}
               busy={busyId === row.profileId}
+              canDeleteMember={canDeleteMember}
               onAction={runAction}
               onMembershipAction={runMembershipAction}
+              onDeleteMember={runDeleteMember}
             />
           ))}
         </div>

@@ -93,7 +93,7 @@ export const getLiveCommunityStats = query({
   handler: async (ctx) => {
     // Profiles count (members onboarded).
     const profiles = await ctx.db.query("profiles").collect();
-    const totalMembers = profiles.length;
+    const totalMembers = profiles.filter((profile) => !profile.membershipDeletedAt).length;
 
     // Rooms — split by status so HomeTab can show "X tournament aktif".
     const allRooms = await ctx.db.query("rooms").collect();

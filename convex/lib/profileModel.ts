@@ -54,6 +54,7 @@ export type ProfileDoc = {
   approvedAt?: number;
   approvedBy?: string;
   membershipDeactivatedAt?: number;
+  membershipDeletedAt?: number;
   rejectedAt?: number;
   bannedAt?: number;
   moderationStatus?: string;

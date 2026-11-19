@@ -125,6 +125,93 @@ describe("Member Verification action contract", () => {
     ).rejects.toThrow("Tidak memiliki izin 'member_review'.");
   });
 
+  it("allows a reasoned, explicit manual approval without Hermes proof and audits the admin decision", async () => {
+    const t = createTest();
+    await t.run((ctx) => createTestAdmin(ctx, REVIEW_ADMIN_TOKEN, ["member_review"], { label: "Review Admin" }));
+    const profileId = await seedProfile(t, {
+      whatsappReconciliationState: undefined,
+      whatsappMembershipProofAt: undefined,
+      whatsappMembershipProofSource: undefined,
+      whatsappMembershipProofGroupId: undefined,
+    });
+    const profile = await t.run((ctx) => ctx.db.get(profileId));
+    const page = await t.query(anyApi.profiles.listMemberVerificationProfiles, {
+      adminToken: REVIEW_ADMIN_TOKEN,
+      section: "needs",
+    });
+    expect(page.rows[0]).toMatchObject({ profileId, canApprove: true });
+
+    await expect(t.mutation(anyApi.profiles.manualApproveMemberVerificationProfile, {
+      adminToken: REVIEW_ADMIN_TOKEN,
+      profileId,
+      expectedUpdatedAt: profile!.updatedAt,
+      reason: "Verified profile and eligibility manually.",
+      confirmed: true,
+    })).resolves.toMatchObject({ ok: true, memberStatus: "verified_member" });
+
+    const result = await t.run(async (ctx) => ({
+      profile: await ctx.db.get(profileId),
+      audits: await ctx.db.query("profileVerificationAuditLogs").collect(),
+    }));
+    expect(result.profile).toMatchObject({
+      memberStatus: "verified_member",
+      approvalSourceType: "MANUAL_ADMIN_APPROVAL",
+      approvedBy: "Review Admin",
+    });
+    expect(result.profile?.whatsappMembershipProofAt).toBeUndefined();
+    expect(result.audits).toMatchObject([expect.objectContaining({
+      profileId,
+      actorLabel: "Review Admin",
+      actorAdminId: expect.any(String),
+      approvalSourceType: "MANUAL_ADMIN_APPROVAL",
+      reason: "Verified profile and eligibility manually.",
+      afterStatus: "verified_member",
+      createdAt: expect.any(Number),
+    })]);
+  });
+
+  it("does not let manual approval bypass completeness, eligibility, blocked, rejected, or banned guards", async () => {
+    const t = createTest();
+    await t.run((ctx) => createTestSuperadmin(ctx, SUPERADMIN_TOKEN));
+    const incomplete = await seedProfile(t, { cultureConsent: false, whatsappMembershipProofAt: undefined });
+    const noAttestation = await seedProfile(t, { clerkUserId: "no-attestation", eligibilityAttestedAt: undefined, whatsappMembershipProofAt: undefined });
+    const rejected = await seedProfile(t, { clerkUserId: "manual-rejected", memberStatus: "rejected", whatsappMembershipProofAt: undefined });
+    const banned = await seedProfile(t, { clerkUserId: "manual-banned", memberStatus: "banned", moderationStatus: "blocked", whatsappMembershipProofAt: undefined });
+    const rows = [incomplete, noAttestation, rejected, banned];
+    for (const profileId of rows) {
+      const profile = await t.run((ctx) => ctx.db.get(profileId));
+      await expect(t.mutation(anyApi.profiles.manualApproveMemberVerificationProfile, {
+        adminToken: SUPERADMIN_TOKEN,
+        profileId,
+        expectedUpdatedAt: profile!.updatedAt,
+        reason: "Manual review.",
+        confirmed: true,
+      })).rejects.toThrow();
+      expect((await t.run((ctx) => ctx.db.get(profileId)))?.memberStatus).not.toBe("verified_member");
+    }
+  });
+
+  it("rejects manual approval without explicit confirmation or a reason", async () => {
+    const t = createTest();
+    await t.run((ctx) => createTestSuperadmin(ctx, SUPERADMIN_TOKEN));
+    const profileId = await seedProfile(t, { whatsappMembershipProofAt: undefined });
+    const profile = await t.run((ctx) => ctx.db.get(profileId));
+    await expect(t.mutation(anyApi.profiles.manualApproveMemberVerificationProfile, {
+      adminToken: SUPERADMIN_TOKEN,
+      profileId,
+      expectedUpdatedAt: profile!.updatedAt,
+      reason: " ",
+      confirmed: true,
+    })).rejects.toThrow();
+    await expect(t.mutation(anyApi.profiles.manualApproveMemberVerificationProfile, {
+      adminToken: SUPERADMIN_TOKEN,
+      profileId,
+      expectedUpdatedAt: profile!.updatedAt,
+      reason: "Manual review.",
+      confirmed: false,
+    })).rejects.toThrow();
+  });
+
   it("restores a complete Needs Review row to Pending Review and creates its review notification", async () => {
     const t = createTest();
     await t.run((ctx) => createTestSuperadmin(ctx, SUPERADMIN_TOKEN));

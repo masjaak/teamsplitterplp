@@ -190,11 +190,16 @@ export async function queueCampaignImpl(ctx: MutationCtx, args: { campaignId: Id
   const campaign = await ctx.db.get(args.campaignId);
   if (!campaign || campaign.type !== "community_invite") throw new ConvexError("Campaign tidak tersedia.");
   if (campaign.status === "queued" || campaign.status === "sending" || campaign.status === "completed") {
-    return { campaignId: campaign._id, queued: false as const };
+    const whatsappOutbox = await handoffNoonWhatsAppInvitations(ctx, campaign._id);
+    return { campaignId: campaign._id, queued: false as const, ...(whatsappOutbox.reason === "disabled" ? {} : { whatsappOutbox }) };
   }
   if (campaign.status !== "ready") throw new ConvexError("Campaign belum siap dikirim.");
   if (isExpired(campaign)) throw new ConvexError("Campaign sudah kedaluwarsa.");
-  return queueCampaignCore(ctx, campaign, admin.label ?? "Admin PLP");
+  const queued = await queueCampaignCore(ctx, campaign, admin.label ?? "Admin PLP");
+  const whatsappOutbox = queued.queued
+    ? await handoffNoonWhatsAppInvitations(ctx, campaign._id)
+    : undefined;
+  return { ...queued, ...(whatsappOutbox && whatsappOutbox.reason !== "disabled" ? { whatsappOutbox } : {}) };
 }
 
 export async function runNoonInvitationJobImpl(ctx: MutationCtx) {

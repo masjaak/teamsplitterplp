@@ -2,7 +2,7 @@
 
 ## Active implementation continuation (19 Nov 2026, DEV runtime)
 
-- Canonical checkout recovered clean and switched to existing migration PR head `b479e306`; original canonical branch retained at `f3ccf8e`. Its newer member lifecycle fixes must be forward-merged before any release.
+- Canonical checkout recovered clean and switched to existing migration PR head `b479e306`; original canonical branch retained at `f3ccf8e`. Its newer member lifecycle changes were merged without conflicts and passed **4,363 tests**, application/Edge typechecks, build and the **49/49 isolated route smoke**. No live Convex deployment or member mutation was performed.
 - Rechecked both project identities/health, complete migration histories, PROD archive 63,571 documents / 137 media / 71 reconciliations / 4 passed gates. Cloudflare lists 137 objects / 166,028,343 bytes in each exact bucket. This inventory check does not renew full content-hash evidence.
 - IMPLEMENTED / DEPLOYED DEV: private `plp_app` admin accounts, access, hashed sessions, durable login reservations, invitations, audits and settings. Edge Function `plp-admin` **v4**, source digest `b5bcc87263982df0b6491ae6ae0b9e84d10b4b419062e4ded4be8ee5f6348f50`. Uses existing capability registry, legacy hex-decoded PBKDF2 salts, opaque sessions, server-side authorization and service-only SQL RPCs. No real admin credential import or frontend switch occurred.
 - **RUNTIME_VERIFIED DEV API: 78 HTTP assertions**, including login/readback/logout, account/invite management, password changes, session invalidation, permission revocation, concurrent one-time invite consumption, concurrent rate-limit reservations, public settings reads and protected persistence. Test settings are restored. Readback: one retained private synthetic fixture account, zero sessions, zero active invites, zero finalized credential copies. No outbound transport is used. This is API evidence, not browser/UI parity or production evidence.
@@ -21,6 +21,8 @@
 | plp_admin_login_serialization | 20261118154901 | 20261118154813 |
 | plp_admin_credential_retention | 20261119015700 | 20261118155413 |
 | plp_settings_runtime | 20261119022151 | 20261119022014 |
+
+The DEV runtime checkpoint is commit `805f000`. Its initial push was rejected because the GitHub OAuth credential lacked `workflow` scope; the supported GitHub CLI refresh subsequently completed. No force push or alternate publication branch was used.
 
 Next executable actions: resolve native Clerk owner access/TPA, prove real owner/cross-owner RLS, integrate replacement auth/settings callers only after their dependent admin reads are ported, then continue rooms/member/tournament services. Complete final live sync, worker parity, browser E2E and rollback rehearsal before any production cutover. Re-run `PLP_ADMIN_FIXTURE_FILE=<private-fixture-file> npm run check:admin-dev-runtime` only against the hard-pinned DEV endpoint; no credentials belong in Git or logs.
 

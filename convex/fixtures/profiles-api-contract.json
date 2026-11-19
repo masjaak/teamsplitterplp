@@ -19,6 +19,7 @@
     "checkNicknameAvailable",
     "classifyMemberVerificationRow",
     "createProfile",
+    "deleteMember",
     "enqueueWhatsAppReconciliation",
     "findMemberVerificationSearchMatch",
     "getExistingUserImpact",
@@ -34,7 +35,9 @@
     "listMemberDetailExportRows",
     "listMemberVerificationProfiles",
     "listPublicMapAggregate",
+    "manualApproveMemberVerificationProfile",
     "markMemberVerificationNeedsReview",
+    "previewMemberDeletion",
     "rejectMemberVerificationProfile",
     "rejectProfileUpdateRequest",
     "restoreMemberVerificationPending",
@@ -81,6 +84,10 @@
       "kind": "mutation",
       "args": "{\n    clerkUserId: v.string(),\n    displayName: v.string(),\n    plpUsername: v.optional(v.string()),\n    discordUsername: v.optional(v.string()),\n    whatsappName: v.string(),\n    ingameNickname: v.string(),\n    mobileLegendId: v.optional(v.string()),\n    mlbbId: v.optional(v.string()),\n    mlbbServer: v.optional(v.string()),\n    mlbbServerId: v.optional(v.string()),\n    mainRole: v.string(),\n    secondaryRole: v.optional(v.string()),\n    currentRank: v.string(),\n    currentRankStars: v.optional(v.number()),\n    usualPlayTime: v.optional(v.string()),\n    province: v.string(),\n    cityOrRegency: v.string(),\n    district: v.optional(v.string()),\n    alreadyJoinedCommunityGroup: v.string(),\n    referralName: v.optional(v.string()),\n    reasonToJoin: v.string(),\n    cultureConsent: v.boolean(),\n    notificationConsent: v.optional(v.boolean()),\n    registrationMode: v.string(),\n    allowNotifications: v.optional(v.boolean()),\n    avatar: v.optional(v.string()),\n    maritalStatus: v.optional(v.string()),\n    eligibilityAttested: v.optional(v.boolean()),\n    hasChildren: v.optional(v.boolean()),\n    discoverySource: v.optional(v.string()),\n}"
     },
+    "deleteMember": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n    expectedUpdatedAt: v.number(),\n    previewToken: v.string(),\n    reason: v.string(),\n    confirmationPhrase: v.string(),\n}"
+    },
     "submitOnboarding": {
       "kind": "mutation",
       "args": "{\n    clerkUserId: v.string(),\n    displayName: v.string(),\n    plpUsername: v.optional(v.string()),\n    discordUsername: v.optional(v.string()),\n    whatsappName: v.string(),\n    ingameNickname: v.string(),\n    mobileLegendId: v.optional(v.string()),\n    mlbbId: v.optional(v.string()),\n    mlbbServer: v.optional(v.string()),\n    mlbbServerId: v.optional(v.string()),\n    mainRole: v.string(),\n    secondaryRole: v.optional(v.string()),\n    currentRank: v.string(),\n    currentRankStars: v.optional(v.number()),\n    usualPlayTime: v.optional(v.string()),\n    province: v.string(),\n    cityOrRegency: v.string(),\n    district: v.optional(v.string()),\n    alreadyJoinedCommunityGroup: v.string(),\n    referralName: v.optional(v.string()),\n    reasonToJoin: v.string(),\n    cultureConsent: v.boolean(),\n    notificationConsent: v.optional(v.boolean()),\n    registrationMode: v.string(),\n    allowNotifications: v.optional(v.boolean()),\n    avatar: v.optional(v.string()),\n    maritalStatus: v.optional(v.string()),\n    eligibilityAttested: v.optional(v.boolean()),\n    hasChildren: v.optional(v.boolean()),\n    discoverySource: v.optional(v.string()),\n}"
@@ -112,6 +119,14 @@
     "markMemberVerificationNeedsReview": {
       "kind": "mutation",
       "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n}"
+    },
+    "manualApproveMemberVerificationProfile": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n    expectedUpdatedAt: v.number(),\n    reason: v.string(),\n    confirmed: v.literal(true),\n}"
+    },
+    "previewMemberDeletion": {
+      "kind": "query",
+      "args": "{ adminToken: v.string(), profileId: v.id(\"profiles\") }"
     },
     "rejectMemberVerificationProfile": {
       "kind": "mutation",

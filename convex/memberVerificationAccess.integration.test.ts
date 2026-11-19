@@ -65,11 +65,12 @@ async function seedFixture(t: Test) {
 type Fixture = Awaited<ReturnType<typeof seedFixture>>;
 type Operation = { name: string; invoke: (t: Test, f: Fixture, adminToken: string) => Promise<unknown> };
 
-// Proven active frontend callers: 5 profile + 10 campaign + 7 claim entrypoints.
+// Proven active frontend callers: 6 profile + 10 campaign + 7 claim entrypoints.
 // Uncalled compatibility operations are deliberately outside this capability change.
 const operations: Operation[] = [
   { name: "profiles.listMemberVerificationProfiles", invoke: (t, _, adminToken) => t.query(api.profiles.listMemberVerificationProfiles, { adminToken, section: "needs" }) },
   { name: "profiles.getMemberVerificationCounts", invoke: (t, _, adminToken) => t.query(api.profiles.getMemberVerificationCounts, { adminToken }) },
+  { name: "profiles.manualApproveMemberVerificationProfile", invoke: (t, f, adminToken) => t.mutation(api.profiles.manualApproveMemberVerificationProfile, { adminToken, profileId: f.profileId, expectedUpdatedAt: 1_000, reason: "Reviewed manually.", confirmed: true }) },
   { name: "profiles.approveProfileUpdateRequest", invoke: (t, f, adminToken) => t.mutation(api.profiles.approveProfileUpdateRequest, { adminToken, requestId: f.requestId }) },
   { name: "profiles.rejectProfileUpdateRequest", invoke: (t, f, adminToken) => t.mutation(api.profiles.rejectProfileUpdateRequest, { adminToken, requestId: f.requestId }) },
   { name: "profiles.bulkVerifyExistingProfiles", invoke: (t, _, adminToken) => t.mutation(api.profiles.bulkVerifyExistingProfiles, { adminToken, dryRun: false }) },
