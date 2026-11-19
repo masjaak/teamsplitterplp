@@ -18,6 +18,7 @@
     "typecheck": "tsc --noEmit && node scripts/check-convex-contract.mjs",
     "typecheck:migration": "tsc -p tsconfig.migration.json --pretty false",
     "check:admin-dev-runtime": "node scripts/migrations/verify-admin-dev-runtime.mjs",
+    "check:supabase-preview": "node scripts/migrations/verify-supabase-preview-browser.mjs",
     "assets:pwa": "node scripts/generate-plp-notification-assets.mjs",
     "check:env-safety": "node scripts/check-env-safety.mjs",
     "check:routes": "node scripts/check-stable-routes.mjs",

@@ -19,6 +19,8 @@ on:
       - "supabase/functions/**"
       - "tsconfig.migration.json"
       - "src/lib/admin-capabilities.ts"
+      - "src/lib/supabase-csp.test.ts"
+      - "vercel.json"
       - ".github/workflows/plp-migration-offline.yml"
   workflow_dispatch:
 
@@ -68,8 +70,8 @@ jobs:
         run: ./node_modules/.bin/tsc --noEmit --pretty false
       - name: Typecheck replacement Edge runtime
         run: npm run typecheck:migration
-      - name: Test replacement admin boundary without credentials
-        run: ./node_modules/.bin/vitest run scripts/migrations/test_admin_edge.test.ts
+      - name: Test replacement admin and deployment boundaries without credentials
+        run: ./node_modules/.bin/vitest run scripts/migrations/test_admin_edge.test.ts src/lib/supabase-csp.test.ts
       - name: Test full Convex dependency audit
         run: node --test scripts/migrations/test_plp_convex_dependency_inventory.mjs
       - name: Test all 71 original collection inventory
