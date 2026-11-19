@@ -19,6 +19,27 @@ def make_export(root, name, collections):
 
 
 class ConvexFullSnapshotDeltaTests(unittest.TestCase):
+    def test_storage_metadata_is_separate_from_application_collection_totals(self):
+        rows = [
+            {"collection": f"collection_{index}", "old": 1, "new": 1,
+             "inserted": 0, "updated": 0, "deleted": 0, "unchanged": 1}
+            for index in range(71)
+        ]
+        rows.append({
+            "collection": "_storage", "old": 137, "new": 139,
+            "inserted": 3, "updated": 0, "deleted": 1, "unchanged": 136,
+        })
+
+        summary = delta.summarize_deltas(rows)
+
+        self.assertEqual(summary["collections"], 71)
+        self.assertEqual(summary["totals"]["old"], 71)
+        self.assertEqual(summary["totals"]["new"], 71)
+        self.assertEqual(summary["storage_metadata"], {
+            "old": 137, "new": 139, "inserted": 3,
+            "updated": 0, "deleted": 1, "unchanged": 136,
+        })
+
     def test_insert_update_delete_and_unchanged_detected(self):
         with tempfile.TemporaryDirectory() as tmp:
             original = make_export(tmp, "old.zip", {

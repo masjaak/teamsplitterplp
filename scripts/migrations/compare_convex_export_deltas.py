@@ -91,6 +91,18 @@ def compare_collections(before, after):
     return rows
 
 
+def summarize_deltas(rows):
+    application = [row for row in rows if row["collection"] != "_storage"]
+    storage = next((row for row in rows if row["collection"] == "_storage"), {})
+    count_fields = ("old", "new", "inserted", "updated", "deleted", "unchanged")
+    return {
+        "collections": len(application),
+        "totals": {key: sum(row[key] for row in application) for key in count_fields},
+        "storage_metadata": {key: storage.get(key, 0) for key in count_fields},
+        "by_collection": application,
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--baseline", type=Path, required=True)
@@ -113,17 +125,12 @@ def main():
             older_count = sum(len(original.get(x, {})) for x in expected)
             if older_count != 63571:
                 raise DeltaError("BASELINE_SNAPSHOT_COUNT_MISMATCH")
-        totals = {
-            key: sum(row[key] for row in results) for key in
-            ("old", "new", "inserted", "updated", "deleted", "unchanged")
-        }
+        summary = summarize_deltas(results)
         print(json.dumps({
             "mode": "READ_ONLY",
             "scope": "PLP Convex production snapshot deltas",
-            "collections": len(results),
-            "totals": totals,
-            "by_collection": results,
-            "note": "Content fingerprints include all fields. A new export must be taken under a write freeze. A delta report is not a completed sync.",
+            **summary,
+            "note": "Content fingerprints include all fields. _storage counts describe metadata only, not blob bytes. A new export must be taken under a write freeze. A delta report is not a completed sync.",
         }, indent=2))
     except (DeltaError, OSError, BadZipFile, ValueError) as exc:
         code = str(exc) if isinstance(exc, DeltaError) else "ZIP_OR_MANIFEST_READ_ERROR"
