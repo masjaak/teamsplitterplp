@@ -101,7 +101,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(working tree)` — PLP migration continuation (19 Nov 2026).** Current gate state, evidence, DEV-only migrations, verification results and exact release blockers are in [MIGRATION-STATUS-2026-11-19.md](docs/migration/MIGRATION-STATUS-2026-11-19.md). Production data and traffic remain unchanged; do not cut over or run unattended `supabase db push`.
+- **`(working tree)` — DEV room projection writer (19 Nov 2026).** Private `plp_domain.rooms`/`players` triggers now keep the public room projection current; rollback SQL contract and live Supabase Realtime insert smoke passed, with the test row removed. DEV only. Current gates, evidence and remaining cutover blockers are in [MIGRATION-STATUS-2026-11-19.md](docs/migration/MIGRATION-STATUS-2026-11-19.md). Production data and traffic remain unchanged; do not cut over or run unattended `supabase db push`.
 
 - **`(prev)`** — Removed two unreferenced `" 2"` merge-artifact copies that made the admin mutation guard and client error-handling scan inspect dead code. Full suite: 3,037 tests pass; production build and 36-route browser smoke pass.
 
