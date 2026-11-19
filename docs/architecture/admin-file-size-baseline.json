@@ -82,11 +82,6 @@
       "targetLines": 250
     },
     {
-      "path": "src/routes/jadwal.tsx",
-      "maxLines": 303,
-      "targetLines": 250
-    },
-    {
       "path": "src/routes/merch.checkout.tsx",
       "maxLines": 492,
       "targetLines": 250

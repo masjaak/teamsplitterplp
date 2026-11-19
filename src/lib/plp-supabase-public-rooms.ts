@@ -1,8 +1,10 @@
 /**
- * Explicit DEV-only Supabase room read contract.
+ * Explicit DEV-only Supabase room read contract and Realtime invalidation.
  * This is a staging parity slice, NOT a Convex write replacement or a
- * production-ready provider. Requires isolated project ref and opt-in.
+ * production-ready provider. Snapshot rows emit changes only after a Supabase
+ * writer updates the projection. Requires isolated project ref and opt-in.
  */
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 const DEV_SUPABASE_HOST = "https://rlbyswuwtbhssbicgeao.supabase.co";
@@ -73,6 +75,30 @@ export function validatedDevConfig(env: Env): { endpoint: string; publishableKey
     throw new Error("Missing Supabase publishable/legacy anon key");
   }
   return { endpoint: value + "/rest/v1/" + PUBLIC_ROOM_TABLE, publishableKey: key };
+}
+
+export function subscribeToSupabaseDevRooms(
+  env: Env,
+  onChange: () => void,
+): (() => void) | undefined {
+  if (!useSupabaseDevRooms(env)) return;
+  const { publishableKey } = validatedDevConfig(env);
+  const client = createClient(DEV_SUPABASE_HOST, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const channel = client
+    .channel("plp-public-room-list")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: PUBLIC_ROOM_TABLE },
+      onChange,
+    )
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") onChange();
+    });
+  return () => {
+    void client.removeChannel(channel);
+  };
 }
 
 export async function listSupabaseDevRooms(
