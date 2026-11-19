@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createHermesWorkerHandler } from "../../supabase/functions/plp-hermes-worker/handler";
 
 const workerMigration = readFileSync(
-  fileURLToPath(new URL("../../supabase/migrations/20261119104439_plp_hermes_worker_runtime.sql", import.meta.url)),
+  fileURLToPath(new URL("../../supabase/migrations/20261119132258_plp_hermes_worker_runtime.sql", import.meta.url)),
   "utf8",
 );
 const supabaseConfig = readFileSync(
