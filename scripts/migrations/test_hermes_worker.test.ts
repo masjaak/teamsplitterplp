@@ -7,6 +7,14 @@ const workerMigration = readFileSync(
   fileURLToPath(new URL("../../supabase/migrations/20261119104439_plp_hermes_worker_runtime.sql", import.meta.url)),
   "utf8",
 );
+const supabaseConfig = readFileSync(
+  fileURLToPath(new URL("../../supabase/config.toml", import.meta.url)),
+  "utf8",
+);
+const workerHandlerSource = readFileSync(
+  fileURLToPath(new URL("../../supabase/functions/plp-hermes-worker/handler.ts", import.meta.url)),
+  "utf8",
+);
 
 const job = {
   id: "job-1",
@@ -34,6 +42,14 @@ function request(body: unknown, token = secret) {
 }
 
 describe("PLP Hermes worker staging contract", () => {
+  it("disables Supabase JWT preverification only for this custom-secret worker", () => {
+    expect(supabaseConfig).toContain("[functions.plp-admin]\n# Custom opaque admin sessions and password verification, independent of Clerk.\nverify_jwt = false");
+    expect(supabaseConfig).toMatch(/\[functions\.plp-hermes-worker\]\s*\nverify_jwt = false/);
+    expect(workerHandlerSource).toContain("options.secret.length < 32");
+    expect(workerHandlerSource).toContain("sameSecret(authorization.slice(7), options.secret)");
+    expect(workerHandlerSource).toContain('return reply({ error: "Unauthorized" }, 401)');
+  });
+
   it("keeps the durable queue private and the global dispatcher fail-closed", () => {
     expect(workerMigration).toContain("UNIQUE (agent_id,dedupe_key)");
     expect(workerMigration).toContain("FOR UPDATE SKIP LOCKED");
