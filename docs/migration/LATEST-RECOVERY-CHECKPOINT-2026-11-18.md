@@ -1,5 +1,29 @@
 # PLP full migration — recovered working checkpoint (18 Nov 2026, latest)
 
+## Active implementation continuation (19 Nov 2026, DEV runtime)
+
+- Canonical checkout recovered clean and switched to existing migration PR head `b479e306`; original canonical branch retained at `f3ccf8e`. Its newer member lifecycle fixes must be forward-merged before any release.
+- Rechecked both project identities/health, complete migration histories, PROD archive 63,571 documents / 137 media / 71 reconciliations / 4 passed gates. Cloudflare lists 137 objects / 166,028,343 bytes in each exact bucket. This inventory check does not renew full content-hash evidence.
+- IMPLEMENTED / DEPLOYED DEV: private `plp_app` admin accounts, access, hashed sessions, durable login reservations, invitations, audits and settings. Edge Function `plp-admin` **v4**, source digest `b5bcc87263982df0b6491ae6ae0b9e84d10b4b419062e4ded4be8ee5f6348f50`. Uses existing capability registry, legacy hex-decoded PBKDF2 salts, opaque sessions, server-side authorization and service-only SQL RPCs. No real admin credential import or frontend switch occurred.
+- **RUNTIME_VERIFIED DEV API: 78 HTTP assertions**, including login/readback/logout, account/invite management, password changes, session invalidation, permission revocation, concurrent one-time invite consumption, concurrent rate-limit reservations, public settings reads and protected persistence. Test settings are restored. Readback: one retained private synthetic fixture account, zero sessions, zero active invites, zero finalized credential copies. No outbound transport is used. This is API evidence, not browser/UI parity or production evidence.
+- SQL transaction tests in `scripts/migrations/test_admin_runtime.sql` and `test_settings_runtime.sql` pass with rollback. Ten deterministic Edge tests, full Vitest **4,350/4,350**, application and Edge typechecks, and application build pass. Isolated browser route smoke **49/49** passed; its fixture mode does not test the replacement backend. Public artifact check passed; public visual readiness timed out both sandboxed and on host, so release visual verification remains failed/unresolved. No baseline or threshold was changed.
+- Credential compatibility and retention regressions were reproduced before fixes; follow-up migrations retain the exact applied history. Attempts keep rate-limit evidence without keeping copied password hashes; credential row locking prevents stale password authentication races.
+- Native Clerk TEST BAPI credential and two existing fixture sessions are usable. A normal real token was issued privately and verified against the correct test issuer; it **lacks `role: authenticated`**. Native TPA/RLS remains NOT VERIFIED. Host Clerk OAuth now works, but the authenticated account can list only BlessingForGood; the exact PLP TEAMSPLITTER app returns 404. User is correcting PLP owner access. Never relink this project to the unrelated app. Shared Supabase browser also remains on its login form. Both CLI v2 and v3 lack a working TPA registration change in the inspected config path: v3 diff reported zero declared updates, so no push was performed.
+- Fresh read-only Convex export from explicit `mellow-ermine-742` completed at source timestamp `1795017179756003030`. Aggregate comparison against the November 17 ZIP: 71 application collections / 63,571 documents and 137 storage metadata rows, **0 inserts / 0 updates / 0 deletes**. Both archives stay private; fresh archive permissions are 0600 inside a 0700 directory. Media byte hashes were not independently renewed by this metadata comparison. Source writes were not frozen; this is not final-cutover parity.
+- DEV runtime migration versions differ from authored CLI filenames; see the exact mapping below. These runtime migrations are not applied to PROD. Never unattended `db push`.
+- All seven previously blocked cutover gates remain blocked. No production app deployment, freeze, source delta import, dispatcher handoff or Convex deletion occurred.
+
+| DEV runtime migration | Applied version | Authored version |
+| --- | --- | --- |
+| plp_admin_session_runtime | 20261118152729 | 20261118152632 |
+| plp_admin_management_runtime | 20261118153331 | 20261118153125 |
+| plp_admin_management_variable_names | 20261118153451 | 20261118153409 |
+| plp_admin_login_serialization | 20261118154901 | 20261118154813 |
+| plp_admin_credential_retention | 20261119015700 | 20261118155413 |
+| plp_settings_runtime | 20261119022151 | 20261119022014 |
+
+Next executable actions: resolve native Clerk owner access/TPA, prove real owner/cross-owner RLS, integrate replacement auth/settings callers only after their dependent admin reads are ported, then continue rooms/member/tournament services. Complete final live sync, worker parity, browser E2E and rollback rehearsal before any production cutover. Re-run `PLP_ADMIN_FIXTURE_FILE=<private-fixture-file> npm run check:admin-dev-runtime` only against the hard-pinned DEV endpoint; no credentials belong in Git or logs.
+
 ## Goal and non-negotiables
 
 - Replace ALL Convex production runtime: user/member, public, admin, tournament/brackets, notifications, Hermes/Guardian, schedulers, uploads/media and application state.

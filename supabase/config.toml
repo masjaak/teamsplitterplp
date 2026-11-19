@@ -1,0 +1,3 @@
+[functions.plp-admin]
+# Custom opaque admin sessions and password verification, independent of Clerk.
+verify_jwt = false
