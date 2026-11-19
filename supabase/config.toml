@@ -1,3 +1,10 @@
 [functions.plp-admin]
 # Custom opaque admin sessions and password verification, independent of Clerk.
 verify_jwt = false
+
+# Native Clerk JWT third-party verification for PLP DEV local/CLI configuration.
+# Production must use its own verified Clerk production issuer; do not
+# blindly deploy this DEV issuer to Supabase PROD.
+[auth.third_party.clerk]
+enabled = true
+domain = "renewing-colt-76.clerk.accounts.dev"
