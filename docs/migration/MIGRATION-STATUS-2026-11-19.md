@@ -1,0 +1,42 @@
+# PLP backend migration — verified state (19 Nov 2026)
+
+This is a dated evidence checkpoint for `migration/plp-supabase-r2`. It does not authorize production cutover or alter `plp_migration.cutover_gates`.
+
+## Data and infrastructure
+
+- Supabase DEV `rlbyswuwtbhssbicgeao` and PROD `suvtgnqkjbafvaqcnpes` are `ACTIVE_HEALTHY`.
+- Both contain 71 registered/reconciled source collections, 63,571 raw and compatibility rows, 61 populated collections, 10 empty collections, and 137 verified R2 registry rows with hashes. The original 17 Nov snapshot remains the data source; only 10 collections have typed projections, 4,303 rows total, while 61 are raw-only.
+- Private local preflight matched the pinned 71-table inventory: 63,571 application documents and 137 storage metadata rows, using schema reference `1ed06ec34e4523291b8a643619aff405659637a2`.
+- The local comparator reports 0 inserts, 0 updates and 0 deletes between the 17 Nov snapshot and the available 18 Nov observation. The separate binary comparison also found 137/137 unchanged objects and 166,028,343 bytes in both archives. This is not a final delta sync: the source was not write-frozen and no 19 Nov export is available.
+- Cloudflare `plp-media-dev` and `plp-media-prod` each list 137 objects / 166,028,343 bytes. Both have `r2.dev` disabled and no custom domains. The database media ledger has no missing hashes.
+
+## Implemented on the migration branch
+
+- Delta reports separate the 71 application collections / 63,571 documents from `_storage` metadata. Tests cover changed storage counts without folding them into document totals.
+- Local Supabase CLI config trusts only the Clerk DEV issuer. Current Clerk DEV and PROD configs both include `session.claims.role=authenticated`; hosted Supabase TPA registration and a freshly issued session test are still missing.
+- A private R2 landing-image proxy and service-role-only lookup were added. The DEV migration assigned seven random aliases to active public landing images. The function is not deployed, the app’s media callers still use Convex, and a real R2 byte GET was not tested because the required R2 read-only credentials are not configured.
+- A private Hermes/Guardian queue and attempt ledger were added with atomic claim, 90-second leases, six attempts, backoff, stale-lease checks, dead-letter handling and an in-handler worker secret. The DEV queue tables are empty; both dispatcher controls remain `legacy_convex`, disabled, epoch 0. The function is not deployed. No Baileys sender/idempotency contract, cron producers or feature-level controls are implemented.
+- The `/jadwal` route now uses a staging-only Supabase REST query and Realtime invalidation; production keeps its Convex path. The SDK is pinned at `@supabase/supabase-js@2.119.2`. `public.plp_public_rooms_v1` is in the DEV Realtime publication. A live DEV WebSocket smoke received a synthetic insert event, and the synthetic row was deleted. The current snapshot has no Supabase room writer, so real room changes will not emit events until that writer is migrated.
+
+DEV-only migration history currently includes `plp_public_media_lookup` version `20261119121749`, `plp_hermes_worker_runtime` version `20261119132258`, and `plp_public_rooms_realtime` version `20261119142916`. The publication migration was applied three times through the connector; the later two entries are the same idempotent migration at `20261119143053` and `20261119144302`. No production migration was applied. Preserve these history rows and do not run unattended `supabase db push`; the existing DEV/PROD migration histories already diverge.
+
+## Release gates
+
+The canonical DEV and PROD gate tables both show **4/11 passed**:
+
+- Passed: `source_identity_verified`, `raw_snapshot_import`, `core_domain_projection`, `r2_file_bytes_verified`.
+- Blocked: `all_collections_modeled`, `clerk_auth_rls_verified`, `app_backend_replaced`, `hermes_guardian_jobs_verified`, `source_deltas_synced`, `full_e2e_regression_verified`, `rollback_plan_verified`.
+
+The source inventory still finds 117 frontend files, 187 Convex backend files, 337 client operations across 41 modules, and 512 registered Convex backend operations. No zero-Convex-runtime claim is valid.
+
+## Verification and production state
+
+- PASS: 4,386/4,386 Vitest tests; 65 offline migration Python tests; 11 Node migration contract tests; app and Edge typechecks; build; 49/49 isolated offline route smoke.
+- PASS: media lookup SQL rollback test and worker migration fail-closed checks on DEV. The worker transport and scheduler were not exercised.
+- PASS: the live production homepage and `/turnamen` returned HTTP 200; Vercel reports no runtime-error clusters in the last 24 hours. The current production deployment remains on Convex.
+- NOT VERIFIED: authenticated Clerk→Supabase RLS, full feature E2E on Supabase, R2 byte serving, live worker delivery/recovery, final source synchronization, and rollback rehearsal.
+- NOT DEPLOYED: neither new Edge Function nor any production change. One preview build attempt failed because the CLI did not receive `VITE_PLP_RUNTIME_ENVIRONMENT=staging`; no ready preview was created. The Vercel project’s Preview password/SSO/IP protection is disabled, so a retry requires an explicit choice about access.
+
+## Cutover decision
+
+Do not cut over. Seven gates remain blocked, the source is not frozen, production data has not been synchronized from a fresh export, no new dispatcher is deployed, and rollback has not been rehearsed. Production traffic, production database and production R2 buckets were not changed.
