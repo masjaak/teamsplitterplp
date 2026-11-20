@@ -1,10 +1,39 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, Crown, DatabaseBackup, ImageIcon, LayoutDashboard, Megaphone, MessageSquareText, RadioTower, Settings, Shield, ShieldCheck, ShoppingBag, Trophy, UserCheck, Users } from "lucide-react";
+import {
+  BarChart3,
+  Crown,
+  DatabaseBackup,
+  ImageIcon,
+  LayoutDashboard,
+  Megaphone,
+  MessageSquareText,
+  RadioTower,
+  Settings,
+  Shield,
+  ShieldCheck,
+  ShoppingBag,
+  Trophy,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import { resolveEffectiveAdminCapabilities, type EffectiveAdminCapabilities } from "@/lib/admin-access-state";
+import {
+  resolveEffectiveAdminCapabilities,
+  type EffectiveAdminCapabilities,
+} from "@/lib/admin-access-state";
 import { ADMIN_ACCESS_CHANGED_EVENT, getAdminToken } from "@/lib/admin-auth";
-import { ADMIN_NAV_GROUPS, filterNavGroupsByCapabilities, isAdminNavItemActiveWithAliases, resolveAdminNavHref, type AdminNavItem } from "@/lib/admin-nav";
+import {
+  getSupabaseDevRoomsEnvFromVite,
+  isSupabaseDevMemberDatabaseEnabled,
+} from "@/lib/plp-supabase-dev-config";
+import {
+  ADMIN_NAV_GROUPS,
+  filterNavGroupsByCapabilities,
+  isAdminNavItemActiveWithAliases,
+  resolveAdminNavHref,
+  type AdminNavItem,
+} from "@/lib/admin-nav";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard,
@@ -69,7 +98,13 @@ export function SidebarContent({
     };
   }, []);
 
-  const filteredGroups = filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, myCapabilities);
+  const supabaseMemberDatabaseMode = isSupabaseDevMemberDatabaseEnabled(
+    getSupabaseDevRoomsEnvFromVite(),
+  );
+  const filteredGroups = filterNavGroupsByCapabilities(
+    ADMIN_NAV_GROUPS,
+    supabaseMemberDatabaseMode ? ["member_database"] : myCapabilities,
+  );
 
   return (
     <div className="flex min-h-full flex-col">

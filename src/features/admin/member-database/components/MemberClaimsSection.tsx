@@ -2,6 +2,11 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import {
+  useMutation as useTanstackMutation,
+  useQuery as useTanstackQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { X, CheckCircle2, ShieldCheck } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
 import { getAdminToken } from "@/lib/admin-auth";
@@ -15,8 +20,19 @@ import {
   type ClaimRowDto,
 } from "./../types";
 import { StatusBadge } from "./MemberDatabasePresentation";
+import { callSupabaseDevPortalAdmin } from "@/lib/plp-supabase-admin";
+import { getSupabaseAdminToken } from "@/lib/admin-auth";
+import {
+  getSupabaseDevRoomsEnvFromVite,
+  isSupabaseDevMemberDatabaseEnabled,
+} from "@/lib/plp-supabase-dev-config";
 
 export function PendingClaimsSection() {
+  const useSupabase = isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite());
+  return useSupabase ? <SupabasePendingClaimsSection /> : <ConvexPendingClaimsSection />;
+}
+
+function ConvexPendingClaimsSection() {
   const adminToken = getAdminToken();
   const claims = useQuery(
     anyApi.memberLink.listPendingMemberClaims,
@@ -76,6 +92,114 @@ export function PendingClaimsSection() {
         <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat klaim…</p>
       )}
 
+      {!loading && (
+        <div className="mt-5 space-y-6">
+          <div>
+            <h3 className="text-sm font-bold text-[var(--ink)]">Pending Claims</h3>
+            <PendingClaimsList claims={pendingRows} busyId={busyId} onDecide={decide} />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-[var(--ink)]">Claimed Members</h3>
+            <ClaimedMembersList rows={claimedRows} />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SupabasePendingClaimsSection() {
+  const env = getSupabaseDevRoomsEnvFromVite();
+  const adminToken = getSupabaseAdminToken();
+  const queryClient = useQueryClient();
+  const claims = useTanstackQuery({
+    queryKey: ["plp", "supabase-dev", "member-claims", "pending"],
+    queryFn: () =>
+      callSupabaseDevPortalAdmin<PendingClaim[]>(env, "listPendingMemberClaims", {
+        adminToken: adminToken!,
+      }),
+    enabled: Boolean(adminToken),
+    retry: false,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+  const claimedResult = useTanstackQuery({
+    queryKey: ["plp", "supabase-dev", "member-claims", "claimed"],
+    queryFn: () =>
+      callSupabaseDevPortalAdmin<ListResult>(env, "listClaimedMemberRows", {
+        adminToken: adminToken!,
+      }),
+    enabled: Boolean(adminToken),
+    retry: false,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+  const review = useTanstackMutation({
+    mutationFn: (input: { claimId: string; decision: "approved" | "rejected" }) => {
+      const token = getSupabaseAdminToken();
+      if (!token) throw new Error("Sesi admin sudah kadaluarsa. Silakan login ulang.");
+      return callSupabaseDevPortalAdmin(env, "reviewMemberClaim", { adminToken: token, ...input });
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["plp", "supabase-dev", "member-claims", "pending"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["plp", "supabase-dev", "member-claims", "claimed"],
+        }),
+      ]);
+    },
+  });
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const loading = claims.isPending || claimedResult.isPending;
+  const slowLoading = useSlowLoading(loading);
+  const pendingRows = claims.data ?? [];
+  const claimedRows = useMemo(
+    () => (claimedResult.data?.rows ?? []).map(claimedMemberFromRow),
+    [claimedResult.data?.rows],
+  );
+
+  if (claims.error) throw claims.error;
+  if (claimedResult.error) throw claimedResult.error;
+
+  async function decide(claimId: string, decision: "approved" | "rejected") {
+    if (decision === "rejected" && !confirm("Tolak klaim ini?")) return;
+    setBusyId(claimId);
+    try {
+      await review.mutateAsync({ claimId, decision });
+      toast.success(
+        decision === "approved"
+          ? "Klaim disetujui. Data member sudah tersambung."
+          : "Klaim ditolak.",
+      );
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Gagal memproses klaim."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="soft-card p-5 sm:p-6">
+      <div className="flex items-center gap-2">
+        <ShieldCheck className="h-5 w-5 text-[var(--ink)]" />
+        <h2 className="text-base font-bold text-[var(--ink)]">Klaim Member</h2>
+      </div>
+      <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        Cek apakah akun ini benar milik member yang dipilih.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+        <span className="rounded-full border border-[var(--line)] px-3 py-1.5">
+          Pending ({pendingRows.length})
+        </span>
+        <span className="rounded-full border border-[var(--line)] px-3 py-1.5">
+          Claimed ({claimedResult.data?.total ?? claimedRows.length})
+        </span>
+      </div>
+      {loading && slowLoading && (
+        <p className="mt-4 text-sm text-[var(--ink-muted)]">Memuat klaim…</p>
+      )}
       {!loading && (
         <div className="mt-5 space-y-6">
           <div>

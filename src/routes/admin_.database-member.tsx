@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getAdminToken } from "@/lib/admin-auth";
+import { getAdminToken, getSupabaseAdminToken } from "@/lib/admin-auth";
+import {
+  getSupabaseDevRoomsEnvFromVite,
+  isSupabaseDevMemberDatabaseEnabled,
+} from "@/lib/plp-supabase-dev-config";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { AdminAwareBoundary } from "@/features/admin/member-database/MemberDatabaseBoundary";
@@ -16,15 +20,17 @@ export const Route = createFileRoute("/admin_/database-member")({
 // ---------------------------------------------------------------------------
 
 function DatabaseMemberRoute() {
+  const supabaseAdminMode = isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite());
   const [unlocked, setUnlocked] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
-    return getAdminToken() !== null;
+    return supabaseAdminMode ? getSupabaseAdminToken() !== null : getAdminToken() !== null;
   });
   useEffect(() => {
-    const recheck = () => setUnlocked(getAdminToken() !== null);
+    const recheck = () =>
+      setUnlocked(supabaseAdminMode ? getSupabaseAdminToken() !== null : getAdminToken() !== null);
     window.addEventListener("focus", recheck);
     return () => window.removeEventListener("focus", recheck);
-  }, []);
+  }, [supabaseAdminMode]);
   if (!unlocked)
     return <AdminLoginGate pageTitle="Database Member" onUnlock={() => setUnlocked(true)} />;
   // Route-level containment: any crash inside the panel shows a friendly

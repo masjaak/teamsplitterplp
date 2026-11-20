@@ -175,4 +175,75 @@ describe("replacement admin credential boundary", () => {
       error: { code: "ADMIN_SESSION_INVALID", message: "Akses admin ditolak." },
     });
   });
+
+  it("routes member-claim operations through the Supabase admin boundary", async () => {
+    const rpc = vi.fn(async () => [{ _id: "memberClaims:fixture", status: "pending" }]);
+    const handler = createAdminHandler(rpc);
+    const token = "a".repeat(64);
+    const listed = await handler(
+      request({ operation: "listPendingMemberClaims", args: { adminToken: token } }),
+    );
+    expect(listed.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("plp_member_claims_admin_v1", {
+      p_admin_token: token,
+      p_operation: "listPendingMemberClaims",
+      p_args: { adminToken: token },
+    });
+
+    rpc.mockClear();
+    const reviewed = await handler(
+      request({
+        operation: "reviewMemberClaim",
+        args: {
+          adminToken: token,
+          claimId: "memberClaims:fixture",
+          decision: "approved",
+          adminNote: "checked",
+        },
+      }),
+    );
+    expect(reviewed.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "plp_member_claims_admin_v1",
+      expect.objectContaining({
+        p_admin_token: token,
+        p_operation: "reviewMemberClaim",
+      }),
+    );
+    rpc.mockClear();
+    expect(
+      (
+        await handler(
+          request({
+            operation: "reviewMemberClaim",
+            args: { adminToken: token, claimId: "memberClaims:fixture", decision: "promote" },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("allows only bounded claim review decisions through the service-role RPC", async () => {
+    const rpc = vi.fn(async () => ({ rows: [], total: 0 }));
+    const handler = createAdminHandler(rpc);
+    const token = "a".repeat(64);
+    const listed = await handler(
+      request({ operation: "listClaimedMemberRows", args: { adminToken: token } }),
+    );
+    expect(listed.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("plp_member_claims_admin_v1", {
+      p_admin_token: token,
+      p_operation: "listClaimedMemberRows",
+      p_args: { adminToken: token },
+    });
+    rpc.mockClear();
+    for (const args of [
+      { adminToken: token, claimId: "claim", decision: "approve" },
+      { adminToken: token, claimId: "claim", decision: "approved", adminNote: "x".repeat(501) },
+    ]) {
+      expect((await handler(request({ operation: "reviewMemberClaim", args }))).status).toBe(400);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
 });

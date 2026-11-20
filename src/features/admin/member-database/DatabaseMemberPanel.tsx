@@ -29,6 +29,10 @@ import { ImportHistoryTab } from "./components/ImportHistoryTab";
 import { DuplicateResolverTab } from "./components/DuplicateResolverTab";
 import { PendingClaimsSection } from "./components/MemberClaimsSection";
 import { AuditLogTab } from "./components/AuditLogTab";
+import {
+  getSupabaseDevRoomsEnvFromVite,
+  isSupabaseDevMemberDatabaseEnabled,
+} from "@/lib/plp-supabase-dev-config";
 
 // Identity targets — at least one must be mapped for a useful import.
 const IDENTITY_TARGETS: ColumnTarget[] = [
@@ -49,6 +53,28 @@ const PREVIEW_ROWS = 12;
 // ---------------------------------------------------------------------------
 
 export function DatabaseMemberPanel() {
+  const supabaseMemberDatabase = isSupabaseDevMemberDatabaseEnabled(
+    getSupabaseDevRoomsEnvFromVite(),
+  );
+  if (supabaseMemberDatabase) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <section className="soft-card p-5 sm:p-6">
+          <h1 className="text-lg font-bold text-[var(--ink)]">Review Klaim Member</h1>
+          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+            Tinjau klaim dari akun member, lalu sambungkan baris yang sudah dikonfirmasi.
+          </p>
+        </section>
+        <AdminAwareBoundary label="Klaim Member">
+          <PendingClaimsSection />
+        </AdminAwareBoundary>
+      </div>
+    );
+  }
+  return <ConvexDatabaseMemberPanel />;
+}
+
+function ConvexDatabaseMemberPanel() {
   const [machine, setMachine] = useState<ImportState>("idle");
   const machineRef = useRef<ImportState>("idle");
   const [fileName, setFileName] = useState("");

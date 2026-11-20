@@ -1,7 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useUser } from "@clerk/tanstack-react-start";
-import { useQuery } from "convex/react";
+import { useQuery as useConvexQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { useQuery as useTanstackQuery } from "@tanstack/react-query";
 import { ChevronDown, LogOut, Menu, UserRound } from "lucide-react";
 import { useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -18,13 +19,22 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { logoutAdmin } from "@/lib/admin-auth";
+import {
+  getCurrentAdmin,
+  getCurrentAdminAccess,
+  getSupabaseAdminToken,
+  logoutAdmin,
+} from "@/lib/admin-auth";
+import {
+  getSupabaseDevRoomsEnvFromVite,
+  isSupabaseDevMemberDatabaseEnabled,
+} from "@/lib/plp-supabase-dev-config";
 import {
   AdminNotificationButtonsFallback,
   NotificationButtons,
   type AdminNotificationCounts,
-  useHydratedAdminToken,
 } from "./AdminNotifications";
+import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import { SidebarContent } from "./AdminSidebar";
 import { AdminSearch, AdminSearchUnavailable } from "./AdminSearch";
 
@@ -44,15 +54,7 @@ export function AdminHeaderBoundary(props: {
   );
 }
 
-function AdminHeader({
-  currentPath,
-  selectedRoomCode,
-  adminName,
-  title,
-  subtitle,
-  onLogout,
-  notifications,
-}: {
+type AdminHeaderProps = {
   currentPath: string;
   selectedRoomCode?: string;
   adminName?: string;
@@ -60,19 +62,79 @@ function AdminHeader({
   subtitle: string;
   onLogout?: () => void;
   notifications: AdminNotificationCounts;
+};
+
+type CurrentAdmin = { _id: string; username: string; label: string };
+
+function AdminHeader(props: AdminHeaderProps) {
+  return isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite()) ? (
+    <SupabaseAdminHeader {...props} />
+  ) : (
+    <ConvexAdminHeader {...props} />
+  );
+}
+
+function ConvexAdminHeader(props: AdminHeaderProps) {
+  const { token } = useAdminSessionLifecycle();
+  const currentAdmin = useConvexQuery(
+    anyApi.auth.getCurrentAdmin,
+    token ? { adminToken: token } : "skip",
+  ) as CurrentAdmin | null | undefined;
+  const currentAdminAccess = useConvexQuery(
+    anyApi.auth.getCurrentAdminAccess,
+    token ? { adminToken: token } : "skip",
+  ) as AdminAccessSnapshot | null | undefined;
+  return (
+    <AdminHeaderView
+      {...props}
+      currentAdmin={currentAdmin}
+      currentAdminAccess={currentAdminAccess}
+    />
+  );
+}
+
+function SupabaseAdminHeader(props: AdminHeaderProps) {
+  const { revision } = useAdminSessionLifecycle();
+  const supabaseToken = getSupabaseAdminToken();
+  const currentAdmin = useTanstackQuery({
+    queryKey: ["plp", "supabase-dev", "current-admin", revision],
+    queryFn: () => getCurrentAdmin(),
+    enabled: Boolean(supabaseToken),
+    retry: false,
+  });
+  const currentAdminAccess = useTanstackQuery({
+    queryKey: ["plp", "supabase-dev", "current-admin-access", revision],
+    queryFn: () => getCurrentAdminAccess(),
+    enabled: Boolean(supabaseToken),
+    retry: false,
+  });
+  return (
+    <AdminHeaderView
+      {...props}
+      currentAdmin={currentAdmin.data}
+      currentAdminAccess={currentAdminAccess.data}
+    />
+  );
+}
+
+function AdminHeaderView({
+  currentAdmin,
+  currentAdminAccess,
+  currentPath,
+  selectedRoomCode,
+  adminName,
+  title,
+  subtitle,
+  onLogout,
+  notifications,
+}: AdminHeaderProps & {
+  currentAdmin: CurrentAdmin | null | undefined;
+  currentAdminAccess: AdminAccessSnapshot | null | undefined;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
-  const adminToken = useHydratedAdminToken();
+  const supabaseAdminMode = isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite());
   const { user } = useUser();
-  const currentAdmin = useQuery(
-    anyApi.auth.getCurrentAdmin,
-    adminToken ? { adminToken } : "skip",
-  ) as { _id: string; username: string; label: string } | null | undefined;
-  const currentAdminAccess = useQuery(
-    anyApi.auth.getCurrentAdminAccess,
-    adminToken ? { adminToken } : "skip",
-  ) as AdminAccessSnapshot | null | undefined;
   const effectiveAccess = resolveEffectiveAdminAccess(currentAdminAccess);
   const roleLabel = effectiveAdminRoleLabel(currentAdminAccess);
   const navCapabilities = effectiveAccess.capabilities;
@@ -128,16 +190,20 @@ function AdminHeader({
           </div>
 
           <div className="hidden items-center gap-2 xl:flex">
-            <RouteErrorBoundary fallback={<AdminSearchUnavailable />}>
-              <AdminSearch
-                selectedRoomCode={selectedRoomCode}
-                enabled={currentAdminAccess?.status === "active"}
-                myCapabilities={navCapabilities}
-              />
-            </RouteErrorBoundary>
-            <RouteErrorBoundary fallback={<AdminNotificationButtonsFallback />}>
-              <NotificationButtons {...notifications} />
-            </RouteErrorBoundary>
+            {!supabaseAdminMode && (
+              <>
+                <RouteErrorBoundary fallback={<AdminSearchUnavailable />}>
+                  <AdminSearch
+                    selectedRoomCode={selectedRoomCode}
+                    enabled={currentAdminAccess?.status === "active"}
+                    myCapabilities={navCapabilities}
+                  />
+                </RouteErrorBoundary>
+                <RouteErrorBoundary fallback={<AdminNotificationButtonsFallback />}>
+                  <NotificationButtons {...notifications} />
+                </RouteErrorBoundary>
+              </>
+            )}
             <ProfileDropdown
               displayName={displayName}
               roleLabel={roleLabel}
@@ -148,17 +214,21 @@ function AdminHeader({
         </div>
 
         <div className="grid gap-2 xl:hidden">
-          <RouteErrorBoundary fallback={<AdminSearchUnavailable />}>
-            <AdminSearch
-              selectedRoomCode={selectedRoomCode}
-              enabled={currentAdminAccess?.status === "active"}
-              myCapabilities={navCapabilities}
-            />
-          </RouteErrorBoundary>
-          <div className="flex items-center justify-between gap-2">
-            <RouteErrorBoundary fallback={<AdminNotificationButtonsFallback />}>
-              <NotificationButtons {...notifications} />
-            </RouteErrorBoundary>
+          {!supabaseAdminMode && (
+            <>
+              <RouteErrorBoundary fallback={<AdminSearchUnavailable />}>
+                <AdminSearch
+                  selectedRoomCode={selectedRoomCode}
+                  enabled={currentAdminAccess?.status === "active"}
+                  myCapabilities={navCapabilities}
+                />
+              </RouteErrorBoundary>
+              <RouteErrorBoundary fallback={<AdminNotificationButtonsFallback />}>
+                <NotificationButtons {...notifications} />
+              </RouteErrorBoundary>
+            </>
+          )}
+          <div className="flex items-center justify-end gap-2">
             <ProfileDropdown
               displayName={displayName}
               roleLabel={roleLabel}

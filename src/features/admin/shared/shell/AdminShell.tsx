@@ -1,11 +1,20 @@
 import { useState } from "react";
 import { AdminSessionExpiredCard, RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
-import { AdminNotificationDataBridge, AdminNotificationUnavailable, type AdminNotificationCounts, useAdminNotificationCounts } from "./AdminNotifications";
+import {
+  AdminNotificationDataBridge,
+  AdminNotificationUnavailable,
+  type AdminNotificationCounts,
+  useAdminNotificationCounts,
+} from "./AdminNotifications";
 import { SidebarContent } from "./AdminSidebar";
 import { AdminHeaderBoundary } from "./AdminHeader";
 import { getAdminRouteCapability } from "@/lib/admin-nav";
 import { AdminCapabilityGate } from "./AdminCapabilityGate";
+import {
+  getSupabaseDevRoomsEnvFromVite,
+  isSupabaseDevMemberDatabaseEnabled,
+} from "@/lib/plp-supabase-dev-config";
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   "/admin": {
@@ -127,12 +136,20 @@ function AdminShellFrame({
   const copy = PAGE_COPY[currentPath] ?? PAGE_COPY["/admin"];
   const capability = getAdminRouteCapability(currentPath);
   const [notifications, setNotifications] = useState<AdminNotificationCounts>({});
+  const supabaseMemberDatabaseMode =
+    currentPath === "/admin/database-member" &&
+    isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite());
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
-      <RouteErrorBoundary key={revision} fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}>
-        <AdminNotificationDataBridge currentPath={currentPath} onChange={setNotifications} />
-      </RouteErrorBoundary>
+      {!supabaseMemberDatabaseMode && (
+        <RouteErrorBoundary
+          key={revision}
+          fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}
+        >
+          <AdminNotificationDataBridge currentPath={currentPath} onChange={setNotifications} />
+        </RouteErrorBoundary>
+      )}
       <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
         <aside className="hidden border-r border-[var(--line)] bg-[var(--surface)] lg:block">
           <div className="sticky top-0 flex h-screen flex-col px-5 py-5">
@@ -158,12 +175,12 @@ function AdminShellFrame({
           <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
             {notifications.adminSessionState === "expired" ? (
               <AdminSessionExpiredCard onRetry={() => setNotifications({})} />
+            ) : capability ? (
+              <RouteErrorBoundary resetKey={revision} label="Verifikasi kapabilitas admin">
+                <AdminCapabilityGate capability={capability}>{children}</AdminCapabilityGate>
+              </RouteErrorBoundary>
             ) : (
-              capability ? (
-                <RouteErrorBoundary resetKey={revision} label="Verifikasi kapabilitas admin">
-                  <AdminCapabilityGate capability={capability}>{children}</AdminCapabilityGate>
-                </RouteErrorBoundary>
-              ) : children
+              children
             )}
           </div>
         </section>

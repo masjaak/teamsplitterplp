@@ -22,7 +22,12 @@ import { anyApi } from "convex/server";
 import type { AdminAccessSnapshot } from "./admin-access-state";
 import { extractErrorMessage } from "./errors";
 import { setAdminLabel } from "./admin-session";
-import { useSupabaseDevPortalStatus, type SupabaseDevRoomsEnv } from "./plp-supabase-dev-config";
+import {
+  isSupabaseDevMemberDatabaseEnabled,
+  isSupabaseDevPortalStatusEnabled,
+  getSupabaseDevRoomsEnvFromVite,
+  type SupabaseDevRoomsEnv,
+} from "./plp-supabase-dev-config";
 import { callSupabaseDevPortalAdmin } from "./plp-supabase-admin";
 
 // Browser-only file. The convex deploy pipeline pulls this in
@@ -50,14 +55,12 @@ export type AdminSession = {
   supabaseExpiresAt?: number;
 };
 
-function portalAdminEnv(): SupabaseDevRoomsEnv {
-  return {
-    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
-    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
-    VITE_PLP_SUPABASE_PORTAL_STATUS: import.meta.env.VITE_PLP_SUPABASE_PORTAL_STATUS as string | undefined,
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
-  };
+export function getSupabaseDevAdminEnvFromVite(): SupabaseDevRoomsEnv {
+  return getSupabaseDevRoomsEnvFromVite();
+}
+
+function hasSupabaseAdminBackend(env: SupabaseDevRoomsEnv): boolean {
+  return isSupabaseDevPortalStatusEnabled(env) || isSupabaseDevMemberDatabaseEnabled(env);
 }
 
 function clearLegacyKey(): void {
@@ -89,8 +92,11 @@ function readSession(): AdminSession | null {
       return {
         token: parsed.token,
         expiresAt: parsed.expiresAt,
-        ...(typeof parsed.supabaseToken === "string" ? { supabaseToken: parsed.supabaseToken } : {}),
-        ...(typeof parsed.supabaseExpiresAt === "number" && Number.isFinite(parsed.supabaseExpiresAt)
+        ...(typeof parsed.supabaseToken === "string"
+          ? { supabaseToken: parsed.supabaseToken }
+          : {}),
+        ...(typeof parsed.supabaseExpiresAt === "number" &&
+        Number.isFinite(parsed.supabaseExpiresAt)
           ? { supabaseExpiresAt: parsed.supabaseExpiresAt }
           : {}),
       };
@@ -157,32 +163,54 @@ export async function loginAdminWithPassword(
   password: string,
 ): Promise<{ token: string; expiresAt: number; label: string }> {
   const client = getConvexClient();
-  if (!client) throw new Error("Convex client unavailable.");
-  const env = portalAdminEnv();
-  const portalAdminEnabled = useSupabaseDevPortalStatus(env);
-  const supabaseSession = portalAdminEnabled
-    ? await callSupabaseDevPortalAdmin<{ token: string; expiresAt: number }>(
+  const env = getSupabaseDevAdminEnvFromVite();
+  const supabaseAdminEnabled = hasSupabaseAdminBackend(env);
+  if (!client && !isSupabaseDevMemberDatabaseEnabled(env))
+    throw new Error("Admin backend unavailable.");
+  const supabaseSession = supabaseAdminEnabled
+    ? await callSupabaseDevPortalAdmin<{ token: string; expiresAt: number; label?: string }>(
         env,
         "loginAdmin",
         { username, password },
       )
     : null;
-  if (portalAdminEnabled && (
-    !supabaseSession ||
-    typeof supabaseSession.token !== "string" ||
-    !/^[a-f0-9]{64}$/.test(supabaseSession.token) ||
-    !Number.isFinite(supabaseSession.expiresAt) ||
-    supabaseSession.expiresAt <= Date.now()
-  )) {
+  if (
+    supabaseAdminEnabled &&
+    (!supabaseSession ||
+      typeof supabaseSession.token !== "string" ||
+      !/^[a-f0-9]{64}$/.test(supabaseSession.token) ||
+      !Number.isFinite(supabaseSession.expiresAt) ||
+      supabaseSession.expiresAt <= Date.now())
+  ) {
     if (typeof supabaseSession?.token === "string") {
       try {
-        await callSupabaseDevPortalAdmin(env, "revokeAdminSession", { token: supabaseSession.token });
+        await callSupabaseDevPortalAdmin(env, "revokeAdminSession", {
+          token: supabaseSession.token,
+        });
       } catch {
         // Clean up any malformed session returned by the DEV admin endpoint.
       }
     }
     throw new Error("Supabase DEV admin returned an invalid session.");
   }
+  if (!client && supabaseSession) {
+    const session = {
+      token: supabaseSession.token,
+      expiresAt: supabaseSession.expiresAt,
+      supabaseToken: supabaseSession.token,
+      supabaseExpiresAt: supabaseSession.expiresAt,
+    };
+    writeSession(session);
+    if (supabaseSession.label) setAdminLabel(supabaseSession.label);
+    clearLegacyKey();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
+    return {
+      token: supabaseSession.token,
+      expiresAt: supabaseSession.expiresAt,
+      label: supabaseSession.label ?? "Admin",
+    };
+  }
+  if (!client) throw new Error("Admin backend unavailable.");
   let res: { token: string; expiresAt: number; label: string };
   try {
     res = (await client.action(anyApi.auth.loginAdmin, {
@@ -190,9 +218,29 @@ export async function loginAdminWithPassword(
       password,
     })) as { token: string; expiresAt: number; label: string };
   } catch (error) {
+    if (isSupabaseDevMemberDatabaseEnabled(env) && supabaseSession) {
+      const session = {
+        token: supabaseSession.token,
+        expiresAt: supabaseSession.expiresAt,
+        supabaseToken: supabaseSession.token,
+        supabaseExpiresAt: supabaseSession.expiresAt,
+      };
+      writeSession(session);
+      if (supabaseSession.label) setAdminLabel(supabaseSession.label);
+      clearLegacyKey();
+      if (typeof window !== "undefined")
+        window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
+      return {
+        token: supabaseSession.token,
+        expiresAt: supabaseSession.expiresAt,
+        label: supabaseSession.label ?? "Admin",
+      };
+    }
     if (supabaseSession?.token) {
       try {
-        await callSupabaseDevPortalAdmin(env, "revokeAdminSession", { token: supabaseSession.token });
+        await callSupabaseDevPortalAdmin(env, "revokeAdminSession", {
+          token: supabaseSession.token,
+        });
       } catch {
         // Revoke the first session if the Convex login fails.
       }
@@ -202,10 +250,12 @@ export async function loginAdminWithPassword(
   writeSession({
     token: res.token,
     expiresAt: res.expiresAt,
-    ...(supabaseSession ? {
-      supabaseToken: supabaseSession.token,
-      supabaseExpiresAt: supabaseSession.expiresAt,
-    } : {}),
+    ...(supabaseSession
+      ? {
+          supabaseToken: supabaseSession.token,
+          supabaseExpiresAt: supabaseSession.expiresAt,
+        }
+      : {}),
   });
   // Sync local "Admin aktif" label with the admin record's label so
   // audit-log stamps + the dashboard chip both reflect the actual
@@ -276,6 +326,14 @@ export const ADMIN_ACCESS_CHANGED_EVENT = "plp:admin-access-changed";
 
 /** Get the current admin's access record. */
 export async function getCurrentAdminAccess(): Promise<AdminAccessSnapshot | null> {
+  const env = getSupabaseDevAdminEnvFromVite();
+  if (hasSupabaseAdminBackend(env)) {
+    const supabaseToken = getSupabaseAdminToken();
+    if (!supabaseToken) return null;
+    return await callSupabaseDevPortalAdmin<AdminAccessSnapshot>(env, "getCurrentAdminAccess", {
+      adminToken: supabaseToken,
+    });
+  }
   const client = getConvexClient();
   const token = getAdminToken();
   if (!client || !token) return null;
@@ -287,6 +345,14 @@ export async function getCurrentAdminAccess(): Promise<AdminAccessSnapshot | nul
 export type CurrentAdmin = { _id: string; username: string; label: string };
 
 export async function getCurrentAdmin(): Promise<CurrentAdmin | null> {
+  const env = getSupabaseDevAdminEnvFromVite();
+  if (hasSupabaseAdminBackend(env)) {
+    const supabaseToken = getSupabaseAdminToken();
+    if (!supabaseToken) return null;
+    return await callSupabaseDevPortalAdmin<CurrentAdmin>(env, "getCurrentAdmin", {
+      adminToken: supabaseToken,
+    });
+  }
   const client = getConvexClient();
   const token = getAdminToken();
   if (!client || !token) return null;
@@ -459,14 +525,16 @@ export async function logoutAdmin(): Promise<void> {
   if (!session) return;
   const client = getConvexClient();
   const revocations: Array<Promise<unknown>> = [];
-  if (client) {
+  const env = getSupabaseDevAdminEnvFromVite();
+  if (client && session.token !== session.supabaseToken) {
     revocations.push(client.mutation(anyApi.auth.revokeAdminSession, { token: session.token }));
   }
-  const env = portalAdminEnv();
-  if (session.supabaseToken && useSupabaseDevPortalStatus(env)) {
-    revocations.push(callSupabaseDevPortalAdmin(env, "revokeAdminSession", {
-      token: session.supabaseToken,
-    }));
+  if (session.supabaseToken && hasSupabaseAdminBackend(env)) {
+    revocations.push(
+      callSupabaseDevPortalAdmin(env, "revokeAdminSession", {
+        token: session.supabaseToken,
+      }),
+    );
   }
   await Promise.allSettled(revocations);
 }

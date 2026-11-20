@@ -16,7 +16,12 @@ describe("Supabase DEV portal admin edge adapter", () => {
       status: 200,
       json: async () => ({ result: { portalStatus: "maintenance" } }),
     })) as unknown as typeof fetch;
-    const result = await callSupabaseDevPortalAdmin<{ portalStatus: string }>(env, "getSettings", {}, fetcher);
+    const result = await callSupabaseDevPortalAdmin<{ portalStatus: string }>(
+      env,
+      "getSettings",
+      {},
+      fetcher,
+    );
     expect(result).toEqual({ portalStatus: "maintenance" });
     const [url, init] = vi.mocked(fetcher).mock.calls[0];
     expect(String(url)).toBe("https://rlbyswuwtbhssbicgeao.supabase.co/functions/v1/plp-admin");
@@ -31,10 +36,22 @@ describe("Supabase DEV portal admin edge adapter", () => {
 
   it("refuses unapproved runtimes before sending admin requests", async () => {
     const fetcher = vi.fn() as unknown as typeof fetch;
-    await expect(callSupabaseDevPortalAdmin({ ...env, VITE_PLP_SUPABASE_PORTAL_STATUS: undefined }, "getSettings", {}, fetcher))
-      .rejects.toThrow(/not enabled/);
-    await expect(callSupabaseDevPortalAdmin({ ...env, VITE_PLP_RUNTIME_ENVIRONMENT: "production" }, "getSettings", {}, fetcher))
-      .rejects.toThrow(/not enabled/);
+    await expect(
+      callSupabaseDevPortalAdmin(
+        { ...env, VITE_PLP_SUPABASE_PORTAL_STATUS: undefined },
+        "getSettings",
+        {},
+        fetcher,
+      ),
+    ).rejects.toThrow(/not enabled/);
+    await expect(
+      callSupabaseDevPortalAdmin(
+        { ...env, VITE_PLP_RUNTIME_ENVIRONMENT: "production" },
+        "getSettings",
+        {},
+        fetcher,
+      ),
+    ).rejects.toThrow(/not enabled/);
     expect(vi.mocked(fetcher)).not.toHaveBeenCalled();
   });
 
@@ -42,9 +59,43 @@ describe("Supabase DEV portal admin edge adapter", () => {
     const fetcher = vi.fn(async () => ({
       ok: false,
       status: 403,
-      json: async () => ({ error: { code: "ADMIN_SESSION_INVALID", message: "Akses admin ditolak." } }),
+      json: async () => ({
+        error: { code: "ADMIN_SESSION_INVALID", message: "Akses admin ditolak." },
+      }),
     })) as unknown as typeof fetch;
-    await expect(callSupabaseDevPortalAdmin(env, "setPortalStatus", { adminToken: "expired" }, fetcher))
-      .rejects.toMatchObject({ data: { code: "ADMIN_SESSION_INVALID" }, status: 403 });
+    await expect(
+      callSupabaseDevPortalAdmin(env, "setPortalStatus", { adminToken: "expired" }, fetcher),
+    ).rejects.toMatchObject({ data: { code: "ADMIN_SESSION_INVALID" }, status: 403 });
+  });
+
+  it("allows member-database admin operations through the DEV-only edge gate", async () => {
+    const memberAdminEnv = {
+      ...env,
+      VITE_PLP_SUPABASE_PORTAL_STATUS: "false",
+      VITE_PLP_SUPABASE_MEMBER_DATABASE: "true",
+    };
+    const fetcher = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: [{ _id: "claim-1" }] }),
+    })) as unknown as typeof fetch;
+    await expect(
+      callSupabaseDevPortalAdmin(
+        memberAdminEnv,
+        "listPendingMemberClaims" as never,
+        { adminToken: "a".repeat(64) },
+        fetcher,
+      ),
+    ).resolves.toEqual([{ _id: "claim-1" }]);
+    expect(vi.mocked(fetcher)).toHaveBeenCalledOnce();
+    await expect(
+      callSupabaseDevPortalAdmin(
+        { ...memberAdminEnv, VITE_PLP_SUPABASE_MEMBER_DATABASE: undefined },
+        "listPendingMemberClaims" as never,
+        { adminToken: "a".repeat(64) },
+        fetcher,
+      ),
+    ).rejects.toThrow(/not enabled/);
+    expect(vi.mocked(fetcher)).toHaveBeenCalledOnce();
   });
 });

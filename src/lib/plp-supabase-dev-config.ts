@@ -6,26 +6,59 @@ export type SupabaseDevRoomsEnv = {
   VITE_PLP_BACKEND_SOURCE?: string;
   VITE_PLP_SUPABASE_ROOM_REGISTRATION?: string;
   VITE_PLP_SUPABASE_PORTAL_STATUS?: string;
+  VITE_PLP_SUPABASE_MEMBER_DATABASE?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 };
 
-export function useSupabaseDevRooms(env: SupabaseDevRoomsEnv): boolean {
+export function getSupabaseDevRoomsEnvFromVite(): SupabaseDevRoomsEnv {
+  return {
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
+      string | undefined,
+    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_PLP_SUPABASE_ROOM_REGISTRATION: import.meta.env.VITE_PLP_SUPABASE_ROOM_REGISTRATION as
+      string | undefined,
+    VITE_PLP_SUPABASE_PORTAL_STATUS: import.meta.env.VITE_PLP_SUPABASE_PORTAL_STATUS as
+      string | undefined,
+    VITE_PLP_SUPABASE_MEMBER_DATABASE: import.meta.env.VITE_PLP_SUPABASE_MEMBER_DATABASE as
+      string | undefined,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
+      string | undefined,
+  };
+}
+
+export function isSupabaseDevRoomsEnabled(env: SupabaseDevRoomsEnv): boolean {
   // Never opt into stale DEV data from production or an unnamed runtime.
-  return env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
-    env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_rooms";
+  return (
+    env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
+    env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_rooms"
+  );
 }
 
-export function useSupabaseDevRoomRegistration(env: SupabaseDevRoomsEnv): boolean {
-  return useSupabaseDevRooms(env) && env.VITE_PLP_SUPABASE_ROOM_REGISTRATION === "true";
+export function isSupabaseDevRoomRegistrationEnabled(env: SupabaseDevRoomsEnv): boolean {
+  return isSupabaseDevRoomsEnabled(env) && env.VITE_PLP_SUPABASE_ROOM_REGISTRATION === "true";
 }
 
-export function useSupabaseDevPortalStatus(env: SupabaseDevRoomsEnv): boolean {
-  return useSupabaseDevRooms(env) && env.VITE_PLP_SUPABASE_PORTAL_STATUS === "true";
+export function isSupabaseDevPortalStatusEnabled(env: SupabaseDevRoomsEnv): boolean {
+  return isSupabaseDevRoomsEnabled(env) && env.VITE_PLP_SUPABASE_PORTAL_STATUS === "true";
 }
 
-export function validatedDevConfig(env: SupabaseDevRoomsEnv): { endpoint: string; publishableKey: string } {
-  if (!useSupabaseDevRooms(env)) {
+export function isSupabaseDevMemberDatabaseEnabled(env: SupabaseDevRoomsEnv): boolean {
+  return isSupabaseDevRoomsEnabled(env) && env.VITE_PLP_SUPABASE_MEMBER_DATABASE === "true";
+}
+
+// Compatibility exports for existing callers; these are configuration predicates, not hooks.
+export const useSupabaseDevRooms = isSupabaseDevRoomsEnabled;
+export const useSupabaseDevRoomRegistration = isSupabaseDevRoomRegistrationEnabled;
+export const useSupabaseDevPortalStatus = isSupabaseDevPortalStatusEnabled;
+export const useSupabaseDevMemberDatabase = isSupabaseDevMemberDatabaseEnabled;
+
+export function validatedDevConfig(env: SupabaseDevRoomsEnv): {
+  endpoint: string;
+  publishableKey: string;
+} {
+  if (!isSupabaseDevRoomsEnabled(env)) {
     throw new Error("PLP Supabase DEV public rooms require explicit staging opt-in");
   }
   const value = env.VITE_SUPABASE_URL?.replace(/\/$/, "");
