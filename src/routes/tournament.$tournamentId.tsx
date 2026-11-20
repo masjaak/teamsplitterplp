@@ -2,6 +2,8 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { getSupabasePublicTournamentDetailEnv } from "@/lib/plp-supabase-public-tournament-detail";
+import { useSupabasePublicTournamentDetail } from "@/lib/use-supabase-public-tournament-detail";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BracketBoardView } from "@/components/bracket/BracketBoardView";
@@ -22,9 +24,24 @@ export const Route = createFileRoute("/tournament/$tournamentId")({
 
 function PublicTournamentPage() {
   const { tournamentId } = Route.useParams();
-  const data = useQuery(anyApi.tournaments.getPublic, { tournamentId }) as any;
+  const supabaseEnv = getSupabasePublicTournamentDetailEnv();
+  const supabaseDetail = useSupabasePublicTournamentDetail(tournamentId, supabaseEnv);
+  const convexData = useQuery(
+    anyApi.tournaments.getPublic,
+    supabaseDetail.enabled ? "skip" : { tournamentId },
+  ) as any;
+  const data = supabaseDetail.enabled ? supabaseDetail.data : convexData;
   const [activeStageId, setActiveStageId] = useState<string | null>(null);
 
+  if (supabaseDetail.enabled && supabaseDetail.error) {
+    return (
+      <main className="page-shell calm">
+        <div role="alert" className="soft-card mx-auto max-w-2xl p-6 text-sm">
+          Data tournament belum tersedia di staging Supabase.
+        </div>
+      </main>
+    );
+  }
   if (data === undefined) {
     return (
       <main className="page-shell calm">

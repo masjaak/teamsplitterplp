@@ -14,13 +14,14 @@ const env = {
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture",
 };
 
-function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=72,cardCount=8,portalValue={portalStatus:"open"}}={}) {
+function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=72,cardCount=8,detailCount=2,detailParticipant={},portalValue={portalStatus:"open"}}={}) {
   const calls=[];
   const fetcher=async(url,options)=>{
     calls.push({url,options});
     if(url.includes("plp_public_rooms_v1"))return {ok:true,status:200,json:async()=>Array.from({length:roomCount},(_,i)=>({convex_id:"room_"+i}))};
     if(url.includes("plp_public_reviews_v1"))return {ok:true,status:200,json:async()=>Array.from({length:reviewCount},(_,i)=>({review_id:"review_"+i}))};
     if(url.includes("plp_public_tournament_cards_v1"))return {ok:true,status:200,json:async()=>Array.from({length:cardCount},(_,i)=>({room_id:"room_"+i}))};
+    if(url.includes("plp_public_tournament_detail_v1"))return {ok:true,status:200,json:async()=>Array.from({length:detailCount},(_,i)=>({convex_id:"tournament_"+i,updated_at_ms:1,detail:{tournament:{_id:"tournament_"+i,status:"completed"},room:null,stages:[],participants:[detailParticipant],matches:[]}}))};
     if(url.includes("plp_member_self_v1"))return {ok:memberStatus===200,status:memberStatus,json:async()=>exposeMember?[{convex_id:"PRIVATE"}]:[]};
     if(url.includes("plp_public_portal_status_v1"))return {ok:true,status:200,json:async()=>portalValue};
     throw new Error("Unexpected URL");
@@ -42,13 +43,18 @@ describe("Supabase DEV Data API production-safety probe",()=>{
     const result=await validateSupabasePreview(env,f.fetcher);
     assert.equal(result.mode,"PLP_SUPABASE_DEV_DATA_API_PASS");
     assert.deepEqual(result.counts,{plp_public_rooms_v1:8,plp_public_reviews_v1:72,plp_public_tournament_cards_v1:8});
+    assert.equal(result.tournamentDetailRows,2);
     assert.equal(result.memberPrivacy,"ANON_DENIED");
     assert.equal(result.portalStatus,"PUBLIC_FIELDS_ONLY");
-    assert.equal(f.calls.length,5);
-    assert.ok(f.calls.slice(0,4).every(c=>c.options.method==="GET"));
+    assert.equal(f.calls.length,6);
+    assert.ok(f.calls.slice(0,5).every(c=>c.options.method==="GET"));
     assert.ok(f.calls.every(c=>c.options.headers.apikey==="sb_publishable_fixture"));
-    assert.equal(f.calls[4].options.method,"POST");
-    assert.equal(f.calls[4].options.body,"{}");
+    assert.equal(f.calls[5].options.method,"POST");
+    assert.equal(f.calls[5].options.body,"{}");
+  });
+  it("rejects public tournament detail containing private participant identity fields",async()=>{
+    const f=fakeFetch({detailParticipant:{sourceProfileId:"private"}});
+    await assert.rejects(()=>validateSupabasePreview(env,f.fetcher),/tournament detail.*private/i);
   });
   it("refuses stale tournament projection counts", async()=>{
     const f=fakeFetch({cardCount:7});

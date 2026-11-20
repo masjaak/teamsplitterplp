@@ -13,6 +13,13 @@ const EXPECTED = [
   { table: "plp_public_reviews_v1", id: "review_id", count: 72 },
   { table: "plp_public_tournament_cards_v1", id: "room_id", count: 8 },
 ];
+const FORBIDDEN_DETAIL_KEYS = new Set([
+  "sourceProfileId", "source_profile_id", "profileId", "profile_id",
+  "clerkUserId", "clerk_user_id", "sourcePlayerId", "source_player_id",
+  "email", "phone", "whatsappName", "whatsapp_name", "identityStatus",
+  "identity_status", "createdBy", "created_by", "updatedBy", "updated_by",
+  "previewToken", "preview_token", "teamRosterFingerprint", "team_roster_fingerprint",
+]);
 
 export function isMigrationPreview(env) {
   return env.VERCEL_ENV === "preview" &&
@@ -34,6 +41,33 @@ async function getRows(url, publishableKey, fetcher) {
     throw new Error("Supabase DEV Data API response was not an array");
   }
   return rows;
+}
+
+function hasForbiddenDetailKey(value) {
+  if (Array.isArray(value)) return value.some(hasForbiddenDetailKey);
+  if (!value || typeof value !== "object") return false;
+  return Object.entries(value).some(([key, nested]) =>
+    FORBIDDEN_DETAIL_KEYS.has(key) || hasForbiddenDetailKey(nested),
+  );
+}
+
+function validatePublicTournamentDetailRows(rows) {
+  if (rows.length === 0) throw new Error("Public tournament detail projection missing");
+  for (const row of rows) {
+    const detail = row?.detail;
+    if (
+      !row || typeof row.convex_id !== "string" || typeof row.updated_at_ms !== "number" ||
+      !detail || typeof detail !== "object" || Array.isArray(detail) ||
+      Object.keys(row).some(key => !["convex_id", "detail", "updated_at_ms"].includes(key)) ||
+      detail.tournament?._id !== row.convex_id ||
+      ["draft", "archived"].includes(detail.tournament?.status) ||
+      !Array.isArray(detail.stages) || !Array.isArray(detail.participants) ||
+      !Array.isArray(detail.matches) || hasForbiddenDetailKey(detail)
+    ) {
+      throw new Error("Public tournament detail contains malformed or private fields");
+    }
+  }
+  return rows.length;
 }
 
 export async function validateSupabasePreview(env, fetcher = fetch) {
@@ -59,6 +93,13 @@ export async function validateSupabasePreview(env, fetcher = fetch) {
     }
     counts[table] = rows.length;
   }
+  const tournamentDetailRows = validatePublicTournamentDetailRows(
+    await getRows(
+      DEV_ORIGIN + "/rest/v1/plp_public_tournament_detail_v1?select=convex_id,detail,updated_at_ms&limit=100",
+      key,
+      fetcher,
+    ),
+  );
 
   // Anon must not see any member records. Treat HTTP 401/403 or empty 200
   // as successful denial; fail closed if even one private row is returned.
@@ -104,6 +145,7 @@ export async function validateSupabasePreview(env, fetcher = fetch) {
   return {
     mode: "PLP_SUPABASE_DEV_DATA_API_PASS",
     counts,
+    tournamentDetailRows,
     memberPrivacy: "ANON_DENIED",
     portalStatus: portalValue === null ? "MISSING" : "PUBLIC_FIELDS_ONLY",
   };

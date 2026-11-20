@@ -4,10 +4,11 @@ import { distributeTeamsIntoGroups, resolveBalancedGroupSizes } from "./round_ro
 import { buildSingleEliminationStructure } from "./single_elim_builder";
 import { nextPow2, seedPositions } from "./seed_positions";
 import { groupLabel } from "./tournament_management_plan";
+import { rankRoundRobin } from "../src/lib/tournament-round-robin";
+export { rankRoundRobin } from "../src/lib/tournament-round-robin";
 import type {
   AdvancementMode,
   FormatPreset,
-  RoundRobinStanding,
   StageConfig,
   StagePreview,
   StagePreviewMatch,
@@ -269,96 +270,4 @@ export function orderQualifierIds(
     })
     .map((row) => row.participantId);
   return ordered.length === qualifierIds.length ? ordered : qualifierIds;
-}
-
-export function rankRoundRobin(input: {
-  participants: TournamentParticipantInput[];
-  matches: Array<{
-    participantAId: string;
-    participantBId: string;
-    scoreA: number;
-    scoreB: number;
-  }>;
-  pointsWin: number;
-  pointsLoss: number;
-  topN: number;
-}): {
-  standings: RoundRobinStanding[];
-  qualifierIds: string[];
-  unresolvedParticipantIds: string[];
-  canAdvance: boolean;
-} {
-  const rows = new Map<string, Omit<RoundRobinStanding, "rank">>();
-  for (const participant of sortedParticipants(input.participants)) {
-    rows.set(participant.id, {
-      participantId: participant.id,
-      played: 0,
-      wins: 0,
-      losses: 0,
-      points: 0,
-      gameWins: 0,
-      gameLosses: 0,
-      scoreDiff: 0,
-    });
-  }
-  const headToHead = new Map<string, string>();
-  for (const match of input.matches) {
-    const a = rows.get(match.participantAId);
-    const b = rows.get(match.participantBId);
-    if (!a || !b || match.scoreA === match.scoreB) continue;
-    a.played++;
-    b.played++;
-    a.gameWins += match.scoreA;
-    a.gameLosses += match.scoreB;
-    b.gameWins += match.scoreB;
-    b.gameLosses += match.scoreA;
-    a.scoreDiff += match.scoreA - match.scoreB;
-    b.scoreDiff += match.scoreB - match.scoreA;
-    const winner = match.scoreA > match.scoreB ? a : b;
-    const loser = winner === a ? b : a;
-    winner.wins++;
-    winner.points += input.pointsWin;
-    loser.losses++;
-    loser.points += input.pointsLoss;
-    headToHead.set([a.participantId, b.participantId].sort().join(":"), winner.participantId);
-  }
-  const primaryCompare = (
-    a: Omit<RoundRobinStanding, "rank">,
-    b: Omit<RoundRobinStanding, "rank">,
-  ) => b.points - a.points || b.wins - a.wins;
-  const scoreCompare = (a: Omit<RoundRobinStanding, "rank">, b: Omit<RoundRobinStanding, "rank">) =>
-    b.scoreDiff - a.scoreDiff || b.gameWins - a.gameWins;
-  const automaticTie = (a: Omit<RoundRobinStanding, "rank">, b: Omit<RoundRobinStanding, "rank">) =>
-    primaryCompare(a, b) === 0 && scoreCompare(a, b) === 0;
-  const ordered = [...rows.values()].sort((a, b) => {
-    const primary = primaryCompare(a, b);
-    if (primary !== 0) return primary;
-    const direct = headToHead.get([a.participantId, b.participantId].sort().join(":"));
-    if (direct === a.participantId) return -1;
-    if (direct === b.participantId) return 1;
-    return scoreCompare(a, b) || a.participantId.localeCompare(b.participantId);
-  });
-  const standings = ordered.map((row, index) => ({ ...row, rank: index + 1 }));
-  const boundaryA = ordered[input.topN - 1];
-  const boundaryB = ordered[input.topN];
-  const unresolvedParticipantIds: string[] = [];
-  if (boundaryA && boundaryB && automaticTie(boundaryA, boundaryB)) {
-    const tied = ordered.filter((row) => automaticTie(row, boundaryA));
-    const direct =
-      tied.length === 2
-        ? headToHead.get([tied[0].participantId, tied[1].participantId].sort().join(":"))
-        : undefined;
-    if (!direct) {
-      unresolvedParticipantIds.push(...tied.map((row) => row.participantId));
-    }
-  }
-  return {
-    standings,
-    qualifierIds:
-      unresolvedParticipantIds.length === 0
-        ? ordered.slice(0, input.topN).map((row) => row.participantId)
-        : [],
-    unresolvedParticipantIds,
-    canAdvance: unresolvedParticipantIds.length === 0,
-  };
 }
