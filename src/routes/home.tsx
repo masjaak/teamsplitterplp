@@ -10,6 +10,7 @@ import { anyApi } from "convex/server";
 import { useEffect } from "react";
 import { HomeTab } from "@/components/HomeTab";
 import { getEffectiveAccessTier } from "@/lib/member-status";
+import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
 import {
   formatUnreadBadge,
   unreadInboxLabel,
@@ -28,10 +29,10 @@ export const Route = createFileRoute("/home")({
 
 function HomeRoute() {
   const { user, isLoaded } = useUser();
-  const profile = useQuery(
-    anyApi.profiles.getMyProfile,
-    isLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as { memberStatus?: string | null; moderationStatus?: string | null } | null | undefined;
+  const profile = useMemberProfileQuery(user?.id, isLoaded && Boolean(user)) as
+    | { memberStatus?: string | null; moderationStatus?: string | null }
+    | null
+    | undefined;
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 
   useEffect(() => {

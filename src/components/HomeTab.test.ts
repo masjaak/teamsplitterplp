@@ -13,6 +13,10 @@ vi.mock("@clerk/tanstack-react-start", () => ({
   useUser: (...args: unknown[]) => useUserMock(...args),
 }));
 
+vi.mock("@/lib/use-member-profile-query", () => ({
+  useMemberProfileQuery: (...args: unknown[]) => useQueryMock(...args),
+}));
+
 vi.mock("@tanstack/react-router", async () => {
   const ReactModule = await import("react");
   return {

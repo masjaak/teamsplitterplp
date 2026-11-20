@@ -21,6 +21,7 @@ import { Link } from "@tanstack/react-router";
 import { useUser } from "@clerk/tanstack-react-start";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronRight, Megaphone, Trophy } from "lucide-react";
 import { HomeSupportingSections } from "./home/HomeSupportingSections";
@@ -245,10 +246,10 @@ function HomeUpcomingEventSection() {
 
 function HomeCoreGreeting() {
   const { user, isLoaded } = useUser();
-  const profile = useQuery(
-    anyApi.profiles.getMyProfile,
-    isLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as HomeProfile | null | undefined;
+  const profile = useMemberProfileQuery(user?.id, isLoaded && Boolean(user)) as
+    | HomeProfile
+    | null
+    | undefined;
   if (!isLoaded || (user && profile === undefined)) {
     return <section className="h-20 animate-pulse rounded-xl bg-[var(--surface-frame)]" />;
   }

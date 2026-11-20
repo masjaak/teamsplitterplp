@@ -24,7 +24,9 @@ describe("root public route error boundaries", () => {
     expect(rootRouteSource).toContain(
       "isPublicMarketingRoute || isAdminRoute || isAuthCallbackRoute",
     );
-    expect(rootRouteSource).toContain("userLoaded && user && !onAuthCallbackPath && !onAdminPath");
+    expect(rootRouteSource).toContain(
+      "userLoaded && Boolean(user) && !onAuthCallbackPath && !onAdminPath",
+    );
     expect(rootRouteSource).toContain("if (onAdminPath) {");
   });
 

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { anyApi } from "convex/server";
 import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { getCompleteProfileMode } from "@/lib/complete-profile-mode";
 import { DEFAULT_AUTHENTICATED_APP_ROUTE, resolveAuthenticatedAppRedirect } from "@/lib/auth-view";
 import { OnboardingFlow } from "./OnboardingFlow";
 import { getSafeRedirectTo } from "./helpers";
+import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
 
 export function CompleteProfilePage() {
   const router = useRouter();
@@ -40,10 +41,7 @@ export function CompleteProfilePage() {
   // The ACTUAL profiles-table check (not legacy member-database data).
   // Drives create-vs-update so an existing user never hits createProfile
   // (which the backend correctly rejects with "Profil sudah ada").
-  const existingProfile = useQuery(
-    anyApi.profiles.getMyProfile,
-    isLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as
+  const existingProfile = useMemberProfileQuery(user?.id, isLoaded && Boolean(user)) as
     | {
         displayName?: string;
         plpUsername?: string;

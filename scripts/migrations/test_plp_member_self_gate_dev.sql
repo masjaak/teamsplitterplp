@@ -10,6 +10,16 @@ BEGIN
   THEN
     RAISE EXCEPTION 'Unexpected PLP member-self table grants';
   END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'plp_member_self_v1'
+  ) THEN
+    RAISE EXCEPTION 'PLP member-self table is missing from supabase_realtime';
+  END IF;
 END $grants$;
 
 DO $claims$

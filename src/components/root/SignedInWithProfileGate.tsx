@@ -1,7 +1,7 @@
-import { useMutation, useQuery as useConvexQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { anyApi } from "convex/server";
 import { useAuth, useUser } from "@clerk/tanstack-react-start";
-import { useQuery as useTanstackQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { MobileShell } from "../MobileShell";
@@ -20,10 +20,11 @@ import {
 } from "@/lib/member-experience";
 import { resolvePendingReviewAccess } from "@/lib/pending-review-access";
 import {
+  getSupabaseMemberAuthEnvFromVite,
   isSupabaseDevMemberSelfEnabled,
-  readMyProfileFromSupabaseDev,
-  type SupabaseMemberAuthEnv,
+  subscribeToSupabaseDevMemberSelf,
 } from "@/lib/plp-supabase-member-self";
+import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
 import {
   buildOnboardingPath,
   captureRedirectTarget,
@@ -41,11 +42,14 @@ export function SignedInWithProfileGate() {
   const { user, isLoaded: userLoaded } = useUser();
   const { getToken } = useAuth();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const attemptedDestination = useRef<string | null>(null);
   const [navigationFailed, setNavigationFailed] = useState(false);
   const [retryCycle, setRetryCycle] = useState(0);
   const upsertSignedUserSeen = useMutation(anyApi.signedUsers.upsertCurrentUserSeen);
   const pathname = router.state.location.pathname;
+  const memberProfileEnv = getSupabaseMemberAuthEnvFromVite();
+  const useSupabaseMemberSelf = isSupabaseDevMemberSelfEnabled(memberProfileEnv);
   const onCompleteProfilePath = pathname === "/complete-profile";
   const onAuthCallbackPath = isAuthCallbackPath(pathname);
   // Admin paths run their own AdminLoginGate; they must not be
@@ -53,16 +57,6 @@ export function SignedInWithProfileGate() {
   // visit /admin without first filling out a member profile.
   // See `isAdminPath` in `lib/auth-view.ts` for the strict prefix.
   const onAdminPath = isAdminPath(pathname);
-  const memberProfileEnv: SupabaseMemberAuthEnv = {
-    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
-      string | undefined,
-    VITE_PLP_SUPABASE_MEMBER_SELF: import.meta.env.VITE_PLP_SUPABASE_MEMBER_SELF as
-      string | undefined,
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
-      string | undefined,
-  };
-  const useSupabaseMemberSelf = isSupabaseDevMemberSelfEnabled(memberProfileEnv);
 
   useEffect(() => {
     if (!userLoaded || !user || onAuthCallbackPath || onAdminPath) return;
@@ -75,22 +69,9 @@ export function SignedInWithProfileGate() {
     }).catch(() => {});
   }, [onAdminPath, onAuthCallbackPath, pathname, upsertSignedUserSeen, user, userLoaded]);
 
-  // Supabase RLS derives ownership from the verified Clerk session JWT.
-  const supabaseProfileQuery = useTanstackQuery({
-    queryKey: ["plp_member_self_v1", user?.id],
-    queryFn: () => readMyProfileFromSupabaseDev(memberProfileEnv, () => getToken()),
-    enabled:
-      useSupabaseMemberSelf && userLoaded && Boolean(user) && !onAuthCallbackPath && !onAdminPath,
-    retry: false,
-  });
-
-  // Convex query — pass clerkUserId for compatibility, but never send it as an
-  // ownership input on the Supabase path.
-  const convexProfile = useConvexQuery(
-    anyApi.profiles.getMyProfile,
-    userLoaded && user && !onAuthCallbackPath && !onAdminPath && !useSupabaseMemberSelf
-      ? { clerkUserId: user.id }
-      : "skip",
+  const profile = useMemberProfileQuery(
+    user?.id,
+    userLoaded && Boolean(user) && !onAuthCallbackPath && !onAdminPath,
   ) as
     | {
         _id: string;
@@ -112,20 +93,17 @@ export function SignedInWithProfileGate() {
       }
     | null
     | undefined;
-  if (useSupabaseMemberSelf && supabaseProfileQuery.error) {
-    throw supabaseProfileQuery.error;
-  }
-  const profile = useSupabaseMemberSelf
-    ? supabaseProfileQuery.data == null
-      ? supabaseProfileQuery.data
-      : { ...supabaseProfileQuery.data, _id: supabaseProfileQuery.data.id }
-    : convexProfile;
+
+  useEffect(() => {
+    if (!useSupabaseMemberSelf || !userLoaded || !user || onAuthCallbackPath || onAdminPath) return;
+    return subscribeToSupabaseDevMemberSelf(memberProfileEnv, user.id, () => getToken(), () => {
+      void queryClient.invalidateQueries({ queryKey: ["plp_member_self_v1", user.id] });
+    });
+  }, [getToken, memberProfileEnv.VITE_SUPABASE_PUBLISHABLE_KEY, memberProfileEnv.VITE_SUPABASE_URL, onAdminPath, onAuthCallbackPath, queryClient, useSupabaseMemberSelf, user?.id, userLoaded]);
 
   // Deterministic member-experience resolution (see member-experience.ts).
-  // Convex `useQuery` here throws on a server/query error, so an errored read
-  // can never surface as `null` and is held by the RouteErrorBoundary wrapped
-  // around this gate below — a transient profile failure is NEVER treated as
-  // "registration required". Only a CONFIRMED backend `null` profile
+  // The shared profile hook throws on a backend error, so a failed read can
+  // never surface as `null` and resolve into "registration required". Only a CONFIRMED backend `null` profile
   // (`resolution.absent`) resolves to the create/registration form.
   const resolution =
     profile === undefined

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useAuth, useUser } from "@clerk/tanstack-react-start";
-import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
 
 import { PlpLoadingScreen } from "@/components/PlpLoadingScreen";
 import type { MemberStatusProfile } from "@/lib/member-status";
 import { resolveAppLaunchDecision, shouldAttemptLaunchRedirect } from "@/lib/pwa-launch";
+import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
 
 const LAUNCH_SLOW_MS = 2500;
 const LAUNCH_TIMEOUT_MS = 15000;
@@ -52,9 +51,9 @@ function AppLaunch() {
     };
   }, [retryCycle]);
 
-  const profile = useQuery(
-    anyApi.profiles.getMyProfile,
-    clerkLoaded && isSignedIn && userLoaded && user ? { clerkUserId: user.id } : "skip",
+  const profile = useMemberProfileQuery(
+    user?.id,
+    clerkLoaded && isSignedIn && userLoaded && Boolean(user),
   ) as MemberStatusProfile | null | undefined;
 
   const launchState = resolveAppLaunchDecision({

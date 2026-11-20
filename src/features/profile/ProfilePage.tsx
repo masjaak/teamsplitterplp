@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
 import { Pencil, Crown, Shield, Calendar, LogOut } from "lucide-react";
@@ -25,6 +25,7 @@ import { getInitialsSafe } from "@/lib/securityText";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getCanonicalMemberStatus, getMissingMemberVerificationFields } from "@/lib/member-status";
 import { formatMlbbIdentity, resolveMlbbIdentity } from "@/lib/mlbb-identity";
+import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
 
 type ProfileRow = {
   _id: string;
@@ -72,10 +73,8 @@ function formatProfileStatus(status: string): string {
 export function ProfilePage() {
   const { user, isLoaded } = useUser();
   const clerk = useClerk();
-  const profile = useQuery(
-    anyApi.profiles.getMyProfile,
-    isLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as ProfileRow | null | undefined;
+  const profile = useMemberProfileQuery(user?.id, isLoaded && Boolean(user)) as
+    ProfileRow | null | undefined;
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
   const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
   const submitReview = useMutation(anyApi.publicReviews.submit);

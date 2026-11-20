@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useQuery as useConvexQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
 import { api } from "../../../convex/_generated/api";
 import { useAuth, useUser } from "@clerk/tanstack-react-start";
 import { TournamentParticipationCard } from "@/features/tournament-participation/TournamentParticipationCard";
@@ -129,10 +130,7 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
     api.tournaments.getPublishedBracketForRoom,
     queryArgs as { roomCode: string },
   ) as MemberTournamentBracket | { state: "unpublished" | "unavailable" } | null | undefined;
-  const profile = useConvexQuery(
-    anyApi.profiles.getMyProfile,
-    userLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as
+  const profile = useMemberProfileQuery(user?.id, userLoaded && Boolean(user)) as
     | {
         memberStatus?: string | null;
         clerkUserId?: string | null;

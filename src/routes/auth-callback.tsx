@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useAuth } from "@clerk/tanstack-react-start";
-import { useConvexAuth, useQuery } from "convex/react";
-import { anyApi } from "convex/server";
+import { useConvexAuth } from "convex/react";
 
 import { PlpLoadingScreen } from "@/components/PlpLoadingScreen";
 import { captureRedirectTarget, getAuthCallbackDecision } from "@/lib/auth-view";
 import { getConvexUrl } from "@/lib/convex";
+import {
+  getSupabaseMemberAuthEnvFromVite,
+  isSupabaseDevMemberSelfEnabled,
+} from "@/lib/plp-supabase-member-self";
+import {
+  useMemberProfileQuery,
+  type MemberProfileQueryResult,
+} from "@/lib/use-member-profile-query";
 
 const CONVEX_AUTH_TIMEOUT_MS = 20000;
 
@@ -21,16 +28,7 @@ export const Route = createFileRoute("/auth-callback")({
   errorComponent: AuthCallbackRouteError,
 });
 
-type Profile =
-  | {
-      _id: string;
-      clerkUserId: string;
-      whatsappName: string;
-      ingameNickname: string;
-      registrationMode: string;
-    }
-  | null
-  | undefined;
+type Profile = MemberProfileQueryResult;
 
 function isDebugAuthEnabled() {
   if (typeof window === "undefined") return false;
@@ -59,6 +57,7 @@ function AuthCallback() {
   const { oauth } = Route.useSearch();
   const { isLoaded: clerkLoaded, isSignedIn, userId } = useAuth();
   const { isLoading: convexLoading, isAuthenticated: convexAuthenticated } = useConvexAuth();
+  const useSupabaseMemberSelf = isSupabaseDevMemberSelfEnabled(getSupabaseMemberAuthEnvFromVite());
   const debugAuth = isDebugAuthEnabled();
   const [clientMounted, setClientMounted] = useState(false);
   const [syncTimedOut, setSyncTimedOut] = useState(false);
@@ -75,19 +74,20 @@ function AuthCallback() {
     setClientMounted(true);
   }, []);
 
-  const waitingForConvex = clientMounted && clerkLoaded && isSignedIn && !convexAuthenticated;
+  const waitingForConvex =
+    !useSupabaseMemberSelf && clientMounted && clerkLoaded && isSignedIn && !convexAuthenticated;
   useEffect(() => {
     if (!waitingForConvex) return;
     const timer = window.setTimeout(() => setSyncTimedOut(true), CONVEX_AUTH_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
   }, [retryCount, waitingForConvex]);
 
-  const profile = useQuery(
-    anyApi.profiles.getMyProfile,
-    clerkLoaded && isSignedIn && userId && !convexLoading && convexAuthenticated
-      ? { clerkUserId: userId }
-      : "skip",
-  ) as Profile;
+  const profileReadReady =
+    clerkLoaded &&
+    isSignedIn &&
+    Boolean(userId) &&
+    (useSupabaseMemberSelf || (!convexLoading && convexAuthenticated));
+  const profile = useMemberProfileQuery(userId ?? undefined, profileReadReady) as Profile;
 
   const profileState = profile === undefined ? "loading" : profile === null ? "null" : "object";
   const debugFields = useMemo(
@@ -95,12 +95,11 @@ function AuthCallback() {
       clerkLoaded,
       clerkSignedIn: Boolean(isSignedIn),
       hasClerkUserId: Boolean(userId),
-      convexLoading,
-      convexAuthenticated,
+      convexLoading: useSupabaseMemberSelf ? false : convexLoading,
+      convexAuthenticated: useSupabaseMemberSelf || convexAuthenticated,
+      profileBackend: useSupabaseMemberSelf ? "supabase_dev" : "convex",
       profileQueryState: profileState,
       profileHasData: Boolean(profile && typeof profile === "object"),
-      profileErrorName: null,
-      profileErrorMessage: null,
       redirectTarget: redirectTo,
       convexUrlHost: getConvexUrlHost(),
       clerkKeyMode: getClerkKeyMode(),
@@ -117,6 +116,7 @@ function AuthCallback() {
       redirectTo,
       retryCount,
       syncTimedOut,
+      useSupabaseMemberSelf,
       userId,
     ],
   );
@@ -124,8 +124,8 @@ function AuthCallback() {
     clientMounted,
     clerkLoaded,
     signedIn: isSignedIn,
-    convexLoading,
-    convexAuthenticated,
+    convexLoading: useSupabaseMemberSelf ? false : convexLoading,
+    convexAuthenticated: useSupabaseMemberSelf || convexAuthenticated,
     syncTimedOut,
     retryCount,
     providerFailed: oauth === "failed",
