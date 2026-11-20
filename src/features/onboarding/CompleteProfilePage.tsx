@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
 import { anyApi } from "convex/server";
-import { useClerk, useUser } from "@clerk/tanstack-react-start";
+import { useAuth, useClerk, useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
 import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";
@@ -13,11 +13,19 @@ import { DEFAULT_AUTHENTICATED_APP_ROUTE, resolveAuthenticatedAppRedirect } from
 import { OnboardingFlow } from "./OnboardingFlow";
 import { getSafeRedirectTo } from "./helpers";
 import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
+import {
+  createMemberProfileInSupabaseDev,
+  getSupabaseMemberAuthEnvFromVite,
+  isSupabaseDevProfileCreateEnabled,
+} from "@/lib/plp-supabase-member-self";
 
 export function CompleteProfilePage() {
   const router = useRouter();
   const { user, isLoaded } = useUser();
   const { signOut } = useClerk();
+  const { getToken } = useAuth();
+  const profileCreateEnv = getSupabaseMemberAuthEnvFromVite();
+  const useSupabaseProfileCreate = isSupabaseDevProfileCreateEnabled(profileCreateEnv);
   const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
   const slowLoading = useSlowLoading(!isLoaded || !user);
   const redirectTo = getSafeRedirectTo();
@@ -259,6 +267,14 @@ export function CompleteProfilePage() {
               fullName={user.fullName ?? user.firstName ?? undefined}
               avatar={user.imageUrl || undefined}
               onCreateProfile={async (values) => {
+                if (useSupabaseProfileCreate) {
+                  await createMemberProfileInSupabaseDev(
+                    profileCreateEnv,
+                    { ...values, avatar: user.imageUrl || undefined },
+                    () => getToken(),
+                  );
+                  return;
+                }
                 await submitOnboarding({
                   clerkUserId: user.id,
                   displayName: values.displayName,

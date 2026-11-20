@@ -10,6 +10,7 @@
  * - Production runtime must not use this stale DEV snapshot.
  */
 import { z } from "zod";
+import type { ProfileFormValues } from "@/features/profile-form/model";
 
 const SUPABASE_DEV_ORIGIN = "https://rlbyswuwtbhssbicgeao.supabase.co";
 const PROFILE_TABLE = "plp_member_self_v1";
@@ -17,9 +18,12 @@ const PROFILE_TABLE = "plp_member_self_v1";
 export type SupabaseMemberAuthEnv = {
   VITE_PLP_RUNTIME_ENVIRONMENT?: string;
   VITE_PLP_SUPABASE_MEMBER_SELF?: string;
+  VITE_PLP_SUPABASE_PROFILE_CREATE?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 };
+
+export type SupabaseMemberProfileCreateInput = ProfileFormValues & { avatar?: string };
 
 const profileSchema = z
   .object({
@@ -64,6 +68,90 @@ const profileSchema = z
     updated_at_ms: z.number(),
   })
   .strict();
+
+const profileCreateInputSchema = z
+  .object({
+    displayName: z.string(),
+    plpUsername: z.string(),
+    discordUsername: z.string(),
+    whatsappName: z.string(),
+    ingameNickname: z.string(),
+    mobileLegendId: z.string(),
+    mlbbServer: z.string(),
+    mlbbId: z.string(),
+    mlbbServerId: z.string(),
+    mainRole: z.string(),
+    secondaryRole: z.string(),
+    currentRank: z.string(),
+    currentRankStars: z.number().optional(),
+    usualPlayTime: z.string(),
+    province: z.string(),
+    cityOrRegency: z.string(),
+    district: z.string(),
+    alreadyJoinedCommunityGroup: z.enum(["yes", "no"]),
+    referralName: z.string(),
+    reasonToJoin: z.string(),
+    cultureConsent: z.boolean(),
+    notificationConsent: z.boolean(),
+    registrationMode: z.enum(["solo", "team"]),
+    allowNotifications: z.boolean(),
+    maritalStatus: z.string().optional(),
+    eligibilityAttested: z.boolean().optional(),
+    hasChildren: z.boolean().optional(),
+    discoverySource: z.string().optional(),
+    avatar: z.string().optional(),
+  })
+  .strict();
+
+const profileCreateResultSchema = z
+  .object({
+    ok: z.literal(true),
+    memberStatus: z.literal("pending_review"),
+    profileId: z.string().min(1),
+  })
+  .strict();
+
+const profileCreateMessages: Record<string, string> = {
+  allow_notifications_invalid: "Pengaturan notifikasi tidak valid.",
+  admin_profile_not_allowed: "Akun admin tidak diproses sebagai member.",
+  already_joined_invalid: "Status join grup komunitas tidak valid.",
+  community_group_invalid: "Status join grup komunitas tidak valid.",
+  discovery_source_invalid: "Sumber kenal PLP tidak valid.",
+  eligibility_attestation_required: "Pernyataan kelayakan wajib dicentang.",
+  has_children_invalid: "Data jumlah anak tidak valid.",
+  ineligible_marital_status:
+    "Pak Login Pak saat ini dikhususkan untuk bapak-bapak yang sudah menikah atau berstatus duda.",
+  marital_status_ineligible:
+    "Pak Login Pak saat ini dikhususkan untuk bapak-bapak yang sudah menikah atau berstatus duda.",
+  marital_status_invalid: "Status pernikahan tidak valid.",
+  marital_status_required: "Status pernikahan wajib dipilih.",
+  main_role_invalid: "Main role tidak valid.",
+  mlbb_id_invalid: "Mobile Legends ID tidak valid.",
+  mlbb_id_required: "ID MLBB wajib diisi.",
+  mlbb_server_invalid: "Server ID MLBB tidak valid.",
+  mlbb_server_required: "Server ID MLBB wajib diisi.",
+  nickname_server_mismatch: "ID MLBB dan Server ID tidak cocok.",
+  notification_consent_required: "Consent notifikasi wajib dicentang.",
+  nickname_taken: "Nickname in-game ini udah dipakai user lain. Pilih yang lain.",
+  plp_username_invalid:
+    "Username hanya boleh huruf, angka, underscore, titik, dan dash; panjang 2-24 karakter.",
+  profile_field_required: "Ada data profil wajib yang belum lengkap.",
+  profile_exists: "Profil sudah ada. Pakai update aja.",
+  profile_create_not_ready: "Pendaftaran profil baru belum tersedia. Coba lagi nanti.",
+  profile_payload_invalid: "Data profil tidak valid. Periksa kembali isi formulir.",
+  profile_required_field: "Masih ada data profil wajib yang belum diisi.",
+  profile_text_invalid: "Salah satu data profil mengandung karakter tidak valid.",
+  profile_text_too_long: "Salah satu data profil terlalu panjang.",
+  rank_invalid: "Rank tidak valid.",
+  rank_stars_invalid: "Jumlah Bintang tidak valid.",
+  registration_mode_invalid: "Registration mode tidak valid.",
+  role_invalid: "Role tidak valid.",
+  secondary_role_invalid: "Secondary role tidak valid.",
+  secondary_role_same_as_main: "Secondary role harus beda dari main role.",
+  server_id_invalid: "Server ID MLBB tidak valid.",
+  whatsapp_invalid: "Nomor WhatsApp tidak valid.",
+  culture_consent_required: "Consent kultur PLP wajib dicentang.",
+};
 
 export type SupabaseSelfProfile = {
   id: string;
@@ -113,18 +201,21 @@ export function isSupabaseDevMemberSelfEnabled(env: SupabaseMemberAuthEnv): bool
   );
 }
 
+export function isSupabaseDevProfileCreateEnabled(env: SupabaseMemberAuthEnv): boolean {
+  return isSupabaseDevMemberSelfEnabled(env) && env.VITE_PLP_SUPABASE_PROFILE_CREATE === "true";
+}
+
 export function getSupabaseMemberAuthEnvFromVite(): SupabaseMemberAuthEnv {
   return {
     VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
-      | string
-      | undefined,
+      string | undefined,
     VITE_PLP_SUPABASE_MEMBER_SELF: import.meta.env.VITE_PLP_SUPABASE_MEMBER_SELF as
-      | string
-      | undefined,
+      string | undefined,
+    VITE_PLP_SUPABASE_PROFILE_CREATE: import.meta.env.VITE_PLP_SUPABASE_PROFILE_CREATE as
+      string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
-      | string
-      | undefined,
+      string | undefined,
   };
 }
 
@@ -175,6 +266,53 @@ export function subscribeToSupabaseDevMemberSelf(
   };
 }
 
+export async function createMemberProfileInSupabaseDev(
+  env: SupabaseMemberAuthEnv,
+  profile: SupabaseMemberProfileCreateInput,
+  getClerkSessionToken: () => Promise<string | null>,
+  fetcher: typeof fetch = fetch,
+): Promise<z.infer<typeof profileCreateResultSchema>> {
+  if (!isSupabaseDevProfileCreateEnabled(env)) {
+    throw new Error("PLP Supabase member profile create requires both staging feature flags");
+  }
+  const { publishableKey } = validatedStagingConfig(env);
+  const body = profileCreateInputSchema.parse(profile);
+  const token = await getClerkSessionToken();
+  if (!token || typeof token !== "string") {
+    throw new Error("Missing authenticated Clerk session");
+  }
+  const response = await fetcher(
+    SUPABASE_DEV_ORIGIN + "/rest/v1/rpc/plp_create_member_profile_v1",
+    {
+      method: "POST",
+      headers: {
+        apikey: publishableKey,
+        Authorization: "Bearer " + token,
+        accept: "application/json",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ p_profile: body }),
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    const errorBody: unknown = await response.json().catch(() => null);
+    if (
+      typeof errorBody === "object" &&
+      errorBody !== null &&
+      "code" in errorBody &&
+      errorBody.code === "P0001" &&
+      "message" in errorBody &&
+      typeof errorBody.message === "string" &&
+      Object.hasOwn(profileCreateMessages, errorBody.message)
+    ) {
+      throw new Error(profileCreateMessages[errorBody.message]);
+    }
+    throw new Error("PLP Supabase member profile create failed (HTTP " + response.status + ")");
+  }
+  return profileCreateResultSchema.parse(await response.json());
+}
+
 function validatedStagingConfig(env: SupabaseMemberAuthEnv) {
   if (!isSupabaseDevMemberSelfEnabled(env)) {
     throw new Error("PLP Supabase member-profile auth requires the staging feature flag");
@@ -208,16 +346,45 @@ export async function readMyProfileFromSupabaseDev(
 
   const params = new URLSearchParams({
     select: [
-      "convex_id", "clerk_user_id", "display_name", "plp_username", "discord_username",
-      "ingame_nickname", "ingame_nickname_display", "whatsapp_name", "mobile_legend_id",
-      "mlbb_server", "mlbb_id", "mlbb_server_id", "secondary_role", "current_rank_stars",
-      "usual_play_time", "registration_mode", "main_role", "current_rank",
-      "participation_status", "member_status", "moderation_status",
-      "membership_deactivated_at_ms", "membership_deleted_at_ms", "needs_review_reason",
-      "rejected_reason", "banned_reason", "submitted_at_ms", "province", "city_or_regency",
-      "district", "already_joined_community_group", "referral_name", "reason_to_join",
-      "culture_consent", "allow_notifications", "calendar_connected",
-      "notification_consent_at_ms", "created_at_ms", "updated_at_ms",
+      "convex_id",
+      "clerk_user_id",
+      "display_name",
+      "plp_username",
+      "discord_username",
+      "ingame_nickname",
+      "ingame_nickname_display",
+      "whatsapp_name",
+      "mobile_legend_id",
+      "mlbb_server",
+      "mlbb_id",
+      "mlbb_server_id",
+      "secondary_role",
+      "current_rank_stars",
+      "usual_play_time",
+      "registration_mode",
+      "main_role",
+      "current_rank",
+      "participation_status",
+      "member_status",
+      "moderation_status",
+      "membership_deactivated_at_ms",
+      "membership_deleted_at_ms",
+      "needs_review_reason",
+      "rejected_reason",
+      "banned_reason",
+      "submitted_at_ms",
+      "province",
+      "city_or_regency",
+      "district",
+      "already_joined_community_group",
+      "referral_name",
+      "reason_to_join",
+      "culture_consent",
+      "allow_notifications",
+      "calendar_connected",
+      "notification_consent_at_ms",
+      "created_at_ms",
+      "updated_at_ms",
     ].join(","),
     limit: "2",
   });

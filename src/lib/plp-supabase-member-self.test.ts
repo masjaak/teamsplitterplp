@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  isSupabaseDevProfileCreateEnabled,
   isSupabaseDevMemberSelfEnabled,
+  createMemberProfileInSupabaseDev,
   readMyProfileFromSupabaseDev,
 } from "./plp-supabase-member-self";
 
@@ -8,6 +10,7 @@ const env = {
   VITE_PLP_RUNTIME_ENVIRONMENT: "staging",
   VITE_PLP_BACKEND_SOURCE: "supabase_dev_rooms",
   VITE_PLP_SUPABASE_MEMBER_SELF: "true",
+  VITE_PLP_SUPABASE_PROFILE_CREATE: "true",
   VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co",
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_localfixture",
 };
@@ -54,6 +57,38 @@ const ownRow = {
   updated_at_ms: 1770000010000,
 };
 
+const newProfile = {
+  displayName: "Testing",
+  plpUsername: "bapak-test",
+  discordUsername: "bapak#1234",
+  whatsappName: "081234567890",
+  ingameNickname: "Tester",
+  mobileLegendId: "12345678",
+  mlbbId: "12345678",
+  mlbbServer: "9999",
+  mlbbServerId: "9999",
+  mainRole: "Roamer",
+  secondaryRole: "Mid",
+  currentRank: "Mythic",
+  currentRankStars: 5,
+  usualPlayTime: "Malam",
+  province: "DKI Jakarta",
+  cityOrRegency: "Jakarta Selatan",
+  district: "Kebayoran Baru",
+  alreadyJoinedCommunityGroup: "yes" as const,
+  referralName: "Teman",
+  reasonToJoin: "Ingin mabar rutin dengan komunitas yang tertib.",
+  cultureConsent: true,
+  notificationConsent: true,
+  registrationMode: "solo" as const,
+  allowNotifications: true,
+  maritalStatus: "married",
+  eligibilityAttested: true,
+  hasChildren: true,
+  discoverySource: "friend",
+  avatar: "https://images.clerk.dev/profile.png",
+};
+
 describe("Clerk session Supabase DEV owner-only profile adapter", () => {
   it("enables the member read only for an explicitly flagged staging build", () => {
     expect(isSupabaseDevMemberSelfEnabled(env)).toBe(true);
@@ -66,6 +101,150 @@ describe("Clerk session Supabase DEV owner-only profile adapter", () => {
     expect(
       isSupabaseDevMemberSelfEnabled({ ...env, VITE_PLP_SUPABASE_MEMBER_SELF: undefined }),
     ).toBe(false);
+  });
+
+  it("enables profile creation only with both explicit staging flags", () => {
+    expect(isSupabaseDevProfileCreateEnabled(env)).toBe(true);
+    expect(
+      isSupabaseDevProfileCreateEnabled({ ...env, VITE_PLP_SUPABASE_MEMBER_SELF: undefined }),
+    ).toBe(false);
+    expect(
+      isSupabaseDevProfileCreateEnabled({ ...env, VITE_PLP_SUPABASE_PROFILE_CREATE: undefined }),
+    ).toBe(false);
+    expect(
+      isSupabaseDevProfileCreateEnabled({ ...env, VITE_PLP_RUNTIME_ENVIRONMENT: "production" }),
+    ).toBe(false);
+  });
+
+  it("submits a new profile through the owner-derived DEV RPC", async () => {
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ok: true,
+        memberStatus: "pending_review",
+        profileId: "plp_profiles:synthetic",
+      }),
+    }));
+    const result = await createMemberProfileInSupabaseDev(
+      env,
+      newProfile,
+      async () => "clerk-session-jwt",
+      fetcher as unknown as typeof fetch,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      memberStatus: "pending_review",
+      profileId: "plp_profiles:synthetic",
+    });
+    const [url, init] = fetcher.mock.calls[0];
+    expect(String(url)).toContain("/rest/v1/rpc/plp_create_member_profile_v1");
+    expect(init?.headers).toEqual({
+      apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      Authorization: "Bearer clerk-session-jwt",
+      accept: "application/json",
+      "content-type": "application/json",
+    });
+    expect(JSON.parse(String(init?.body))).toEqual({ p_profile: newProfile });
+    expect(String(init?.body)).not.toContain("clerkUserId");
+    expect(String(init?.body)).not.toContain("service_role");
+  });
+
+  it("requires both staging profile flags and rejects owner IDs from the payload", async () => {
+    const tokenGetter = vi.fn(async () => "jwt");
+    const fetcher = vi.fn();
+    await expect(
+      createMemberProfileInSupabaseDev(
+        { ...env, VITE_PLP_SUPABASE_PROFILE_CREATE: undefined },
+        newProfile,
+        tokenGetter,
+        fetcher as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow(/both staging feature flags/);
+    await expect(
+      createMemberProfileInSupabaseDev(
+        env,
+        { ...newProfile, clerkUserId: "user_spoof" } as typeof newProfile,
+        tokenGetter,
+        fetcher as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow();
+    expect(tokenGetter).not.toHaveBeenCalled();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on missing sessions and hides RPC response bodies", async () => {
+    const fetcher = vi.fn();
+    await expect(
+      createMemberProfileInSupabaseDev(env, newProfile, async () => null, fetcher as typeof fetch),
+    ).rejects.toThrow("Missing authenticated Clerk session");
+    const denied = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+      ok: false,
+      status: 403,
+      json: async () => ({ message: "private database detail" }),
+    }));
+    await expect(
+      createMemberProfileInSupabaseDev(
+        env,
+        newProfile,
+        async () => "jwt",
+        denied as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow("HTTP 403");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("shows only explicit profile validation errors and hides database details", async () => {
+    const validation = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ code: "P0001", message: "notification_consent_required" }),
+    }));
+    await expect(
+      createMemberProfileInSupabaseDev(
+        env,
+        newProfile,
+        async () => "jwt",
+        validation as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow("Consent notifikasi wajib dicentang.");
+
+    const unknown = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ code: "P0001", message: "private profile SQL detail" }),
+    }));
+    await expect(
+      createMemberProfileInSupabaseDev(
+        env,
+        newProfile,
+        async () => "jwt",
+        unknown as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow("HTTP 400");
+
+    const internal = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+      ok: false,
+      status: 409,
+      json: async () => ({ code: "23505", message: "private constraint data" }),
+    }));
+    await expect(
+      createMemberProfileInSupabaseDev(
+        env,
+        newProfile,
+        async () => "jwt",
+        internal as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow("HTTP 409");
+    await expect(
+      createMemberProfileInSupabaseDev(
+        env,
+        newProfile,
+        async () => "jwt",
+        internal as unknown as typeof fetch,
+      ),
+    ).rejects.not.toThrow("private constraint data");
   });
 
   it("does not allow production or unscoped project configurations", async () => {
