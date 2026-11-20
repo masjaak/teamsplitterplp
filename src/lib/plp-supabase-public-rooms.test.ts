@@ -7,6 +7,7 @@ import {
   listSupabaseDevRoomPlayers,
   sortSupabaseDevRooms,
   submitSupabaseDevPlayerToRoom,
+  useSupabaseDevPortalStatus,
   useSupabaseDevRoomRegistration,
   useSupabaseDevRooms,
   validatedDevConfig,
@@ -117,6 +118,12 @@ describe("PLP Supabase DEV public room read adapter", () => {
     expect(useSupabaseDevRoomRegistration({ ...config, VITE_PLP_SUPABASE_ROOM_REGISTRATION: "true" })).toBe(true);
     expect(useSupabaseDevRoomRegistration(config)).toBe(false);
     expect(useSupabaseDevRoomRegistration({ ...config, VITE_PLP_RUNTIME_ENVIRONMENT: "production", VITE_PLP_SUPABASE_ROOM_REGISTRATION: "true" })).toBe(false);
+  });
+
+  it("keeps portal reads on Convex until the matching settings writer is enabled", () => {
+    expect(useSupabaseDevPortalStatus(config)).toBe(false);
+    expect(useSupabaseDevPortalStatus({ ...config, VITE_PLP_SUPABASE_PORTAL_STATUS: "true" })).toBe(true);
+    expect(useSupabaseDevPortalStatus({ ...config, VITE_PLP_RUNTIME_ENVIRONMENT: "production", VITE_PLP_SUPABASE_PORTAL_STATUS: "true" })).toBe(false);
   });
 
   it("reads only the sanitized public roster shape", async () => {

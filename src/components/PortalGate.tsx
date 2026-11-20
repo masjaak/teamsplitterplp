@@ -27,7 +27,7 @@ import {
   type PortalSettingsLike,
 } from "@/lib/portal-gate";
 import {
-  useSupabaseDevRooms,
+  useSupabaseDevPortalStatus,
   type SupabaseDevRoomsEnv,
 } from "@/lib/plp-supabase-dev-config";
 import { getSupabaseDevPortalStatus } from "@/lib/plp-supabase-public-portal";
@@ -36,10 +36,11 @@ function usePortalSettings(): PortalSettingsLike | null | undefined {
   const env: SupabaseDevRoomsEnv = {
     VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
     VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_PLP_SUPABASE_PORTAL_STATUS: import.meta.env.VITE_PLP_SUPABASE_PORTAL_STATUS as string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
   };
-  const stagingSupabase = useSupabaseDevRooms(env);
+  const stagingSupabase = useSupabaseDevPortalStatus(env);
   const convexSettings = useConvexQuery(
     anyApi.settings.getSettings,
     stagingSupabase ? "skip" : {},

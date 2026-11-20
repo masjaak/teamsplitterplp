@@ -5,6 +5,7 @@ export type SupabaseDevRoomsEnv = {
   VITE_PLP_RUNTIME_ENVIRONMENT?: string;
   VITE_PLP_BACKEND_SOURCE?: string;
   VITE_PLP_SUPABASE_ROOM_REGISTRATION?: string;
+  VITE_PLP_SUPABASE_PORTAL_STATUS?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 };
@@ -17,6 +18,10 @@ export function useSupabaseDevRooms(env: SupabaseDevRoomsEnv): boolean {
 
 export function useSupabaseDevRoomRegistration(env: SupabaseDevRoomsEnv): boolean {
   return useSupabaseDevRooms(env) && env.VITE_PLP_SUPABASE_ROOM_REGISTRATION === "true";
+}
+
+export function useSupabaseDevPortalStatus(env: SupabaseDevRoomsEnv): boolean {
+  return useSupabaseDevRooms(env) && env.VITE_PLP_SUPABASE_PORTAL_STATUS === "true";
 }
 
 export function validatedDevConfig(env: SupabaseDevRoomsEnv): { endpoint: string; publishableKey: string } {

@@ -11,6 +11,7 @@ import {
   PUBLIC_ROOM_TABLE,
   useSupabaseDevRooms,
   useSupabaseDevRoomRegistration,
+  useSupabaseDevPortalStatus,
   validatedDevConfig,
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
@@ -18,6 +19,7 @@ import {
 export {
   useSupabaseDevRooms,
   useSupabaseDevRoomRegistration,
+  useSupabaseDevPortalStatus,
   validatedDevConfig,
 } from "./plp-supabase-dev-config";
 export type { SupabaseDevRoomsEnv } from "./plp-supabase-dev-config";
