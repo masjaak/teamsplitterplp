@@ -25,6 +25,7 @@ import { setAdminLabel } from "./admin-session";
 import {
   isSupabaseDevMemberDatabaseEnabled,
   isSupabaseDevPortalStatusEnabled,
+  isSupabaseDevProfileUpdatesEnabled,
   getSupabaseDevRoomsEnvFromVite,
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
@@ -60,7 +61,11 @@ export function getSupabaseDevAdminEnvFromVite(): SupabaseDevRoomsEnv {
 }
 
 function hasSupabaseAdminBackend(env: SupabaseDevRoomsEnv): boolean {
-  return isSupabaseDevPortalStatusEnabled(env) || isSupabaseDevMemberDatabaseEnabled(env);
+  return (
+    isSupabaseDevPortalStatusEnabled(env) ||
+    isSupabaseDevMemberDatabaseEnabled(env) ||
+    isSupabaseDevProfileUpdatesEnabled(env)
+  );
 }
 
 function clearLegacyKey(): void {
@@ -165,8 +170,7 @@ export async function loginAdminWithPassword(
   const client = getConvexClient();
   const env = getSupabaseDevAdminEnvFromVite();
   const supabaseAdminEnabled = hasSupabaseAdminBackend(env);
-  if (!client && !isSupabaseDevMemberDatabaseEnabled(env))
-    throw new Error("Admin backend unavailable.");
+  if (!client && !hasSupabaseAdminBackend(env)) throw new Error("Admin backend unavailable.");
   const supabaseSession = supabaseAdminEnabled
     ? await callSupabaseDevPortalAdmin<{ token: string; expiresAt: number; label?: string }>(
         env,
@@ -218,7 +222,10 @@ export async function loginAdminWithPassword(
       password,
     })) as { token: string; expiresAt: number; label: string };
   } catch (error) {
-    if (isSupabaseDevMemberDatabaseEnabled(env) && supabaseSession) {
+    if (
+      (isSupabaseDevMemberDatabaseEnabled(env) || isSupabaseDevProfileUpdatesEnabled(env)) &&
+      supabaseSession
+    ) {
       const session = {
         token: supabaseSession.token,
         expiresAt: supabaseSession.expiresAt,

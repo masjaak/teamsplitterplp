@@ -1,6 +1,15 @@
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { useAuth } from "@clerk/tanstack-react-start";
+import { useQuery as useTanstackQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
 import { MessageCircle, ChevronRight } from "lucide-react";
+import {
+  getSupabaseMemberProfileUpdateEnvFromVite,
+  isSupabaseDevProfileUpdatesEnabled,
+  readMyPendingProfileUpdateFromSupabaseDev,
+  subscribeToSupabaseDevProfileUpdate,
+} from "@/lib/plp-supabase-member-profile-update";
 
 type CommunitySettings = {
   adminWhatsappNumber: string | null;
@@ -42,6 +51,37 @@ export function MemberStatusNotice({
 
 export function PendingProfileUpdateStatusNotice({
   clerkUserId,
+  profileId,
+  status,
+  reason,
+  profileUpdateNotice,
+}: {
+  clerkUserId: string;
+  profileId: string;
+  status: string;
+  reason?: string | null;
+  profileUpdateNotice: boolean;
+}) {
+  const env = getSupabaseMemberProfileUpdateEnvFromVite();
+  return isSupabaseDevProfileUpdatesEnabled(env) ? (
+    <SupabasePendingProfileUpdateStatusNotice
+      profileId={profileId}
+      status={status}
+      reason={reason}
+      profileUpdateNotice={profileUpdateNotice}
+    />
+  ) : (
+    <ConvexPendingProfileUpdateStatusNotice
+      clerkUserId={clerkUserId}
+      status={status}
+      reason={reason}
+      profileUpdateNotice={profileUpdateNotice}
+    />
+  );
+}
+
+function ConvexPendingProfileUpdateStatusNotice({
+  clerkUserId,
   status,
   reason,
   profileUpdateNotice,
@@ -64,6 +104,57 @@ export function PendingProfileUpdateStatusNotice({
     />
   );
 }
+
+function SupabasePendingProfileUpdateStatusNotice({
+  profileId,
+  status,
+  reason,
+  profileUpdateNotice,
+}: {
+  profileId: string;
+  status: string;
+  reason?: string | null;
+  profileUpdateNotice: boolean;
+}) {
+  const { getToken } = useAuth();
+  const queryClient = useQueryClient();
+  const env = useMemo(() => getSupabaseMemberProfileUpdateEnvFromVite(), []);
+  const queryKey = useMemo(
+    () => ["plp", "supabase-dev", "pending-profile-update", profileId] as const,
+    [profileId],
+  );
+  const enabled = status === "verified_member" || profileUpdateNotice;
+  const pending = useTanstackQuery({
+    queryKey,
+    queryFn: () => readMyPendingProfileUpdateFromSupabaseDev(env, () => getToken()),
+    enabled,
+    retry: false,
+    refetchInterval: enabled ? 15_000 : false,
+  });
+
+  useEffect(
+    () =>
+      enabled
+        ? subscribeToSupabaseDevProfileUpdate(
+            env,
+            profileId,
+            () => getToken(),
+            () => {
+              void queryClient.invalidateQueries({ queryKey });
+            },
+          )
+        : undefined,
+    [enabled, env, getToken, profileId, queryClient, queryKey],
+  );
+
+  return (
+    <MemberStatusNotice
+      status={status}
+      reason={reason}
+      hasPendingProfileUpdate={profileUpdateNotice || pending.data?.status === "pending"}
+    />
+  );
+}
 export function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
@@ -78,9 +169,7 @@ export function Row({ label, value }: { label: string; value: string }) {
 }
 export function ProfileAdminHelpCard() {
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | CommunitySettings
-    | null
-    | undefined;
+    CommunitySettings | null | undefined;
   const adminWA = settings?.adminWhatsappNumber || "";
 
   return (

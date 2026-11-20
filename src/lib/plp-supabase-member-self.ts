@@ -12,7 +12,7 @@
 import { z } from "zod";
 import type { ProfileFormValues } from "@/features/profile-form/model";
 
-const SUPABASE_DEV_ORIGIN = "https://rlbyswuwtbhssbicgeao.supabase.co";
+export const SUPABASE_DEV_ORIGIN = "https://rlbyswuwtbhssbicgeao.supabase.co";
 const PROFILE_TABLE = "plp_member_self_v1";
 
 export type SupabaseMemberAuthEnv = {
@@ -103,6 +103,24 @@ const profileCreateInputSchema = z
     avatar: z.string().optional(),
   })
   .strict();
+const profileUpdateOnboardingInputSchema = profileCreateInputSchema
+  .partial()
+  .extend({
+    displayName: z.string(),
+    whatsappName: z.string(),
+    ingameNickname: z.string(),
+    mainRole: z.string(),
+    currentRank: z.string(),
+    province: z.string(),
+    cityOrRegency: z.string(),
+    alreadyJoinedCommunityGroup: z.enum(["yes", "no"]),
+    reasonToJoin: z.string(),
+    cultureConsent: z.boolean(),
+    notificationConsent: z.boolean(),
+    registrationMode: z.enum(["solo", "team"]),
+    allowNotifications: z.boolean(),
+  })
+  .strict();
 
 const profileCreateResultSchema = z
   .object({
@@ -160,7 +178,7 @@ const memberLinkMessages: Record<string, string> = {
   member_claim_reason_invalid: "Alasan klaim tidak valid.",
 };
 
-const profileCreateMessages: Record<string, string> = {
+export const profileMessages: Record<string, string> = {
   allow_notifications_invalid: "Pengaturan notifikasi tidak valid.",
   admin_profile_not_allowed: "Akun admin tidak diproses sebagai member.",
   already_joined_invalid: "Status join grup komunitas tidak valid.",
@@ -527,16 +545,16 @@ export async function createMemberProfileInSupabaseDev(
       errorBody.code === "P0001" &&
       "message" in errorBody &&
       typeof errorBody.message === "string" &&
-      Object.hasOwn(profileCreateMessages, errorBody.message)
+      Object.hasOwn(profileMessages, errorBody.message)
     ) {
-      throw new Error(profileCreateMessages[errorBody.message]);
+      throw new Error(profileMessages[errorBody.message]);
     }
     throw new Error("PLP Supabase member profile create failed (HTTP " + response.status + ")");
   }
   return profileCreateResultSchema.parse(await response.json());
 }
 
-function validatedStagingConfig(env: SupabaseMemberAuthEnv) {
+export function validatedStagingConfig(env: SupabaseMemberAuthEnv) {
   if (!isSupabaseDevMemberSelfEnabled(env)) {
     throw new Error("PLP Supabase member-profile auth requires the staging feature flag");
   }

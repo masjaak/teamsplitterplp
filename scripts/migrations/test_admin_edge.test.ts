@@ -246,4 +246,66 @@ describe("replacement admin credential boundary", () => {
     }
     expect(rpc).not.toHaveBeenCalled();
   });
+
+  it("routes profile update listing and review through the member-review capability RPC", async () => {
+    const rpc = vi.fn(async () => ({
+      rows: [],
+      totalMatched: 0,
+      hasMore: false,
+      nextCursor: null,
+    }));
+    const handler = createAdminHandler(rpc);
+    const token = "a".repeat(64);
+    const listed = await handler(
+      request({
+        operation: "listPendingProfileUpdateRequests",
+        args: { adminToken: token, search: "Member", limit: 25 },
+      }),
+    );
+    expect(listed.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("plp_member_profile_updates_admin_v1", {
+      p_admin_token: token,
+      p_operation: "listPendingProfileUpdateRequests",
+      p_args: { adminToken: token, search: "Member", limit: 25 },
+    });
+
+    rpc.mockClear();
+    const reviewed = await handler(
+      request({
+        operation: "reviewProfileUpdateRequest",
+        args: {
+          adminToken: token,
+          requestId: "profileUpdateRequests:fixture",
+          decision: "rejected",
+          reason: "Needs proof",
+        },
+      }),
+    );
+    expect(reviewed.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "plp_member_profile_updates_admin_v1",
+      expect.objectContaining({
+        p_admin_token: token,
+        p_operation: "reviewProfileUpdateRequest",
+      }),
+    );
+
+    rpc.mockClear();
+    for (const args of [
+      { adminToken: token, requestId: "profileUpdateRequests:fixture", decision: "promote" },
+      {
+        adminToken: token,
+        requestId: "profileUpdateRequests:fixture",
+        decision: "rejected",
+        reason: "x".repeat(501),
+      },
+      { adminToken: token, search: "x".repeat(101), limit: 1000 },
+      { adminToken: token, search: "member", limit: 1001 },
+    ]) {
+      const operation =
+        "requestId" in args ? "reviewProfileUpdateRequest" : "listPendingProfileUpdateRequests";
+      expect((await handler(request({ operation, args }))).status).toBe(400);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
 });

@@ -7,6 +7,7 @@ import { getCurrentAdminAccess, getSupabaseAdminToken } from "@/lib/admin-auth";
 import {
   getSupabaseDevRoomsEnvFromVite,
   isSupabaseDevMemberDatabaseEnabled,
+  isSupabaseDevProfileUpdatesEnabled,
 } from "@/lib/plp-supabase-dev-config";
 
 export function AdminCapabilityGate({
@@ -16,7 +17,11 @@ export function AdminCapabilityGate({
   capability: string;
   children: React.ReactNode;
 }) {
-  return isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite()) ? (
+  const env = getSupabaseDevRoomsEnvFromVite();
+  const supabaseMode =
+    isSupabaseDevMemberDatabaseEnabled(env) ||
+    (capability === "member_review" && isSupabaseDevProfileUpdatesEnabled(env));
+  return supabaseMode ? (
     <SupabaseAdminCapabilityGate capability={capability}>{children}</SupabaseAdminCapabilityGate>
   ) : (
     <ConvexAdminCapabilityGate capability={capability}>{children}</ConvexAdminCapabilityGate>

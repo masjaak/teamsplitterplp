@@ -14,6 +14,7 @@ import { AdminCapabilityGate } from "./AdminCapabilityGate";
 import {
   getSupabaseDevRoomsEnvFromVite,
   isSupabaseDevMemberDatabaseEnabled,
+  isSupabaseDevProfileUpdatesEnabled,
 } from "@/lib/plp-supabase-dev-config";
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
@@ -136,13 +137,15 @@ function AdminShellFrame({
   const copy = PAGE_COPY[currentPath] ?? PAGE_COPY["/admin"];
   const capability = getAdminRouteCapability(currentPath);
   const [notifications, setNotifications] = useState<AdminNotificationCounts>({});
-  const supabaseMemberDatabaseMode =
-    currentPath === "/admin/database-member" &&
-    isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite());
+  const supabaseAdminPageMode =
+    (currentPath === "/admin/database-member" &&
+      isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite())) ||
+    (currentPath === "/admin/member-verification" &&
+      isSupabaseDevProfileUpdatesEnabled(getSupabaseDevRoomsEnvFromVite()));
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
-      {!supabaseMemberDatabaseMode && (
+      {!supabaseAdminPageMode && (
         <RouteErrorBoundary
           key={revision}
           fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}

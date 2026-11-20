@@ -4,12 +4,17 @@ import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { AdminSessionExpiredCard, AdminTransientErrorCard } from "@/components/RouteErrorBoundary";
 import { MemberVerificationAdminSection } from "@/features/admin/member-verification/MemberVerificationAdminSection";
+import { SupabaseProfileUpdateReviewSection } from "@/features/admin/member-verification/SupabaseProfileUpdateReviewSection";
 import {
   getLatestMemberVerificationDebugState,
   MEMBER_VERIFICATION_ERROR_MESSAGE,
 } from "@/features/admin/member-verification/memberVerificationState";
 import type { SectionId } from "@/features/admin/member-verification/memberVerificationState";
 import { ADMIN_ACCESS_CHANGED_EVENT } from "@/lib/admin-auth";
+import {
+  getSupabaseDevRoomsEnvFromVite,
+  isSupabaseDevProfileUpdatesEnabled,
+} from "@/lib/plp-supabase-dev-config";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import {
   buildRouteErrorDiagnostics,
@@ -47,21 +52,29 @@ export const Route = createFileRoute("/admin_/member-verification")({
 function AdminMemberVerificationRoute() {
   const search = Route.useSearch();
   const { token: adminToken } = useAdminSessionLifecycle();
+  const supabaseProfileUpdates =
+    isSupabaseDevProfileUpdatesEnabled(getSupabaseDevRoomsEnvFromVite()) &&
+    (!search.section || search.section === "updates") &&
+    search.view !== "claims";
   if (!adminToken)
     return (
       <AdminLoginGate
-        pageTitle="Verifikasi Member"
+        pageTitle={supabaseProfileUpdates ? "Profile Updates" : "Verifikasi Member"}
         onUnlock={() => window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT))}
       />
     );
   return (
     <AdminShell currentPath="/admin/member-verification">
       <MemberVerificationErrorBoundary>
-        <MemberVerificationAdminSection
-          initialSection={search.section ?? (search.view === "claims" ? "needs" : undefined)}
-          initialInviteView={search.view}
-          initialClaimId={search.claimId}
-        />
+        {supabaseProfileUpdates ? (
+          <SupabaseProfileUpdateReviewSection />
+        ) : (
+          <MemberVerificationAdminSection
+            initialSection={search.section ?? (search.view === "claims" ? "needs" : undefined)}
+            initialInviteView={search.view}
+            initialClaimId={search.claimId}
+          />
+        )}
       </MemberVerificationErrorBoundary>
     </AdminShell>
   );

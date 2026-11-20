@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation } from "convex/react";
 import { anyApi } from "convex/server";
-import { useUser, useClerk } from "@clerk/tanstack-react-start";
+import { useAuth, useUser, useClerk } from "@clerk/tanstack-react-start";
 import { Pencil, Crown, Shield, Calendar, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
@@ -26,6 +26,12 @@ import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getCanonicalMemberStatus, getMissingMemberVerificationFields } from "@/lib/member-status";
 import { formatMlbbIdentity, resolveMlbbIdentity } from "@/lib/mlbb-identity";
 import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
+import { getSupabaseMemberAuthEnvFromVite } from "@/lib/plp-supabase-member-self";
+import {
+  getSupabaseMemberProfileUpdateEnvFromVite,
+  isSupabaseDevProfileUpdatesEnabled,
+  updateMemberProfileInSupabaseDev,
+} from "@/lib/plp-supabase-member-profile-update";
 
 type ProfileRow = {
   _id: string;
@@ -72,7 +78,10 @@ function formatProfileStatus(status: string): string {
 
 export function ProfilePage() {
   const { user, isLoaded } = useUser();
+  const { getToken } = useAuth();
   const clerk = useClerk();
+  const profileUpdateEnv = getSupabaseMemberProfileUpdateEnvFromVite();
+  const useSupabaseProfileUpdates = isSupabaseDevProfileUpdatesEnabled(profileUpdateEnv);
   const profile = useMemberProfileQuery(user?.id, isLoaded && Boolean(user)) as
     ProfileRow | null | undefined;
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
@@ -307,64 +316,49 @@ export function ProfilePage() {
                     allowNotifications: profile.allowNotifications ?? true,
                   }}
                   onSubmit={async (values) => {
-                    const result =
-                      memberStatus === "verified_member"
-                        ? ((await updateProfile({
+                    const profileEditPatch = {
+                      displayName: values.displayName,
+                      plpUsername: values.plpUsername || undefined,
+                      discordUsername: values.discordUsername || undefined,
+                      whatsappName: values.whatsappName,
+                      ingameNickname: values.ingameNickname,
+                      mobileLegendId: values.mobileLegendId,
+                      mlbbServer: values.mlbbServer || undefined,
+                      mlbbId: values.mlbbId,
+                      mlbbServerId: values.mlbbServerId || undefined,
+                      mainRole: values.mainRole,
+                      secondaryRole: values.secondaryRole || undefined,
+                      currentRank: values.currentRank,
+                      currentRankStars: values.currentRankStars,
+                      usualPlayTime: values.usualPlayTime,
+                      province: values.province,
+                      cityOrRegency: values.cityOrRegency,
+                      district: values.district || undefined,
+                      alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                      referralName: values.referralName || undefined,
+                      reasonToJoin: values.reasonToJoin,
+                      cultureConsent: values.cultureConsent,
+                      registrationMode: values.registrationMode,
+                      allowNotifications: values.allowNotifications,
+                    };
+                    const onboardingProfile = {
+                      ...profileEditPatch,
+                      notificationConsent: values.notificationConsent,
+                      avatar: user.imageUrl || undefined,
+                    };
+                    const result = (await (useSupabaseProfileUpdates
+                      ? updateMemberProfileInSupabaseDev(
+                          profileUpdateEnv,
+                          memberStatus === "verified_member" ? profileEditPatch : onboardingProfile,
+                          memberStatus === "verified_member" ? "edit" : "onboarding",
+                          () => getToken(),
+                        )
+                      : memberStatus === "verified_member"
+                        ? updateProfile({ clerkUserId: user.id, patch: profileEditPatch })
+                        : submitOnboarding({
                             clerkUserId: user.id,
-                            patch: {
-                              displayName: values.displayName,
-                              plpUsername: values.plpUsername || undefined,
-                              discordUsername: values.discordUsername || undefined,
-                              whatsappName: values.whatsappName,
-                              ingameNickname: values.ingameNickname,
-                              mobileLegendId: values.mobileLegendId,
-                              mlbbServer: values.mlbbServer || undefined,
-                              mlbbId: values.mlbbId,
-                              mlbbServerId: values.mlbbServerId || undefined,
-                              mainRole: values.mainRole,
-                              secondaryRole: values.secondaryRole || undefined,
-                              currentRank: values.currentRank,
-                              currentRankStars: values.currentRankStars,
-                              usualPlayTime: values.usualPlayTime,
-                              province: values.province,
-                              cityOrRegency: values.cityOrRegency,
-                              district: values.district || undefined,
-                              alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-                              referralName: values.referralName || undefined,
-                              reasonToJoin: values.reasonToJoin,
-                              cultureConsent: values.cultureConsent,
-                              registrationMode: values.registrationMode,
-                              allowNotifications: values.allowNotifications,
-                            },
-                          })) as { profileUpdateStatus?: "pending" | null })
-                        : ((await submitOnboarding({
-                            clerkUserId: user.id,
-                            displayName: values.displayName,
-                            plpUsername: values.plpUsername || undefined,
-                            discordUsername: values.discordUsername || undefined,
-                            whatsappName: values.whatsappName,
-                            ingameNickname: values.ingameNickname,
-                            mobileLegendId: values.mobileLegendId,
-                            mlbbServer: values.mlbbServer || undefined,
-                            mlbbId: values.mlbbId,
-                            mlbbServerId: values.mlbbServerId || undefined,
-                            mainRole: values.mainRole,
-                            secondaryRole: values.secondaryRole || undefined,
-                            currentRank: values.currentRank,
-                            currentRankStars: values.currentRankStars,
-                            usualPlayTime: values.usualPlayTime,
-                            province: values.province,
-                            cityOrRegency: values.cityOrRegency,
-                            district: values.district || undefined,
-                            alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-                            referralName: values.referralName || undefined,
-                            reasonToJoin: values.reasonToJoin,
-                            cultureConsent: values.cultureConsent,
-                            notificationConsent: values.notificationConsent,
-                            registrationMode: values.registrationMode,
-                            allowNotifications: values.allowNotifications,
-                            avatar: user.imageUrl || undefined,
-                          })) as { memberStatus?: "pending_review" | null });
+                            ...onboardingProfile,
+                          }))) as { profileUpdateStatus?: "pending" | null };
                     if (
                       memberStatus === "verified_member" &&
                       "profileUpdateStatus" in result &&
@@ -418,6 +412,7 @@ export function ProfilePage() {
                   >
                     <PendingProfileUpdateStatusNotice
                       clerkUserId={user.id}
+                      profileId={profile._id}
                       status={memberStatus}
                       reason={
                         profile.needsReviewReason || profile.rejectedReason || profile.bannedReason

@@ -52,6 +52,8 @@ describe("staged dual admin session for portal settings", () => {
     vi.stubEnv("VITE_PLP_BACKEND_SOURCE", "supabase_dev_rooms");
     vi.stubEnv("VITE_PLP_SUPABASE_PORTAL_STATUS", "true");
     vi.stubEnv("VITE_PLP_SUPABASE_MEMBER_DATABASE", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_MEMBER_SELF", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_PROFILE_UPDATES", "false");
     vi.stubEnv("VITE_SUPABASE_URL", "https://rlbyswuwtbhssbicgeao.supabase.co");
     vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_testfixture");
     mocks.convexAction.mockResolvedValue({
@@ -150,5 +152,37 @@ describe("staged dual admin session for portal settings", () => {
     expect(mocks.supabaseAdmin).toHaveBeenCalledWith(expect.any(Object), "revokeAdminSession", {
       token: "b".repeat(64),
     });
+  });
+
+  it("uses the profile-review Supabase session when Convex is unavailable", async () => {
+    vi.stubEnv("VITE_PLP_SUPABASE_PORTAL_STATUS", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_MEMBER_SELF", "true");
+    vi.stubEnv("VITE_PLP_SUPABASE_PROFILE_UPDATES", "true");
+    mocks.convexAvailable = false;
+    mocks.supabaseAdmin.mockImplementation(async (_env, operation) => {
+      if (operation === "loginAdmin")
+        return { token: "c".repeat(64), expiresAt: Date.now() + 60_000, label: "Review Admin" };
+      if (operation === "getCurrentAdminAccess")
+        return { role: "admin", status: "active", permissions: ["member_review"] };
+      if (operation === "getCurrentAdmin")
+        return { _id: "admin-review", username: "review-admin", label: "Review Admin" };
+      return null;
+    });
+
+    await expect(loginAdminWithPassword("review-admin", "password")).resolves.toMatchObject({
+      token: "c".repeat(64),
+      label: "Review Admin",
+    });
+    await expect(getCurrentAdminAccess()).resolves.toMatchObject({
+      role: "admin",
+      permissions: ["member_review"],
+    });
+    expect(mocks.convexAction).not.toHaveBeenCalled();
+    expect(mocks.supabaseAdmin).toHaveBeenCalledWith(
+      expect.objectContaining({ VITE_PLP_SUPABASE_PROFILE_UPDATES: "true" }),
+      "getCurrentAdminAccess",
+      { adminToken: "c".repeat(64) },
+    );
+    await logoutAdmin();
   });
 });

@@ -26,6 +26,7 @@ import { ADMIN_ACCESS_CHANGED_EVENT, getAdminToken } from "@/lib/admin-auth";
 import {
   getSupabaseDevRoomsEnvFromVite,
   isSupabaseDevMemberDatabaseEnabled,
+  isSupabaseDevProfileUpdatesEnabled,
 } from "@/lib/plp-supabase-dev-config";
 import {
   ADMIN_NAV_GROUPS,
@@ -98,13 +99,13 @@ export function SidebarContent({
     };
   }, []);
 
-  const supabaseMemberDatabaseMode = isSupabaseDevMemberDatabaseEnabled(
-    getSupabaseDevRoomsEnvFromVite(),
-  );
-  const filteredGroups = filterNavGroupsByCapabilities(
-    ADMIN_NAV_GROUPS,
-    supabaseMemberDatabaseMode ? ["member_database"] : myCapabilities,
-  );
+  const env = getSupabaseDevRoomsEnvFromVite();
+  const supabaseCapabilities = isSupabaseDevMemberDatabaseEnabled(env)
+    ? ["member_database"]
+    : isSupabaseDevProfileUpdatesEnabled(env)
+      ? ["member_review"]
+      : myCapabilities;
+  const filteredGroups = filterNavGroupsByCapabilities(ADMIN_NAV_GROUPS, supabaseCapabilities);
 
   return (
     <div className="flex min-h-full flex-col">

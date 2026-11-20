@@ -18,6 +18,11 @@ import {
   getSupabaseMemberAuthEnvFromVite,
   isSupabaseDevProfileCreateEnabled,
 } from "@/lib/plp-supabase-member-self";
+import {
+  getSupabaseMemberProfileUpdateEnvFromVite,
+  isSupabaseDevProfileUpdatesEnabled,
+  updateMemberProfileInSupabaseDev,
+} from "@/lib/plp-supabase-member-profile-update";
 
 export function CompleteProfilePage() {
   const router = useRouter();
@@ -25,7 +30,9 @@ export function CompleteProfilePage() {
   const { signOut } = useClerk();
   const { getToken } = useAuth();
   const profileCreateEnv = getSupabaseMemberAuthEnvFromVite();
+  const profileUpdateEnv = getSupabaseMemberProfileUpdateEnvFromVite();
   const useSupabaseProfileCreate = isSupabaseDevProfileCreateEnabled(profileCreateEnv);
+  const useSupabaseProfileUpdates = isSupabaseDevProfileUpdatesEnabled(profileUpdateEnv);
   const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
   const slowLoading = useSlowLoading(!isLoaded || !user);
   const redirectTo = getSafeRedirectTo();
@@ -189,8 +196,7 @@ export function CompleteProfilePage() {
                 submitLabel="Simpan perubahan, masuk dashboard"
                 submittingLabel="Menyimpan..."
                 onSubmit={async (values) => {
-                  const result = (await submitOnboarding({
-                    clerkUserId: user.id,
+                  const onboardingProfile = {
                     displayName: values.displayName,
                     plpUsername: values.plpUsername || undefined,
                     discordUsername: values.discordUsername || undefined,
@@ -215,7 +221,17 @@ export function CompleteProfilePage() {
                     notificationConsent: values.notificationConsent,
                     registrationMode: values.registrationMode,
                     allowNotifications: values.allowNotifications,
-                  })) as { profileUpdateStatus?: "pending" | null };
+                  };
+                  const result = (await (useSupabaseProfileUpdates
+                    ? updateMemberProfileInSupabaseDev(
+                        profileUpdateEnv,
+                        onboardingProfile,
+                        "onboarding",
+                        () => getToken(),
+                      )
+                    : submitOnboarding({ clerkUserId: user.id, ...onboardingProfile }))) as {
+                    profileUpdateStatus?: "pending" | null;
+                  };
                   toast.success(
                     result.profileUpdateStatus === "pending"
                       ? "Perubahan profile lu sudah dikirim dan menunggu review admin."

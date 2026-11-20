@@ -1,10 +1,5 @@
 export type VerificationStatus =
-  | "pending_review"
-  | "verified_member"
-  | "needs_review"
-  | "rejected"
-  | "banned"
-  | "needs_update";
+  "pending_review" | "verified_member" | "needs_review" | "rejected" | "banned" | "needs_update";
 
 export type VerificationProfile = {
   profileId: string;
@@ -67,6 +62,24 @@ export type VerificationProfileUpdateRequest = {
   rejectionReason: string | null;
 };
 
+export type ProfileUpdateReviewSummary = Pick<
+  VerificationProfile,
+  | "profileId"
+  | "displayName"
+  | "plpUsername"
+  | "discordUsername"
+  | "whatsappDisplayName"
+  | "mlbbNickname"
+  | "mlbbIdMasked"
+  | "mlbbServerId"
+  | "memberStatus"
+  | "updatedAt"
+>;
+
+export type ProfileUpdateReviewRequest = Omit<VerificationProfileUpdateRequest, "profile"> & {
+  profile: ProfileUpdateReviewSummary;
+};
+
 export type RolloutReport = {
   totalProfiles: number;
   profilesWithMemberStatus: number;
@@ -120,14 +133,7 @@ export type VerificationDiagnostics = {
 };
 
 export type SectionId =
-  | "update"
-  | "pending"
-  | "updates"
-  | "needs"
-  | "verified"
-  | "rejected"
-  | "banned"
-  | "diagnostics";
+  "update" | "pending" | "updates" | "needs" | "verified" | "rejected" | "banned" | "diagnostics";
 
 export type MemberVerificationDebugState = {
   functionName: "profiles.listMemberVerificationProfiles";

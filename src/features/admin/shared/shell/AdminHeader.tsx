@@ -28,6 +28,7 @@ import {
 import {
   getSupabaseDevRoomsEnvFromVite,
   isSupabaseDevMemberDatabaseEnabled,
+  isSupabaseDevProfileUpdatesEnabled,
 } from "@/lib/plp-supabase-dev-config";
 import {
   AdminNotificationButtonsFallback,
@@ -67,7 +68,8 @@ type AdminHeaderProps = {
 type CurrentAdmin = { _id: string; username: string; label: string };
 
 function AdminHeader(props: AdminHeaderProps) {
-  return isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite()) ? (
+  const env = getSupabaseDevRoomsEnvFromVite();
+  return isSupabaseDevMemberDatabaseEnabled(env) || isSupabaseDevProfileUpdatesEnabled(env) ? (
     <SupabaseAdminHeader {...props} />
   ) : (
     <ConvexAdminHeader {...props} />
@@ -133,7 +135,9 @@ function AdminHeaderView({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
-  const supabaseAdminMode = isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite());
+  const supabaseAdminMode =
+    isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite()) ||
+    isSupabaseDevProfileUpdatesEnabled(getSupabaseDevRoomsEnvFromVite());
   const { user } = useUser();
   const effectiveAccess = resolveEffectiveAdminAccess(currentAdminAccess);
   const roleLabel = effectiveAdminRoleLabel(currentAdminAccess);

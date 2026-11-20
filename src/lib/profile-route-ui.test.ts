@@ -29,14 +29,17 @@ describe("/profile route UI", () => {
     expect(profileSrc).toContain("Edit profil");
   });
 
-  it("prompts legacy members to update verification data and routes non-verified edits through submitOnboarding", () => {
+  it("prompts legacy members to update verification data and supports both staged profile update backends", () => {
     expect(profileSrc).toContain("Update data member dulu, pak.");
     expect(profileSrc).toContain("Update Data Member");
     expect(profileSrc).toContain(
       "const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);",
     );
     expect(profileSrc).toContain('memberStatus === "verified_member"');
-    expect(profileSrc).toContain("await submitOnboarding({");
+    expect(profileSrc).toContain("useSupabaseProfileUpdates");
+    expect(profileSrc).toContain("updateMemberProfileInSupabaseDev");
+    expect(profileSrc).toContain("submitOnboarding({");
+    expect(profileSrc).toContain("...onboardingProfile");
   });
 
   it("renders the completion CTA when no profile exists instead of a dead-end empty state", () => {

@@ -2,23 +2,27 @@ import type {
   VerificationStatus,
   VerificationProfile,
   VerificationProfileUpdateRequest,
+  ProfileUpdateReviewSummary,
+  ProfileUpdateReviewRequest,
   RolloutReport,
   VerificationDashboard,
   VerificationDiagnostics,
   SectionId,
   MemberVerificationDebugState,
-  MemberVerificationProfilesPage
+  MemberVerificationProfilesPage,
 } from "./memberVerificationTypes";
 export type {
   VerificationStatus,
   VerificationProfile,
   VerificationProfileUpdateRequest,
+  ProfileUpdateReviewSummary,
+  ProfileUpdateReviewRequest,
   RolloutReport,
   VerificationDashboard,
   VerificationDiagnostics,
   SectionId,
   MemberVerificationDebugState,
-  MemberVerificationProfilesPage
+  MemberVerificationProfilesPage,
 } from "./memberVerificationTypes";
 
 export const MEMBER_VERIFICATION_ERROR_MESSAGE =

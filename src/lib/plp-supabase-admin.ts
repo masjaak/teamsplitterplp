@@ -2,6 +2,7 @@ import {
   DEV_SUPABASE_HOST,
   isSupabaseDevPortalStatusEnabled,
   isSupabaseDevMemberDatabaseEnabled,
+  isSupabaseDevProfileUpdatesEnabled,
   validatedDevConfig,
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
@@ -15,12 +16,18 @@ export type SupabasePortalAdminOperation =
   | "setPortalStatus"
   | "listPendingMemberClaims"
   | "listClaimedMemberRows"
-  | "reviewMemberClaim";
+  | "reviewMemberClaim"
+  | "listPendingProfileUpdateRequests"
+  | "reviewProfileUpdateRequest";
 
 const memberDatabaseOperations = new Set<SupabasePortalAdminOperation>([
   "listPendingMemberClaims",
   "listClaimedMemberRows",
   "reviewMemberClaim",
+]);
+const profileUpdateOperations = new Set<SupabasePortalAdminOperation>([
+  "listPendingProfileUpdateRequests",
+  "reviewProfileUpdateRequest",
 ]);
 const adminSessionOperations = new Set<SupabasePortalAdminOperation>([
   "loginAdmin",
@@ -28,6 +35,12 @@ const adminSessionOperations = new Set<SupabasePortalAdminOperation>([
   "getCurrentAdmin",
   "getCurrentAdminAccess",
 ]);
+
+const adminModes = [
+  isSupabaseDevPortalStatusEnabled,
+  isSupabaseDevMemberDatabaseEnabled,
+  isSupabaseDevProfileUpdatesEnabled,
+];
 
 export class SupabasePortalAdminError extends Error {
   data: { code?: string; message: string };
@@ -49,9 +62,11 @@ export async function callSupabaseDevPortalAdmin<T>(
 ): Promise<T> {
   const enabled = memberDatabaseOperations.has(operation)
     ? isSupabaseDevMemberDatabaseEnabled(env)
-    : adminSessionOperations.has(operation)
-      ? isSupabaseDevPortalStatusEnabled(env) || isSupabaseDevMemberDatabaseEnabled(env)
-      : isSupabaseDevPortalStatusEnabled(env);
+    : profileUpdateOperations.has(operation)
+      ? isSupabaseDevProfileUpdatesEnabled(env)
+      : adminSessionOperations.has(operation)
+        ? adminModes.some((isEnabled) => isEnabled(env))
+        : isSupabaseDevPortalStatusEnabled(env);
   if (!enabled) {
     throw new Error("Supabase DEV portal administration is not enabled for this runtime");
   }
@@ -84,4 +99,47 @@ export async function callSupabaseDevPortalAdmin<T>(
     throw new SupabasePortalAdminError({ code, message }, response.status);
   }
   return body.result as T;
+}
+
+export function subscribeToSupabaseDevProfileUpdateAdminSignal(
+  env: SupabaseDevRoomsEnv,
+  onChange: () => void,
+): (() => void) | undefined {
+  if (!isSupabaseDevProfileUpdatesEnabled(env)) return;
+  const { publishableKey } = validatedDevConfig(env);
+  let disposed = false;
+  let removeChannel: (() => void) | undefined;
+  void import("@supabase/supabase-js")
+    .then(({ createClient }) => {
+      if (disposed) return;
+      const client = createClient(DEV_SUPABASE_HOST, publishableKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+      const channel = client
+        .channel("plp-profile-update-admin-signal")
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "plp_profile_update_admin_signal_v1",
+            filter: "singleton=eq.true",
+          },
+          onChange,
+        )
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+            onChange();
+        });
+      removeChannel = () => {
+        void client.removeChannel(channel);
+      };
+    })
+    .catch(() => {
+      if (!disposed) onChange();
+    });
+  return () => {
+    disposed = true;
+    removeChannel?.();
+  };
 }

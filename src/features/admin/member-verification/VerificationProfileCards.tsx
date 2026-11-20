@@ -1,12 +1,17 @@
 import { getDiscoverySourceLabel, getMaritalStatusLabel } from "@/lib/onboarding-eligibility";
-import type { SectionId, VerificationProfile, VerificationProfileUpdateRequest, VerificationStatus } from "./memberVerificationState";
+import type {
+  ProfileUpdateReviewRequest,
+  SectionId,
+  VerificationProfile,
+  VerificationStatus,
+} from "./memberVerificationState";
 
 export function ProfileUpdateRequestCard({
   request,
   busy,
   onAction,
 }: {
-  request: VerificationProfileUpdateRequest;
+  request: ProfileUpdateReviewRequest;
   busy: boolean;
   onAction: (requestId: string, action: "approve_update" | "reject_update") => void;
 }) {
@@ -143,8 +148,16 @@ export function VerificationProfileCard({
               key={action.action}
               label={action.action === "approve" ? "Manual Approve" : action.label}
               disabled={busy || (action.action === "approve" && !row.canApprove)}
-              disabledReason={action.action === "approve" && !row.canApprove ? describeNextAction(row) : undefined}
-              onClick={() => onAction(row.profileId, action.action, action.action === "approve" ? row : undefined)}
+              disabledReason={
+                action.action === "approve" && !row.canApprove ? describeNextAction(row) : undefined
+              }
+              onClick={() =>
+                onAction(
+                  row.profileId,
+                  action.action,
+                  action.action === "approve" ? row : undefined,
+                )
+              }
             />
           ))}
         </div>

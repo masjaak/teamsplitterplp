@@ -1,15 +1,23 @@
-import { describe, expect, it, vi } from "vitest";
-import { callSupabaseDevPortalAdmin } from "./plp-supabase-admin";
+import { afterEach, describe, expect, it, vi } from "vitest";
+const realtime = vi.hoisted(() => ({ createClient: vi.fn() }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: realtime.createClient }));
+import {
+  callSupabaseDevPortalAdmin,
+  subscribeToSupabaseDevProfileUpdateAdminSignal,
+} from "./plp-supabase-admin";
 
 const env = {
   VITE_PLP_RUNTIME_ENVIRONMENT: "staging",
   VITE_PLP_BACKEND_SOURCE: "supabase_dev_rooms",
   VITE_PLP_SUPABASE_PORTAL_STATUS: "true",
+  VITE_PLP_SUPABASE_MEMBER_SELF: "true",
+  VITE_PLP_SUPABASE_PROFILE_UPDATES: "true",
   VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co",
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_testfixture",
 };
 
 describe("Supabase DEV portal admin edge adapter", () => {
+  afterEach(() => realtime.createClient.mockReset());
   it("sends only the operation arguments and publishable key", async () => {
     const fetcher = vi.fn(async () => ({
       ok: true,
@@ -97,5 +105,125 @@ describe("Supabase DEV portal admin edge adapter", () => {
       ),
     ).rejects.toThrow(/not enabled/);
     expect(vi.mocked(fetcher)).toHaveBeenCalledOnce();
+  });
+
+  it("allows profile-update admin operations only with the owner-profile flag", async () => {
+    const fetcher = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: { rows: [], totalMatched: 0 } }),
+    })) as unknown as typeof fetch;
+    const profileAdminEnv = { ...env, VITE_PLP_SUPABASE_PORTAL_STATUS: "false" };
+    await expect(
+      callSupabaseDevPortalAdmin(
+        profileAdminEnv,
+        "listPendingProfileUpdateRequests",
+        { adminToken: "a".repeat(64), limit: 25 },
+        fetcher,
+      ),
+    ).resolves.toMatchObject({ totalMatched: 0 });
+    expect(vi.mocked(fetcher)).toHaveBeenCalledOnce();
+    await expect(
+      callSupabaseDevPortalAdmin(
+        { ...profileAdminEnv, VITE_PLP_SUPABASE_PROFILE_UPDATES: undefined },
+        "listPendingProfileUpdateRequests",
+        { adminToken: "a".repeat(64) },
+        fetcher,
+      ),
+    ).rejects.toThrow(/not enabled/);
+    expect(vi.mocked(fetcher)).toHaveBeenCalledOnce();
+  });
+
+  it("subscribes to the public version-only admin signal and cleans up", async () => {
+    const removeChannel = vi.fn();
+    const subscribe = vi.fn();
+    const on = vi.fn(() => ({ subscribe }));
+    const channel = vi.fn(() => ({ on }));
+    realtime.createClient.mockReturnValue({ channel, removeChannel });
+    const onChange = vi.fn();
+    const cleanup = subscribeToSupabaseDevProfileUpdateAdminSignal(env, onChange);
+    await vi.dynamicImportSettled();
+    expect(realtime.createClient).toHaveBeenCalledWith(
+      env.VITE_SUPABASE_URL,
+      env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      expect.any(Object),
+    );
+    expect(on).toHaveBeenCalledWith(
+      "postgres_changes",
+      expect.objectContaining({
+        schema: "public",
+        table: "plp_profile_update_admin_signal_v1",
+        filter: "singleton=eq.true",
+      }),
+      onChange,
+    );
+    cleanup?.();
+    expect(removeChannel).toHaveBeenCalledOnce();
+  });
+
+  it("routes profile-update operations only through the flagged DEV endpoint", async () => {
+    const profileAdminEnv = {
+      ...env,
+      VITE_PLP_SUPABASE_PORTAL_STATUS: "false",
+      VITE_PLP_SUPABASE_PROFILE_UPDATES: "true",
+      VITE_PLP_SUPABASE_MEMBER_SELF: "true",
+    };
+    const fetcher = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        result: { rows: [], totalMatched: 0, hasMore: false, nextCursor: null },
+      }),
+    })) as unknown as typeof fetch;
+    await expect(
+      callSupabaseDevPortalAdmin(
+        profileAdminEnv,
+        "listPendingProfileUpdateRequests",
+        { adminToken: "a".repeat(64), limit: 25 },
+        fetcher,
+      ),
+    ).resolves.toMatchObject({ totalMatched: 0 });
+    expect(vi.mocked(fetcher)).toHaveBeenCalledOnce();
+    await expect(
+      callSupabaseDevPortalAdmin(
+        { ...profileAdminEnv, VITE_PLP_SUPABASE_PROFILE_UPDATES: undefined },
+        "listPendingProfileUpdateRequests",
+        { adminToken: "a".repeat(64) },
+        fetcher,
+      ),
+    ).rejects.toThrow(/not enabled/);
+    expect(vi.mocked(fetcher)).toHaveBeenCalledOnce();
+  });
+
+  it("subscribes admins only to the public version signal and removes the channel", async () => {
+    const removeChannel = vi.fn();
+    const subscribe = vi.fn();
+    const on = vi.fn(() => ({ subscribe }));
+    const channel = vi.fn(() => ({ on }));
+    realtime.createClient.mockReturnValue({ channel, removeChannel });
+    const onChange = vi.fn();
+    const profileAdminEnv = {
+      ...env,
+      VITE_PLP_SUPABASE_PROFILE_UPDATES: "true",
+      VITE_PLP_SUPABASE_MEMBER_SELF: "true",
+    };
+    const cleanup = subscribeToSupabaseDevProfileUpdateAdminSignal(profileAdminEnv, onChange);
+    await vi.dynamicImportSettled();
+    expect(realtime.createClient).toHaveBeenCalledWith(
+      env.VITE_SUPABASE_URL,
+      env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      expect.any(Object),
+    );
+    expect(on).toHaveBeenCalledWith(
+      "postgres_changes",
+      expect.objectContaining({
+        event: "UPDATE",
+        schema: "public",
+        table: "plp_profile_update_admin_signal_v1",
+      }),
+      onChange,
+    );
+    cleanup?.();
+    expect(removeChannel).toHaveBeenCalledOnce();
   });
 });

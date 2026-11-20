@@ -21,6 +21,8 @@ const required: Record<string, string[]> = {
   listPendingMemberClaims: ["adminToken"],
   listClaimedMemberRows: ["adminToken"],
   reviewMemberClaim: ["adminToken", "claimId", "decision"],
+  listPendingProfileUpdateRequests: ["adminToken"],
+  reviewProfileUpdateRequest: ["adminToken", "requestId", "decision"],
   getSettings: [],
   ensureDefaultSettings: [],
   saveSettings: ["adminToken", "id", "patch"],
@@ -33,11 +35,17 @@ const optional: Record<string, string[]> = {
   registerAdminWithInvite: ["label"],
   setPortalStatus: ["message", "subtext"],
   reviewMemberClaim: ["adminNote"],
+  listPendingProfileUpdateRequests: ["search", "limit", "cursor"],
+  reviewProfileUpdateRequest: ["reason"],
 };
 const memberDatabaseOperations = new Set([
   "listPendingMemberClaims",
   "listClaimedMemberRows",
   "reviewMemberClaim",
+]);
+const profileUpdateOperations = new Set([
+  "listPendingProfileUpdateRequests",
+  "reviewProfileUpdateRequest",
 ]);
 const settingsOperations = new Set([
   "getSettings",
@@ -181,6 +189,13 @@ export function createAdminHandler(rpc: Rpc) {
             throw new Error();
         } else if (key === "expiresInDays") {
           if (![1, 3, 7].includes(value as number)) throw new Error();
+        } else if (key === "limit") {
+          if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 100)
+            throw new Error();
+        } else if (key === "search") {
+          if (typeof value !== "string" || value.length > 100) throw new Error();
+        } else if (key === "cursor") {
+          if (typeof value !== "string" || !value || value.length > 200) throw new Error();
         } else if (
           typeof value !== "string" ||
           (!value && !["label", "message", "subtext"].includes(key)) ||
@@ -189,11 +204,13 @@ export function createAdminHandler(rpc: Rpc) {
               ? 1024
               : key === "adminNote"
                 ? 500
-                : key === "subtext"
-                  ? 240
-                  : key === "message"
-                    ? 120
-                    : 128)
+                : key === "reason"
+                  ? 500
+                  : key === "subtext"
+                    ? 240
+                    : key === "message"
+                      ? 120
+                      : 128)
         )
           throw new Error();
       }
@@ -209,6 +226,11 @@ export function createAdminHandler(rpc: Rpc) {
         throw new Error();
       if (
         operation === "reviewMemberClaim" &&
+        (typeof args.decision !== "string" || !["approved", "rejected"].includes(args.decision))
+      )
+        throw new Error();
+      if (
+        operation === "reviewProfileUpdateRequest" &&
         (typeof args.decision !== "string" || !["approved", "rejected"].includes(args.decision))
       )
         throw new Error();
@@ -231,6 +253,15 @@ export function createAdminHandler(rpc: Rpc) {
       if (memberDatabaseOperations.has(operation)) {
         return reply({
           result: await rpc("plp_member_claims_admin_v1", {
+            p_admin_token: args.adminToken,
+            p_operation: operation,
+            p_args: args,
+          }),
+        });
+      }
+      if (profileUpdateOperations.has(operation)) {
+        return reply({
+          result: await rpc("plp_member_profile_updates_admin_v1", {
             p_admin_token: args.adminToken,
             p_operation: operation,
             p_args: args,

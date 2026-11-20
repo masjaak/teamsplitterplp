@@ -7,6 +7,8 @@ export type SupabaseDevRoomsEnv = {
   VITE_PLP_SUPABASE_ROOM_REGISTRATION?: string;
   VITE_PLP_SUPABASE_PORTAL_STATUS?: string;
   VITE_PLP_SUPABASE_MEMBER_DATABASE?: string;
+  VITE_PLP_SUPABASE_MEMBER_SELF?: string;
+  VITE_PLP_SUPABASE_PROFILE_UPDATES?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 };
@@ -21,6 +23,10 @@ export function getSupabaseDevRoomsEnvFromVite(): SupabaseDevRoomsEnv {
     VITE_PLP_SUPABASE_PORTAL_STATUS: import.meta.env.VITE_PLP_SUPABASE_PORTAL_STATUS as
       string | undefined,
     VITE_PLP_SUPABASE_MEMBER_DATABASE: import.meta.env.VITE_PLP_SUPABASE_MEMBER_DATABASE as
+      string | undefined,
+    VITE_PLP_SUPABASE_MEMBER_SELF: import.meta.env.VITE_PLP_SUPABASE_MEMBER_SELF as
+      string | undefined,
+    VITE_PLP_SUPABASE_PROFILE_UPDATES: import.meta.env.VITE_PLP_SUPABASE_PROFILE_UPDATES as
       string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
@@ -46,6 +52,14 @@ export function isSupabaseDevPortalStatusEnabled(env: SupabaseDevRoomsEnv): bool
 
 export function isSupabaseDevMemberDatabaseEnabled(env: SupabaseDevRoomsEnv): boolean {
   return isSupabaseDevRoomsEnabled(env) && env.VITE_PLP_SUPABASE_MEMBER_DATABASE === "true";
+}
+
+export function isSupabaseDevProfileUpdatesEnabled(env: SupabaseDevRoomsEnv): boolean {
+  return (
+    isSupabaseDevRoomsEnabled(env) &&
+    env.VITE_PLP_SUPABASE_MEMBER_SELF === "true" &&
+    env.VITE_PLP_SUPABASE_PROFILE_UPDATES === "true"
+  );
 }
 
 // Compatibility exports for existing callers; these are configuration predicates, not hooks.
