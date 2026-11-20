@@ -13,10 +13,20 @@ DECLARE
   result jsonb;
   error_message text;
   i integer;
+  public_writer regprocedure := to_regprocedure('public.plp_submit_player_to_room_v1(text,text,text,text,text,text,double precision,text,text)');
+  private_writer regprocedure := to_regprocedure('plp_runtime.plp_submit_player_to_room_internal_v1(text,text,text,text,text,text,double precision,text,text)');
   now_ms double precision := (extract(epoch FROM clock_timestamp())*1000)::double precision;
 BEGIN
-  IF NOT has_function_privilege('anon',
-      'public.plp_submit_player_to_room_v1(text,text,text,text,text,text,double precision,text,text)','EXECUTE')
+  IF public_writer IS NULL OR private_writer IS NULL
+     OR NOT has_function_privilege('anon', public_writer, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', public_writer, 'EXECUTE')
+     OR has_function_privilege('service_role', public_writer, 'EXECUTE')
+     OR (SELECT prosecdef FROM pg_proc WHERE oid=public_writer)
+     OR NOT (SELECT prosecdef FROM pg_proc WHERE oid=private_writer)
+     OR NOT (SELECT proconfig @> ARRAY['search_path=""'] FROM pg_proc WHERE oid=private_writer)
+     OR NOT has_function_privilege('anon', private_writer, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', private_writer, 'EXECUTE')
+     OR has_function_privilege('service_role', private_writer, 'EXECUTE')
      OR has_table_privilege('anon','plp_domain.players','INSERT')
      OR has_table_privilege('authenticated','plp_domain.players','SELECT')
      OR has_table_privilege('anon','public.plp_public_room_players_v1','INSERT') THEN
