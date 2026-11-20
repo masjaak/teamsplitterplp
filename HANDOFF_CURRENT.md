@@ -101,7 +101,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
-- **`(26fe887)` — DEV Supabase portal status read contract (20 Nov 2026).** Added a scoped anonymous RPC and gated `PortalGate` adapter; its separate flag stays off until the matching admin settings writer is migrated, avoiding stale snapshot status. The DEV SQL contract and anonymous prebuild probe passed. Clerk TPA is still pending owner sign-in. Current gates and blockers: [MIGRATION-STATUS-2026-11-20.md](docs/migration/MIGRATION-STATUS-2026-11-20.md). No production changes.
+- **`(f77adb5)` — Keep portal status on the matching writer (20 Nov 2026).** Added a separate `VITE_PLP_SUPABASE_PORTAL_STATUS` gate so staged `PortalGate` stays on Convex until the settings writer moves; the public DEV RPC remains available to the Data API preflight. Full Vitest, typecheck, build, and 49-route offline smoke passed. The refreshed SSO-protected preview passes the portal-status preflight; Clerk TPA still awaits owner dashboard sign-in. Current gates and blockers: [MIGRATION-STATUS-2026-11-20.md](docs/migration/MIGRATION-STATUS-2026-11-20.md). No production changes.
 
 - **`(fb3a18c)` — DEV Supabase room registration slice (20 Nov 2026).** Added a transaction-safe public registration RPC, sanitized roster projection, and an app adapter behind an explicit flag. SQL contract and anonymous PostgREST/Realtime smoke passed; test rows were removed. The flag is enabled only on a protected preview; Clerk TPA remains unverified and production still uses Convex. Current gates and blockers: [MIGRATION-STATUS-2026-11-20.md](docs/migration/MIGRATION-STATUS-2026-11-20.md). Do not cut over or run unattended `supabase db push`.
 
