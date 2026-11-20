@@ -3,8 +3,8 @@
  * PLP migration-preview REAL Supabase REST read probe.
  *
  * Runs only on the precise preview branch + verified Supabase DEV runtime.
- * Never uses service_role, member JWTs or writable operations. Prints only
- * table names/counts/errors, never row content or credentials.
+ * Never uses service_role, member JWTs or write operations. Prints only
+ * table names/counts/status, never row content or credentials.
  */
 const MIGRATION_BRANCH = "migration/plp-supabase-r2";
 const DEV_ORIGIN = "https://rlbyswuwtbhssbicgeao.supabase.co";
@@ -80,7 +80,33 @@ export async function validateSupabasePreview(env, fetcher = fetch) {
     throw new Error("Unrecognized anonymous member-profile response HTTP " + member.status);
   }
 
-  return { mode: "PLP_SUPABASE_DEV_DATA_API_PASS", counts, memberPrivacy: "ANON_DENIED" };
+  const portal = await fetcher(DEV_ORIGIN + "/rest/v1/rpc/plp_public_portal_status_v1", {
+    method: "POST",
+    headers: { apikey: key, "Content-Type": "application/json", accept: "application/json" },
+    body: "{}",
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!portal.ok) {
+    throw new Error("Public portal-status RPC failed, HTTP " + portal.status);
+  }
+  const portalValue = await portal.json();
+  if (portalValue !== null && (
+    typeof portalValue !== "object" || Array.isArray(portalValue) ||
+    Object.keys(portalValue).some(k => !["portalStatus", "portalMessage", "portalSubtext"].includes(k)) ||
+    (portalValue.portalStatus !== undefined && typeof portalValue.portalStatus !== "string") ||
+    (portalValue.portalMessage !== undefined && typeof portalValue.portalMessage !== "string") ||
+    (portalValue.portalSubtext !== undefined && typeof portalValue.portalSubtext !== "string")
+  )) {
+    throw new Error("Public portal-status RPC returned fields outside its contract");
+  }
+
+  return {
+    mode: "PLP_SUPABASE_DEV_DATA_API_PASS",
+    counts,
+    memberPrivacy: "ANON_DENIED",
+    portalStatus: portalValue === null ? "MISSING" : "PUBLIC_FIELDS_ONLY",
+  };
 }
 
 if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {

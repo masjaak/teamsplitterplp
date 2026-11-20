@@ -11,8 +11,9 @@
 // `src/lib/portal-gate.ts` (PORTAL_DEFAULT_TITLE / PORTAL_DEFAULT_SUBTITLE);
 // admins can override per-session via the toggle UI.
 
-import { useQuery } from "convex/react";
+import { useQuery as useConvexQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { useQuery as useTanstackQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { Wrench } from "lucide-react";
 import { PlpLoadingScreen } from "@/components/PlpLoadingScreen";
@@ -25,6 +26,33 @@ import {
   type PortalRoute,
   type PortalSettingsLike,
 } from "@/lib/portal-gate";
+import {
+  useSupabaseDevRooms,
+  type SupabaseDevRoomsEnv,
+} from "@/lib/plp-supabase-dev-config";
+import { getSupabaseDevPortalStatus } from "@/lib/plp-supabase-public-portal";
+
+function usePortalSettings(): PortalSettingsLike | null | undefined {
+  const env: SupabaseDevRoomsEnv = {
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+  };
+  const stagingSupabase = useSupabaseDevRooms(env);
+  const convexSettings = useConvexQuery(
+    anyApi.settings.getSettings,
+    stagingSupabase ? "skip" : {},
+  ) as PortalSettingsLike | null | undefined;
+  const supabaseSettings = useTanstackQuery({
+    queryKey: ["plp", "staging", "supabase-dev", "portalStatus"],
+    queryFn: () => getSupabaseDevPortalStatus(env),
+    enabled: stagingSupabase,
+    retry: false,
+  });
+  if (stagingSupabase && supabaseSettings.isError) throw supabaseSettings.error;
+  return stagingSupabase ? supabaseSettings.data : convexSettings;
+}
 
 type PortalGateProps = {
   route: PortalRoute;
@@ -33,10 +61,7 @@ type PortalGateProps = {
 };
 
 export function PortalGate({ route, children }: PortalGateProps) {
-  const settings = useQuery(anyApi.settings.getSettings, {}) as
-    | PortalSettingsLike
-    | null
-    | undefined;
+  const settings = usePortalSettings();
 
   // While settings are loading, render children — the underlying route
   // already has its own loading state and we don't want a maintenance
@@ -65,10 +90,7 @@ export function GlobalPortalGate({
   pathname: string;
   children: React.ReactNode;
 }) {
-  const settings = useQuery(anyApi.settings.getSettings, {}) as
-    | PortalSettingsLike
-    | null
-    | undefined;
+  const settings = usePortalSettings();
 
   // Loading → hold user-facing routes until the canonical setting arrives.
   // This closes the hard-refresh gap where member pages could render before

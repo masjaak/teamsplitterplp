@@ -14,7 +14,7 @@ const env = {
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture",
 };
 
-function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=72,cardCount=8}={}) {
+function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=72,cardCount=8,portalValue={portalStatus:"open"}}={}) {
   const calls=[];
   const fetcher=async(url,options)=>{
     calls.push({url,options});
@@ -22,6 +22,7 @@ function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=
     if(url.includes("plp_public_reviews_v1"))return {ok:true,status:200,json:async()=>Array.from({length:reviewCount},(_,i)=>({review_id:"review_"+i}))};
     if(url.includes("plp_public_tournament_cards_v1"))return {ok:true,status:200,json:async()=>Array.from({length:cardCount},(_,i)=>({room_id:"room_"+i}))};
     if(url.includes("plp_member_self_v1"))return {ok:memberStatus===200,status:memberStatus,json:async()=>exposeMember?[{convex_id:"PRIVATE"}]:[]};
+    if(url.includes("plp_public_portal_status_v1"))return {ok:true,status:200,json:async()=>portalValue};
     throw new Error("Unexpected URL");
   };
   return {fetcher,calls};
@@ -36,15 +37,18 @@ describe("Supabase DEV Data API production-safety probe",()=>{
     assert.equal(result.mode,"SKIPPED_OTHER_BUILD");
     assert.equal(f.calls.length,0);
   });
-  it("verifies both public tables, exact counts and private member denial",async()=>{
+  it("verifies public snapshot counts, private member denial and scoped portal status",async()=>{
     const f=fakeFetch();
     const result=await validateSupabasePreview(env,f.fetcher);
     assert.equal(result.mode,"PLP_SUPABASE_DEV_DATA_API_PASS");
     assert.deepEqual(result.counts,{plp_public_rooms_v1:8,plp_public_reviews_v1:72,plp_public_tournament_cards_v1:8});
     assert.equal(result.memberPrivacy,"ANON_DENIED");
-    assert.equal(f.calls.length,4);
-    assert.ok(f.calls.every(c=>c.options.method==="GET"));
+    assert.equal(result.portalStatus,"PUBLIC_FIELDS_ONLY");
+    assert.equal(f.calls.length,5);
+    assert.ok(f.calls.slice(0,4).every(c=>c.options.method==="GET"));
     assert.ok(f.calls.every(c=>c.options.headers.apikey==="sb_publishable_fixture"));
+    assert.equal(f.calls[4].options.method,"POST");
+    assert.equal(f.calls[4].options.body,"{}");
   });
   it("refuses stale tournament projection counts", async()=>{
     const f=fakeFetch({cardCount:7});
@@ -63,6 +67,10 @@ describe("Supabase DEV Data API production-safety probe",()=>{
     assert.equal((await validateSupabasePreview(env,f.fetcher)).memberPrivacy,"ANON_DENIED");
     const other=fakeFetch({memberStatus:500});
     await assert.rejects(()=>validateSupabasePreview(env,other.fetcher),/HTTP 500/);
+  });
+  it("rejects portal settings fields outside the public copy contract", async()=>{
+    const f=fakeFetch({portalValue:{portalStatus:"open",adminToken:"secret"}});
+    await assert.rejects(()=>validateSupabasePreview(env,f.fetcher),/portal-status RPC returned fields/);
   });
   it("rejects wrong project/key and will not perform network operations",async()=>{
     const f=fakeFetch();
