@@ -1,0 +1,49 @@
+# PLP backend migration — verified state (20 Nov 2026)
+
+This is a dated evidence checkpoint for `migration/plp-supabase-r2`. It does not authorize production cutover or alter `plp_migration.cutover_gates`.
+
+## Data and infrastructure
+
+- Supabase DEV `rlbyswuwtbhssbicgeao` and PROD `suvtgnqkjbafvaqcnpes` are `ACTIVE_HEALTHY`.
+- Both contain 71 registered/reconciled source collections, 63,571 raw and compatibility rows, 61 populated collections, 10 empty collections, and 137 verified R2 registry rows with hashes. The original 17 Nov snapshot remains the data source; only 10 collections have typed projections, 4,303 rows total, while 61 are raw-only.
+- Private local preflight matched the pinned 71-table inventory: 63,571 application documents and 137 storage metadata rows, using schema reference `1ed06ec34e4523291b8a643619aff405659637a2`.
+- The local comparator reports 0 inserts, 0 updates and 0 deletes between the 17 Nov snapshot and the available 18 Nov observation. The separate binary comparison also found 137/137 unchanged objects and 166,028,343 bytes in both archives. This is not a final delta sync: the source was not write-frozen and no 19 Nov export is available.
+- Cloudflare `plp-media-dev` and `plp-media-prod` each list 137 objects / 166,028,343 bytes. Both have `r2.dev` disabled and no custom domains. The database media ledger has no missing hashes.
+- The DEV room registration runtime added typed fields omitted by the initial projection and backfilled them from the immutable compatibility snapshot. The safe public room roster projection contains 412/412 room-linked players; a sanitizer check found zero email/phone-like display values. PROD was not changed.
+
+## Implemented on the migration branch
+
+- Delta reports separate the 71 application collections / 63,571 documents from `_storage` metadata. Tests cover changed storage counts without folding them into document totals.
+- Local Supabase CLI config trusts only the Clerk DEV issuer. Current Clerk DEV and PROD configs both include `session.claims.role=authenticated`; hosted Supabase TPA registration and a freshly issued session test are still missing.
+- A private R2 landing-image proxy and service-role-only lookup were added. The DEV migration assigned seven random aliases to active public landing images. The function is not deployed, the app’s media callers still use Convex, and a real R2 byte GET was not tested because the required R2 read-only credentials are not configured.
+- A private Hermes/Guardian queue and attempt ledger were added with atomic claim, 90-second leases, six attempts, backoff, stale-lease checks, dead-letter handling and an in-handler worker secret. The DEV queue tables are empty; both dispatcher controls remain `legacy_convex`, disabled, epoch 0. The function is not deployed. No Baileys sender/idempotency contract, cron producers or feature-level controls are implemented.
+- The `/jadwal` route uses a staging-only Supabase REST query and room-projection Realtime invalidation; production keeps its Convex path. A private DEV trigger migration synchronizes room and valid-player-count changes; an actual WebSocket received its insert event and the synthetic room was removed. The SDK remains pinned at `@supabase/supabase-js@2.119.2`.
+- A DEV-only `plp_submit_player_to_room_v1` transaction now locks the room row, checks portal maintenance, deactivated Clerk identities, V2 member-only tournaments, schedule, capacity and duplicate nickname, then writes the player. The public roster projection exposes only sanitized display fields and is updated by private-table triggers. An anonymous PostgREST smoke passed insert, sanitized roster read, room count refresh and the room-projection Realtime update; all test rows were removed.
+- `src/features/room/RoomRegistrationPage.tsx` and its data hook can use the Supabase room/roster reads and registration RPC when `VITE_PLP_SUPABASE_ROOM_REGISTRATION=true`. The flag is explicit and remains unset in the deployed preview; default behavior and production still use Convex. Native Clerk-to-Supabase TPA and real Clerk JWT tests remain missing. A direct `plp_public_room_players_v1` Realtime event was not observed in the PostgREST smoke; the current registration view invalidates from the room projection event, which did pass.
+
+DEV-only migration history currently includes `plp_public_media_lookup` version `20261119121749`, `plp_hermes_worker_runtime` version `20261119132258`, `plp_public_rooms_realtime` versions `20261119142916`, `20261119143053`, and `20261119144302`, `plp_public_rooms_live_projection` version `20261119154144`, and `plp_room_registration_runtime` version `20261119160437`. I applied the idempotent publication migration three times through the connector; the later calls made two extra same-name history rows without changing publication membership or table data. No production migration was applied. Preserve these history rows and do not run unattended `supabase db push`; the existing DEV/PROD migration histories already diverge.
+
+## Release gates
+
+The canonical DEV and PROD gate tables both show **4/11 passed**:
+
+- Passed: `source_identity_verified`, `raw_snapshot_import`, `core_domain_projection`, `r2_file_bytes_verified`.
+- Blocked: `all_collections_modeled`, `clerk_auth_rls_verified`, `app_backend_replaced`, `hermes_guardian_jobs_verified`, `source_deltas_synced`, `full_e2e_regression_verified`, `rollback_plan_verified`.
+
+The source inventory still finds 117 frontend files, 187 Convex backend files, 337 client operations across 41 modules, and 512 registered Convex backend operations. No zero-Convex-runtime claim is valid.
+
+## Verification and production state
+
+- PASS: 4,390/4,390 Vitest tests; `npm run typecheck`; `npm run build`; and `npm run check:env-safety`. The build preflight reported `SKIPPED_OTHER_BUILD`, so it did not run the DEV Data API preflight. The prior 65 Python migration tests, 11 Node migration contract tests, and 49/49 offline route smoke were not rerun for this change.
+- PASS: media lookup SQL rollback test and worker migration fail-closed checks on DEV. The worker transport and scheduler were not exercised.
+- PASS: the live-room projection SQL contract passed in a rollback transaction; live DEV Realtime received an `INSERT` caused by a private `plp_domain.rooms` write. The temporary source and projection rows were deleted; projection count returned to 8.
+- PASS: the room-registration SQL contract passed in a rollback transaction. A live anonymous PostgREST request wrote a player, read the sanitized public roster, observed room count `1`, and received the room-projection Realtime update. The temporary room/player rows were deleted; current DEV roster/projection counts are back to snapshot values.
+- NOT VERIFIED: authenticated Clerk JWT acceptance, RLS authorization with real isolated Clerk sessions, full browser execution of the Supabase registration flag, and direct Realtime events from the public player table.
+- PASS: the live production homepage and `/turnamen` returned HTTP 200; Vercel reports no runtime-error clusters in the last 24 hours. The current production deployment remains on Convex. Both the production deployment and this preview are CLI-sourced with no Git commit metadata exposed, so neither proves an exact deploy-to-commit link.
+- PASS: protected Vercel Preview [`teamsplitterplp-awrefmm74-masjaaks-projects.vercel.app`](https://teamsplitterplp-awrefmm74-masjaaks-projects.vercel.app/) is `READY`, with Vercel Authentication enabled for Preview only and no production alias. Its build passed the DEV Data API smoke (rooms 8, reviews 72, tournament cards 8, anonymous member profile denied). The `/jadwal` page returned HTTP 200, but the server fetch returned the SPA shell; browser-level route execution was not verified.
+- NOT VERIFIED: authenticated Clerk→Supabase RLS, full feature E2E on Supabase, R2 byte serving, live worker delivery/recovery, final source synchronization, and rollback rehearsal.
+- NOT DEPLOYED: the new media and Hermes/Guardian Edge Functions are not deployed; the refreshed registration UI is not deployed to the protected preview; no production database, bucket, domain, scheduler or app traffic was changed. The existing preview remains CLI-sourced without Git commit metadata.
+
+## Cutover decision
+
+Do not cut over. Seven gates remain blocked, the source is not frozen, production data has not been synchronized from a fresh export, native Clerk TPA and authenticated authorization are unverified, no new dispatcher is deployed, and rollback has not been rehearsed. Production traffic, production database and production R2 buckets were not changed.

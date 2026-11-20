@@ -10,9 +10,10 @@ import { z } from "zod";
 const DEV_SUPABASE_HOST = "https://rlbyswuwtbhssbicgeao.supabase.co";
 const PUBLIC_ROOM_TABLE = "plp_public_rooms_v1";
 
-type Env = {
+export type SupabaseDevRoomsEnv = {
   VITE_PLP_RUNTIME_ENVIRONMENT?: string;
   VITE_PLP_BACKEND_SOURCE?: string;
+  VITE_PLP_SUPABASE_ROOM_REGISTRATION?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 };
@@ -31,6 +32,27 @@ const rowSchema = z.object({
   timezone_label: z.string().nullable(),
   team_join_enabled_effective: z.boolean(),
   valid_player_count: z.number().int().nonnegative(),
+  created_at_ms: z.number(),
+  updated_at_ms: z.number(),
+});
+
+const playerRowSchema = z.object({
+  convex_id: z.string().min(1),
+  room_id: z.string().min(1),
+  room_code: z.string().min(1),
+  name: z.string(),
+  nickname: z.string(),
+  main_role: z.string(),
+  secondary_role: z.string(),
+  rank: z.string(),
+  rank_stars: z.number().nullable(),
+  status: z.string(),
+  is_valid: z.boolean(),
+  team_name: z.string().nullable(),
+  assigned_role: z.string().nullable(),
+  mood: z.string().nullable(),
+  registered_team_name: z.string().nullable(),
+  is_captain: z.boolean().nullable(),
   created_at_ms: z.number(),
   updated_at_ms: z.number(),
 });
@@ -55,14 +77,18 @@ export type SupabaseDevConvexCompatibleRoom = {
 };
 
 /** Never opt into stale DEV data from a production or unnamed runtime. */
-export function useSupabaseDevRooms(env: Env): boolean {
+export function useSupabaseDevRooms(env: SupabaseDevRoomsEnv): boolean {
   return (
     env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
     env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_rooms"
   );
 }
 
-export function validatedDevConfig(env: Env): { endpoint: string; publishableKey: string } {
+export function useSupabaseDevRoomRegistration(env: SupabaseDevRoomsEnv): boolean {
+  return useSupabaseDevRooms(env) && env.VITE_PLP_SUPABASE_ROOM_REGISTRATION === "true";
+}
+
+export function validatedDevConfig(env: SupabaseDevRoomsEnv): { endpoint: string; publishableKey: string } {
   if (!useSupabaseDevRooms(env)) {
     throw new Error("PLP Supabase DEV public rooms require explicit staging opt-in");
   }
@@ -78,7 +104,7 @@ export function validatedDevConfig(env: Env): { endpoint: string; publishableKey
 }
 
 export function subscribeToSupabaseDevRooms(
-  env: Env,
+  env: SupabaseDevRoomsEnv,
   onChange: () => void,
 ): (() => void) | undefined {
   if (!useSupabaseDevRooms(env)) return;
@@ -102,7 +128,7 @@ export function subscribeToSupabaseDevRooms(
 }
 
 export async function listSupabaseDevRooms(
-  env: Env,
+  env: SupabaseDevRoomsEnv,
   fetcher: typeof fetch = fetch,
 ): Promise<SupabaseDevConvexCompatibleRoom[]> {
   const { endpoint, publishableKey } = validatedDevConfig(env);
@@ -160,20 +186,20 @@ export function sortSupabaseDevRooms<T extends { createdAt: number; roomCode: st
 
 /** Staging-only public query parity. No private data or mutations. */
 export async function listActiveSupabaseDevRooms(
-  env: Env, fetcher: typeof fetch = fetch,
+  env: SupabaseDevRoomsEnv, fetcher: typeof fetch = fetch,
 ): Promise<SupabaseDevConvexCompatibleRoom[]> {
   const all = await listSupabaseDevRooms(env, fetcher);
   return sortSupabaseDevRooms(all.filter(x => isSupabaseActiveRoomStatus(x.status)));
 }
 
 export async function getLatestActiveSupabaseDevRoom(
-  env: Env, fetcher: typeof fetch = fetch,
+  env: SupabaseDevRoomsEnv, fetcher: typeof fetch = fetch,
 ): Promise<SupabaseDevConvexCompatibleRoom | null> {
   return (await listActiveSupabaseDevRooms(env,fetcher))[0] ?? null;
 }
 
 export async function getSupabaseDevRoomByCode(
-  env: Env, roomCode: string, fetcher: typeof fetch = fetch,
+  env: SupabaseDevRoomsEnv, roomCode: string, fetcher: typeof fetch = fetch,
 ): Promise<SupabaseDevConvexCompatibleRoom | null> {
   const normalized = roomCode.trim();
   if (!normalized || normalized.length > 100) return null;
@@ -181,4 +207,135 @@ export async function getSupabaseDevRoomByCode(
   const matched = rows.filter(x=>x.roomCode===normalized);
   if (matched.length > 1) throw new Error("Supabase DEV duplicate room code");
   return matched[0] ?? null;
+}
+
+export type SupabaseDevConvexCompatiblePlayer = {
+  _id: string;
+  name: string;
+  nickname: string;
+  mainRole: string;
+  secondaryRole: string;
+  rank: string;
+  rankStars?: number;
+  status: string;
+  isValid: boolean;
+  createdAt: number;
+  updatedAt: number;
+  roomId: string;
+  roomCode: string;
+  teamName?: string;
+  assignedRole?: string;
+  mood?: string;
+  registeredTeamName?: string;
+  isCaptain?: boolean;
+};
+
+export async function listSupabaseDevRoomPlayers(
+  env: SupabaseDevRoomsEnv,
+  roomCode: string,
+  fetcher: typeof fetch = fetch,
+): Promise<SupabaseDevConvexCompatiblePlayer[]> {
+  const normalizedCode = roomCode.trim();
+  if (!normalizedCode || normalizedCode.length > 100) return [];
+  const { publishableKey } = validatedDevConfig(env);
+  const search = new URLSearchParams({
+    select: [
+      "convex_id", "room_id", "room_code", "name", "nickname", "main_role",
+      "secondary_role", "rank", "rank_stars", "status", "is_valid", "team_name",
+      "assigned_role", "mood", "registered_team_name", "is_captain", "created_at_ms",
+      "updated_at_ms",
+    ].join(","),
+    room_code: `eq.${normalizedCode}`,
+    order: "created_at_ms.asc,convex_id.asc",
+  });
+  const endpoint = `${DEV_SUPABASE_HOST}/rest/v1/plp_public_room_players_v1?${search}`;
+  const response = await fetcher(endpoint, {
+    headers: { apikey: publishableKey, accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error("Supabase DEV room roster request failed (HTTP " + response.status + ")");
+  }
+  return z.array(playerRowSchema).parse(await response.json()).map((row) => ({
+    _id: row.convex_id,
+    name: row.name,
+    nickname: row.nickname,
+    mainRole: row.main_role,
+    secondaryRole: row.secondary_role,
+    rank: row.rank,
+    rankStars: row.rank_stars ?? undefined,
+    status: row.status,
+    isValid: row.is_valid,
+    createdAt: row.created_at_ms,
+    updatedAt: row.updated_at_ms,
+    roomId: row.room_id,
+    roomCode: row.room_code,
+    teamName: row.team_name ?? undefined,
+    assignedRole: row.assigned_role ?? undefined,
+    mood: row.mood ?? undefined,
+    registeredTeamName: row.registered_team_name ?? undefined,
+    isCaptain: row.is_captain ?? undefined,
+  }));
+}
+
+export type SupabaseDevPlayerRegistration = {
+  roomCode: string;
+  name: string;
+  nickname: string;
+  mainRole: string;
+  secondaryRole?: string | null;
+  rank: string;
+  rankStars?: number;
+  status: string;
+  mood?: string;
+};
+
+const registrationResultSchema = z.object({
+  id: z.string().min(1),
+  roomCode: z.string().min(1),
+});
+
+export async function submitSupabaseDevPlayerToRoom(
+  env: SupabaseDevRoomsEnv,
+  input: SupabaseDevPlayerRegistration,
+  accessToken: string | null,
+  fetcher: typeof fetch = fetch,
+): Promise<{ id: string; roomCode: string }> {
+  if (!useSupabaseDevRoomRegistration(env)) {
+    throw new Error("Supabase DEV room registration is not enabled for this runtime");
+  }
+  const { publishableKey } = validatedDevConfig(env);
+  const headers: Record<string, string> = {
+    apikey: publishableKey,
+    "Content-Type": "application/json",
+    accept: "application/json",
+  };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const response = await fetcher(`${DEV_SUPABASE_HOST}/rest/v1/rpc/plp_submit_player_to_room_v1`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      p_room_code: input.roomCode,
+      p_name: input.name,
+      p_nickname: input.nickname,
+      p_main_role: input.mainRole,
+      p_secondary_role: input.secondaryRole ?? "",
+      p_rank: input.rank,
+      p_rank_stars: input.rankStars ?? null,
+      p_status: input.status,
+      p_mood: input.mood ?? null,
+    }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    let message = "Supabase DEV room registration failed (HTTP " + response.status + ")";
+    try {
+      const error = await response.json() as { message?: unknown };
+      if (typeof error.message === "string" && error.message) message = error.message.slice(0, 240);
+    } catch {
+      // Keep the status-only error if the API response is not JSON.
+    }
+    throw new Error(message);
+  }
+  return registrationResultSchema.parse(await response.json());
 }

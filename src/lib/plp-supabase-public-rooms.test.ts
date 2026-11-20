@@ -4,7 +4,10 @@ import {
   listActiveSupabaseDevRooms,
   getLatestActiveSupabaseDevRoom,
   getSupabaseDevRoomByCode,
+  listSupabaseDevRoomPlayers,
   sortSupabaseDevRooms,
+  submitSupabaseDevPlayerToRoom,
+  useSupabaseDevRoomRegistration,
   useSupabaseDevRooms,
   validatedDevConfig,
 } from "./plp-supabase-public-rooms";
@@ -14,6 +17,27 @@ const config = {
   VITE_PLP_BACKEND_SOURCE: "supabase_dev_rooms",
   VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co",
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_testfixture",
+};
+
+const playerRow = {
+  convex_id: "player_123",
+  room_id: "room_123",
+  room_code: "S4",
+  name: "Guest Player",
+  nickname: "Guest Player",
+  main_role: "Midlaner",
+  secondary_role: "",
+  rank: "Epic",
+  rank_stars: null,
+  status: "Ready",
+  is_valid: true,
+  team_name: null,
+  assigned_role: null,
+  mood: "Santai aja",
+  registered_team_name: null,
+  is_captain: null,
+  created_at_ms: 1761000000000,
+  updated_at_ms: 1761001000000,
 };
 
 const row = {
@@ -87,6 +111,89 @@ describe("PLP Supabase DEV public room read adapter", () => {
     await expect(listSupabaseDevRooms(config, vi.fn(async () => ({
       ok: false, status: 401, json: async () => ({ token: "secret" }),
     })) as unknown as typeof fetch)).rejects.toThrow("HTTP 401");
+  });
+
+  it("enables writes only with a separate explicit staging opt-in", () => {
+    expect(useSupabaseDevRoomRegistration({ ...config, VITE_PLP_SUPABASE_ROOM_REGISTRATION: "true" })).toBe(true);
+    expect(useSupabaseDevRoomRegistration(config)).toBe(false);
+    expect(useSupabaseDevRoomRegistration({ ...config, VITE_PLP_RUNTIME_ENVIRONMENT: "production", VITE_PLP_SUPABASE_ROOM_REGISTRATION: "true" })).toBe(false);
+  });
+
+  it("reads only the sanitized public roster shape", async () => {
+    const request = vi.fn(async () => ({ ok: true, status: 200, json: async () => [playerRow] })) as unknown as typeof fetch;
+    const players = await listSupabaseDevRoomPlayers(config, "S4", request);
+    expect(players).toEqual([{
+      _id: "player_123",
+      roomId: "room_123",
+      roomCode: "S4",
+      name: "Guest Player",
+      nickname: "Guest Player",
+      mainRole: "Midlaner",
+      secondaryRole: "",
+      rank: "Epic",
+      rankStars: undefined,
+      status: "Ready",
+      isValid: true,
+      teamName: undefined,
+      assignedRole: undefined,
+      mood: "Santai aja",
+      registeredTeamName: undefined,
+      isCaptain: undefined,
+      createdAt: 1761000000000,
+      updatedAt: 1761001000000,
+    }]);
+    const [url, init] = vi.mocked(request).mock.calls[0];
+    expect(String(url)).toContain("plp_public_room_players_v1");
+    expect(String(url)).toContain("room_code=eq.S4");
+    expect(init?.headers).toEqual({ apikey: config.VITE_SUPABASE_PUBLISHABLE_KEY, accept: "application/json" });
+    expect(JSON.stringify(init)).not.toContain("service_role");
+  });
+
+  it("submits a room registration with a Clerk token but no client identity", async () => {
+    const writeConfig = { ...config, VITE_PLP_SUPABASE_ROOM_REGISTRATION: "true" };
+    const request = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ id: "player_123", roomCode: "S4" }) })) as unknown as typeof fetch;
+    const result = await submitSupabaseDevPlayerToRoom(writeConfig, {
+      roomCode: "S4",
+      name: "Guest Player",
+      nickname: "Guest Player",
+      mainRole: "Midlaner",
+      secondaryRole: "",
+      rank: "Epic",
+      status: "Ready",
+      mood: "Santai aja",
+    }, "clerk-session-jwt", request);
+    expect(result).toEqual({ id: "player_123", roomCode: "S4" });
+    const [url, init] = vi.mocked(request).mock.calls[0];
+    expect(String(url)).toContain("/rpc/plp_submit_player_to_room_v1");
+    expect(init?.headers).toMatchObject({
+      apikey: config.VITE_SUPABASE_PUBLISHABLE_KEY,
+      Authorization: "Bearer clerk-session-jwt",
+    });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      p_room_code: "S4",
+      p_name: "Guest Player",
+      p_nickname: "Guest Player",
+      p_main_role: "Midlaner",
+      p_secondary_role: "",
+      p_rank: "Epic",
+      p_rank_stars: null,
+      p_status: "Ready",
+      p_mood: "Santai aja",
+    });
+    expect(String(init?.body)).not.toContain("clerkUserId");
+  });
+
+  it("does not send a bearer identity for an anonymous registration", async () => {
+    const request = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ id: "player_123", roomCode: "S4" }) })) as unknown as typeof fetch;
+    await submitSupabaseDevPlayerToRoom({ ...config, VITE_PLP_SUPABASE_ROOM_REGISTRATION: "true" }, {
+      roomCode: "S4", name: "Guest", nickname: "Guest", mainRole: "Midlaner",
+      rank: "Epic", status: "Ready",
+    }, null, request);
+    expect(vi.mocked(request).mock.calls[0][1]?.headers).toEqual({
+      apikey: config.VITE_SUPABASE_PUBLISHABLE_KEY,
+      "Content-Type": "application/json",
+      accept: "application/json",
+    });
   });
 });
 

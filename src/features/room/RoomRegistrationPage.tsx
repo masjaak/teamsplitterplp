@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useQuery } from "convex/react";
+import { useQuery as useConvexQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
-import { useUser } from "@clerk/tanstack-react-start";
+import { useAuth, useUser } from "@clerk/tanstack-react-start";
 import { TournamentParticipationCard } from "@/features/tournament-participation/TournamentParticipationCard";
 import { TournamentMemberBracketSection } from "@/features/tournament-participation/TournamentMemberBracketSection";
 import { canShowTournamentCard } from "@/features/tournament-participation/registration-visibility";
@@ -42,6 +42,7 @@ import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 import { AttendanceCheckInCard } from "@/components/AttendanceCheckInCard";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { canAccessMemberFeature, getCanonicalMemberStatus } from "@/lib/member-status";
+import { useSupabaseRoomRegistrationData } from "@/features/room/useSupabaseRoomRegistrationData";
 
 type FormState = {
   name: string;
@@ -64,27 +65,11 @@ const initial: FormState = {
   mood: "",
 };
 
-// Removed 30s polling — public route now uses reactive `useQuery`
-// from convex/react which pushes updates over the websocket the
-// moment any admin mutation lands. See `RoomForm` below.
-
-// Stable module-level empty fallbacks. Used as the default `matches`
-// prop for PublicParticipantList when bracket data hasn't arrived yet.
-// Without this, `bracket?.matches ?? []` would create a fresh array
-// literal on every render — defeating the React.memo() wrapper around
-// PublicParticipantList and causing the entire roster to re-render on
-// every keystroke in the public form.
-//
-// Guardrail: if you add another memoized public section, route any
-// nullable array props through a constant like this. Do not inline
-// `?? []` in JSX for memo'd children.
+// Stable empty defaults keep memoized public roster children from rerendering on form input.
 const EMPTY_MATCHES: BracketMatchRow[] = [];
 const EMPTY_PLAYERS: Player[] = [];
 
-// Wall-clock tick for time-dependent UI (registration deadline,
-// effective room status). Decoupled from data fetch — Convex
-// reactive subscriptions push data updates, this only ticks the
-// clock so closing-time math re-evaluates each minute.
+// Re-evaluate schedule status each minute even when no data changes.
 const NOW_TICK_MS = 60_000;
 
 export function RoomRegistrationPage({ roomCode }: { roomCode: string }) {
@@ -97,28 +82,40 @@ export function RoomRegistrationPage({ roomCode }: { roomCode: string }) {
 
 function RoomFormInner({ roomCode }: { roomCode: string }) {
   const { user, isLoaded: userLoaded } = useUser();
+  const { getToken } = useAuth();
   const [form, setForm] = useState<FormState>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submittedLock, setSubmittedLock] = useState<SubmissionLock | null>(null);
-  // Reactive Convex queries replace 30s polling; "skip" avoids empty-key reads.
-  // `useQuery` streams updates over the websocket after its initial undefined state.
+  const supabaseRoomData = useSupabaseRoomRegistrationData(roomCode);
+  const supabaseRoomRegistration = supabaseRoomData.enabled;
+  // Keep empty room keys out of backend queries.
   const queryArgs = roomCode ? { roomCode } : "skip";
-  const roomRow = useQuery(anyApi.rooms.getRoomByCode, queryArgs as { roomCode: string }) as
-    ConvexRoomRow | null | undefined;
-  const tournamentSummary = useQuery(
+  const roomRow = useConvexQuery(
+    anyApi.rooms.getRoomByCode,
+    supabaseRoomRegistration ? "skip" : queryArgs as { roomCode: string },
+  ) as ConvexRoomRow | null | undefined;
+  const roomId = supabaseRoomRegistration ? supabaseRoomData.room?.id : roomRow?._id;
+  const tournamentSummary = useConvexQuery(
     api.roomTournamentSummary.getForRoom,
-    roomRow ? { roomId: roomRow._id as never } : "skip",
+    roomId ? { roomId: roomId as never } : "skip",
   );
-  const playerCountRaw = useQuery(
+  const convexPlayerCount = useConvexQuery(
     anyApi.players.getValidPlayerCountByRoom,
-    queryArgs as { roomCode: string },
+    supabaseRoomRegistration ? "skip" : queryArgs as { roomCode: string },
   ) as number | undefined;
-  const playerRows = useQuery(
+  const convexPlayerRows = useConvexQuery(
     anyApi.players.listPlayersByRoom,
-    queryArgs as { roomCode: string },
+    supabaseRoomRegistration ? "skip" : queryArgs as { roomCode: string },
   ) as ConvexPlayerRow[] | null | undefined;
-  const bracketRaw = useQuery(
+  const playerRows = (supabaseRoomRegistration ? undefined : convexPlayerRows) as
+    | ConvexPlayerRow[]
+    | null
+    | undefined;
+  const playerCountRaw = supabaseRoomRegistration
+    ? supabaseRoomData.validPlayerCount
+    : convexPlayerCount;
+  const bracketRaw = useConvexQuery(
     anyApi.brackets.getBracketBoard,
     queryArgs as { roomCode: string },
   ) as
@@ -128,11 +125,11 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
         standings?: RoundRobinStandingRow[];
       }
     | undefined;
-  const tournamentBracketRaw = useQuery(
+  const tournamentBracketRaw = useConvexQuery(
     api.tournaments.getPublishedBracketForRoom,
     queryArgs as { roomCode: string },
   ) as MemberTournamentBracket | { state: "unpublished" | "unavailable" } | null | undefined;
-  const profile = useQuery(
+  const profile = useConvexQuery(
     anyApi.profiles.getMyProfile,
     userLoaded && user ? { clerkUserId: user.id } : "skip",
   ) as
@@ -151,16 +148,17 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
     | undefined;
 
   const room = useMemo(
-    () => (roomRow ? rowToRoom(roomRow) : roomRow === null ? null : null),
-    [roomRow],
+    () => (supabaseRoomRegistration ? supabaseRoomData.room ?? null : roomRow ? rowToRoom(roomRow) : null),
+    [roomRow, supabaseRoomData.room, supabaseRoomRegistration],
   );
-  const roomMissing = roomRow === null;
+  const roomMissing = supabaseRoomRegistration ? supabaseRoomData.room === null : roomRow === null;
   const playerCount = playerCountRaw ?? 0;
   const players = useMemo<Player[] | null>(() => {
+    if (supabaseRoomRegistration) return supabaseRoomData.players ?? null;
     if (playerRows === undefined) return null;
     if (playerRows === null) return EMPTY_PLAYERS;
     return playerRows.map(rowToPlayer);
-  }, [playerRows]);
+  }, [playerRows, supabaseRoomData.players, supabaseRoomRegistration]);
   // Branded identities already claimed in this room (for picker lock-out).
   const claimedTeamNames = useMemo(
     () =>
@@ -195,7 +193,7 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
 
   // Loading = the room query hasn't responded yet. Other data
   // streams in independently and renders as soon as available.
-  const loading = roomRow === undefined;
+  const loading = supabaseRoomRegistration ? supabaseRoomData.roomLoading : roomRow === undefined;
   const slowLoading = useSlowLoading(loading);
 
   // Wall-clock tick for time-based UI (status open/closed). One
@@ -346,7 +344,7 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
         rank: form.rank as Rank,
         status: form.status as Status,
         mood: form.mood ? (form.mood as Mood) : undefined,
-      });
+      }, getToken);
       const lock: SubmissionLock = {
         roomId: fresh.id,
         roomCode: fresh.roomCode,

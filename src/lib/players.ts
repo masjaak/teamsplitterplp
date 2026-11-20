@@ -8,6 +8,12 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { getDomainErrorCode } from "./errors";
 import { requestPwaUpdateForRegistration } from "./pwa-update-manager";
+import {
+  listSupabaseDevRoomPlayers,
+  submitSupabaseDevPlayerToRoom,
+  useSupabaseDevRoomRegistration,
+  type SupabaseDevRoomsEnv,
+} from "./plp-supabase-public-rooms";
 
 export const ROLES = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner", "Flex"] as const;
 export const CORE_ROLES = ["Roamer", "Jungler", "Midlaner", "Goldlaner", "Explaner"] as const;
@@ -186,6 +192,16 @@ function httpClient() {
   return c;
 }
 
+function supabaseRoomEnv(): SupabaseDevRoomsEnv {
+  return {
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_PLP_SUPABASE_ROOM_REGISTRATION: import.meta.env.VITE_PLP_SUPABASE_ROOM_REGISTRATION as string | undefined,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Public API (same shape as before so routes keep working)
 // ---------------------------------------------------------------------------
@@ -196,6 +212,10 @@ export async function fetchPlayers(): Promise<Player[]> {
 }
 
 export async function fetchPlayersByRoom(roomCode: string): Promise<Player[]> {
+  const env = supabaseRoomEnv();
+  if (useSupabaseDevRoomRegistration(env)) {
+    return (await listSupabaseDevRoomPlayers(env, roomCode)).map((row) => rowToPlayer(row));
+  }
   const rows = (await client().query(api.players.listPlayersByRoom, {
     roomCode,
   })) as ConvexPlayerRow[] | null;
@@ -203,6 +223,10 @@ export async function fetchPlayersByRoom(roomCode: string): Promise<Player[]> {
 }
 
 export async function fetchPlayersByRoomHttp(roomCode: string): Promise<Player[]> {
+  const env = supabaseRoomEnv();
+  if (useSupabaseDevRoomRegistration(env)) {
+    return (await listSupabaseDevRoomPlayers(env, roomCode)).map((row) => rowToPlayer(row));
+  }
   const rows = (await httpClient().query(api.players.listPlayersByRoom, {
     roomCode,
   })) as ConvexPlayerRow[] | null;
@@ -237,7 +261,27 @@ export async function insertPlayer(roomCode: string, p: NewPlayer): Promise<void
   });
 }
 
-export async function insertPlayerToRoom(roomCode: string, p: NewPlayer): Promise<void> {
+export async function insertPlayerToRoom(
+  roomCode: string,
+  p: NewPlayer,
+  getAccessToken?: () => Promise<string | null>,
+): Promise<void> {
+  const env = supabaseRoomEnv();
+  if (useSupabaseDevRoomRegistration(env)) {
+    const accessToken = await getAccessToken?.() ?? null;
+    await submitSupabaseDevPlayerToRoom(env, {
+      roomCode,
+      name: p.name,
+      nickname: p.nickname,
+      mainRole: p.main_role,
+      secondaryRole: p.secondary_role ?? "",
+      rank: p.rank,
+      rankStars: p.rank_stars,
+      status: p.status,
+      mood: p.mood,
+    }, accessToken);
+    return;
+  }
   try {
     await client().mutation(api.players.submitPlayerToRoom, {
       roomCode,
@@ -259,6 +303,10 @@ export async function insertPlayerToRoom(roomCode: string, p: NewPlayer): Promis
 }
 
 export async function countValidPlayersByRoom(roomCode: string): Promise<number> {
+  const env = supabaseRoomEnv();
+  if (useSupabaseDevRoomRegistration(env)) {
+    return (await listSupabaseDevRoomPlayers(env, roomCode)).filter((row) => row.isValid).length;
+  }
   const n = (await client().query(api.players.getValidPlayerCountByRoom, {
     roomCode,
   })) as number | null;
@@ -266,6 +314,10 @@ export async function countValidPlayersByRoom(roomCode: string): Promise<number>
 }
 
 export async function countValidPlayersByRoomHttp(roomCode: string): Promise<number> {
+  const env = supabaseRoomEnv();
+  if (useSupabaseDevRoomRegistration(env)) {
+    return (await listSupabaseDevRoomPlayers(env, roomCode)).filter((row) => row.isValid).length;
+  }
   const n = (await httpClient().query(api.players.getValidPlayerCountByRoom, {
     roomCode,
   })) as number | null;
