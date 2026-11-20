@@ -101,6 +101,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
+- **`(26fe887)` — DEV Supabase portal status read (20 Nov 2026).** Added a scoped anonymous RPC for portal status/copy and routed staging `PortalGate` reads through it; production remains on Convex. The DEV SQL contract passed, the prebuild probe covers the RPC, and the protected preview build passed that probe. Clerk TPA is still pending owner sign-in. Current gates and blockers: [MIGRATION-STATUS-2026-11-20.md](docs/migration/MIGRATION-STATUS-2026-11-20.md). No production changes.
+
 - **`(fb3a18c)` — DEV Supabase room registration slice (20 Nov 2026).** Added a transaction-safe public registration RPC, sanitized roster projection, and an app adapter behind an explicit flag. SQL contract and anonymous PostgREST/Realtime smoke passed; test rows were removed. The flag is enabled only on a protected preview; Clerk TPA remains unverified and production still uses Convex. Current gates and blockers: [MIGRATION-STATUS-2026-11-20.md](docs/migration/MIGRATION-STATUS-2026-11-20.md). Do not cut over or run unattended `supabase db push`.
 
 - **`(prev)`** — Removed two unreferenced `" 2"` merge-artifact copies that made the admin mutation guard and client error-handling scan inspect dead code. Full suite: 3,037 tests pass; production build and 36-route browser smoke pass.
