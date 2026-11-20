@@ -3,7 +3,7 @@ import { anyApi } from "convex/server";
 import { useAuth, useUser } from "@clerk/tanstack-react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MobileShell } from "../MobileShell";
 import { PlpLoadingScreen } from "../PlpLoadingScreen";
 import { GlobalPortalGate } from "../PortalGate";
@@ -24,6 +24,10 @@ import {
   isSupabaseDevMemberSelfEnabled,
   subscribeToSupabaseDevMemberSelf,
 } from "@/lib/plp-supabase-member-self";
+import {
+  isSupabaseDevSignedUserSeenEnabled,
+  upsertSignedUserSeenInSupabaseDev,
+} from "@/lib/plp-supabase-signed-user-seen";
 import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
 import {
   buildOnboardingPath,
@@ -48,8 +52,10 @@ export function SignedInWithProfileGate() {
   const [retryCycle, setRetryCycle] = useState(0);
   const upsertSignedUserSeen = useMutation(anyApi.signedUsers.upsertCurrentUserSeen);
   const pathname = router.state.location.pathname;
-  const memberProfileEnv = getSupabaseMemberAuthEnvFromVite();
+  const memberProfileEnv = useMemo(() => getSupabaseMemberAuthEnvFromVite(), []);
   const useSupabaseMemberSelf = isSupabaseDevMemberSelfEnabled(memberProfileEnv);
+  const useSupabaseSignedUserSeen = isSupabaseDevSignedUserSeenEnabled(memberProfileEnv);
+  const clerkUserId = user?.id;
   const onCompleteProfilePath = pathname === "/complete-profile";
   const onAuthCallbackPath = isAuthCallbackPath(pathname);
   // Admin paths run their own AdminLoginGate; they must not be
@@ -60,14 +66,35 @@ export function SignedInWithProfileGate() {
 
   useEffect(() => {
     if (!userLoaded || !user || onAuthCallbackPath || onAdminPath) return;
-    void upsertSignedUserSeen({
+    const signedUser = {
       displayName: user.fullName ?? user.firstName ?? user.username ?? undefined,
       username: user.username ?? undefined,
       email: user.primaryEmailAddress?.emailAddress ?? undefined,
       imageUrl: user.imageUrl ?? undefined,
       path: pathname,
-    }).catch(() => {});
-  }, [onAdminPath, onAuthCallbackPath, pathname, upsertSignedUserSeen, user, userLoaded]);
+    };
+    const write = useSupabaseSignedUserSeen
+      ? upsertSignedUserSeenInSupabaseDev(memberProfileEnv, signedUser, () => getToken())
+      : upsertSignedUserSeen({
+          ...signedUser,
+        });
+    void write.catch((error) => {
+      console.warn(
+        "Signed-user activity update failed:",
+        error instanceof Error ? error.message : "unknown error",
+      );
+    });
+  }, [
+    getToken,
+    memberProfileEnv,
+    onAdminPath,
+    onAuthCallbackPath,
+    pathname,
+    upsertSignedUserSeen,
+    useSupabaseSignedUserSeen,
+    user,
+    userLoaded,
+  ]);
 
   const profile = useMemberProfileQuery(
     user?.id,
@@ -95,11 +122,26 @@ export function SignedInWithProfileGate() {
     | undefined;
 
   useEffect(() => {
-    if (!useSupabaseMemberSelf || !userLoaded || !user || onAuthCallbackPath || onAdminPath) return;
-    return subscribeToSupabaseDevMemberSelf(memberProfileEnv, user.id, () => getToken(), () => {
-      void queryClient.invalidateQueries({ queryKey: ["plp_member_self_v1", user.id] });
-    });
-  }, [getToken, memberProfileEnv.VITE_SUPABASE_PUBLISHABLE_KEY, memberProfileEnv.VITE_SUPABASE_URL, onAdminPath, onAuthCallbackPath, queryClient, useSupabaseMemberSelf, user?.id, userLoaded]);
+    if (!useSupabaseMemberSelf || !userLoaded || !clerkUserId || onAuthCallbackPath || onAdminPath)
+      return;
+    return subscribeToSupabaseDevMemberSelf(
+      memberProfileEnv,
+      clerkUserId,
+      () => getToken(),
+      () => {
+        void queryClient.invalidateQueries({ queryKey: ["plp_member_self_v1", clerkUserId] });
+      },
+    );
+  }, [
+    getToken,
+    memberProfileEnv,
+    onAdminPath,
+    onAuthCallbackPath,
+    queryClient,
+    useSupabaseMemberSelf,
+    clerkUserId,
+    userLoaded,
+  ]);
 
   // Deterministic member-experience resolution (see member-experience.ts).
   // The shared profile hook throws on a backend error, so a failed read can

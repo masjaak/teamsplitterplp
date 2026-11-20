@@ -20,6 +20,7 @@ export type SupabaseMemberAuthEnv = {
   VITE_PLP_SUPABASE_MEMBER_SELF?: string;
   VITE_PLP_SUPABASE_MEMBER_LINK?: string;
   VITE_PLP_SUPABASE_PROFILE_CREATE?: string;
+  VITE_PLP_SUPABASE_SIGNED_USER_SEEN?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 };
@@ -285,6 +286,8 @@ export function getSupabaseMemberAuthEnvFromVite(): SupabaseMemberAuthEnv {
     VITE_PLP_SUPABASE_MEMBER_LINK: import.meta.env.VITE_PLP_SUPABASE_MEMBER_LINK as
       string | undefined,
     VITE_PLP_SUPABASE_PROFILE_CREATE: import.meta.env.VITE_PLP_SUPABASE_PROFILE_CREATE as
+      string | undefined,
+    VITE_PLP_SUPABASE_SIGNED_USER_SEEN: import.meta.env.VITE_PLP_SUPABASE_SIGNED_USER_SEEN as
       string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as

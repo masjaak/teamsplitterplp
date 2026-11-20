@@ -8,6 +8,7 @@ const root = rootApplicationSource;
 const callback = read("../routes/auth-callback.tsx");
 const appLaunch = read("../routes/app-launch.tsx");
 const onboarding = read("../features/onboarding/CompleteProfilePage.tsx");
+const signedInGate = read("../components/root/SignedInWithProfileGate.tsx");
 const profileForm = profileFormSource;
 
 describe("auth redirect ownership", () => {
@@ -40,5 +41,14 @@ describe("auth redirect ownership", () => {
   it("guards onboarding submission inside the handler as well as in the button", () => {
     expect(profileForm).toContain("submitInFlight.current");
     expect(profileForm).toContain("disabled={submitting}");
+  });
+
+  it("records the signed-in subject through the explicit DEV Supabase path without sending a Clerk ID", () => {
+    expect(signedInGate).toContain("isSupabaseDevSignedUserSeenEnabled(memberProfileEnv)");
+    expect(signedInGate).toContain(
+      "upsertSignedUserSeenInSupabaseDev(memberProfileEnv, signedUser, () => getToken())",
+    );
+    expect(signedInGate).toContain("upsertSignedUserSeen({");
+    expect(signedInGate).not.toContain("clerkUserId: user.id");
   });
 });
