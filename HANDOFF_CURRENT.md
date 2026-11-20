@@ -19,7 +19,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - React + TypeScript + TanStack Router (file-based routes in `src/routes/`)
 - TailwindCSS for styling, custom `soft-card` / `soft-card-flat` utilities in `src/styles.css`
 - Legacy backend: Convex (`mellow-ermine-742`), currently unavailable on its free-plan limit; selected Supabase DEV slices are staged, with no production cutover. Schema remains in `convex/schema.ts`.
-- Vitest for testing — **4,435 tests** at this migration checkpoint
+- Vitest for testing — **4,448 tests** at this migration checkpoint
 - Vite build, prerendered single page
 
 ## Engineering rules — agent_rule.txt
@@ -101,6 +101,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
+- **`(0c2e4e0)` — DEV Supabase profile update submission and review (20 Nov 2026).** Added a typed/backfilled `profile_update_requests` table for all 473 snapshot requests, owner-JWT update and pending-state RPCs, owner/admin Realtime signals, and a `member_review` capability-checked approve/reject RPC. Profile and onboarding pages plus `/admin/member-verification?section=updates` use Supabase only behind `VITE_PLP_SUPABASE_PROFILE_UPDATES` (off); `plp-admin` is active in DEV at version 9. SQL rollback contracts cover source parity, validation, owner isolation, pending replacement, admin permissions, approve/reject, audits, and notification resolution; zero test rows remain and `profile_update_enabled` is false. Full Vitest 4,448/4,448, typecheck, build, 49/49 offline route smoke, ESLint, env-safety, and public-artifact checks passed. Real Clerk TPA/JWT and Edge HTTP with a live admin session remain unverified. Other member-review workflows still use Convex; gates remain 4/11 and production is unchanged.
+
 - **`(292dbab)` — DEV Supabase member-claim admin review (20 Nov 2026).** Added the private capability-checked claim-list/approve/reject transaction, DEV Edge Function routing, and a Supabase-only Database Member admin path behind `VITE_PLP_SUPABASE_MEMBER_DATABASE` (off). The DEV SQL rollback contract and component/handler tests passed; `plp-admin` is active at DEV version 8. Full Vitest 4,435/4,435, typecheck, production build, 49/49 offline route smoke, changed-file ESLint, env-safety, and public-artifact checks passed. No real admin session invoked the Edge Function; Clerk TPA and signed email/username claims remain unverified. Other member-database tools and the rest of the application still use Convex. Gates remain 4/11; production and feature flags are unchanged.
 
 - **`(207b507)` — DEV first-time profile-create RPC (20 Nov 2026).** Added a `CompleteProfilePage` create-only opt-in to `public.plp_create_member_profile_v1`; the JWT subject owns the write, the public wrapper is `SECURITY INVOKER`, and the private fixed-search-path definer performs the transaction. It validates onboarding/eligibility, serializes owner and nickname checks, writes the typed profile/self projection, verification audit, per-reviewer notification rows, and a suppressed Hermes job. The SQL contract passed with synthetic JWT claims inside a rollback; data counts remained unchanged. The runtime control and both UI flags are off because the pinned adminAccess snapshot has zero Clerk subject mappings. Real TPA/session, dashboard notification readback, and registration completion are NOT VERIFIED. Full Vitest 4,425/4,425, typecheck, build, and 49/49 route smoke pass; gates remain 4/11 and production is untouched.
@@ -119,7 +121,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 - **`(prev)`** — Removed two unreferenced `" 2"` merge-artifact copies that made the admin mutation guard and client error-handling scan inspect dead code. Full suite: 3,037 tests pass; production build and 36-route browser smoke pass.
 
-- **`(this commit)`** — **Phase 4a: Add to Calendar (URL + ICS, no OAuth)**. Pure helpers `src/lib/calendar.ts` + 15 tests in `calendar.test.ts` (formatDateForCalendar UTC string, resolveEndAt with 4h default, buildGoogleCalendarUrl `?action=TEMPLATE`, buildIcsContent RFC 5545 compliant with CRLF + escape + folding, downloadIcs blob). `<AddToCalendarButton>` component (3 variants: primary/ghost/icon) with dropdown popup offering Google Calendar (new tab pre-filled URL) + Apple/Outlook (.ics download). Wired on `/room/$roomCode` (after RsvpCard, ghost variant) and `/jadwal` row icon variant with `e.stopPropagation()` wrapper to avoid Link nav. **Phase 4b (full Google Calendar OAuth + auto-sync) on HOLD** — needs user setup of Google Cloud Console (1-2 hrs) + Convex+Clerk JWT integration first. Phase 4a covers 95% of community value (works on Apple/Outlook/Samsung too) without external prep. 675 tests pass.
 
 
 
