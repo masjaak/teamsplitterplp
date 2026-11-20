@@ -1,5 +1,6 @@
 import {
   DEV_SUPABASE_HOST,
+  useSupabaseDevPortalStatus,
   validatedDevConfig,
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
@@ -9,6 +10,10 @@ export type SupabaseDevPortalStatus = {
   portalMessage?: string;
   portalSubtext?: string;
 };
+
+export const SUPABASE_DEV_PORTAL_STATUS_QUERY_KEY = [
+  "plp", "staging", "supabase-dev", "portalStatus",
+] as const;
 
 function parsePortalStatus(value: unknown): SupabaseDevPortalStatus | null {
   if (value === null) return null;
@@ -51,4 +56,37 @@ export async function getSupabaseDevPortalStatus(
   }
   const value: unknown = await response.json();
   return parsePortalStatus(value);
+}
+
+export function subscribeToSupabaseDevPortalStatus(
+  env: SupabaseDevRoomsEnv,
+  onChange: () => void,
+): (() => void) | undefined {
+  if (!useSupabaseDevPortalStatus(env)) return;
+  const { publishableKey } = validatedDevConfig(env);
+  let disposed = false;
+  let removeChannel: (() => void) | undefined;
+  void import("@supabase/supabase-js").then(({ createClient }) => {
+    if (disposed) return;
+    const client = createClient(DEV_SUPABASE_HOST, publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const channel = client
+      .channel("plp-public-portal-status")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "plp_public_portal_status_stream_v1" },
+        onChange,
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") onChange();
+      });
+    removeChannel = () => { void client.removeChannel(channel); };
+  }).catch(() => {
+    if (!disposed) onChange();
+  });
+  return () => {
+    disposed = true;
+    removeChannel?.();
+  };
 }

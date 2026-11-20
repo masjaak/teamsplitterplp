@@ -13,7 +13,8 @@
 
 import { useQuery as useConvexQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { useQuery as useTanstackQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery as useTanstackQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { Wrench } from "lucide-react";
 import { PlpLoadingScreen } from "@/components/PlpLoadingScreen";
@@ -30,9 +31,13 @@ import {
   useSupabaseDevPortalStatus,
   type SupabaseDevRoomsEnv,
 } from "@/lib/plp-supabase-dev-config";
-import { getSupabaseDevPortalStatus } from "@/lib/plp-supabase-public-portal";
+import {
+  getSupabaseDevPortalStatus,
+  subscribeToSupabaseDevPortalStatus,
+  SUPABASE_DEV_PORTAL_STATUS_QUERY_KEY,
+} from "@/lib/plp-supabase-public-portal";
 
-function usePortalSettings(): PortalSettingsLike | null | undefined {
+function usePortalSettings(subscribe = false): PortalSettingsLike | null | undefined {
   const env: SupabaseDevRoomsEnv = {
     VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
     VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
@@ -41,16 +46,29 @@ function usePortalSettings(): PortalSettingsLike | null | undefined {
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
   };
   const stagingSupabase = useSupabaseDevPortalStatus(env);
+  const queryClient = useQueryClient();
   const convexSettings = useConvexQuery(
     anyApi.settings.getSettings,
     stagingSupabase ? "skip" : {},
   ) as PortalSettingsLike | null | undefined;
   const supabaseSettings = useTanstackQuery({
-    queryKey: ["plp", "staging", "supabase-dev", "portalStatus"],
+    queryKey: SUPABASE_DEV_PORTAL_STATUS_QUERY_KEY,
     queryFn: () => getSupabaseDevPortalStatus(env),
     enabled: stagingSupabase,
     retry: false,
   });
+  useEffect(() => {
+    if (!stagingSupabase || !subscribe) return;
+    return subscribeToSupabaseDevPortalStatus(env, () => {
+      void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PORTAL_STATUS_QUERY_KEY });
+    });
+  }, [
+    env.VITE_SUPABASE_URL,
+    env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    queryClient,
+    stagingSupabase,
+    subscribe,
+  ]);
   if (stagingSupabase && supabaseSettings.isError) throw supabaseSettings.error;
   return stagingSupabase ? supabaseSettings.data : convexSettings;
 }
@@ -91,7 +109,7 @@ export function GlobalPortalGate({
   pathname: string;
   children: React.ReactNode;
 }) {
-  const settings = usePortalSettings();
+  const settings = usePortalSettings(true);
 
   // Loading → hold user-facing routes until the canonical setting arrives.
   // This closes the hard-refresh gap where member pages could render before

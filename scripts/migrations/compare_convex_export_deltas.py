@@ -91,6 +91,12 @@ def compare_collections(before, after):
     return rows
 
 
+def validate_manifest_collection_counts(baseline, expected_counts):
+    for collection, expected in expected_counts.items():
+        if len(baseline.get(collection, {})) != expected:
+            raise DeltaError("BASELINE_COLLECTION_COUNT_MISMATCH")
+
+
 def summarize_deltas(rows):
     application = [row for row in rows if row["collection"] != "_storage"]
     storage = next((row for row in rows if row["collection"] == "_storage"), {})
@@ -112,12 +118,25 @@ def main():
     opts = p.parse_args()
     try:
         expected = None
+        expected_counts = None
         if opts.manifest:
             manifest = json.loads(opts.manifest.read_text("utf-8"))
-            expected = {x["name"] for x in manifest["collections"]}
-            if (len(expected) != 71 or
-                    any(SAFE_COLLECTION_NAME.fullmatch(x) is None for x in expected)):
+            entries = manifest.get("collections") if isinstance(manifest, dict) else None
+            if not isinstance(entries, list) or len(entries) != 71:
                 raise DeltaError("SOURCE_MANIFEST_INVALID")
+            expected_counts = {}
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    raise DeltaError("SOURCE_MANIFEST_INVALID")
+                name, count = entry.get("name"), entry.get("sourceDocuments")
+                if (not isinstance(name, str) or SAFE_COLLECTION_NAME.fullmatch(name) is None
+                        or name in expected_counts or type(count) is not int or count < 0):
+                    raise DeltaError("SOURCE_MANIFEST_INVALID")
+                expected_counts[name] = count
+            if (sum(expected_counts.values()) != 63571
+                    or manifest.get("totalDocuments") != 63571):
+                raise DeltaError("SOURCE_MANIFEST_INVALID")
+            expected = set(expected_counts)
         original = inventory(opts.baseline, expected)
         latest = inventory(opts.fresh, expected)
         results = compare_collections(original, latest)
@@ -125,6 +144,7 @@ def main():
             older_count = sum(len(original.get(x, {})) for x in expected)
             if older_count != 63571:
                 raise DeltaError("BASELINE_SNAPSHOT_COUNT_MISMATCH")
+            validate_manifest_collection_counts(original, expected_counts)
         summary = summarize_deltas(results)
         print(json.dumps({
             "mode": "READ_ONLY",

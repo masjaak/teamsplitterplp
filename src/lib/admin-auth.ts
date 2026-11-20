@@ -22,6 +22,8 @@ import { anyApi } from "convex/server";
 import type { AdminAccessSnapshot } from "./admin-access-state";
 import { extractErrorMessage } from "./errors";
 import { setAdminLabel } from "./admin-session";
+import { useSupabaseDevPortalStatus, type SupabaseDevRoomsEnv } from "./plp-supabase-dev-config";
+import { callSupabaseDevPortalAdmin } from "./plp-supabase-admin";
 
 // Browser-only file. The convex deploy pipeline pulls this in
 // transitively when tsc walks the import graph from a backend file
@@ -44,7 +46,19 @@ const LEGACY_KEY = "pakLoginAdminUnlocked";
 export type AdminSession = {
   token: string;
   expiresAt: number;
+  supabaseToken?: string;
+  supabaseExpiresAt?: number;
 };
+
+function portalAdminEnv(): SupabaseDevRoomsEnv {
+  return {
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_PLP_SUPABASE_PORTAL_STATUS: import.meta.env.VITE_PLP_SUPABASE_PORTAL_STATUS as string | undefined,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+  };
+}
 
 function clearLegacyKey(): void {
   if (typeof window === "undefined") return;
@@ -72,7 +86,14 @@ function readSession(): AdminSession | null {
       typeof parsed.expiresAt === "number" &&
       Number.isFinite(parsed.expiresAt)
     ) {
-      return { token: parsed.token, expiresAt: parsed.expiresAt };
+      return {
+        token: parsed.token,
+        expiresAt: parsed.expiresAt,
+        ...(typeof parsed.supabaseToken === "string" ? { supabaseToken: parsed.supabaseToken } : {}),
+        ...(typeof parsed.supabaseExpiresAt === "number" && Number.isFinite(parsed.supabaseExpiresAt)
+          ? { supabaseExpiresAt: parsed.supabaseExpiresAt }
+          : {}),
+      };
     }
     return null;
   } catch {
@@ -137,11 +158,55 @@ export async function loginAdminWithPassword(
 ): Promise<{ token: string; expiresAt: number; label: string }> {
   const client = getConvexClient();
   if (!client) throw new Error("Convex client unavailable.");
-  const res = (await client.action(anyApi.auth.loginAdmin, {
-    username,
-    password,
-  })) as { token: string; expiresAt: number; label: string };
-  writeSession({ token: res.token, expiresAt: res.expiresAt });
+  const env = portalAdminEnv();
+  const portalAdminEnabled = useSupabaseDevPortalStatus(env);
+  const supabaseSession = portalAdminEnabled
+    ? await callSupabaseDevPortalAdmin<{ token: string; expiresAt: number }>(
+        env,
+        "loginAdmin",
+        { username, password },
+      )
+    : null;
+  if (portalAdminEnabled && (
+    !supabaseSession ||
+    typeof supabaseSession.token !== "string" ||
+    !/^[a-f0-9]{64}$/.test(supabaseSession.token) ||
+    !Number.isFinite(supabaseSession.expiresAt) ||
+    supabaseSession.expiresAt <= Date.now()
+  )) {
+    if (typeof supabaseSession?.token === "string") {
+      try {
+        await callSupabaseDevPortalAdmin(env, "revokeAdminSession", { token: supabaseSession.token });
+      } catch {
+        // Clean up any malformed session returned by the DEV admin endpoint.
+      }
+    }
+    throw new Error("Supabase DEV admin returned an invalid session.");
+  }
+  let res: { token: string; expiresAt: number; label: string };
+  try {
+    res = (await client.action(anyApi.auth.loginAdmin, {
+      username,
+      password,
+    })) as { token: string; expiresAt: number; label: string };
+  } catch (error) {
+    if (supabaseSession?.token) {
+      try {
+        await callSupabaseDevPortalAdmin(env, "revokeAdminSession", { token: supabaseSession.token });
+      } catch {
+        // Revoke the first session if the Convex login fails.
+      }
+    }
+    throw error;
+  }
+  writeSession({
+    token: res.token,
+    expiresAt: res.expiresAt,
+    ...(supabaseSession ? {
+      supabaseToken: supabaseSession.token,
+      supabaseExpiresAt: supabaseSession.expiresAt,
+    } : {}),
+  });
   // Sync local "Admin aktif" label with the admin record's label so
   // audit-log stamps + the dashboard chip both reflect the actual
   // logged-in admin (not whatever the previous session left in
@@ -372,6 +437,16 @@ export function getAdminSession(): AdminSession | null {
   return session;
 }
 
+export function getSupabaseAdminToken(): string | null {
+  const session = readSession();
+  if (!session?.supabaseToken) return null;
+  if ((session.supabaseExpiresAt ?? 0) <= Date.now()) {
+    writeSession({ token: session.token, expiresAt: session.expiresAt });
+    return null;
+  }
+  return session.supabaseToken;
+}
+
 /**
  * Best-effort logout: revoke the session row server-side AND clear
  * local state. Server failure is swallowed because the local clear
@@ -383,14 +458,17 @@ export async function logoutAdmin(): Promise<void> {
   clearLegacyKey();
   if (!session) return;
   const client = getConvexClient();
-  if (!client) return;
-  try {
-    await client.mutation(anyApi.auth.revokeAdminSession, {
-      token: session.token,
-    });
-  } catch {
-    // No-op — local clear is the source of truth for the user.
+  const revocations: Array<Promise<unknown>> = [];
+  if (client) {
+    revocations.push(client.mutation(anyApi.auth.revokeAdminSession, { token: session.token }));
   }
+  const env = portalAdminEnv();
+  if (session.supabaseToken && useSupabaseDevPortalStatus(env)) {
+    revocations.push(callSupabaseDevPortalAdmin(env, "revokeAdminSession", {
+      token: session.supabaseToken,
+    }));
+  }
+  await Promise.allSettled(revocations);
 }
 
 /**

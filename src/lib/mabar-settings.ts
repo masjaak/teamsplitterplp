@@ -2,7 +2,9 @@ import { getConvexClient, getConvexHttpClient } from "./convex";
 // `anyApi` is Convex's untyped function-reference proxy. Avoids depending
 // on `convex/_generated/api` (which only exists after `npx convex dev`).
 import { anyApi } from "convex/server";
-import { adminMutation } from "./admin-auth";
+import { AdminSessionExpiredError, adminMutation, getSupabaseAdminToken } from "./admin-auth";
+import { callSupabaseDevPortalAdmin } from "./plp-supabase-admin";
+import { useSupabaseDevPortalStatus, type SupabaseDevRoomsEnv } from "./plp-supabase-dev-config";
 const api = anyApi;
 
 export const FORM_STATUSES = ["Open", "Closed"] as const;
@@ -167,12 +169,52 @@ export async function countValidPlayers(): Promise<number> {
 
 export type PortalStatusInput = "open" | "maintenance";
 
+function portalAdminEnv(): SupabaseDevRoomsEnv {
+  return {
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_PLP_SUPABASE_PORTAL_STATUS: import.meta.env.VITE_PLP_SUPABASE_PORTAL_STATUS as string | undefined,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+  };
+}
+
+export async function fetchSupabaseDevPortalSettings(): Promise<
+  { _id: string; portalStatus?: string; portalMessage?: string; portalSubtext?: string } | null
+> {
+  const env = portalAdminEnv();
+  const value = await callSupabaseDevPortalAdmin<Record<string, unknown> | null>(env, "getSettings", {});
+  if (value === null) return null;
+  if (!value || typeof value !== "object" || typeof value._id !== "string") {
+    throw new Error("Supabase DEV admin settings response is invalid");
+  }
+  return {
+    _id: value._id,
+    ...(typeof value.portalStatus === "string" ? { portalStatus: value.portalStatus } : {}),
+    ...(typeof value.portalMessage === "string" ? { portalMessage: value.portalMessage } : {}),
+    ...(typeof value.portalSubtext === "string" ? { portalSubtext: value.portalSubtext } : {}),
+  };
+}
+
 export async function setPortalStatus(input: {
   id: string;
   status: PortalStatusInput;
   message?: string;
   subtext?: string;
 }): Promise<void> {
+  const env = portalAdminEnv();
+  if (useSupabaseDevPortalStatus(env)) {
+    const adminToken = getSupabaseAdminToken();
+    if (!adminToken) throw new AdminSessionExpiredError();
+    await callSupabaseDevPortalAdmin(env, "setPortalStatus", {
+      adminToken,
+      id: input.id,
+      status: input.status,
+      message: input.message,
+      subtext: input.subtext,
+    });
+    return;
+  }
   await adminMutation(api.settings.setPortalStatus, {
     id: input.id,
     status: input.status,

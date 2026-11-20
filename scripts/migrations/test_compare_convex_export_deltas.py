@@ -84,6 +84,21 @@ class ConvexFullSnapshotDeltaTests(unittest.TestCase):
             self.assertEqual(len(result["profiles"]), 0)
             self.assertEqual(len(result["rooms"]), 1)
 
+    def test_baseline_counts_match_each_manifest_collection(self):
+        baseline = {
+            "rooms": {"room_a": b"a", "room_b": b"b"},
+            "profiles": {"profile_a": b"p"},
+        }
+        delta.validate_manifest_collection_counts(baseline, {"rooms": 2, "profiles": 1})
+
+    def test_collection_count_mismatch_fails_even_when_total_matches(self):
+        baseline = {
+            "rooms": {"room_a": b"a"},
+            "profiles": {"profile_a": b"p", "profile_b": b"q"},
+        }
+        with self.assertRaisesRegex(delta.DeltaError, "BASELINE_COLLECTION_COUNT_MISMATCH"):
+            delta.validate_manifest_collection_counts(baseline, {"rooms": 2, "profiles": 1})
+
     def test_unknown_collection_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = make_export(tmp, "unknown.zip", {"surprise": [{"_id": "a"}]})

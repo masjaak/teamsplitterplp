@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
+import { useQuery as useTanstackQuery, useQueryClient } from "@tanstack/react-query";
 import { anyApi } from "convex/server";
 import { Lock, Unlock, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/errors";
-import { fetchMabarSettingsHttp, setPortalStatus } from "@/lib/mabar-settings";
+import {
+  fetchMabarSettingsHttp,
+  fetchSupabaseDevPortalSettings,
+  setPortalStatus,
+} from "@/lib/mabar-settings";
+import { useSupabaseDevPortalStatus, type SupabaseDevRoomsEnv } from "@/lib/plp-supabase-dev-config";
+import { SUPABASE_DEV_PORTAL_STATUS_QUERY_KEY } from "@/lib/plp-supabase-public-portal";
 import {
   PORTAL_DEFAULT_SUBTITLE,
   PORTAL_DEFAULT_TITLE,
@@ -12,10 +19,27 @@ import {
 } from "@/lib/portal-gate";
 
 export function AdminAnnouncementsSection() {
-  const settings = useQuery(anyApi.settings.getSettings, {}) as
+  const portalEnv: SupabaseDevRoomsEnv = {
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+    VITE_PLP_SUPABASE_PORTAL_STATUS: import.meta.env.VITE_PLP_SUPABASE_PORTAL_STATUS as string | undefined,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+  };
+  const supabasePortalMode = useSupabaseDevPortalStatus(portalEnv);
+  const queryClient = useQueryClient();
+  const convexSettings = useQuery(anyApi.settings.getSettings, supabasePortalMode ? "skip" : {}) as
     | (PortalSettingsLike & { _id?: string })
     | null
     | undefined;
+  const supabaseSettings = useTanstackQuery({
+    queryKey: ["plp", "staging", "supabase-dev", "adminPortalSettings"],
+    queryFn: fetchSupabaseDevPortalSettings,
+    enabled: supabasePortalMode,
+    retry: false,
+  });
+  if (supabasePortalMode && supabaseSettings.isError) throw supabaseSettings.error;
+  const settings = supabasePortalMode ? supabaseSettings.data : convexSettings;
   const [manualSettings, setManualSettings] = useState<
     (PortalSettingsLike & { _id?: string }) | null | undefined
   >();
@@ -26,6 +50,10 @@ export function AdminAnnouncementsSection() {
   const displayedSettings = settings ?? manualSettings;
 
   useEffect(() => {
+    if (supabasePortalMode) {
+      setManualSettings(undefined);
+      return;
+    }
     if (settings !== undefined) {
       setManualSettings(undefined);
       return;
@@ -38,7 +66,7 @@ export function AdminAnnouncementsSection() {
         });
     }, 150);
     return () => window.clearTimeout(t);
-  }, [settings]);
+  }, [settings, supabasePortalMode]);
 
   // Hydrate draft fields from settings on first arrival, but DON'T
   // overwrite user input mid-typing (admin might be editing the message
@@ -62,6 +90,10 @@ export function AdminAnnouncementsSection() {
         message: status === "maintenance" ? draftMessage : undefined,
         subtext: status === "maintenance" ? draftSubtext : undefined,
       });
+      if (supabasePortalMode) {
+        void queryClient.invalidateQueries({ queryKey: ["plp", "staging", "supabase-dev", "adminPortalSettings"] });
+        void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PORTAL_STATUS_QUERY_KEY });
+      }
       toast.success(
         status === "maintenance"
           ? "Portal ditutup. Seluruh app PLP nge-block buat member & public."
