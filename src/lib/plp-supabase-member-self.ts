@@ -18,6 +18,7 @@ const PROFILE_TABLE = "plp_member_self_v1";
 export type SupabaseMemberAuthEnv = {
   VITE_PLP_RUNTIME_ENVIRONMENT?: string;
   VITE_PLP_SUPABASE_MEMBER_SELF?: string;
+  VITE_PLP_SUPABASE_MEMBER_LINK?: string;
   VITE_PLP_SUPABASE_PROFILE_CREATE?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
@@ -110,6 +111,54 @@ const profileCreateResultSchema = z
     profileId: z.string().min(1),
   })
   .strict();
+
+const safeMemberLinkRowSchema = z
+  .object({
+    _id: z.string().min(1),
+    displayName: z.string().nullable(),
+    plpUsername: z.string().nullable(),
+    mlbbNickname: z.string().nullable(),
+    mlbbId: z.string().nullable(),
+    role: z.string().nullable(),
+    rank: z.string().nullable(),
+    emailMasked: z.string().nullable(),
+    status: z.string(),
+  })
+  .strict();
+const memberLinkStatusSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("manual_profile") }).strict(),
+  z.object({ state: z.literal("claim_rejected") }).strict(),
+  z.object({ state: z.literal("already_linked"), linkedRow: safeMemberLinkRowSchema }).strict(),
+  z
+    .object({
+      state: z.literal("pending_claim"),
+      claimedRow: safeMemberLinkRowSchema.nullable(),
+      matchReason: z.string(),
+    })
+    .strict(),
+  z
+    .object({
+      state: z.literal("auto_link_available"),
+      autoLinkRow: safeMemberLinkRowSchema,
+      matchReason: z.string(),
+      confidence: z.literal("strong"),
+    })
+    .strict(),
+  z
+    .object({ state: z.literal("claim_candidates"), candidates: z.array(safeMemberLinkRowSchema) })
+    .strict(),
+]);
+const memberClaimResultSchema = z
+  .object({ pending: z.literal(true), claimId: z.string().min(1) })
+  .strict();
+const memberLinkMessages: Record<string, string> = {
+  member_row_not_found: "Data member tidak ditemukan.",
+  member_row_already_claimed: "Data member ini sudah diklaim akun lain.",
+  member_row_not_linkable: "Data member ini tidak bisa disambungkan otomatis. Ajukan klaim.",
+  member_match_not_strong_enough: "Kecocokan belum cukup kuat untuk auto-link. Ajukan klaim aja.",
+  member_match_not_unique: "Kecocokan data member belum unik. Ajukan klaim aja.",
+  member_claim_reason_invalid: "Alasan klaim tidak valid.",
+};
 
 const profileCreateMessages: Record<string, string> = {
   allow_notifications_invalid: "Pengaturan notifikasi tidak valid.",
@@ -205,17 +254,191 @@ export function isSupabaseDevProfileCreateEnabled(env: SupabaseMemberAuthEnv): b
   return isSupabaseDevMemberSelfEnabled(env) && env.VITE_PLP_SUPABASE_PROFILE_CREATE === "true";
 }
 
+export function isSupabaseDevMemberLinkEnabled(env: SupabaseMemberAuthEnv): boolean {
+  return isSupabaseDevProfileCreateEnabled(env) && env.VITE_PLP_SUPABASE_MEMBER_LINK === "true";
+}
+
 export function getSupabaseMemberAuthEnvFromVite(): SupabaseMemberAuthEnv {
   return {
     VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
       string | undefined,
     VITE_PLP_SUPABASE_MEMBER_SELF: import.meta.env.VITE_PLP_SUPABASE_MEMBER_SELF as
       string | undefined,
+    VITE_PLP_SUPABASE_MEMBER_LINK: import.meta.env.VITE_PLP_SUPABASE_MEMBER_LINK as
+      string | undefined,
     VITE_PLP_SUPABASE_PROFILE_CREATE: import.meta.env.VITE_PLP_SUPABASE_PROFILE_CREATE as
       string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
       string | undefined,
+  };
+}
+
+async function callMemberLinkRpc<T>(
+  env: SupabaseMemberAuthEnv,
+  rpc: string,
+  args: Record<string, unknown>,
+  getClerkSessionToken: () => Promise<string | null>,
+  fetcher: typeof fetch,
+): Promise<T> {
+  if (!isSupabaseDevMemberLinkEnabled(env)) {
+    throw new Error("PLP Supabase member link requires the staging feature flag");
+  }
+  const { publishableKey } = validatedStagingConfig(env);
+  const token = await getClerkSessionToken();
+  if (!token) throw new Error("Missing authenticated Clerk session");
+  const response = await fetcher(`${SUPABASE_DEV_ORIGIN}/rest/v1/rpc/${rpc}`, {
+    method: "POST",
+    headers: {
+      apikey: publishableKey,
+      Authorization: `Bearer ${token}`,
+      accept: "application/json",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(args),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    try {
+      const error = (await response.json()) as { code?: unknown; message?: unknown };
+      if (
+        error.code === "P0001" &&
+        typeof error.message === "string" &&
+        Object.hasOwn(memberLinkMessages, error.message)
+      ) {
+        throw new Error(memberLinkMessages[error.message]);
+      }
+    } catch (error) {
+      if (error instanceof Error && Object.values(memberLinkMessages).includes(error.message))
+        throw error;
+    }
+    throw new Error("Supabase DEV member link failed (HTTP " + response.status + ")");
+  }
+  return (await response.json()) as T;
+}
+
+export async function getMemberLinkStatusFromSupabaseDev(
+  env: SupabaseMemberAuthEnv,
+  getClerkSessionToken: () => Promise<string | null>,
+  fetcher: typeof fetch = fetch,
+) {
+  return memberLinkStatusSchema.parse(
+    await callMemberLinkRpc(env, "plp_member_link_status_v1", {}, getClerkSessionToken, fetcher),
+  );
+}
+
+export async function linkMemberRowInSupabaseDev(
+  env: SupabaseMemberAuthEnv,
+  memberDatabaseRowId: string,
+  getClerkSessionToken: () => Promise<string | null>,
+  fetcher: typeof fetch = fetch,
+) {
+  return z
+    .object({
+      linked: z.literal(true),
+      matchReason: z.string(),
+      profileExists: z.boolean(),
+      prefill: z
+        .object({
+          whatsappName: z.string().optional(),
+          ingameNickname: z.string().optional(),
+          mobileLegendId: z.string().optional(),
+          mainRole: z.string().optional(),
+          currentRank: z.string().optional(),
+        })
+        .strict(),
+    })
+    .strict()
+    .parse(
+      await callMemberLinkRpc(
+        env,
+        "plp_link_member_row_v1",
+        { p_member_database_row_id: memberDatabaseRowId },
+        getClerkSessionToken,
+        fetcher,
+      ),
+    );
+}
+
+export async function requestMemberClaimInSupabaseDev(
+  env: SupabaseMemberAuthEnv,
+  input: {
+    memberDatabaseRowId: string;
+    matchReason: string;
+    note?: string;
+    requesterName?: string;
+  },
+  getClerkSessionToken: () => Promise<string | null>,
+  fetcher: typeof fetch = fetch,
+) {
+  const safeInput = z
+    .object({
+      memberDatabaseRowId: z.string().min(1),
+      matchReason: z.enum(["email", "mlbbId", "username", "nickname", "manual"]),
+      note: z.string().max(500).optional(),
+      requesterName: z.string().max(120).optional(),
+    })
+    .strict()
+    .parse(input);
+  return memberClaimResultSchema.parse(
+    await callMemberLinkRpc(
+      env,
+      "plp_request_member_claim_v1",
+      {
+        p_member_database_row_id: safeInput.memberDatabaseRowId,
+        p_match_reason: safeInput.matchReason,
+        p_note: safeInput.note ?? null,
+        p_requester_name: safeInput.requesterName ?? null,
+      },
+      getClerkSessionToken,
+      fetcher,
+    ),
+  );
+}
+
+export function subscribeToSupabaseDevMemberLink(
+  env: SupabaseMemberAuthEnv,
+  clerkUserId: string,
+  getClerkSessionToken: () => Promise<string | null>,
+  onChange: () => void,
+): (() => void) | undefined {
+  if (!isSupabaseDevMemberLinkEnabled(env)) return;
+  const { publishableKey } = validatedStagingConfig(env);
+  let disposed = false;
+  let removeChannel: (() => void) | undefined;
+  void import("@supabase/supabase-js")
+    .then(({ createClient }) => {
+      if (disposed) return;
+      const client = createClient(SUPABASE_DEV_ORIGIN, publishableKey, {
+        accessToken: getClerkSessionToken,
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+      const channel = client
+        .channel("plp-member-link-" + clerkUserId)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "plp_member_link_self_v1",
+            filter: "clerk_user_id=eq." + clerkUserId,
+          },
+          onChange,
+        )
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+            onChange();
+        });
+      removeChannel = () => {
+        void client.removeChannel(channel);
+      };
+    })
+    .catch(() => {
+      if (!disposed) onChange();
+    });
+  return () => {
+    disposed = true;
+    removeChannel?.();
   };
 }
 

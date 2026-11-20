@@ -1,7 +1,13 @@
 // Member matching and claims stay separate from route auth and profile loading.
-import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "@clerk/tanstack-react-start";
+import { useMutation as useConvexMutation, useQuery as useConvexQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import {
+  useMutation as useTanstackMutation,
+  useQuery as useTanstackQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCircle2, UserCheck, Clock, ShieldQuestion } from "lucide-react";
 import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";
@@ -13,6 +19,14 @@ import { OnboardingSuccess } from "./OnboardingSuccess";
 import { InfoCard, RowPreview } from "./OnboardingMemberCards";
 import { normalizeClaimReason } from "./helpers";
 import type { LinkStatus } from "./types";
+import {
+  getMemberLinkStatusFromSupabaseDev,
+  getSupabaseMemberAuthEnvFromVite,
+  isSupabaseDevMemberLinkEnabled,
+  linkMemberRowInSupabaseDev,
+  requestMemberClaimInSupabaseDev,
+  subscribeToSupabaseDevMemberLink,
+} from "@/lib/plp-supabase-member-self";
 
 export function OnboardingFlow({
   clerkUserId,
@@ -34,14 +48,72 @@ export function OnboardingFlow({
   navigateAfterOnboarding: (destination: string) => Promise<void>;
   onExit: () => void;
 }) {
-  const status = useQuery(anyApi.memberLink.getMyMemberLinkStatus, {
-    clerkUserId,
-    email,
-    username,
-  }) as LinkStatus | undefined;
+  const { getToken } = useAuth();
+  const queryClient = useQueryClient();
+  const memberLinkEnv = useMemo(() => getSupabaseMemberAuthEnvFromVite(), []);
+  const useSupabaseMemberLink = isSupabaseDevMemberLinkEnabled(memberLinkEnv);
+  const memberLinkQueryKey = useMemo(
+    () => ["plp", "staging", "supabase-dev", "memberLinkStatus", clerkUserId],
+    [clerkUserId],
+  );
+  const supabaseStatus = useTanstackQuery({
+    queryKey: memberLinkQueryKey,
+    queryFn: () => getMemberLinkStatusFromSupabaseDev(memberLinkEnv, () => getToken()),
+    enabled: useSupabaseMemberLink && Boolean(clerkUserId),
+    retry: false,
+  });
+  const convexStatus = useConvexQuery(
+    anyApi.memberLink.getMyMemberLinkStatus,
+    useSupabaseMemberLink
+      ? "skip"
+      : {
+          clerkUserId,
+          email,
+          username,
+        },
+  ) as LinkStatus | undefined;
 
-  const linkRow = useMutation(anyApi.memberLink.linkMyMemberRow);
-  const requestClaim = useMutation(anyApi.memberLink.requestMemberClaim);
+  const status = useSupabaseMemberLink
+    ? (supabaseStatus.data as LinkStatus | undefined)
+    : convexStatus;
+  useEffect(() => {
+    if (!useSupabaseMemberLink) return;
+    return subscribeToSupabaseDevMemberLink(
+      memberLinkEnv,
+      clerkUserId,
+      () => getToken(),
+      () => {
+        void queryClient.invalidateQueries({ queryKey: memberLinkQueryKey });
+      },
+    );
+  }, [
+    useSupabaseMemberLink,
+    memberLinkEnv,
+    clerkUserId,
+    getToken,
+    memberLinkQueryKey,
+    queryClient,
+  ]);
+  if (useSupabaseMemberLink && supabaseStatus.error) throw supabaseStatus.error;
+
+  const linkRow = useConvexMutation(anyApi.memberLink.linkMyMemberRow);
+  const requestClaim = useConvexMutation(anyApi.memberLink.requestMemberClaim);
+  const supabaseLinkRow = useTanstackMutation({
+    mutationFn: (rowId: string) =>
+      linkMemberRowInSupabaseDev(memberLinkEnv, rowId, () => getToken()),
+  });
+  const supabaseRequestClaim = useTanstackMutation({
+    mutationFn: (input: { rowId: string; reason: string; requesterName?: string }) =>
+      requestMemberClaimInSupabaseDev(
+        memberLinkEnv,
+        {
+          memberDatabaseRowId: input.rowId,
+          matchReason: input.reason,
+          requesterName: input.requesterName,
+        },
+        () => getToken(),
+      ),
+  });
 
   // Local overrides so the user can always fall through to the manual
   // form regardless of the matched state.
@@ -53,10 +125,8 @@ export function OnboardingFlow({
   const [eligibilityAttested, setEligibilityAttested] = useState(false);
   const [eligibilityConfirmed, setEligibilityConfirmed] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const communitySettings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | { sosmedLinks?: Array<{ platform: string; username: string; url: string }> }
-    | null
-    | undefined;
+  const communitySettings = useConvexQuery(anyApi.community.getCommunitySettings, {}) as
+    { sosmedLinks?: Array<{ platform: string; username: string; url: string }> } | null | undefined;
   const slowLoading = useSlowLoading(status === undefined);
 
   const formInitial = useMemo<Partial<ProfileFormValues>>(
@@ -67,16 +137,17 @@ export function OnboardingFlow({
   async function handleConnect(rowId: string) {
     setBusy(true);
     try {
-      const res = (await linkRow({
-        clerkUserId,
-        memberDatabaseRowId: rowId,
-        email,
-        username,
-      })) as {
+      const res = (
+        useSupabaseMemberLink
+          ? await supabaseLinkRow.mutateAsync(rowId)
+          : await linkRow({ clerkUserId, memberDatabaseRowId: rowId, email, username })
+      ) as {
         linked: boolean;
         profileExists: boolean;
         prefill: Partial<ProfileFormValues>;
       };
+      if (useSupabaseMemberLink)
+        void queryClient.invalidateQueries({ queryKey: memberLinkQueryKey });
       if (res.profileExists) {
         toast.success("Data member tersambung. Selamat datang kembali, pak!");
         await navigateAfterOnboarding(redirectTo);
@@ -96,13 +167,22 @@ export function OnboardingFlow({
   async function handleClaim(rowId: string, reason: string) {
     setBusy(true);
     try {
-      await requestClaim({
-        clerkUserId,
-        memberDatabaseRowId: rowId,
-        matchReason: normalizeClaimReason(reason),
-        requesterName: fullName,
-        requesterEmail: email,
-      });
+      if (useSupabaseMemberLink) {
+        await supabaseRequestClaim.mutateAsync({
+          rowId,
+          reason: normalizeClaimReason(reason),
+          requesterName: fullName,
+        });
+        void queryClient.invalidateQueries({ queryKey: memberLinkQueryKey });
+      } else {
+        await requestClaim({
+          clerkUserId,
+          memberDatabaseRowId: rowId,
+          matchReason: normalizeClaimReason(reason),
+          requesterName: fullName,
+          requesterEmail: email,
+        });
+      }
       setClaimSent(true);
       toast.success("Klaim dikirim. Tunggu admin approve dulu pak.");
     } catch (e) {

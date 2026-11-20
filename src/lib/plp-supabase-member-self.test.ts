@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
+const memberLinkRealtime = vi.hoisted(() => ({ createClient: vi.fn() }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: memberLinkRealtime.createClient }));
 import {
   isSupabaseDevProfileCreateEnabled,
   isSupabaseDevMemberSelfEnabled,
+  isSupabaseDevMemberLinkEnabled,
   createMemberProfileInSupabaseDev,
+  getMemberLinkStatusFromSupabaseDev,
+  linkMemberRowInSupabaseDev,
+  requestMemberClaimInSupabaseDev,
+  subscribeToSupabaseDevMemberLink,
   readMyProfileFromSupabaseDev,
 } from "./plp-supabase-member-self";
 
@@ -10,6 +17,7 @@ const env = {
   VITE_PLP_RUNTIME_ENVIRONMENT: "staging",
   VITE_PLP_BACKEND_SOURCE: "supabase_dev_rooms",
   VITE_PLP_SUPABASE_MEMBER_SELF: "true",
+  VITE_PLP_SUPABASE_MEMBER_LINK: "true",
   VITE_PLP_SUPABASE_PROFILE_CREATE: "true",
   VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co",
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_localfixture",
@@ -114,6 +122,203 @@ describe("Clerk session Supabase DEV owner-only profile adapter", () => {
     expect(
       isSupabaseDevProfileCreateEnabled({ ...env, VITE_PLP_RUNTIME_ENVIRONMENT: "production" }),
     ).toBe(false);
+  });
+
+  it("enables member linking only with the owner-read gate and a staging-only link flag", () => {
+    expect(isSupabaseDevMemberLinkEnabled(env)).toBe(true);
+    expect(
+      isSupabaseDevMemberLinkEnabled({ ...env, VITE_PLP_RUNTIME_ENVIRONMENT: "production" }),
+    ).toBe(false);
+    expect(
+      isSupabaseDevMemberLinkEnabled({ ...env, VITE_PLP_SUPABASE_MEMBER_SELF: undefined }),
+    ).toBe(false);
+    expect(
+      isSupabaseDevMemberLinkEnabled({ ...env, VITE_PLP_SUPABASE_PROFILE_CREATE: undefined }),
+    ).toBe(false);
+    expect(
+      isSupabaseDevMemberLinkEnabled({ ...env, VITE_PLP_SUPABASE_MEMBER_LINK: undefined }),
+    ).toBe(false);
+    expect(
+      subscribeToSupabaseDevMemberLink(
+        { ...env, VITE_PLP_SUPABASE_MEMBER_LINK: undefined },
+        "user_1",
+        async () => "jwt",
+        vi.fn(),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("reads link status from the verified session without sending caller identity", async () => {
+    const safeRow = {
+      _id: "memberDatabaseRows:synthetic",
+      displayName: "Synthetic Member",
+      plpUsername: null,
+      mlbbNickname: "Player",
+      mlbbId: "12345678",
+      role: "Roam",
+      rank: "Mythic",
+      emailMasked: "s***@example.test",
+      status: "unclaimed",
+    };
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        state: "auto_link_available",
+        autoLinkRow: safeRow,
+        matchReason: "email",
+        confidence: "strong",
+      }),
+    }));
+    const result = await getMemberLinkStatusFromSupabaseDev(
+      env,
+      async () => "clerk-session-jwt",
+      fetcher as unknown as typeof fetch,
+    );
+    expect(result).toMatchObject({ state: "auto_link_available", autoLinkRow: safeRow });
+    const [url, init] = fetcher.mock.calls[0];
+    expect(String(url)).toContain("/rpc/plp_member_link_status_v1");
+    expect(JSON.parse(String(init?.body))).toEqual({});
+    expect(String(init?.body)).not.toMatch(/clerkUserId|email|username|service_role/);
+    expect(init?.headers).toMatchObject({
+      apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      Authorization: "Bearer clerk-session-jwt",
+    });
+  });
+
+  it("links a row using only its source ID and submits claims without spoofable identity", async () => {
+    const linkedFetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        linked: true,
+        matchReason: "email",
+        profileExists: false,
+        prefill: { ingameNickname: "Player" },
+      }),
+    }));
+    await expect(
+      linkMemberRowInSupabaseDev(
+        env,
+        "memberDatabaseRows:one",
+        async () => "jwt",
+        linkedFetcher as unknown as typeof fetch,
+      ),
+    ).resolves.toMatchObject({ linked: true, profileExists: false });
+    expect(JSON.parse(String(linkedFetcher.mock.calls[0][1]?.body))).toEqual({
+      p_member_database_row_id: "memberDatabaseRows:one",
+    });
+
+    const claimFetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ pending: true, claimId: "memberClaims:one" }),
+    }));
+    await expect(
+      requestMemberClaimInSupabaseDev(
+        env,
+        {
+          memberDatabaseRowId: "memberDatabaseRows:one",
+          matchReason: "nickname",
+          note: "same account",
+          requesterName: "Member",
+        },
+        async () => "jwt",
+        claimFetcher as unknown as typeof fetch,
+      ),
+    ).resolves.toEqual({ pending: true, claimId: "memberClaims:one" });
+    const claimBody = String(claimFetcher.mock.calls[0][1]?.body);
+    expect(JSON.parse(claimBody)).toEqual({
+      p_member_database_row_id: "memberDatabaseRows:one",
+      p_match_reason: "nickname",
+      p_note: "same account",
+      p_requester_name: "Member",
+    });
+    expect(claimBody).not.toMatch(/clerkUserId|requesterEmail|service_role/);
+  });
+
+  it("rejects missing sessions, spoofed member identities and unknown server errors", async () => {
+    const fetcher = vi.fn();
+    await expect(
+      getMemberLinkStatusFromSupabaseDev(env, async () => null, fetcher as typeof fetch),
+    ).rejects.toThrow("Missing authenticated Clerk session");
+    await expect(
+      requestMemberClaimInSupabaseDev(
+        env,
+        {
+          memberDatabaseRowId: "memberDatabaseRows:one",
+          matchReason: "nickname",
+          clerkUserId: "user_spoofed",
+        } as never,
+        async () => "jwt",
+        fetcher as typeof fetch,
+      ),
+    ).rejects.toThrow();
+    const denied = vi.fn(async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ code: "P0001", message: "member_row_already_claimed" }),
+    }));
+    await expect(
+      linkMemberRowInSupabaseDev(
+        env,
+        "memberDatabaseRows:one",
+        async () => "jwt",
+        denied as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow("Data member ini sudah diklaim akun lain.");
+    const unknown = vi.fn(async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({ code: "23505", message: "private constraint detail" }),
+    }));
+    await expect(
+      linkMemberRowInSupabaseDev(
+        env,
+        "memberDatabaseRows:one",
+        async () => "jwt",
+        unknown as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow("HTTP 409");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("subscribes to the owner's minimal status signal and removes the channel", async () => {
+    const channel = {
+      on: vi.fn(),
+      subscribe: vi.fn(),
+    };
+    channel.on.mockReturnValue(channel);
+    channel.subscribe.mockImplementation((callback: (status: string) => void) => {
+      callback("SUBSCRIBED");
+      return channel;
+    });
+    const client = {
+      channel: vi.fn(() => channel),
+      removeChannel: vi.fn(async () => "ok"),
+    };
+    memberLinkRealtime.createClient.mockReset().mockReturnValue(client);
+    const onChange = vi.fn();
+    const cleanup = subscribeToSupabaseDevMemberLink(
+      env,
+      "user_synthetic",
+      async () => "jwt",
+      onChange,
+    );
+    await vi.waitFor(() => expect(memberLinkRealtime.createClient).toHaveBeenCalled());
+    expect(channel.on).toHaveBeenCalledWith(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "plp_member_link_self_v1",
+        filter: "clerk_user_id=eq.user_synthetic",
+      },
+      onChange,
+    );
+    expect(onChange).toHaveBeenCalledTimes(1);
+    cleanup?.();
+    expect(client.removeChannel).toHaveBeenCalledWith(channel);
   });
 
   it("submits a new profile through the owner-derived DEV RPC", async () => {
