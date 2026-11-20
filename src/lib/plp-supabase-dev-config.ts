@@ -9,6 +9,7 @@ export type SupabaseDevRoomsEnv = {
   VITE_PLP_SUPABASE_MEMBER_DATABASE?: string;
   VITE_PLP_SUPABASE_MEMBER_SELF?: string;
   VITE_PLP_SUPABASE_PROFILE_UPDATES?: string;
+  VITE_PLP_SUPABASE_LANDING_STATS?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 };
@@ -27,6 +28,8 @@ export function getSupabaseDevRoomsEnvFromVite(): SupabaseDevRoomsEnv {
     VITE_PLP_SUPABASE_MEMBER_SELF: import.meta.env.VITE_PLP_SUPABASE_MEMBER_SELF as
       string | undefined,
     VITE_PLP_SUPABASE_PROFILE_UPDATES: import.meta.env.VITE_PLP_SUPABASE_PROFILE_UPDATES as
+      string | undefined,
+    VITE_PLP_SUPABASE_LANDING_STATS: import.meta.env.VITE_PLP_SUPABASE_LANDING_STATS as
       string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
@@ -62,11 +65,16 @@ export function isSupabaseDevProfileUpdatesEnabled(env: SupabaseDevRoomsEnv): bo
   );
 }
 
+export function isSupabaseDevPublicLandingStatsEnabled(env: SupabaseDevRoomsEnv): boolean {
+  return isSupabaseDevRoomsEnabled(env) && env.VITE_PLP_SUPABASE_LANDING_STATS === "true";
+}
+
 // Compatibility exports for existing callers; these are configuration predicates, not hooks.
 export const useSupabaseDevRooms = isSupabaseDevRoomsEnabled;
 export const useSupabaseDevRoomRegistration = isSupabaseDevRoomRegistrationEnabled;
 export const useSupabaseDevPortalStatus = isSupabaseDevPortalStatusEnabled;
 export const useSupabaseDevMemberDatabase = isSupabaseDevMemberDatabaseEnabled;
+export const useSupabaseDevPublicLandingStats = isSupabaseDevPublicLandingStatsEnabled;
 
 export function validatedDevConfig(env: SupabaseDevRoomsEnv): {
   endpoint: string;

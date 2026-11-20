@@ -14,7 +14,7 @@ const env = {
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture",
 };
 
-function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=72,cardCount=8,detailCount=2,detailParticipant={},portalValue={portalStatus:"open"}}={}) {
+function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=72,cardCount=8,detailCount=2,detailParticipant={},portalValue={portalStatus:"open"},landingStatsValue={signedInMembersCount:995,uniqueCitiesCount:89,activeRoomCount:2,activeRoomLabel:"Jumat Malam",seasonCount:8,updatedAt:1}}={}) {
   const calls=[];
   const fetcher=async(url,options)=>{
     calls.push({url,options});
@@ -24,6 +24,7 @@ function fakeFetch({memberStatus=403,exposeMember=false,roomCount=8,reviewCount=
     if(url.includes("plp_public_tournament_detail_v1"))return {ok:true,status:200,json:async()=>Array.from({length:detailCount},(_,i)=>({convex_id:"tournament_"+i,updated_at_ms:1,detail:{tournament:{_id:"tournament_"+i,status:"completed"},room:null,stages:[],participants:[detailParticipant],matches:[]}}))};
     if(url.includes("plp_member_self_v1"))return {ok:memberStatus===200,status:memberStatus,json:async()=>exposeMember?[{convex_id:"PRIVATE"}]:[]};
     if(url.includes("plp_public_portal_status_v1"))return {ok:true,status:200,json:async()=>portalValue};
+    if(url.includes("plp_public_landing_stats_v1"))return {ok:true,status:200,json:async()=>landingStatsValue};
     throw new Error("Unexpected URL");
   };
   return {fetcher,calls};
@@ -46,11 +47,14 @@ describe("Supabase DEV Data API production-safety probe",()=>{
     assert.equal(result.tournamentDetailRows,2);
     assert.equal(result.memberPrivacy,"ANON_DENIED");
     assert.equal(result.portalStatus,"PUBLIC_FIELDS_ONLY");
-    assert.equal(f.calls.length,6);
+    assert.equal(result.landingStats,"PUBLIC_AGGREGATES_ONLY");
+    assert.equal(f.calls.length,7);
     assert.ok(f.calls.slice(0,5).every(c=>c.options.method==="GET"));
     assert.ok(f.calls.every(c=>c.options.headers.apikey==="sb_publishable_fixture"));
     assert.equal(f.calls[5].options.method,"POST");
     assert.equal(f.calls[5].options.body,"{}");
+    assert.equal(f.calls[6].options.method,"POST");
+    assert.equal(f.calls[6].options.body,"{}");
   });
   it("rejects public tournament detail containing private participant identity fields",async()=>{
     const f=fakeFetch({detailParticipant:{sourceProfileId:"private"}});
@@ -77,6 +81,12 @@ describe("Supabase DEV Data API production-safety probe",()=>{
   it("rejects portal settings fields outside the public copy contract", async()=>{
     const f=fakeFetch({portalValue:{portalStatus:"open",adminToken:"secret"}});
     await assert.rejects(()=>validateSupabasePreview(env,f.fetcher),/portal-status RPC returned fields/);
+  });
+  it("rejects private or malformed landing aggregate fields",async()=>{
+    const f=fakeFetch({landingStatsValue:{signedInMembersCount:995,uniqueCitiesCount:89,activeRoomCount:2,activeRoomLabel:"Jumat Malam",seasonCount:8,updatedAt:1,clerkUserId:"private"}});
+    await assert.rejects(()=>validateSupabasePreview(env,f.fetcher),/landing-stats RPC returned fields/i);
+    const malformed=fakeFetch({landingStatsValue:{signedInMembersCount:-1,uniqueCitiesCount:89,activeRoomCount:2,activeRoomLabel:"Jumat Malam",seasonCount:8,updatedAt:1}});
+    await assert.rejects(()=>validateSupabasePreview(env,malformed.fetcher),/landing-stats RPC returned fields/i);
   });
   it("rejects wrong project/key and will not perform network operations",async()=>{
     const f=fakeFetch();

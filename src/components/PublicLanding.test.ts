@@ -156,6 +156,15 @@ describe("PublicLanding V3 product contract", () => {
     ]) {
       expect(source).toContain(query);
     }
+    expect(source).toContain("useSupabaseDevPublicLandingStats");
+    expect(source).toContain("getSupabaseDevPublicLandingStats");
+    expect(source).toContain("subscribeToSupabaseDevPublicLandingStats");
+    expect(source).toMatch(
+      /const landingStatsFallback = \([\s\S]*?stats=\{landingStatsFromSupabase \? supabaseLandingStats : undefined\}/,
+    );
+    expect(source).toContain("fallback={landingStatsFallback}");
+    expect(source).toContain("stats={landingStatsFromSupabase ? supabaseLandingStats : undefined}");
+    expect(source).toContain('landingStatsFromSupabase ? "skip" : {}');
     expect(source).toContain("slides={safeUpcomingEventSlides}");
     expect(source).toContain("<LandingDistributionMap");
     expect(source).toContain("<MerchQuickViewModal");

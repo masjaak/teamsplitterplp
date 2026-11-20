@@ -142,12 +142,35 @@ export async function validateSupabasePreview(env, fetcher = fetch) {
     throw new Error("Public portal-status RPC returned fields outside its contract");
   }
 
+  const landingStats = await fetcher(DEV_ORIGIN + "/rest/v1/rpc/plp_public_landing_stats_v1", {
+    method: "POST",
+    headers: { apikey: key, "Content-Type": "application/json", accept: "application/json" },
+    body: "{}",
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!landingStats.ok) throw new Error("Public landing-stats RPC failed, HTTP " + landingStats.status);
+  const landingStatsValue = await landingStats.json();
+  const landingStatsKeys = ["signedInMembersCount","uniqueCitiesCount","activeRoomCount","activeRoomLabel","seasonCount","updatedAt"];
+  if (!landingStatsValue || typeof landingStatsValue !== "object" || Array.isArray(landingStatsValue) ||
+    Object.keys(landingStatsValue).length !== landingStatsKeys.length ||
+    Object.keys(landingStatsValue).some(key => !landingStatsKeys.includes(key)) ||
+    !Number.isSafeInteger(landingStatsValue.signedInMembersCount) || landingStatsValue.signedInMembersCount < 0 ||
+    !Number.isFinite(landingStatsValue.uniqueCitiesCount) || landingStatsValue.uniqueCitiesCount < 0 ||
+    !Number.isSafeInteger(landingStatsValue.activeRoomCount) || landingStatsValue.activeRoomCount < 0 ||
+    !(landingStatsValue.activeRoomLabel === null || typeof landingStatsValue.activeRoomLabel === "string") ||
+    !Number.isSafeInteger(landingStatsValue.seasonCount) || landingStatsValue.seasonCount < 0 ||
+    !Number.isFinite(landingStatsValue.updatedAt) || landingStatsValue.updatedAt < 0) {
+    throw new Error("Public landing-stats RPC returned fields outside its contract");
+  }
+
   return {
     mode: "PLP_SUPABASE_DEV_DATA_API_PASS",
     counts,
     tournamentDetailRows,
     memberPrivacy: "ANON_DENIED",
     portalStatus: portalValue === null ? "MISSING" : "PUBLIC_FIELDS_ONLY",
+    landingStats: "PUBLIC_AGGREGATES_ONLY",
   };
 }
 

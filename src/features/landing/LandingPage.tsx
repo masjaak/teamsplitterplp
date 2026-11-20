@@ -1,12 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { useQuery as useReactQuery } from "@tanstack/react-query";
+import { useQuery as useReactQuery, useQueryClient } from "@tanstack/react-query";
 import {
   listSupabaseDevPublicReviews,
   useSupabaseDevPublicReviews,
 } from "@/lib/plp-supabase-public-reviews";
 import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
+import {
+  getSupabaseDevPublicLandingStats,
+  subscribeToSupabaseDevPublicLandingStats,
+  SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY,
+  useSupabaseDevPublicLandingStats,
+} from "@/lib/plp-supabase-public-landing-stats";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { PublicLandingContent } from "@/features/landing/LandingPageContent";
 import type {
@@ -26,36 +32,75 @@ import { landingDistributionArgs } from "@/lib/phase4a-query-activation";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
 
 export function PublicLanding() {
+  const queryClient = useQueryClient();
+  const landingStatsStagingEnv = useMemo(
+    () => ({
+      VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
+        string | undefined,
+      VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+      VITE_PLP_SUPABASE_LANDING_STATS: import.meta.env.VITE_PLP_SUPABASE_LANDING_STATS as
+        string | undefined,
+      VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+      VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
+        string | undefined,
+    }),
+    [],
+  );
+  const landingStatsFromSupabase = useSupabaseDevPublicLandingStats(landingStatsStagingEnv);
+  const { data: supabaseLandingStats } = useReactQuery({
+    queryKey: SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY,
+    queryFn: () => getSupabaseDevPublicLandingStats(landingStatsStagingEnv),
+    enabled: landingStatsFromSupabase,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const landingStatsFallback = (
+    <PublicLandingContent stats={landingStatsFromSupabase ? supabaseLandingStats : undefined} />
+  );
+
+  useEffect(() => {
+    if (!landingStatsFromSupabase) return;
+    return subscribeToSupabaseDevPublicLandingStats(landingStatsStagingEnv, () => {
+      void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY });
+    });
+  }, [landingStatsFromSupabase, landingStatsStagingEnv, queryClient]);
+
   return (
-    <RouteErrorBoundary fallback={<PublicLandingContent />}>
-      <PublicLandingWithQueries />
+    <RouteErrorBoundary fallback={landingStatsFallback}>
+      <PublicLandingWithQueries
+        landingStatsFromSupabase={landingStatsFromSupabase}
+        supabaseLandingStats={supabaseLandingStats}
+      />
     </RouteErrorBoundary>
   );
 }
 
-function PublicLandingWithQueries() {
+function PublicLandingWithQueries({
+  landingStatsFromSupabase,
+  supabaseLandingStats,
+}: {
+  landingStatsFromSupabase: boolean;
+  supabaseLandingStats: LandingStats | undefined;
+}) {
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | CommunitySettings
-    | null
-    | undefined;
+    CommunitySettings | null | undefined;
   const activeSnapshot = useQuery(anyApi.distributionSnapshots.getActive, {}) as
-    | SnapshotRow
-    | null
-    | undefined;
+    SnapshotRow | null | undefined;
   const dist = useQuery(
     anyApi.memberDirectory.getMemberDistributionFromDatabase,
     landingDistributionArgs(activeSnapshot),
   ) as Distribution | undefined;
   const tournaments = useQuery(anyApi.publicContent.publicTournamentList, {}) as
-    | Tournament[]
-    | undefined;
-  // Staging-only Supabase public reviews; all other landing reads remain on
-  // isolated Convex staging until their replacement contracts are verified.
+    Tournament[] | undefined;
+  // Staging-only Supabase adapters cover public reviews and landing aggregates;
+  // remaining landing reads stay on isolated Convex staging until verified.
   const reviewsStagingEnv = {
-    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
+      string | undefined,
     VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
+      string | undefined,
   };
   const reviewsFromSupabase = useSupabaseDevPublicReviews(reviewsStagingEnv);
   const convexReviews = useQuery(
@@ -72,7 +117,11 @@ function PublicLandingWithQueries() {
   const reviews = reviewsFromSupabase ? supabaseReviews : convexReviews;
   const assets = useQuery(api.landingAssets.listPublic, {});
   const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
-  const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
+  const convexStats = useQuery(
+    anyApi.landingStats.getLandingStats,
+    landingStatsFromSupabase ? "skip" : {},
+  ) as LandingStats | undefined;
+  const stats = landingStatsFromSupabase ? supabaseLandingStats : convexStats;
   const featuredProduct = useFeaturedMerchProduct();
   const { products: showcaseProducts, settings: showcaseSettingsRaw } = useLandingShowcase();
   const showcaseSettings = showcaseSettingsRaw
