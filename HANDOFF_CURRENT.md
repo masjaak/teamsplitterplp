@@ -19,7 +19,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - React + TypeScript + TanStack Router (file-based routes in `src/routes/`)
 - TailwindCSS for styling, custom `soft-card` / `soft-card-flat` utilities in `src/styles.css`
 - Legacy backend: Convex (`mellow-ermine-742`), currently unavailable on its free-plan limit; selected Supabase DEV slices are staged, with no production cutover. Schema remains in `convex/schema.ts`.
-- Vitest for testing — **4,448 tests** at this migration checkpoint
+- Vitest for testing — **4,457 tests** at this migration checkpoint
 - Vite build, prerendered single page
 
 ## Engineering rules — agent_rule.txt
@@ -101,6 +101,10 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
+- **`(841f67e)` — DEV Supabase public landing aggregates (21 Nov 2026 WIB).** Added a typed, ID-mapped projection for 18 `distributionSnapshots` rows, a public-safe stats RPC and Realtime stream, and the `LandingPage` path behind `VITE_PLP_SUPABASE_LANDING_STATS` (off). The rollback SQL contract verifies payload parity, IDs, RLS/grants, aggregation, source triggers and cleanup; anonymous REST returned 995 members, 89 cities, 2 active rooms and the real Realtime smoke received an update with its timestamp restored. Full Vitest 4,457/4,457, typecheck, staging build, 49/49 offline route smoke, targeted TypeScript/UI and Realtime-smoke ESLint, env-safety, and public-artifact checks passed. Local browser rendered those stats after the existing Convex settings query failed; the rest of Home still depends on Convex. No preview or production deployment; gates remain 4/11.
+
+- **`(91e619e)` — DEV Supabase signed-user seen write (20 Nov 2026).** Added the JWT-owned, idempotent signed-user RPC and DEV-only adapter for `SignedInWithProfileGate` behind `VITE_PLP_SUPABASE_SIGNED_USER_SEEN` (off). DEV source parity covers all 995 rows; the rollback contract verifies grants, owner derivation, profile/review readback, and spoofed-ID rejection, leaving the snapshot unchanged and control disabled. Full Vitest 4,452/4,452, typecheck, build, 49/49 isolated route smoke, targeted ESLint, env-safety, and public-artifact checks passed. Hosted Clerk TPA and a real authenticated JWT remain unverified. Admin analytics, backup/export, and other signed-user readers still use Convex; gates remain 4/11 and production is unchanged.
+
 - **`(0c2e4e0)` — DEV Supabase profile update submission and review (20 Nov 2026).** Added a typed/backfilled `profile_update_requests` table for all 473 snapshot requests, owner-JWT update and pending-state RPCs, owner/admin Realtime signals, and a `member_review` capability-checked approve/reject RPC. Profile and onboarding pages plus `/admin/member-verification?section=updates` use Supabase only behind `VITE_PLP_SUPABASE_PROFILE_UPDATES` (off); `plp-admin` is active in DEV at version 9. SQL rollback contracts cover source parity, validation, owner isolation, pending replacement, admin permissions, approve/reject, audits, and notification resolution; zero test rows remain and `profile_update_enabled` is false. Full Vitest 4,448/4,448, typecheck, build, 49/49 offline route smoke, ESLint, env-safety, and public-artifact checks passed. Real Clerk TPA/JWT and Edge HTTP with a live admin session remain unverified. Other member-review workflows still use Convex; gates remain 4/11 and production is unchanged.
 
 - **`(292dbab)` — DEV Supabase member-claim admin review (20 Nov 2026).** Added the private capability-checked claim-list/approve/reject transaction, DEV Edge Function routing, and a Supabase-only Database Member admin path behind `VITE_PLP_SUPABASE_MEMBER_DATABASE` (off). The DEV SQL rollback contract and component/handler tests passed; `plp-admin` is active at DEV version 8. Full Vitest 4,435/4,435, typecheck, production build, 49/49 offline route smoke, changed-file ESLint, env-safety, and public-artifact checks passed. No real admin session invoked the Edge Function; Clerk TPA and signed email/username claims remain unverified. Other member-database tools and the rest of the application still use Convex. Gates remain 4/11; production and feature flags are unchanged.
@@ -116,19 +120,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`(060f3c6)` — DEV portal Realtime + safer source delta checks (20 Nov 2026).** Added a public-safe status stream and private-settings trigger. The rollback SQL contract passed and an anonymous Realtime WebSocket received the real status projection update; only `portalUpdatedAt` changed during the smoke and its original value was restored. A DEV-only admin adapter is gated off pending a real login/session verification. The delta comparator now checks each baseline collection against its pinned manifest count; 9/9 comparator tests pass. Validation: 4,405 Vitest tests, typecheck, build, 49/49 isolated route smoke, 8/8 Supabase Data API probes, 3/3 collection parity tests, and a live read-only DEV Data API preflight passed. Protected preview `dpl_GYAFnb7an1aU7c2CMTVRzuppU4a5` is READY, SSO-protected, and has zero aliases; its local prebuilt artifact was built from clean `ecc67a6`. Browser access remains unverified because no protection bypass/share link was created. The anonymous `/room/c4g5jm` UI smoke cannot render while ambient settings and badge queries still require Convex; both `mellow-ermine-742` and `hardy-panther-832` log the free-plan-disabled error. The R2 media proxy also needs a DEV-bucket-scoped read token stored as a Supabase function secret; the local Wrangler CLI is unauthenticated. The owner is restoring Convex. Gates remain 4/11; no production cutover or database changes.
 
 - **`(f77adb5)` — Keep portal status on the matching writer (20 Nov 2026).** Added a separate `VITE_PLP_SUPABASE_PORTAL_STATUS` gate so staged `PortalGate` stays on Convex until the settings writer moves; the public DEV RPC remains available to the Data API preflight. Full Vitest, typecheck, build, and 49-route offline smoke passed. The refreshed SSO-protected preview passes the portal-status preflight; Clerk TPA still awaits owner dashboard sign-in. Current gates and blockers: [MIGRATION-STATUS-2026-11-20.md](docs/migration/MIGRATION-STATUS-2026-11-20.md). No production changes.
-
-- **`(fb3a18c)` — DEV Supabase room registration slice (20 Nov 2026).** Added a transaction-safe public registration RPC, sanitized roster projection, and an app adapter behind an explicit flag. SQL contract and anonymous PostgREST/Realtime smoke passed; test rows were removed. The flag is enabled only on a protected preview; Clerk TPA remains unverified and production still uses Convex. Current gates and blockers: [MIGRATION-STATUS-2026-11-20.md](docs/migration/MIGRATION-STATUS-2026-11-20.md). Do not cut over or run unattended `supabase db push`.
-
-- **`(prev)`** — Removed two unreferenced `" 2"` merge-artifact copies that made the admin mutation guard and client error-handling scan inspect dead code. Full suite: 3,037 tests pass; production build and 36-route browser smoke pass.
-
-
-
-
-
-
-
-
-
 
 
 ## Roadmap state
