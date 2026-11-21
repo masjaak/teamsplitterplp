@@ -4,11 +4,50 @@ import { getFunctionName } from "convex/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({
-  access: undefined as any,
+  access: undefined as { role: string; status: string; permissions: string[] } | undefined,
   calls: [] as Array<[string, unknown]>,
+  analyticsEnabled: false,
+  analytics: undefined as
+    | {
+        complete: boolean;
+        capturedAt: number | null;
+        recentCapped: boolean;
+        landingViews: {
+          total: number | null;
+          today: number;
+          last7d: number;
+          trend7d: number[];
+        };
+        appOpens: {
+          total: number | null;
+          last24h: number;
+          activeUsersLast24h: number;
+          trend7d: number[];
+        };
+      }
+    | undefined,
+  onAnalyticsSignal: undefined as (() => void) | undefined,
 }));
 
-vi.mock("@/lib/admin-auth", () => ({ getAdminToken: () => "dashboard-widget-token" }));
+vi.mock("@/lib/admin-auth", () => ({
+  ADMIN_ACCESS_CHANGED_EVENT: "plp:admin-access-changed",
+  getAdminToken: () => "dashboard-widget-token",
+  getSupabaseAdminToken: () => (harness.analyticsEnabled ? "supabase-admin-token" : null),
+  getCurrentAdminAccess: async () => harness.access,
+}));
+vi.mock("@/lib/plp-supabase-dev-config", () => ({
+  getSupabaseDevRoomsEnvFromVite: () => ({}),
+  isSupabaseDevAnalyticsEnabled: () => harness.analyticsEnabled,
+}));
+vi.mock("@/lib/plp-supabase-admin-analytics", () => ({
+  getSupabaseDevAdminAnalyticsStats: async () => harness.analytics,
+  subscribeToSupabaseDevAdminAnalyticsSignal: (_env: unknown, onChange: () => void) => {
+    harness.onAnalyticsSignal = onChange;
+    return () => {
+      harness.onAnalyticsSignal = undefined;
+    };
+  },
+}));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
     <a href={to}>{children}</a>
@@ -30,6 +69,9 @@ afterEach(() => {
   cleanup();
   harness.access = undefined;
   harness.calls = [];
+  harness.analyticsEnabled = false;
+  harness.analytics = undefined;
+  harness.onAnalyticsSignal = undefined;
 });
 
 describe("AdminDashboardWidgets capability admission", () => {
@@ -68,5 +110,33 @@ describe("AdminDashboardWidgets capability admission", () => {
         harness.calls.some(([name, args]) => name === "hermesOps:getOps" && args !== "skip"),
       ).toBe(true),
     );
+  });
+
+  it("renders only the Supabase analytics slice and refreshes it from the coarse signal", async () => {
+    harness.analyticsEnabled = true;
+    harness.access = { role: "admin", status: "active", permissions: ["dashboard"] };
+    harness.analytics = {
+      complete: false,
+      capturedAt: null,
+      recentCapped: false,
+      landingViews: { total: null, today: 2, last7d: 3, trend7d: [0, 0, 0, 0, 0, 1, 2] },
+      appOpens: {
+        total: null,
+        last24h: 4,
+        activeUsersLast24h: 2,
+        trend7d: [0, 0, 0, 0, 0, 2, 2],
+      },
+    };
+    const view = render(<AdminDashboardWidgets />);
+
+    await waitFor(() => expect(view.getByText("Landing Views")).toBeTruthy());
+    expect(view.getByText("App Opens")).toBeTruthy();
+    expect(view.queryByText("Signed-in Users")).toBeNull();
+    expect(
+      harness.calls.some(
+        ([name, args]) => name === "communityStats:getAdminAnalyticsStats" && args !== "skip",
+      ),
+    ).toBe(false);
+    expect(harness.onAnalyticsSignal).toBeTypeOf("function");
   });
 });

@@ -23,6 +23,7 @@ const required: Record<string, string[]> = {
   reviewMemberClaim: ["adminToken", "claimId", "decision"],
   listPendingProfileUpdateRequests: ["adminToken"],
   reviewProfileUpdateRequest: ["adminToken", "requestId", "decision"],
+  getAdminAnalyticsStats: ["adminToken"],
   getSettings: [],
   ensureDefaultSettings: [],
   saveSettings: ["adminToken", "id", "patch"],
@@ -272,6 +273,11 @@ export function createAdminHandler(rpc: Rpc) {
             p_operation: operation,
             p_args: args,
           }),
+        });
+      }
+      if (operation === "getAdminAnalyticsStats") {
+        return reply({
+          result: await rpc("plp_admin_analytics_stats_v1", { p_admin_token: args.adminToken }),
         });
       }
       if (settingsOperations.has(operation))

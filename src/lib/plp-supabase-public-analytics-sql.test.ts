@@ -7,6 +7,18 @@ const migration = readFileSync(
 );
 const contract = readFileSync("scripts/migrations/test_plp_analytics_runtime_dev.sql", "utf8");
 const rollback = readFileSync("scripts/migrations/rollback_plp_analytics_runtime_dev.sql", "utf8");
+const adminMigration = readFileSync(
+  "supabase/migrations/20261122100000_plp_admin_analytics_stats_dev.sql",
+  "utf8",
+);
+const adminContract = readFileSync(
+  "scripts/migrations/test_plp_admin_analytics_stats_dev.sql",
+  "utf8",
+);
+const adminRollback = readFileSync(
+  "scripts/migrations/rollback_plp_admin_analytics_stats_dev.sql",
+  "utf8",
+);
 
 describe("public Supabase analytics event migration contract", () => {
   it("preserves the source projection and writes identity from the verified JWT", () => {
@@ -43,5 +55,27 @@ describe("public Supabase analytics event migration contract", () => {
     expect(rollback).toContain("Cannot rollback analytics with Supabase writes");
     expect(rollback).toContain("DROP FUNCTION IF EXISTS public.plp_record_analytics_event_v1");
     expect(rollback).toContain("DROP TABLE IF EXISTS plp_domain.analytics_events");
+  });
+
+  it("keeps admin analytics behind the DEV session boundary and publishes only a coarse signal", () => {
+    expect(adminMigration).toContain("public.plp_admin_analytics_stats_v1(p_admin_token text)");
+    expect(adminMigration).toContain("public.plp_admin_session_v1(p_admin_token)");
+    expect(adminMigration).toContain("ADMIN_RBAC_FORBIDDEN");
+    expect(adminMigration).toContain(
+      "GRANT EXECUTE ON FUNCTION public.plp_admin_analytics_stats_v1(text) TO service_role",
+    );
+    expect(adminMigration).toContain(
+      "CREATE TABLE IF NOT EXISTS public.plp_admin_analytics_signal_v1",
+    );
+    expect(adminMigration).toContain("updated_at_ms<v_bucket_ms");
+    expect(adminMigration).toContain(
+      "ALTER PUBLICATION supabase_realtime ADD TABLE public.plp_admin_analytics_signal_v1",
+    );
+    expect(adminMigration).not.toContain("GRANT SELECT ON plp_domain.analytics_events");
+    expect(adminContract).toContain("Admin without dashboard capability was accepted");
+    expect(adminContract).toContain("Analytics insert did not emit Realtime invalidation");
+    expect(adminRollback).toContain(
+      "DROP FUNCTION IF EXISTS public.plp_admin_analytics_stats_v1(text)",
+    );
   });
 });

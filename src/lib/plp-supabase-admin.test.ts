@@ -5,6 +5,10 @@ import {
   callSupabaseDevPortalAdmin,
   subscribeToSupabaseDevProfileUpdateAdminSignal,
 } from "./plp-supabase-admin";
+import {
+  getSupabaseDevAdminAnalyticsStats,
+  subscribeToSupabaseDevAdminAnalyticsSignal,
+} from "./plp-supabase-admin-analytics";
 
 const env = {
   VITE_PLP_RUNTIME_ENVIRONMENT: "staging",
@@ -132,6 +136,117 @@ describe("Supabase DEV portal admin edge adapter", () => {
       ),
     ).rejects.toThrow(/not enabled/);
     expect(vi.mocked(fetcher)).toHaveBeenCalledOnce();
+  });
+
+  it("allows the analytics read only with the staging analytics flag", async () => {
+    const analyticsEnv = {
+      ...env,
+      VITE_PLP_SUPABASE_PORTAL_STATUS: "false",
+      VITE_PLP_SUPABASE_MEMBER_SELF: undefined,
+      VITE_PLP_SUPABASE_PROFILE_UPDATES: undefined,
+      VITE_PLP_SUPABASE_ANALYTICS_EVENTS: "true",
+    };
+    const fetcher = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: { complete: true, landingViews: {}, appOpens: {} } }),
+    })) as unknown as typeof fetch;
+    await expect(
+      callSupabaseDevPortalAdmin(
+        analyticsEnv,
+        "getAdminAnalyticsStats",
+        { adminToken: "a".repeat(64) },
+        fetcher,
+      ),
+    ).resolves.toMatchObject({ complete: true });
+    await expect(
+      callSupabaseDevPortalAdmin(
+        { ...analyticsEnv, VITE_PLP_SUPABASE_ANALYTICS_EVENTS: undefined },
+        "getAdminAnalyticsStats",
+        { adminToken: "a".repeat(64) },
+        fetcher,
+      ),
+    ).rejects.toThrow(/not enabled/);
+    expect(vi.mocked(fetcher)).toHaveBeenCalledOnce();
+  });
+
+  it("subscribes to the non-sensitive analytics invalidation signal and cleans up", async () => {
+    const removeChannel = vi.fn();
+    const subscribe = vi.fn();
+    const on = vi.fn(() => ({ subscribe }));
+    const channel = vi.fn(() => ({ on }));
+    realtime.createClient.mockReturnValue({ channel, removeChannel });
+    const analyticsEnv = {
+      ...env,
+      VITE_PLP_SUPABASE_PORTAL_STATUS: "false",
+      VITE_PLP_SUPABASE_MEMBER_SELF: undefined,
+      VITE_PLP_SUPABASE_PROFILE_UPDATES: undefined,
+      VITE_PLP_SUPABASE_ANALYTICS_EVENTS: "true",
+    };
+    const cleanup = subscribeToSupabaseDevAdminAnalyticsSignal(analyticsEnv, vi.fn());
+    await vi.dynamicImportSettled();
+    expect(on).toHaveBeenCalledWith(
+      "postgres_changes",
+      expect.objectContaining({
+        event: "UPDATE",
+        schema: "public",
+        table: "plp_admin_analytics_signal_v1",
+      }),
+      expect.any(Function),
+    );
+    cleanup?.();
+    expect(removeChannel).toHaveBeenCalledOnce();
+  });
+
+  it("validates the admin analytics contract before rendering values", async () => {
+    const analyticsEnv = {
+      ...env,
+      VITE_PLP_SUPABASE_ANALYTICS_EVENTS: "true",
+    };
+    const fetcher = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        result: {
+          complete: false,
+          capturedAt: null,
+          recentCapped: false,
+          landingViews: { total: null, today: 2, last7d: 3, trend7d: [0, 0, 0, 0, 0, 1, 2] },
+          appOpens: {
+            total: null,
+            last24h: 4,
+            activeUsersLast24h: 2,
+            trend7d: [0, 0, 0, 0, 0, 2, 2],
+          },
+        },
+      }),
+    })) as unknown as typeof fetch;
+    await expect(
+      getSupabaseDevAdminAnalyticsStats(analyticsEnv, "a".repeat(64), fetcher),
+    ).resolves.toMatchObject({ complete: false, landingViews: { today: 2 } });
+
+    const extraField = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        result: {
+          complete: false,
+          capturedAt: null,
+          recentCapped: false,
+          privateEventRows: [],
+          landingViews: { total: null, today: 2, last7d: 3, trend7d: [0, 0, 0, 0, 0, 1, 2] },
+          appOpens: {
+            total: null,
+            last24h: 4,
+            activeUsersLast24h: 2,
+            trend7d: [0, 0, 0, 0, 0, 2, 2],
+          },
+        },
+      }),
+    })) as unknown as typeof fetch;
+    await expect(
+      getSupabaseDevAdminAnalyticsStats(analyticsEnv, "a".repeat(64), extraField),
+    ).rejects.toThrow();
   });
 
   it("subscribes to the public version-only admin signal and cleans up", async () => {

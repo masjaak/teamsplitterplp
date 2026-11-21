@@ -23,4 +23,11 @@ describe("AdminDashboardWidgets labels", () => {
     expect(closeIdx).toBeGreaterThan(widgetIdx);
     expect(dashboardPageSource).not.toContain("<AdminAnnouncementsSection />");
   });
+
+  it("uses the staging Supabase analytics reader and refresh signal when opted in", () => {
+    expect(source).toContain("getSupabaseDevAdminAnalyticsStats");
+    expect(source).toContain("subscribeToSupabaseDevAdminAnalyticsSignal");
+    expect(source).toContain("isSupabaseDevAnalyticsEnabled");
+    expect(source).toContain("anyApi.communityStats.getAdminAnalyticsStats");
+  });
 });

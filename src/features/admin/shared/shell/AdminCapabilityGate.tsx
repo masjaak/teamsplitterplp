@@ -8,6 +8,7 @@ import {
   getSupabaseDevRoomsEnvFromVite,
   isSupabaseDevMemberDatabaseEnabled,
   isSupabaseDevProfileUpdatesEnabled,
+  isSupabaseDevAnalyticsEnabled,
 } from "@/lib/plp-supabase-dev-config";
 
 export function AdminCapabilityGate({
@@ -20,7 +21,8 @@ export function AdminCapabilityGate({
   const env = getSupabaseDevRoomsEnvFromVite();
   const supabaseMode =
     isSupabaseDevMemberDatabaseEnabled(env) ||
-    (capability === "member_review" && isSupabaseDevProfileUpdatesEnabled(env));
+    (capability === "member_review" && isSupabaseDevProfileUpdatesEnabled(env)) ||
+    (capability === "dashboard" && isSupabaseDevAnalyticsEnabled(env));
   return supabaseMode ? (
     <SupabaseAdminCapabilityGate capability={capability}>{children}</SupabaseAdminCapabilityGate>
   ) : (

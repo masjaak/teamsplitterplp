@@ -3,6 +3,7 @@ import {
   isSupabaseDevPortalStatusEnabled,
   isSupabaseDevMemberDatabaseEnabled,
   isSupabaseDevProfileUpdatesEnabled,
+  isSupabaseDevAnalyticsEnabled,
   validatedDevConfig,
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
@@ -18,7 +19,8 @@ export type SupabasePortalAdminOperation =
   | "listClaimedMemberRows"
   | "reviewMemberClaim"
   | "listPendingProfileUpdateRequests"
-  | "reviewProfileUpdateRequest";
+  | "reviewProfileUpdateRequest"
+  | "getAdminAnalyticsStats";
 
 const memberDatabaseOperations = new Set<SupabasePortalAdminOperation>([
   "listPendingMemberClaims",
@@ -29,6 +31,7 @@ const profileUpdateOperations = new Set<SupabasePortalAdminOperation>([
   "listPendingProfileUpdateRequests",
   "reviewProfileUpdateRequest",
 ]);
+const analyticsOperations = new Set<SupabasePortalAdminOperation>(["getAdminAnalyticsStats"]);
 const adminSessionOperations = new Set<SupabasePortalAdminOperation>([
   "loginAdmin",
   "revokeAdminSession",
@@ -40,6 +43,7 @@ const adminModes = [
   isSupabaseDevPortalStatusEnabled,
   isSupabaseDevMemberDatabaseEnabled,
   isSupabaseDevProfileUpdatesEnabled,
+  isSupabaseDevAnalyticsEnabled,
 ];
 
 export class SupabasePortalAdminError extends Error {
@@ -60,13 +64,15 @@ export async function callSupabaseDevPortalAdmin<T>(
   args: Record<string, unknown>,
   fetcher: typeof fetch = fetch,
 ): Promise<T> {
-  const enabled = memberDatabaseOperations.has(operation)
-    ? isSupabaseDevMemberDatabaseEnabled(env)
-    : profileUpdateOperations.has(operation)
-      ? isSupabaseDevProfileUpdatesEnabled(env)
-      : adminSessionOperations.has(operation)
-        ? adminModes.some((isEnabled) => isEnabled(env))
-        : isSupabaseDevPortalStatusEnabled(env);
+  const enabled = analyticsOperations.has(operation)
+    ? isSupabaseDevAnalyticsEnabled(env)
+    : memberDatabaseOperations.has(operation)
+      ? isSupabaseDevMemberDatabaseEnabled(env)
+      : profileUpdateOperations.has(operation)
+        ? isSupabaseDevProfileUpdatesEnabled(env)
+        : adminSessionOperations.has(operation)
+          ? adminModes.some((isEnabled) => isEnabled(env))
+          : isSupabaseDevPortalStatusEnabled(env);
   if (!enabled) {
     throw new Error("Supabase DEV portal administration is not enabled for this runtime");
   }

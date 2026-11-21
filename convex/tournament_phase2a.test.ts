@@ -63,6 +63,7 @@ describe("Phase 2A — bracket activation and canonical sync", () => {
     expect(bracketPairing).toContain("pairTeamsRandom");
     expect(adminNav).toContain("AdminShell");
     expect(adminRoute).toContain("<DashboardPage adminToken={adminToken} />");
+    expect(adminRoute).toContain("<AdminDashboardWidgets />");
     expect(dashboardPage).toContain("function TournamentWidget");
   });
 

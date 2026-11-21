@@ -319,4 +319,29 @@ describe("replacement admin credential boundary", () => {
     }
     expect(rpc).not.toHaveBeenCalled();
   });
+
+  it("routes analytics reads through the admin-token-only RPC", async () => {
+    const stats = {
+      complete: true,
+      capturedAt: 123,
+      recentCapped: false,
+      landingViews: { total: 10, today: 2, last7d: 3, trend7d: [0, 0, 0, 0, 0, 1, 2] },
+      appOpens: {
+        total: 20,
+        last24h: 4,
+        activeUsersLast24h: 2,
+        trend7d: [0, 0, 0, 0, 0, 2, 2],
+      },
+    };
+    const rpc = vi.fn(async () => stats);
+    const token = "b".repeat(64);
+    const response = await createAdminHandler(rpc)(
+      request({ operation: "getAdminAnalyticsStats", args: { adminToken: token } }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ result: stats });
+    expect(rpc).toHaveBeenCalledWith("plp_admin_analytics_stats_v1", {
+      p_admin_token: token,
+    });
+  });
 });

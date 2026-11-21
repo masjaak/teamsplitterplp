@@ -29,6 +29,7 @@ import {
   getSupabaseDevRoomsEnvFromVite,
   isSupabaseDevMemberDatabaseEnabled,
   isSupabaseDevProfileUpdatesEnabled,
+  isSupabaseDevAnalyticsEnabled,
 } from "@/lib/plp-supabase-dev-config";
 import {
   AdminNotificationButtonsFallback,
@@ -69,7 +70,9 @@ type CurrentAdmin = { _id: string; username: string; label: string };
 
 function AdminHeader(props: AdminHeaderProps) {
   const env = getSupabaseDevRoomsEnvFromVite();
-  return isSupabaseDevMemberDatabaseEnabled(env) || isSupabaseDevProfileUpdatesEnabled(env) ? (
+  return isSupabaseDevMemberDatabaseEnabled(env) ||
+    isSupabaseDevProfileUpdatesEnabled(env) ||
+    isSupabaseDevAnalyticsEnabled(env) ? (
     <SupabaseAdminHeader {...props} />
   ) : (
     <ConvexAdminHeader {...props} />

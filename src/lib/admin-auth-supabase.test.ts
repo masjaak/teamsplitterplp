@@ -54,6 +54,7 @@ describe("staged dual admin session for portal settings", () => {
     vi.stubEnv("VITE_PLP_SUPABASE_MEMBER_DATABASE", "false");
     vi.stubEnv("VITE_PLP_SUPABASE_MEMBER_SELF", "false");
     vi.stubEnv("VITE_PLP_SUPABASE_PROFILE_UPDATES", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_ANALYTICS_EVENTS", "false");
     vi.stubEnv("VITE_SUPABASE_URL", "https://rlbyswuwtbhssbicgeao.supabase.co");
     vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_testfixture");
     mocks.convexAction.mockResolvedValue({
@@ -183,6 +184,33 @@ describe("staged dual admin session for portal settings", () => {
       "getCurrentAdminAccess",
       { adminToken: "c".repeat(64) },
     );
+    await logoutAdmin();
+  });
+
+  it("uses the dashboard-scoped Supabase session for the DEV analytics slice", async () => {
+    vi.stubEnv("VITE_PLP_SUPABASE_PORTAL_STATUS", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_ANALYTICS_EVENTS", "true");
+    mocks.convexAvailable = false;
+    mocks.supabaseAdmin.mockImplementation(async (_env, operation) => {
+      if (operation === "loginAdmin")
+        return { token: "d".repeat(64), expiresAt: Date.now() + 60_000, label: "Dashboard Admin" };
+      if (operation === "getCurrentAdminAccess")
+        return { role: "admin", status: "active", permissions: ["dashboard"] };
+      return null;
+    });
+
+    await expect(loginAdminWithPassword("dashboard-admin", "password")).resolves.toMatchObject({
+      token: "d".repeat(64),
+      label: "Dashboard Admin",
+    });
+    await expect(getCurrentAdminAccess()).resolves.toEqual({
+      role: "admin",
+      status: "active",
+      permissions: ["dashboard"],
+    });
+    expect(getAdminToken()).toBe("d".repeat(64));
+    expect(getSupabaseAdminToken()).toBe("d".repeat(64));
+    expect(mocks.convexAction).not.toHaveBeenCalled();
     await logoutAdmin();
   });
 });

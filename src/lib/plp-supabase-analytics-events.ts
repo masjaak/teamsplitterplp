@@ -1,17 +1,17 @@
 import { z } from "zod";
 import {
   DEV_SUPABASE_HOST,
-  isSupabaseDevRoomsEnabled,
+  isSupabaseDevAnalyticsEnabled,
   validatedDevConfig,
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
 
+export { isSupabaseDevAnalyticsEnabled } from "./plp-supabase-dev-config";
+
 const ANALYTICS_RPC = `${DEV_SUPABASE_HOST}/rest/v1/rpc/plp_record_analytics_event_v1`;
 const resultSchema = z.object({ ok: z.literal(true), duplicate: z.boolean() }).strict();
 
-export type SupabaseDevAnalyticsEnv = SupabaseDevRoomsEnv & {
-  VITE_PLP_SUPABASE_ANALYTICS_EVENTS?: string;
-};
+export type SupabaseDevAnalyticsEnv = SupabaseDevRoomsEnv;
 
 export type PublicAnalyticsEvent = {
   eventType: "landing_view" | "app_open" | "sign_in_seen";
@@ -20,10 +20,6 @@ export type PublicAnalyticsEvent = {
   anonymousSessionId?: string;
   eventId?: string;
 };
-
-export function isSupabaseDevAnalyticsEnabled(env: SupabaseDevAnalyticsEnv) {
-  return isSupabaseDevRoomsEnabled(env) && env.VITE_PLP_SUPABASE_ANALYTICS_EVENTS === "true";
-}
 
 export async function recordSupabaseDevAnalyticsEvent(
   env: SupabaseDevAnalyticsEnv,
