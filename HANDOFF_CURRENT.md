@@ -19,7 +19,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - React + TypeScript + TanStack Router (file-based routes in `src/routes/`)
 - TailwindCSS for styling, custom `soft-card` / `soft-card-flat` utilities in `src/styles.css`
 - Legacy backend: Convex (`mellow-ermine-742`), currently unavailable on its free-plan limit; selected Supabase DEV slices are staged, with no production cutover. Schema remains in `convex/schema.ts`.
-- Vitest for testing — **4,458 tests** at this migration checkpoint
+- Vitest for testing — **4,480 tests** at this migration checkpoint
 - Vite build, prerendered single page
 
 ## Engineering rules — agent_rule.txt
@@ -101,6 +101,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
+- **`(cfb2e4c)` — DEV Supabase analytics event writer (22 Nov 2026 WIB).** Added source-preserving projections for `analyticsEvents` / `analyticsCounters` and an idempotent, atomic event RPC. Public landing views and `/home` app opens can switch behind `VITE_PLP_SUPABASE_ANALYTICS_EVENTS` (off); private tables derive member identity from the request JWT, and rollback refuses to drop new Supabase writes. Full Vitest 4,480/4,480, both TypeScript checks, build, 49/49 offline route smoke, env safety, public artifact, and changed-file ESLint passed. SQL was not applied or runtime-tested: Supabase CLI/Docker and a valid Clerk app link are unavailable. Gates remain 4/11; production untouched.
+
 - **`(31d55e6)` — Bound Hermes worker request-body reads (21 Nov 2026 WIB).** Replaced whole-body buffering with a streaming 4 KB byte cap; oversized chunks are cancelled and rejected before the worker can claim queue jobs. Tightened the RPC result type from `any` to `unknown`. The regression test proves the stream is cancelled at the cap and the RPC is untouched. Worker contract 11/11, full Vitest 4,458/4,458, typecheck, build, and 49/49 offline route smoke pass. This does not deploy or enable a dispatcher; the Hermes/Guardian gate remains blocked.
 
 - **`(6c2b5a5)` — DEV Supabase public metrics on About (21 Nov 2026 WIB).** Extracted About’s public data reads into `useAboutPublicData`. With the explicit Supabase DEV landing-stats opt-in, it skips failing Convex settings/stats/assets reads, renders the shared public metrics, and uses the route’s existing local image and social defaults; production remains on Convex. Local browser rendered all four DEV stats and the full editorial page while Convex queries were disabled. Full Vitest 4,458/4,458, typecheck, build, and 49/49 offline route smoke passed; the route stays under its 250-line limit. No Vercel deploy or gate change.
@@ -119,7 +121,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 - **`(292dbab)` — DEV Supabase member-claim admin review (20 Nov 2026).** Added the private capability-checked claim-list/approve/reject transaction, DEV Edge Function routing, and a Supabase-only Database Member admin path behind `VITE_PLP_SUPABASE_MEMBER_DATABASE` (off). The DEV SQL rollback contract and component/handler tests passed; `plp-admin` is active at DEV version 8. Full Vitest 4,435/4,435, typecheck, production build, 49/49 offline route smoke, changed-file ESLint, env-safety, and public-artifact checks passed. No real admin session invoked the Edge Function; Clerk TPA and signed email/username claims remain unverified. Other member-database tools and the rest of the application still use Convex. Gates remain 4/11; production and feature flags are unchanged.
 
-- **`(207b507)` — DEV first-time profile-create RPC (20 Nov 2026).** Added a `CompleteProfilePage` create-only opt-in to `public.plp_create_member_profile_v1`; the JWT subject owns the write, the public wrapper is `SECURITY INVOKER`, and the private fixed-search-path definer performs the transaction. It validates onboarding/eligibility, serializes owner and nickname checks, writes the typed profile/self projection, verification audit, per-reviewer notification rows, and a suppressed Hermes job. The SQL contract passed with synthetic JWT claims inside a rollback; data counts remained unchanged. The runtime control and both UI flags are off because the pinned adminAccess snapshot has zero Clerk subject mappings. Real TPA/session, dashboard notification readback, and registration completion are NOT VERIFIED. Full Vitest 4,425/4,425, typecheck, build, and 49/49 route smoke pass; gates remain 4/11 and production is untouched.
 
 
 
