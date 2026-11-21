@@ -19,7 +19,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - React + TypeScript + TanStack Router (file-based routes in `src/routes/`)
 - TailwindCSS for styling, custom `soft-card` / `soft-card-flat` utilities in `src/styles.css`
 - Legacy backend: Convex (`mellow-ermine-742`), currently unavailable on its free-plan limit; selected Supabase DEV slices are staged, with no production cutover. Schema remains in `convex/schema.ts`.
-- Vitest for testing — **4,488 tests** at this migration checkpoint
+- Vitest for testing — **4,489 tests** at this migration checkpoint
 - Vite build, prerendered single page
 
 ## Engineering rules — agent_rule.txt
@@ -101,6 +101,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
+- **`(304eb03)` — DEV Supabase public distribution on landing (22 Nov 2026 WIB).** The homepage can use the existing `plp-public-distribution` Edge read behind `VITE_PLP_SUPABASE_PUBLIC_DISTRIBUTION_MAP` (off), skips its Convex active-snapshot/member-distribution reads, and renders a bounded aggregate preview with the existing Realtime invalidation channel. No names or member rows enter the preview. Full Vitest 4,489/4,489, typechecks, build, 49/49 offline route smoke, env safety, and public artifact passed. The flag is off and the Supabase Edge/SQL path was not runtime-tested or deployed; gates remain 4/11 and production is unchanged.
+
 - **`(652b5e4)` — DEV Supabase admin analytics read (22 Nov 2026 WIB).** Added an admin-token RPC that checks the active session’s `dashboard` capability and returns aggregate event metrics only; the dashboard’s event-metrics view subscribes to a 15-second coarse invalidation signal. `VITE_PLP_SUPABASE_ANALYTICS_EVENTS` remains off; when enabled, `/admin` selects the Supabase admin session and event-metrics view. Tournament summary and other admin workflows still use Convex. Full Vitest 4,488/4,488, typechecks, build, 49/49 offline route smoke, env safety, public artifact, and changed-file ESLint passed. SQL was not applied or transaction-tested: Supabase CLI/Docker are unavailable and the Clerk app link is missing. Gates remain 4/11; production untouched.
 
 - **`(cfb2e4c)` — DEV Supabase analytics event writer (22 Nov 2026 WIB).** Added source-preserving projections for `analyticsEvents` / `analyticsCounters` and an idempotent, atomic event RPC. Public landing views and `/home` app opens can switch behind `VITE_PLP_SUPABASE_ANALYTICS_EVENTS` (off); private tables derive member identity from the request JWT, and rollback refuses to drop new Supabase writes. Full Vitest 4,480/4,480, both TypeScript checks, build, 49/49 offline route smoke, env safety, public artifact, and changed-file ESLint passed. SQL was not applied or runtime-tested: Supabase CLI/Docker and a valid Clerk app link are unavailable. Gates remain 4/11; production untouched.
@@ -119,7 +121,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 - **`(91e619e)` — DEV Supabase signed-user seen write (20 Nov 2026).** Added the JWT-owned, idempotent signed-user RPC and DEV-only adapter for `SignedInWithProfileGate` behind `VITE_PLP_SUPABASE_SIGNED_USER_SEEN` (off). DEV source parity covers all 995 rows; the rollback contract verifies grants, owner derivation, profile/review readback, and spoofed-ID rejection, leaving the snapshot unchanged and control disabled. Full Vitest 4,452/4,452, typecheck, build, 49/49 isolated route smoke, targeted ESLint, env-safety, and public-artifact checks passed. Hosted Clerk TPA and a real authenticated JWT remain unverified. Admin analytics, backup/export, and other signed-user readers still use Convex; gates remain 4/11 and production is unchanged.
 
-- **`(0c2e4e0)` — DEV Supabase profile update submission and review (20 Nov 2026).** Added a typed/backfilled `profile_update_requests` table for all 473 snapshot requests, owner-JWT update and pending-state RPCs, owner/admin Realtime signals, and a `member_review` capability-checked approve/reject RPC. Profile and onboarding pages plus `/admin/member-verification?section=updates` use Supabase only behind `VITE_PLP_SUPABASE_PROFILE_UPDATES` (off); `plp-admin` is active in DEV at version 9. SQL rollback contracts cover source parity, validation, owner isolation, pending replacement, admin permissions, approve/reject, audits, and notification resolution; zero test rows remain and `profile_update_enabled` is false. Full Vitest 4,448/4,448, typecheck, build, 49/49 offline route smoke, ESLint, env-safety, and public-artifact checks passed. Real Clerk TPA/JWT and Edge HTTP with a live admin session remain unverified. Other member-review workflows still use Convex; gates remain 4/11 and production is unchanged.
 
 
 
