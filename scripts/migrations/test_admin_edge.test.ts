@@ -97,6 +97,17 @@ describe("replacement admin credential boundary", () => {
     });
   });
 
+  it("fails closed when the rate-limit RPC omits its retry delay", async () => {
+    const rpc = vi.fn(async () => ({ kind: "rate_limited" }));
+    const response = await createAdminHandler(rpc)(
+      request({ operation: "loginAdmin", args: { username: "user", password: "secret" } }),
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: { message: "Layanan admin belum tersedia. Coba lagi." },
+    });
+  });
+
   it("masks infrastructure failures and rejects wrong origins", async () => {
     const rpc = vi.fn(async () => {
       throw new Error("postgres password=never-disclose");

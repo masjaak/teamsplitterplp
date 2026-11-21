@@ -59,6 +59,11 @@ const capabilities = new Set<string>(ADMIN_CAPABILITIES.map((item) => item.id));
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+function requiredStringArg(args: Record<string, unknown>, key: string): string {
+  const value = args[key];
+  if (typeof value !== "string") throw new Error("Invalid admin argument.");
+  return value;
+}
 export class AdminRpcError extends Error {
   constructor(
     public data: { code?: string; message: string },
@@ -239,9 +244,10 @@ export function createAdminHandler(rpc: Rpc) {
         if (!args.username) throw new Error();
       }
       if (operation === "setPortalStatus") {
-        if (typeof args.status !== "string") throw new Error();
-        args.status = args.status.trim().toLowerCase();
-        if (!["open", "maintenance"].includes(args.status)) throw new Error();
+        const status = args.status;
+        if (typeof status !== "string") throw new Error();
+        args.status = status.trim().toLowerCase();
+        if (!["open", "maintenance"].includes(args.status as string)) throw new Error();
         for (const field of ["message", "subtext"])
           if (typeof args[field] === "string") args[field] = args[field].trim();
       }
@@ -289,8 +295,8 @@ export function createAdminHandler(rpc: Rpc) {
           (b) => alphabet[b % alphabet.length],
         ).join("");
         const code = `PLP-${chars.match(/.{4}/g)!.join("-")}`;
-        const permissions = [...new Set(args.permissions)];
-        const expiresAt = Date.now() + (args.expiresInDays ?? 7) * 86400000;
+        const permissions = [...new Set(args.permissions as string[])];
+        const expiresAt = Date.now() + ((args.expiresInDays as number | undefined) ?? 7) * 86400000;
         await command("_createInvite", {
           adminToken: args.adminToken,
           permissions,
@@ -306,8 +312,10 @@ export function createAdminHandler(rpc: Rpc) {
           label: args.label ?? "",
           salt,
           iterations: 600000,
-          passwordHash: await passwordHash(args.password, salt, 600000),
-          codeHash: await hashText(args.inviteCode.trim().toUpperCase().replace(/\s+/g, "")),
+          passwordHash: await passwordHash(requiredStringArg(args, "password"), salt, 600000),
+          codeHash: await hashText(
+            requiredStringArg(args, "inviteCode").trim().toUpperCase().replace(/\s+/g, ""),
+          ),
         })) as { kind: string; username?: string };
         if (result.kind !== "created")
           return reply(
@@ -329,7 +337,7 @@ export function createAdminHandler(rpc: Rpc) {
           iterations: number;
         };
         const currentHash = await passwordHash(
-          args.currentPassword,
+          requiredStringArg(args, "currentPassword"),
           current.salt,
           current.iterations,
         );
@@ -338,7 +346,7 @@ export function createAdminHandler(rpc: Rpc) {
           adminToken: args.adminToken,
           currentHash,
           salt,
-          passwordHash: await passwordHash(args.newPassword, salt, 600000),
+          passwordHash: await passwordHash(requiredStringArg(args, "newPassword"), salt, 600000),
         });
         return reply({ result });
       }
@@ -351,7 +359,14 @@ export function createAdminHandler(rpc: Rpc) {
           attemptId?: string;
         };
         if (attempt.kind === "rate_limited") {
-          const minutes = Math.max(1, Math.ceil(attempt.retryAfterMs / 60000));
+          const retryAfterMs = attempt.retryAfterMs;
+          if (
+            typeof retryAfterMs !== "number" ||
+            !Number.isFinite(retryAfterMs) ||
+            retryAfterMs < 0
+          )
+            throw new Error();
+          const minutes = Math.max(1, Math.ceil(retryAfterMs / 60000));
           return reply(
             {
               error: {
@@ -361,15 +376,18 @@ export function createAdminHandler(rpc: Rpc) {
             429,
           );
         }
+        const iterations = attempt.iterations;
+        const salt = attempt.salt;
         if (
           attempt.kind !== "challenge" ||
-          !Number.isInteger(attempt.iterations) ||
-          attempt.iterations < 1 ||
-          attempt.iterations > 1000000 ||
-          typeof attempt.salt !== "string"
+          typeof iterations !== "number" ||
+          !Number.isInteger(iterations) ||
+          iterations < 1 ||
+          iterations > 1000000 ||
+          typeof salt !== "string"
         )
           throw new Error();
-        const candidate = await passwordHash(args.password, attempt.salt, attempt.iterations);
+        const candidate = await passwordHash(requiredStringArg(args, "password"), salt, iterations);
         const bytes = crypto.getRandomValues(new Uint8Array(32));
         const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
         const result = (await rpc("plp_admin_login_finish_v1", {
