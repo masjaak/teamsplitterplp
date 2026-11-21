@@ -1,10 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Loader2, MapPinned } from "lucide-react";
-import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
 import type { CityData } from "@/services/locationAggregator";
-import { rowToSnapshot, type SnapshotData, type SnapshotRow } from "@/lib/distribution-snapshots";
+import type { SnapshotData } from "@/lib/distribution-snapshots";
 import {
   buildProvinceStats,
   communityMetrics,
@@ -27,28 +25,13 @@ import { ProvinceDetailPanel } from "@/components/distribution-map/ProvinceDetai
 import { RegionDrawer } from "@/components/distribution-map/RegionDrawer";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { useSupabaseDevPublicDistributionMapData } from "@/lib/plp-supabase-public-distribution";
 
 const DistributionMap = lazy(() =>
   import("@/components/distribution-map/DistributionMap").then((m) => ({
     default: m.DistributionMap,
   })),
 );
-
-type LiveMapData = {
-  sourceVersion: string;
-  sourceFingerprint: string;
-  generatedAt: number;
-  latestSourceUpdatedAt: number;
-  totalMembers: number;
-  totalCities: number;
-  totalProvinces: number;
-  verifiedMemberCount: number;
-  missingLocationCount: number;
-  rawOnlyLocationCount: number;
-  unresolvedLocationCount: number;
-  cities: CityData[];
-  provinces: Array<{ province: string; provinceId: string; count: number }>;
-};
 
 export const Route = createFileRoute("/distribution-map")({
   head: () => ({
@@ -61,24 +44,19 @@ export const Route = createFileRoute("/distribution-map")({
 });
 
 function DashboardPage() {
-  const live = useQuery(anyApi.memberDirectory.getLiveMemberDistribution, {}) as
-    | LiveMapData
-    | undefined;
-  const allRows = useQuery(anyApi.distributionSnapshots.listAll, {}) as
-    | SnapshotRow[]
-    | null
-    | undefined;
+  const {
+    enabled: supabaseMapEnabled,
+    live,
+    previousData,
+    isPending: supabaseMapPending,
+    isError: supabaseMapError,
+    refetch: refetchSupabaseMap,
+  } = useSupabaseDevPublicDistributionMapData();
 
   const liveData = useMemo<SnapshotData | null>(() => {
     if (!live) return null;
     return { cities: live.cities, provinces: live.provinces };
   }, [live]);
-  const previousData = useMemo<SnapshotData | null>(() => {
-    if (!allRows) return null;
-    const archived = allRows.filter((r) => r.status !== "active");
-    return archived.length ? rowToSnapshot(archived[0]).data : null;
-  }, [allRows]);
-
   const [mode, setMode] = useState<MapMode>("markers");
   const [focusCity, setFocusCity] = useState<CityData | null>(null);
   const [drawerCity, setDrawerCity] = useState<CityData | null>(null);
@@ -131,7 +109,7 @@ function DashboardPage() {
     }
   };
 
-  const loading = live === undefined;
+  const loading = supabaseMapEnabled ? supabaseMapPending : live === undefined;
   const slowLoading = useSlowLoading(loading);
   const hasData = !!live && cities.length > 0;
 
@@ -167,6 +145,23 @@ function DashboardPage() {
               <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
             </div>
           )
+        ) : supabaseMapError ? (
+          <div className="soft-card-empty mt-8 flex min-h-[40vh] flex-col items-center justify-center px-6 py-10 text-center">
+            <MapPinned className="h-9 w-9 text-[var(--ink-muted)]" />
+            <h2 className="mt-4 text-lg font-semibold text-[var(--ink)]">
+              Live map data is unavailable
+            </h2>
+            <p className="mt-2 max-w-sm text-sm text-[var(--ink-secondary)]">
+              The staging map could not verify its current Supabase census. Refresh to try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => void refetchSupabaseMap()}
+              className="mt-4 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+            >
+              Refresh map data
+            </button>
+          </div>
         ) : !hasData ? (
           <div className="soft-card-empty mt-8 flex min-h-[50vh] flex-col items-center justify-center px-6 py-16 text-center">
             <div className="flex h-20 w-20 items-center justify-center rounded-[24px] border border-[var(--line)] bg-[var(--surface)]">

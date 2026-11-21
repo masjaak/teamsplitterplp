@@ -13,3 +13,6 @@ verify_jwt = false
 
 [functions.plp-hermes-worker]
 verify_jwt = false
+
+[functions.plp-public-distribution]
+verify_jwt = false
