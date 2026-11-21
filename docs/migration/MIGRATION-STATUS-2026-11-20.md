@@ -118,6 +118,12 @@ The source inventory still finds 118 frontend files, 187 Convex backend files, 3
 - NOT VERIFIED: production Clerk keys reject localhost; this did not test authenticated Clerk sessions or Supabase RLS. The public-social/image values use existing local fallbacks in staging while the source community-settings read remains on Convex outside the opt-in.
 - NOT DEPLOYED: no Vercel preview/production deploy, environment change, Supabase migration, or gate update. DEV/PROD release readiness remains 4/11.
 
+## 21 Nov Hermes worker request-boundary fix
+
+- PASS: `plp-hermes-worker` now reads request bodies incrementally and cancels the stream immediately after the 4 KB byte cap, before JSON parsing or `plp_hermes_worker_claim_v1`. The existing `Content-Length` fast rejection remains; streamed and chunked bodies are now bounded too. RPC results are typed `unknown` and validated at the existing boundary.
+- PASS: the regression streams eight 1 KB chunks, asserts HTTP 413 and stream cancellation, and confirms no queue RPC ran. Worker contract tests pass 11/11. Full Vitest 4,458/4,458, typecheck, production build and offline route smoke 49/49 pass.
+- NOT VERIFIED / NOT DEPLOYED: `plp-hermes-worker` is not deployed, no transport credentials/endpoint are configured, both dispatcher controls remain legacy-owned and OFF, and no live queue message was sent. This hardening does not pass `hermes_guardian_jobs_verified`.
+
 ## Cutover decision
 
 Do not cut over. Seven gates remain blocked, the source is not frozen, production data has not been synchronized from a fresh export, native Clerk TPA and authenticated authorization are unverified, no new dispatcher is deployed, and rollback has not been rehearsed. Owner restoration of Convex is needed only to obtain the latest authoritative export; Convex remains excluded from the target runtime. Production traffic, production database and production R2 buckets were not changed. One rejected `analytics:recordEvent` call was logged during the local visual attempt; Convex returned the disabled-plan error and no mutation committed.
