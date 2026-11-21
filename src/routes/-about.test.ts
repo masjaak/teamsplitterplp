@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const source = readFileSync("src/routes/about.tsx", "utf8");
+const dataSource = readFileSync("src/features/landing/useAboutPublicData.ts", "utf8");
 
 describe("public About route contract", () => {
   it("uses the shared public shell and editorial section primitives", () => {
@@ -20,9 +21,22 @@ describe("public About route contract", () => {
   });
 
   it("reads public Admin-owned settings and landing assets", () => {
-    expect(source).toContain("community.getCommunitySettings");
-    expect(source).toContain("landingStats.getLandingStats");
-    expect(source).toContain("landingAssets.listPublic");
+    expect(source).toContain("useAboutPublicData");
+    expect(dataSource).toContain("community.getCommunitySettings");
+    expect(dataSource).toContain("landingStats.getLandingStats");
+    expect(dataSource).toContain("landingAssets.listPublic");
     expect(source).toContain("community_visual");
+  });
+
+  it("uses public Supabase staging stats without calling failed Convex reads", () => {
+    expect(dataSource).toContain("useSupabaseDevPublicLandingStats");
+    expect(dataSource).toContain("getSupabaseDevPublicLandingStats");
+    expect(dataSource).toContain("subscribeToSupabaseDevPublicLandingStats");
+    expect(dataSource).toContain('stagingSupabase ? "skip" : {}');
+    expect(dataSource).toMatch(
+      /api\.landingAssets\.listPublic,\s*stagingSupabase \? "skip" : \{\}/,
+    );
+    expect(dataSource).toContain("loading: assets === undefined && !stagingSupabase");
+    expect(source).toContain("metric(stats?.signedInMembersCount)");
   });
 });

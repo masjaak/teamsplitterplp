@@ -1,27 +1,12 @@
 // /about — public Pak Login Pak identity page.
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
-import { api } from "../../convex/_generated/api";
 import {
-  buildLandingAssetMap,
   getLandingAssetImages,
   type LandingImageAsset,
 } from "@/features/landing/landingAssetUtils";
-import { buildPublicSocialLinks, PublicFooter, PublicNav } from "@/features/landing/PublicChrome";
+import { PublicFooter, PublicNav } from "@/features/landing/PublicChrome";
+import { useAboutPublicData } from "@/features/landing/useAboutPublicData";
 import { ArrowUpRight, Camera, Map, Users } from "lucide-react";
-import { useMemo } from "react";
-
-type CommunitySettings = {
-  sosmedLinks: Array<{ platform: string; username: string; url: string }>;
-};
-
-type LandingStats = {
-  signedInMembersCount: number;
-  uniqueCitiesCount: number;
-  activeRoomCount: number;
-  seasonCount: number;
-};
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -42,15 +27,7 @@ export const Route = createFileRoute("/about")({
 });
 
 function AboutPage() {
-  const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | CommunitySettings
-    | null
-    | undefined;
-  const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
-  const assets = useQuery(api.landingAssets.listPublic, {}) as LandingImageAsset[] | undefined;
-  const assetMap = useMemo(() => buildLandingAssetMap(assets), [assets]);
-  const socialLinks = buildPublicSocialLinks(settings?.sosmedLinks ?? []);
-  const loading = assets === undefined;
+  const { assetMap, loading, socialLinks, stats } = useAboutPublicData();
 
   return (
     <main className="plp-public plp-about">

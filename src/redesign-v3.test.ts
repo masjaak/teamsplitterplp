@@ -11,6 +11,7 @@ const landing = [
   read("src/features/landing/LandingMerchShowcase.tsx"),
 ].join("\n");
 const about = read("src/routes/about.tsx");
+const aboutData = read("src/features/landing/useAboutPublicData.ts");
 const chrome = read("src/features/landing/PublicChrome.tsx");
 const styles = read("src/features/landing/publicLanding.css");
 
@@ -42,8 +43,10 @@ describe("PLP V3 compositional redesign contract", () => {
     ]) {
       expect(about).toContain(marker);
     }
-    expect(about).toContain("useQuery");
-    expect(about).toContain("landingAssets.listPublic");
+    expect(about).toContain("useAboutPublicData");
+    expect(aboutData).toContain("useQuery");
+    expect(aboutData).toContain("landingAssets.listPublic");
+    expect(aboutData).toContain("getSupabaseDevPublicLandingStats");
     expect(about).toContain("PublicNav");
     expect(about).toContain("PublicFooter");
     expect(about).not.toContain("soft-card");
