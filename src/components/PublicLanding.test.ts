@@ -159,6 +159,12 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).toContain("useSupabaseDevPublicLandingStats");
     expect(source).toContain("getSupabaseDevPublicLandingStats");
     expect(source).toContain("subscribeToSupabaseDevPublicLandingStats");
+    expect(source).toContain("listSupabaseDevPublicTournamentCards");
+    expect(source).toContain("useSupabaseDevPublicTournamentCards");
+    expect(source).toMatch(
+      /tournaments=\{tournamentsFromSupabase\s*\?\s*supabaseTournaments\s*:\s*undefined\}/,
+    );
+    expect(source).toMatch(/tournamentsFromSupabase\s*\?\s*"skip"\s*:\s*\{\}/);
     expect(source).toMatch(
       /const landingStatsFallback = \([\s\S]*?stats=\{landingStatsFromSupabase \? supabaseLandingStats : undefined\}/,
     );

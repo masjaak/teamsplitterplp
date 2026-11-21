@@ -13,6 +13,11 @@ import {
   SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY,
   useSupabaseDevPublicLandingStats,
 } from "@/lib/plp-supabase-public-landing-stats";
+import {
+  listSupabaseDevPublicTournamentCards,
+  useSupabaseDevPublicTournamentCards,
+  type PublicTournamentCard,
+} from "@/lib/plp-supabase-public-tournament-cards";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { PublicLandingContent } from "@/features/landing/LandingPageContent";
 import type {
@@ -47,6 +52,7 @@ export function PublicLanding() {
     [],
   );
   const landingStatsFromSupabase = useSupabaseDevPublicLandingStats(landingStatsStagingEnv);
+  const tournamentsFromSupabase = useSupabaseDevPublicTournamentCards(landingStatsStagingEnv);
   const reviewsFromSupabase = useSupabaseDevPublicReviews(landingStatsStagingEnv);
   const { data: supabaseLandingStats } = useReactQuery({
     queryKey: SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY,
@@ -62,10 +68,19 @@ export function PublicLanding() {
     staleTime: 60_000,
     retry: 1,
   });
+  const { data: supabaseTournaments } = useReactQuery({
+    // The imported card projection has no Realtime publication; it is a staging snapshot.
+    queryKey: ["plp", "staging", "supabase-dev", "publicTournamentList"],
+    queryFn: () => listSupabaseDevPublicTournamentCards(landingStatsStagingEnv),
+    enabled: tournamentsFromSupabase,
+    retry: false,
+    staleTime: 30_000,
+  });
   const landingStatsFallback = (
     <PublicLandingContent
       stats={landingStatsFromSupabase ? supabaseLandingStats : undefined}
       reviews={reviewsFromSupabase ? supabaseReviews : undefined}
+      tournaments={tournamentsFromSupabase ? supabaseTournaments : undefined}
     />
   );
 
@@ -83,6 +98,8 @@ export function PublicLanding() {
         supabaseLandingStats={supabaseLandingStats}
         reviewsFromSupabase={reviewsFromSupabase}
         supabaseReviews={supabaseReviews}
+        tournamentsFromSupabase={tournamentsFromSupabase}
+        supabaseTournaments={supabaseTournaments}
       />
     </RouteErrorBoundary>
   );
@@ -93,11 +110,15 @@ function PublicLandingWithQueries({
   supabaseLandingStats,
   reviewsFromSupabase,
   supabaseReviews,
+  tournamentsFromSupabase,
+  supabaseTournaments,
 }: {
   landingStatsFromSupabase: boolean;
   supabaseLandingStats: LandingStats | undefined;
   reviewsFromSupabase: boolean;
   supabaseReviews: PublicReview[] | undefined;
+  tournamentsFromSupabase: boolean;
+  supabaseTournaments: PublicTournamentCard[] | undefined;
 }) {
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
     CommunitySettings | null | undefined;
@@ -107,8 +128,11 @@ function PublicLandingWithQueries({
     anyApi.memberDirectory.getMemberDistributionFromDatabase,
     landingDistributionArgs(activeSnapshot),
   ) as Distribution | undefined;
-  const tournaments = useQuery(anyApi.publicContent.publicTournamentList, {}) as
-    Tournament[] | undefined;
+  const convexTournaments = useQuery(
+    anyApi.publicContent.publicTournamentList,
+    tournamentsFromSupabase ? "skip" : {},
+  ) as Tournament[] | undefined;
+  const tournaments = tournamentsFromSupabase ? supabaseTournaments : convexTournaments;
   // Staging-only Supabase adapters cover public reviews and landing aggregates;
   // remaining landing reads stay on isolated Convex staging until verified.
   const convexReviews = useQuery(
