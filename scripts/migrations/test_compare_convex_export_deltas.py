@@ -7,7 +7,7 @@ from zipfile import ZipFile
 import compare_convex_export_deltas as delta
 
 
-def make_export(root, name, collections):
+def make_export(root, name, collections, schemas=None):
     path = Path(root) / name
     with ZipFile(path, "w") as archive:
         for collection, docs in collections.items():
@@ -15,10 +15,52 @@ def make_export(root, name, collections):
                 f"{collection}/documents.jsonl",
                 "".join(json.dumps(doc, separators=(",", ":")) + "\n" for doc in docs),
             )
+        for collection, schema in (schemas or {}).items():
+            archive.writestr(
+                f"{collection}/generated_schema.jsonl",
+                json.dumps(schema, separators=(",", ":")) + "\n",
+            )
     return path
 
 
 class ConvexFullSnapshotDeltaTests(unittest.TestCase):
+    def test_generated_schema_deltas_are_aggregate_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline = make_export(
+                tmp, "baseline.zip", {"rooms": [], "profiles": []},
+                {"rooms": {"fields": ["title"]}, "profiles": {"fields": ["name"]}},
+            )
+            fresh = make_export(
+                tmp, "fresh.zip", {"rooms": [], "profiles": [], "tournaments": []},
+                {"rooms": {"fields": ["title"]}, "tournaments": {"fields": ["status"]}},
+            )
+
+            result = delta.compare_schema_inventories(
+                delta.schema_inventory(baseline), delta.schema_inventory(fresh),
+            )
+
+        self.assertEqual(result, {
+            "baseline": 2,
+            "fresh": 2,
+            "inserted": 1,
+            "changed": 0,
+            "deleted": 1,
+            "unchanged": 1,
+        })
+        self.assertNotIn("rooms", json.dumps(result))
+
+    def test_same_schema_content_with_different_json_key_order_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline = make_export(tmp, "baseline.zip", {"rooms": []}, {"rooms": {"a": 1, "b": 2}})
+            fresh = make_export(tmp, "fresh.zip", {"rooms": []}, {"rooms": {"b": 2, "a": 1}})
+
+            result = delta.compare_schema_inventories(
+                delta.schema_inventory(baseline), delta.schema_inventory(fresh),
+            )
+
+        self.assertEqual(result["unchanged"], 1)
+        self.assertEqual(result["changed"], 0)
+
     def test_storage_metadata_is_separate_from_application_collection_totals(self):
         rows = [
             {"collection": f"collection_{index}", "old": 1, "new": 1,

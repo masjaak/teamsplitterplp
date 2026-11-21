@@ -14,6 +14,7 @@ from pathlib import Path
 from zipfile import ZipFile, BadZipFile
 
 COLLECTION_PATH = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)/documents\.jsonl$")
+SCHEMA_PATH = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)/generated_schema\.jsonl$")
 SAFE_COLLECTION_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 META_FILE = "_storage/documents.jsonl"
 
@@ -68,6 +69,58 @@ def inventory(zip_path, expected_collections=None):
         for c in expected_collections:
             by_collection.setdefault(c, {})
     return by_collection
+
+
+def schema_inventory(zip_path, expected_collections=None):
+    if not zip_path.is_file():
+        raise DeltaError("ZIP_NOT_FOUND")
+    schemas = {}
+    with ZipFile(zip_path) as zf:
+        paths = [name for name in zf.namelist() if not name.endswith("/")]
+        if len(set(paths)) != len(paths):
+            raise DeltaError("DUPLICATE_ZIP_MEMBERS")
+        for name in paths:
+            match = SCHEMA_PATH.fullmatch(name)
+            if not match:
+                continue
+            collection = match.group(1)
+            if collection in schemas:
+                raise DeltaError("DUPLICATE_COLLECTION_SCHEMA")
+            digest = hashlib.sha256()
+            with zf.open(name) as stream:
+                for raw in stream:
+                    if not raw.strip():
+                        continue
+                    try:
+                        schema = json.loads(raw)
+                        canonical = json.dumps(
+                            schema, sort_keys=True, ensure_ascii=False,
+                            separators=(",", ":"), allow_nan=False,
+                        )
+                    except (ValueError, TypeError):
+                        raise DeltaError("UNREADABLE_SCHEMA_ROW") from None
+                    digest.update(canonical.encode("utf-8"))
+                    digest.update(b"\n")
+            schemas[collection] = digest.digest()
+    if expected_collections is not None and set(schemas) != set(expected_collections):
+        raise DeltaError("SOURCE_SCHEMA_COLLECTION_SET_MISMATCH")
+    return schemas
+
+
+def compare_schema_inventories(before, after):
+    before_collections, after_collections = set(before), set(after)
+    inserted = after_collections - before_collections
+    deleted = before_collections - after_collections
+    shared = before_collections & after_collections
+    changed = sum(before[name] != after[name] for name in shared)
+    return {
+        "baseline": len(before),
+        "fresh": len(after),
+        "inserted": len(inserted),
+        "changed": changed,
+        "deleted": len(deleted),
+        "unchanged": len(shared) - changed,
+    }
 
 
 def compare_collections(before, after):
@@ -139,6 +192,9 @@ def main():
             expected = set(expected_counts)
         original = inventory(opts.baseline, expected)
         latest = inventory(opts.fresh, expected)
+        original_schemas = schema_inventory(opts.baseline, expected)
+        latest_schemas = schema_inventory(opts.fresh, expected)
+        schema_deltas = compare_schema_inventories(original_schemas, latest_schemas)
         results = compare_collections(original, latest)
         if expected is not None:
             older_count = sum(len(original.get(x, {})) for x in expected)
@@ -146,6 +202,7 @@ def main():
                 raise DeltaError("BASELINE_SNAPSHOT_COUNT_MISMATCH")
             validate_manifest_collection_counts(original, expected_counts)
         summary = summarize_deltas(results)
+        summary["source_schemas"] = schema_deltas
         print(json.dumps({
             "mode": "READ_ONLY",
             "scope": "PLP Convex production snapshot deltas",
