@@ -21,14 +21,21 @@ BEGIN
   END IF;
 
   SELECT public.plp_public_landing_assets_v1() INTO v_assets;
-  IF jsonb_typeof(v_assets)<>'array' OR jsonb_array_length(v_assets)=0 THEN
-    RAISE EXCEPTION 'Public landing asset list is empty or malformed';
+  IF jsonb_typeof(v_assets->'assets')<>'array'
+    OR jsonb_array_length(v_assets->'assets')=0
+    OR jsonb_typeof(v_assets->'upcomingEventSlides')<>'array'
+    OR jsonb_array_length(v_assets->'upcomingEventSlides')=0 THEN
+    RAISE EXCEPTION 'Public landing media projection is empty or malformed';
   END IF;
   IF v_assets::text ~ '"(storageId|convex_id|convex_storage_id|r2_object_key|sha256)"' THEN
     RAISE EXCEPTION 'Private media identifiers leaked into the public asset projection';
   END IF;
 
-  FOR v_asset IN SELECT value FROM jsonb_array_elements(v_assets) AS asset_entry(value) LOOP
+  FOR v_asset IN
+    SELECT value FROM jsonb_array_elements(v_assets->'assets') AS asset_entry(value)
+    UNION ALL
+    SELECT value FROM jsonb_array_elements(v_assets->'upcomingEventSlides') AS event_entry(value)
+  LOOP
     FOR v_image IN SELECT value FROM jsonb_array_elements(v_asset->'images') AS image_entry(value) LOOP
       IF v_image->>'publicMediaId' IS NOT NULL AND
         public.plp_media_public_lookup_v1(

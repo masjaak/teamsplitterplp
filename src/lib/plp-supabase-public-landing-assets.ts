@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
+import type { PublicUpcomingEventSlide } from "@/features/upcoming-events/UpcomingEventCarousel";
 import {
   DEV_SUPABASE_HOST,
   isSupabaseDevRoomsEnabled,
@@ -45,6 +46,27 @@ const assetSchema = z
   })
   .strict();
 
+const eventSchema = z
+  .object({
+    slideKey: z.string().min(1),
+    label: z.string(),
+    description: z.string(),
+    altText: z.string(),
+    caption: z.string().nullable(),
+    sortOrder: z.number().finite(),
+    createdAt: z.number().finite(),
+    updatedAt: z.number().finite(),
+    images: z.array(imageSchema).max(2),
+  })
+  .strict();
+
+const landingDataSchema = z
+  .object({
+    assets: z.array(assetSchema).max(100),
+    upcomingEventSlides: z.array(eventSchema).max(8),
+  })
+  .strict();
+
 export const SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY = [
   "plp",
   "staging",
@@ -71,10 +93,44 @@ export function isSupabaseDevPublicLandingAssetsEnabled(
   return isSupabaseDevRoomsEnabled(env) && env.VITE_PLP_SUPABASE_LANDING_ASSETS === "true";
 }
 
+function resolveImage(
+  image: z.output<typeof imageSchema>,
+  fallbackAlt: string,
+  fallbackCaption: string | null,
+) {
+  const imageUrl = image.publicMediaId
+    ? `${PUBLIC_MEDIA_URL}?publicId=${image.publicMediaId}`
+    : typeof image.directUrl === "string" &&
+        (image.directUrl.startsWith("/") || /^https?:\/\//i.test(image.directUrl))
+      ? image.directUrl
+      : null;
+  if (!imageUrl) return null;
+  return {
+    imageUrl,
+    altText: image.alt ?? fallbackAlt,
+    caption: image.caption ?? fallbackCaption,
+    sortOrder: image.sortOrder,
+    isActive: true as const,
+  };
+}
+
+function resolveImages(
+  images: z.output<typeof imageSchema>[],
+  fallbackAlt: string,
+  fallbackCaption: string | null,
+) {
+  return images
+    .filter((image) => image.isActive)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((image) => resolveImage(image, fallbackAlt, fallbackCaption))
+    .filter((image): image is NonNullable<typeof image> => image !== null)
+    .slice(0, 2);
+}
+
 export async function getSupabaseDevPublicLandingAssets(
   env: SupabaseDevPublicLandingAssetsEnv,
   fetcher: typeof fetch = fetch,
-): Promise<LandingImageAsset[]> {
+): Promise<{ assets: LandingImageAsset[]; upcomingEventSlides: PublicUpcomingEventSlide[] }> {
   if (!isSupabaseDevPublicLandingAssetsEnabled(env)) {
     throw new Error("PLP Supabase DEV landing assets require explicit staging opt-in");
   }
@@ -95,45 +151,43 @@ export async function getSupabaseDevPublicLandingAssets(
     );
   }
 
-  return z
-    .array(assetSchema)
-    .max(100)
-    .parse(await response.json())
-    .map((asset) => {
-      const images = asset.images
-        .filter((image) => image.isActive)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((image) => {
-          const imageUrl = image.publicMediaId
-            ? `${PUBLIC_MEDIA_URL}?publicId=${image.publicMediaId}`
-            : typeof image.directUrl === "string" &&
-                (image.directUrl.startsWith("/") || /^https?:\/\//i.test(image.directUrl))
-              ? image.directUrl
-              : null;
-          if (!imageUrl) return null;
-          return {
-            imageUrl,
-            altText: image.alt ?? asset.altText,
-            caption: image.caption ?? asset.caption,
-            sortOrder: image.sortOrder,
-            isActive: true,
-          };
-        })
-        .filter((image): image is NonNullable<typeof image> => image !== null)
-        .slice(0, 2);
-
-      return {
-        slotKey: asset.slotKey,
-        legacySlotKey: asset.legacySlotKey ?? undefined,
-        title: asset.label,
-        label: asset.label,
-        section: asset.section ?? undefined,
-        altText: asset.altText,
-        caption: asset.caption,
-        imageUrl: images[0]?.imageUrl ?? null,
-        images,
-      };
-    });
+  const data = landingDataSchema.parse(await response.json());
+  const assets = data.assets.map((asset) => {
+    const images = resolveImages(asset.images, asset.altText, asset.caption);
+    return {
+      slotKey: asset.slotKey,
+      legacySlotKey: asset.legacySlotKey ?? undefined,
+      title: asset.label,
+      label: asset.label,
+      section: asset.section ?? undefined,
+      altText: asset.altText,
+      caption: asset.caption,
+      imageUrl: images[0]?.imageUrl ?? null,
+      images,
+    };
+  });
+  const upcomingEventSlides = data.upcomingEventSlides.flatMap((slide) => {
+    const [desktop, mobile] = slide.images
+      .filter((image) => image.isActive)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .slice(0, 2)
+      .map((image) => resolveImage(image, slide.altText, slide.caption));
+    if (!desktop) return [];
+    return [
+      {
+        id: slide.slideKey,
+        slideKey: slide.slideKey,
+        label: slide.label,
+        description: slide.description,
+        altText: slide.altText,
+        caption: slide.caption,
+        imageUrl: desktop.imageUrl,
+        mobileImageUrl: mobile?.imageUrl ?? null,
+        sortOrder: slide.sortOrder,
+      },
+    ];
+  });
+  return { assets, upcomingEventSlides };
 }
 
 export function subscribeToSupabaseDevPublicLandingAssets(

@@ -97,7 +97,10 @@ export function PublicLanding() {
       stats={landingStatsFromSupabase ? supabaseLandingStats : undefined}
       reviews={reviewsFromSupabase ? supabaseReviews : undefined}
       tournaments={tournamentsFromSupabase ? supabaseTournaments : undefined}
-      assets={landingAssetsFromSupabase ? supabaseLandingAssets : undefined}
+      assets={landingAssetsFromSupabase ? supabaseLandingAssets?.assets : undefined}
+      upcomingEventSlides={
+        landingAssetsFromSupabase ? supabaseLandingAssets?.upcomingEventSlides : undefined
+      }
     />
   );
 
@@ -178,8 +181,14 @@ function PublicLandingWithQueries({
     api.landingAssets.listPublic,
     landingAssetsFromSupabase ? "skip" : {},
   );
-  const assets = landingAssetsFromSupabase ? supabaseLandingAssets : convexAssets;
-  const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
+  const assets = landingAssetsFromSupabase ? supabaseLandingAssets?.assets : convexAssets;
+  const convexUpcomingEventSlides = useQuery(
+    api.landingAssets.listUpcomingEventPublic,
+    landingAssetsFromSupabase ? "skip" : {},
+  );
+  const upcomingEventSlides = landingAssetsFromSupabase
+    ? supabaseLandingAssets?.upcomingEventSlides
+    : convexUpcomingEventSlides;
   const convexStats = useQuery(
     anyApi.landingStats.getLandingStats,
     landingStatsFromSupabase ? "skip" : {},

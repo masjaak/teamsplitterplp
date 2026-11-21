@@ -46,6 +46,38 @@ const responseRows = [
     ],
   },
 ];
+const eventRows = [
+  {
+    slideKey: "upcoming_event_charity_match",
+    label: "Charity Match",
+    description: "Fun match amal",
+    altText: "Charity match banner",
+    caption: "Dukung komunitas",
+    sortOrder: 0,
+    createdAt: 1,
+    updatedAt: 12,
+    images: [
+      {
+        publicMediaId,
+        directUrl: null,
+        alt: "Desktop banner",
+        caption: "Dukung komunitas",
+        sortOrder: 1,
+        isActive: true,
+        updatedAt: 12,
+      },
+      {
+        publicMediaId: "20000000-0000-4000-8000-000000000002",
+        directUrl: null,
+        alt: "Mobile banner",
+        caption: null,
+        sortOrder: 2,
+        isActive: true,
+        updatedAt: 12,
+      },
+    ],
+  },
+];
 
 describe("Supabase DEV public landing assets adapter", () => {
   beforeEach(() => {
@@ -61,13 +93,13 @@ describe("Supabase DEV public landing assets adapter", () => {
     const fetcher = vi.fn(async () => ({
       ok: true,
       status: 200,
-      json: async () => responseRows,
+      json: async () => ({ assets: responseRows, upcomingEventSlides: eventRows }),
     })) as unknown as typeof fetch;
 
-    const assets = await getSupabaseDevPublicLandingAssets(env, fetcher);
+    const data = await getSupabaseDevPublicLandingAssets(env, fetcher);
     const mediaUrl =
       "https://rlbyswuwtbhssbicgeao.supabase.co/functions/v1/plp-media?publicId=" + publicMediaId;
-    expect(assets[0]).toMatchObject({
+    expect(data.assets[0]).toMatchObject({
       slotKey: "hero_visual",
       label: "Hero Visual",
       imageUrl: mediaUrl,
@@ -81,8 +113,22 @@ describe("Supabase DEV public landing assets adapter", () => {
         },
       ],
     });
-    expect(JSON.stringify(assets)).not.toContain("publicMediaId");
-    expect(JSON.stringify(assets)).not.toContain("storageId");
+    expect(data.upcomingEventSlides).toEqual([
+      {
+        id: "upcoming_event_charity_match",
+        slideKey: "upcoming_event_charity_match",
+        label: "Charity Match",
+        description: "Fun match amal",
+        altText: "Charity match banner",
+        caption: "Dukung komunitas",
+        imageUrl: mediaUrl,
+        mobileImageUrl:
+          "https://rlbyswuwtbhssbicgeao.supabase.co/functions/v1/plp-media?publicId=20000000-0000-4000-8000-000000000002",
+        sortOrder: 0,
+      },
+    ]);
+    expect(JSON.stringify(data)).not.toContain("publicMediaId");
+    expect(JSON.stringify(data)).not.toContain("storageId");
 
     const [url, init] = vi.mocked(fetcher).mock.calls[0];
     expect(String(url)).toBe(
@@ -110,9 +156,34 @@ describe("Supabase DEV public landing assets adapter", () => {
     const fetcher = vi.fn(async () => ({
       ok: true,
       status: 200,
-      json: async () => privateRows,
+      json: async () => ({ assets: privateRows, upcomingEventSlides: [] }),
     })) as unknown as typeof fetch;
     await expect(getSupabaseDevPublicLandingAssets(env, fetcher)).rejects.toThrow();
+  });
+
+  it("does not promote a mobile event banner when its desktop image is unresolved", async () => {
+    const fetcher = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        assets: [],
+        upcomingEventSlides: [
+          {
+            ...eventRows[0],
+            images: [
+              {
+                ...eventRows[0].images[0],
+                publicMediaId: null,
+                directUrl: "javascript:alert(1)",
+              },
+              eventRows[0].images[1],
+            ],
+          },
+        ],
+      }),
+    })) as unknown as typeof fetch;
+    const data = await getSupabaseDevPublicLandingAssets(env, fetcher);
+    expect(data.upcomingEventSlides).toEqual([]);
   });
 
   it("refreshes the asset query when its safe Realtime signal changes and removes the channel", async () => {

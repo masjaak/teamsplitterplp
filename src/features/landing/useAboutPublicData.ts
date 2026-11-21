@@ -74,7 +74,7 @@ export function useAboutPublicData() {
   const convexAssets = useQuery(api.landingAssets.listPublic, skipConvexAssets ? "skip" : {}) as
     LandingImageAsset[] | undefined;
   const assets = landingAssetsFromSupabase
-    ? supabaseAssets
+    ? supabaseAssets?.assets
     : stagingSupabase
       ? undefined
       : convexAssets;

@@ -1,5 +1,5 @@
--- DEV public landing image descriptors. R2 object keys and Convex storage IDs
--- stay server-side; browsers receive only public UUID aliases.
+-- DEV public landing media projection. R2 object keys and Convex storage IDs
+-- stay server-side; browsers receive safe direct URLs or public UUID aliases.
 BEGIN;
 
 DO $preflight$
@@ -22,9 +22,14 @@ BEGIN
     SELECT source.storage_id AS convex_storage_id
     FROM plp_domain.landing_image_assets source
     WHERE source.is_active IS TRUE
-      AND source.slot_key IN (
-        'hero_visual','hero','community_visual','community','mabar_moment_visual','mabar',
-        'tournament_visual','tournament','spotlight','app_preview_visual','apps'
+      AND (
+        source.slot_key IN (
+          'hero_visual','hero','community_visual','community','mabar_moment_visual','mabar',
+          'tournament_visual','tournament','spotlight','app_preview_visual','apps'
+        )
+        OR pg_catalog.lower(coalesce(source.section_key,''))='upcoming_event'
+        OR source.slot_key LIKE 'upcoming_event_%'
+        OR source.slide_key LIKE 'upcoming_event_%'
       )
       AND source.storage_id IS NOT NULL
       AND jsonb_array_length(
@@ -37,9 +42,14 @@ BEGIN
       CASE WHEN jsonb_typeof(source.images)='array' THEN source.images ELSE '[]'::jsonb END
     ) AS image(value)
     WHERE source.is_active IS TRUE
-      AND source.slot_key IN (
-        'hero_visual','hero','community_visual','community','mabar_moment_visual','mabar',
-        'tournament_visual','tournament','spotlight','app_preview_visual','apps'
+      AND (
+        source.slot_key IN (
+          'hero_visual','hero','community_visual','community','mabar_moment_visual','mabar',
+          'tournament_visual','tournament','spotlight','app_preview_visual','apps'
+        )
+        OR pg_catalog.lower(coalesce(source.section_key,''))='upcoming_event'
+        OR source.slot_key LIKE 'upcoming_event_%'
+        OR source.slide_key LIKE 'upcoming_event_%'
       )
       AND image.value->>'storageId' IS NOT NULL
       AND coalesce(image.value->>'isActive','true') IN ('true','1')
@@ -87,18 +97,14 @@ ON CONFLICT(id) DO NOTHING;
 CREATE OR REPLACE FUNCTION plp_runtime.public_landing_assets_internal_v1()
 RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $function$
-  WITH source_assets AS (
+  WITH source_rows AS (
     SELECT source.*,
       compat.payload AS source_payload,
-      CASE source.slot_key
-        WHEN 'hero' THEN 'hero_visual'
-        WHEN 'community' THEN 'community_visual'
-        WHEN 'mabar' THEN 'mabar_moment_visual'
-        WHEN 'tournament' THEN 'tournament_visual'
-        WHEN 'spotlight' THEN 'tournament_visual'
-        WHEN 'apps' THEN 'app_preview_visual'
-        ELSE source.slot_key
-      END AS canonical_slot
+      (
+        pg_catalog.lower(coalesce(source.section_key,''))='upcoming_event'
+        OR source.slot_key LIKE 'upcoming_event_%'
+        OR source.slide_key LIKE 'upcoming_event_%'
+      ) AS is_event
     FROM plp_domain.landing_image_assets source
     LEFT JOIN plp_runtime.compat_documents compat
       ON compat.collection_name='landingImageAssets'
@@ -107,9 +113,26 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $function$
       'hero_visual','hero','community_visual','community','mabar_moment_visual','mabar',
       'tournament_visual','tournament','spotlight','app_preview_visual','apps'
     )
-      AND pg_catalog.lower(coalesce(source.section_key,''))<>'upcoming_event'
+      OR pg_catalog.lower(coalesce(source.section_key,''))='upcoming_event'
+      OR source.slot_key LIKE 'upcoming_event_%'
+      OR source.slide_key LIKE 'upcoming_event_%'
+  ), source_assets AS (
+    SELECT source_rows.*,
+      CASE WHEN source_rows.is_event
+        THEN coalesce(nullif(source_rows.slide_key,''),source_rows.slot_key)
+        ELSE CASE source_rows.slot_key
+          WHEN 'hero' THEN 'hero_visual'
+          WHEN 'community' THEN 'community_visual'
+          WHEN 'mabar' THEN 'mabar_moment_visual'
+          WHEN 'tournament' THEN 'tournament_visual'
+          WHEN 'spotlight' THEN 'tournament_visual'
+          WHEN 'apps' THEN 'app_preview_visual'
+          ELSE source_rows.slot_key
+        END
+      END AS canonical_slot
+    FROM source_rows
   ), raw_images AS (
-    SELECT source.convex_id,source.updated_at_ms,source.alt_text,source.caption,
+    SELECT source.convex_id,source.is_event,source.updated_at_ms,source.alt_text,source.caption,
       image.value AS image_value,image.ordinality
     FROM source_assets source
     CROSS JOIN LATERAL jsonb_array_elements(
@@ -120,7 +143,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $function$
       CASE WHEN jsonb_typeof(source.images)='array' THEN source.images ELSE '[]'::jsonb END
     )>0
     UNION ALL
-    SELECT source.convex_id,source.updated_at_ms,source.alt_text,source.caption,
+    SELECT source.convex_id,source.is_event,source.updated_at_ms,source.alt_text,source.caption,
       jsonb_build_object(
         'storageId',source.storage_id,
         'imageUrl',source.source_payload->>'imageUrl',
@@ -142,7 +165,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $function$
         OR source.source_payload->>'resolvedUrl' IS NOT NULL
       )
   ), resolved_images AS (
-    SELECT image.convex_id,image.ordinality,
+    SELECT image.convex_id,image.is_event,image.ordinality,
       CASE
         WHEN jsonb_typeof(image.image_value->'sortOrder')='number'
           THEN (image.image_value->>'sortOrder')::double precision
@@ -199,51 +222,91 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $function$
         'isActive',image.is_active,
         'updatedAt',image.updated_at_ms
       ) ORDER BY image.sort_order,image.ordinality)
-        FILTER (WHERE image.public_media_id IS NOT NULL OR image.direct_url IS NOT NULL),'[]'::jsonb)
+        FILTER (
+          WHERE image.public_media_id IS NOT NULL
+            OR image.direct_url IS NOT NULL
+            OR image.is_event IS TRUE
+        ),'[]'::jsonb)
         AS images
     FROM ranked_images image
     WHERE image.image_rank<=2
     GROUP BY image.convex_id
   ), ranked_assets AS (
     SELECT source.*,coalesce(images.images,'[]'::jsonb) AS public_images,
+      CASE
+        WHEN source.sort_order IS NOT NULL THEN source.sort_order
+        WHEN source.canonical_slot='upcoming_event_charity_match' THEN 0
+        WHEN source.canonical_slot='upcoming_event_perang_bintang' THEN 1
+        ELSE 2147483647
+      END AS event_sort_order,
       pg_catalog.row_number() OVER (
-        PARTITION BY source.canonical_slot
+        PARTITION BY source.is_event,source.canonical_slot
         ORDER BY
-          (CASE WHEN jsonb_array_length(coalesce(images.images,'[]'::jsonb))>0 THEN 1000 ELSE 0 END)
-          +(CASE WHEN source.is_active THEN 100 ELSE 0 END)
-          +(CASE WHEN source.slot_key=source.canonical_slot THEN 10 ELSE 0 END)
-          +least(coalesce(source.updated_at_ms,source.created_at_ms,0),9999999999) DESC,
+          CASE WHEN source.is_event THEN
+            (CASE WHEN jsonb_array_length(coalesce(images.images,'[]'::jsonb))>0 THEN 1000 ELSE 0 END)
+            +least(coalesce(source.updated_at_ms,source.created_at_ms,0),9999999999)
+          ELSE
+            (CASE WHEN jsonb_array_length(coalesce(images.images,'[]'::jsonb))>0 THEN 1000 ELSE 0 END)
+            +(CASE WHEN source.is_active THEN 100 ELSE 0 END)
+            +(CASE WHEN source.slot_key=source.canonical_slot THEN 10 ELSE 0 END)
+            +least(coalesce(source.updated_at_ms,source.created_at_ms,0),9999999999)
+          END DESC,
           source.convex_id DESC
       ) AS slot_rank
     FROM source_assets source
     LEFT JOIN images_by_asset images USING (convex_id)
   )
-  SELECT coalesce(jsonb_agg(jsonb_build_object(
-    'slotKey',asset.canonical_slot,
-    'legacySlotKey',CASE asset.canonical_slot
-      WHEN 'hero_visual' THEN 'hero'
-      WHEN 'community_visual' THEN 'community'
-      WHEN 'mabar_moment_visual' THEN 'mabar'
-      WHEN 'tournament_visual' THEN 'tournament'
-      WHEN 'app_preview_visual' THEN 'apps'
-      ELSE NULL END,
-    'label',asset.label,
-    'section',coalesce(asset.source_payload->>'section',CASE asset.canonical_slot
-      WHEN 'hero_visual' THEN 'Hero'
-      WHEN 'community_visual' THEN 'Community'
-      WHEN 'mabar_moment_visual' THEN 'Mabar / Turnamen'
-      WHEN 'tournament_visual' THEN 'Mabar / Turnamen'
-      WHEN 'app_preview_visual' THEN 'PLP Apps'
-      ELSE NULL END),
-    'altText',asset.alt_text,
-    'caption',asset.caption,
-    'isActive',asset.is_active,
-    'updatedAt',asset.updated_at_ms,
-    'createdAt',asset.created_at_ms,
-    'images',asset.public_images
-  ) ORDER BY asset.canonical_slot),'[]'::jsonb)
-  FROM ranked_assets asset
-  WHERE asset.slot_rank=1
+  SELECT jsonb_build_object(
+    'assets',coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'slotKey',asset.canonical_slot,
+        'legacySlotKey',CASE asset.canonical_slot
+          WHEN 'hero_visual' THEN 'hero'
+          WHEN 'community_visual' THEN 'community'
+          WHEN 'mabar_moment_visual' THEN 'mabar'
+          WHEN 'tournament_visual' THEN 'tournament'
+          WHEN 'app_preview_visual' THEN 'apps'
+          ELSE NULL END,
+        'label',asset.label,
+        'section',coalesce(asset.source_payload->>'section',CASE asset.canonical_slot
+          WHEN 'hero_visual' THEN 'Hero'
+          WHEN 'community_visual' THEN 'Community'
+          WHEN 'mabar_moment_visual' THEN 'Mabar / Turnamen'
+          WHEN 'tournament_visual' THEN 'Mabar / Turnamen'
+          WHEN 'app_preview_visual' THEN 'PLP Apps'
+          ELSE NULL END),
+        'altText',asset.alt_text,
+        'caption',asset.caption,
+        'isActive',asset.is_active,
+        'updatedAt',asset.updated_at_ms,
+        'createdAt',asset.created_at_ms,
+        'images',asset.public_images
+      ) ORDER BY asset.canonical_slot)
+      FROM ranked_assets asset
+      WHERE asset.slot_rank=1 AND asset.is_event IS FALSE
+    ),'[]'::jsonb),
+    'upcomingEventSlides',coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'slideKey',slide.canonical_slot,
+        'label',slide.label,
+        'description',coalesce(slide.source_payload->>'description',''),
+        'altText',slide.alt_text,
+        'caption',coalesce(slide.caption,slide.public_images->0->>'caption'),
+        'sortOrder',slide.event_sort_order,
+        'createdAt',slide.created_at_ms,
+        'updatedAt',slide.updated_at_ms,
+        'images',slide.public_images
+      ) ORDER BY slide.event_sort_order,slide.created_at_ms,slide.convex_id)
+      FROM (
+        SELECT event.*
+        FROM ranked_assets event
+        WHERE event.slot_rank=1 AND event.is_event IS TRUE AND event.is_active IS TRUE
+          AND jsonb_array_length(event.public_images)>0
+        ORDER BY event.event_sort_order,event.created_at_ms,event.convex_id
+        LIMIT 8
+      ) slide
+    ),'[]'::jsonb)
+  )
 $function$;
 REVOKE ALL ON FUNCTION plp_runtime.public_landing_assets_internal_v1()
   FROM PUBLIC,anon,authenticated,service_role;

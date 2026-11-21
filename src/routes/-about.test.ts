@@ -41,7 +41,7 @@ describe("public About route contract", () => {
       "const skipConvexAssets = stagingSupabase || landingAssetsFromSupabase",
     );
     expect(dataSource).toMatch(
-      /const assets = landingAssetsFromSupabase\s*\? supabaseAssets\s*:\s*stagingSupabase\s*\? undefined\s*:\s*convexAssets/,
+      /const assets = landingAssetsFromSupabase\s*\? supabaseAssets\?\.assets\s*:\s*stagingSupabase\s*\? undefined\s*:\s*convexAssets/,
     );
     expect(dataSource).toContain(
       "loading: assets === undefined && !stagingSupabase && !landingAssetsFromSupabase",

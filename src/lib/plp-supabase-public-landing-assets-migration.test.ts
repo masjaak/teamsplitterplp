@@ -17,6 +17,8 @@ describe("public landing R2 asset migration contract", () => {
       /CREATE OR REPLACE FUNCTION public\.plp_public_landing_assets_v1\(\)[\s\S]*?SECURITY INVOKER SET search_path = ''/,
     );
     expect(migration).toContain("'publicMediaId',image.public_media_id");
+    expect(migration).toContain("'upcomingEventSlides',coalesce((");
+    expect(migration).toContain("'upcomingEventSlides',coalesce((");
     expect(migration).toContain(
       "GRANT EXECUTE ON FUNCTION public.plp_public_landing_assets_v1() TO anon,authenticated",
     );
