@@ -19,7 +19,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - React + TypeScript + TanStack Router (file-based routes in `src/routes/`)
 - TailwindCSS for styling, custom `soft-card` / `soft-card-flat` utilities in `src/styles.css`
 - Legacy backend: Convex (`mellow-ermine-742`), currently unavailable on its free-plan limit; selected Supabase DEV slices are staged, with no production cutover. Schema remains in `convex/schema.ts`.
-- Vitest for testing — **4,457 tests** at this migration checkpoint
+- Vitest for testing — **4,458 tests** at this migration checkpoint
 - Vite build, prerendered single page
 
 ## Engineering rules — agent_rule.txt
@@ -101,6 +101,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
+- **`(6c2b5a5)` — DEV Supabase public metrics on About (21 Nov 2026 WIB).** Extracted About’s public data reads into `useAboutPublicData`. With the explicit Supabase DEV landing-stats opt-in, it skips failing Convex settings/stats/assets reads, renders the shared public metrics, and uses the route’s existing local image and social defaults; production remains on Convex. Local browser rendered all four DEV stats and the full editorial page while Convex queries were disabled. Full Vitest 4,458/4,458, typecheck, build, and 49/49 offline route smoke passed; the route stays under its 250-line limit. No Vercel deploy or gate change.
+
 - **`(fca87cb)` — DEV public tournament cards in Home fallback (21 Nov 2026 WIB).** Home reuses the existing public-card adapter and its `/turnamen` React Query key, skips the matching Convex list in selected Supabase DEV staging, and retains the data through the existing fallback. Local browser read the 200 DEV response and rendered `testroom` / `8 season tercatat`. The imported projection is not published to Realtime, so this remains a snapshot read. Full Vitest 4,457/4,457, typecheck, staging build, targeted ESLint, and 49/49 offline route smoke passed. No preview/production deployment; gates remain 4/11.
 
 - **`(f5af756)` — Read-only Convex export deltas (21 Nov 2026 WIB).** Added privacy-safe storage blob comparison by ID, SHA-256 and bytes, and automated generated-schema fingerprint comparison in the 71-collection document comparator. The fresh `live-20261121-production.zip` matches Nov 17 and Nov 18: zero document changes across 63,571 records, zero schema changes across 71 collections, and 137/137 media objects unchanged at 166,028,343 bytes. Full Python migration suite: 72/72. No source writes were applied; write freeze and production target readback are still missing, so `source_deltas_synced` remains blocked.
@@ -119,7 +121,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 - **`(dc87b31)` — Staged Supabase member-profile reads across the app (20 Nov 2026).** All eight `profiles.getMyProfile` callers now share one DEV-only Clerk-token adapter; the root gate also subscribes to the owner row through Supabase Realtime and invalidates the common query. Migrations `20261120072626` and `20261120073211` expanded the owner-only projection, verified all 873 snapshot rows, and added the table to `supabase_realtime`. Tests cover backend selection, strict data shape, owner RLS/grants, and subscription auth/filter/cleanup. Full Vitest: 4,420/4,420; typecheck, build, 49/49 route smoke, env-safety, and public-artifact checks passed. Real Clerk TPA/JWT and authenticated Realtime remain unverified. Profile writes and `signedUsers.upsertCurrentUserSeen` still use Convex. Feature flag off; gates remain 4/11; no deployment or production changes.
 
-- **`(b9ab1c5)` — Staging Supabase member shell-gate read (20 Nov 2026).** Added DEV projection fields for profile admission and connected `SignedInWithProfileGate` behind `VITE_PLP_SUPABASE_MEMBER_SELF=true`; it uses a Clerk session token, keeps ownership in RLS, and sends errors to the route boundary instead of redirecting to onboarding. DEV source parity and synthetic owner-RLS/grant checks passed (873 rows). Full Vitest: 4,414/4,414; typecheck, build, and 49/49 offline route smoke passed. Real Clerk TPA/session acceptance is not verified. The flag is off; child profile reads/writes and `signedUsers.upsertCurrentUserSeen` still use Convex. Gates remain 4/11; no production changes.
 
 
 
