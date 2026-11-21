@@ -20,7 +20,7 @@ type SendResult =
   | { status: "retryable" | "permanent"; errorCode?: string }
   | { status: "unknown" };
 
-type Rpc = (name: string, args: Record<string, unknown>) => Promise<any>;
+type Rpc = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 type Transport = (claim: Claim, options: { idempotencyKey: string }) => Promise<SendResult>;
 
 function reply(body: unknown, status = 200) {
@@ -104,9 +104,29 @@ export function createHermesWorkerHandler(options: {
     if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
       return reply({ error: "Request body too large" }, 413);
     }
-    const bodyText = await request.text();
-    if (new TextEncoder().encode(bodyText).byteLength > MAX_BODY_BYTES) {
-      return reply({ error: "Request body too large" }, 413);
+    const reader = request.body?.getReader();
+    if (!reader) return reply({ error: "Invalid JSON" }, 400);
+    let bodyText = "";
+    let bodyBytes = 0;
+    const decoder = new TextDecoder();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) {
+          bodyText += decoder.decode();
+          break;
+        }
+        bodyBytes += value.byteLength;
+        if (bodyBytes > MAX_BODY_BYTES) {
+          await reader.cancel();
+          return reply({ error: "Request body too large" }, 413);
+        }
+        bodyText += decoder.decode(value, { stream: true });
+      }
+    } catch {
+      return reply({ error: "Invalid request body" }, 400);
+    } finally {
+      reader.releaseLock();
     }
 
     let body: unknown;

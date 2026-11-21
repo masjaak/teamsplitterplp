@@ -287,6 +287,25 @@ describe("PLP Hermes worker staging contract", () => {
       body: "x".repeat(5000),
     });
     expect((await handler(oversized)).status).toBe(413);
+
+    let canceled = false;
+    const chunks = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < 8; i++) controller.enqueue(new Uint8Array(1024));
+        controller.close();
+      },
+      cancel() {
+        canceled = true;
+      },
+    });
+    const streamed = new Request("https://worker.example/run", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${secret}` },
+      body: chunks,
+      duplex: "half",
+    } as RequestInit & { duplex: "half" });
+    expect((await handler(streamed)).status).toBe(413);
+    expect(canceled).toBe(true);
     expect(rpc).not.toHaveBeenCalled();
   });
 });
