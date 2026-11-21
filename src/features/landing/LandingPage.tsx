@@ -91,6 +91,8 @@ export function PublicLanding() {
     });
   }, [landingStatsFromSupabase, landingStatsStagingEnv, queryClient]);
 
+  if (landingStatsFromSupabase) return landingStatsFallback;
+
   return (
     <RouteErrorBoundary fallback={landingStatsFallback}>
       <PublicLandingWithQueries

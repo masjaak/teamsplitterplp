@@ -142,6 +142,7 @@ describe("PublicLanding V3 product contract", () => {
   });
 
   it("keeps Admin-owned public data connected to the redesigned sections", () => {
+    expect(pageSource).toContain("if (landingStatsFromSupabase) return landingStatsFallback;");
     for (const query of [
       "community.getCommunitySettings",
       "distributionSnapshots.getActive",
