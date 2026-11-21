@@ -167,7 +167,7 @@ def resolve_storage_blob_path(storage_id, archive_members):
     return candidates[0]
 
 
-def zip_inventory(snapshot):
+def zip_inventory(snapshot, enforce_expected_media=True):
     with zipfile.ZipFile(snapshot) as archive:
         names = archive.namelist()
         if len(names) != len(set(names)):
@@ -203,7 +203,7 @@ def zip_inventory(snapshot):
                     "expected_sha256": expected_hash(m.get("sha256")),
                     "content_type": content_type,
                 })
-        if len(entries) != EXPECTED_MEDIA:
+        if enforce_expected_media and len(entries) != EXPECTED_MEDIA:
             raise StoragePreflightError("STORAGE_METADATA_COUNT_NOT_137")
         known_blobs = {entry["zip_path"] for entry in entries}
         observed_blobs = {
