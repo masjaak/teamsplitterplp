@@ -7,20 +7,18 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useUser } from "@clerk/tanstack-react-start";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { HomeTab } from "@/components/HomeTab";
 import { getEffectiveAccessTier } from "@/lib/member-status";
 import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
-import {
-  formatUnreadBadge,
-  unreadInboxLabel,
-  type UnreadSummary,
-} from "@/lib/notification-center";
+import { formatUnreadBadge, unreadInboxLabel, type UnreadSummary } from "@/lib/notification-center";
 import {
   buildAnalyticsEventId,
   claimAnalyticsEvent,
   getAnalyticsSessionId,
 } from "@/lib/analytics-dedupe";
+import { isSupabaseDevAnalyticsEnabled } from "@/lib/plp-supabase-analytics-events";
+import { useSupabaseAnalyticsEvent } from "@/features/landing/useSupabaseAnalyticsEvent";
 
 export const Route = createFileRoute("/home")({
   head: () => ({ meta: [{ title: "Home — Pak Login Pak" }] }),
@@ -29,14 +27,32 @@ export const Route = createFileRoute("/home")({
 
 function HomeRoute() {
   const { user, isLoaded } = useUser();
+  const analyticsEnv = useMemo(
+    () => ({
+      VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
+        string | undefined,
+      VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+      VITE_PLP_SUPABASE_ANALYTICS_EVENTS: import.meta.env.VITE_PLP_SUPABASE_ANALYTICS_EVENTS as
+        string | undefined,
+      VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+      VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
+        string | undefined,
+    }),
+    [],
+  );
+  const analyticsFromSupabase = isSupabaseDevAnalyticsEnabled(analyticsEnv);
+  useSupabaseAnalyticsEvent(
+    analyticsFromSupabase,
+    analyticsEnv,
+    "app_open",
+    isLoaded && Boolean(user),
+  );
   const profile = useMemberProfileQuery(user?.id, isLoaded && Boolean(user)) as
-    | { memberStatus?: string | null; moderationStatus?: string | null }
-    | null
-    | undefined;
+    { memberStatus?: string | null; moderationStatus?: string | null } | null | undefined;
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 
   useEffect(() => {
-    if (!isLoaded || !user || typeof window === "undefined") return;
+    if (analyticsFromSupabase || !isLoaded || !user || typeof window === "undefined") return;
     const eventId = buildAnalyticsEventId({
       eventType: "app_open",
       path: window.location.pathname,
@@ -48,7 +64,7 @@ function HomeRoute() {
       path: window.location.pathname,
       eventId,
     }).catch(() => {});
-  }, [isLoaded, recordEvent, user]);
+  }, [analyticsFromSupabase, isLoaded, recordEvent, user]);
 
   if (profile === undefined) {
     return (
@@ -77,10 +93,12 @@ function PendingReviewHome() {
             Akun Masih Dalam Proses Review
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Akses fitur member akan terbuka setelah admin menyetujui pendaftaranmu. Pantau Inbox untuk informasi berikutnya.
+            Akses fitur member akan terbuka setelah admin menyetujui pendaftaranmu. Pantau Inbox
+            untuk informasi berikutnya.
           </p>
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Link to="/inbox"
+            <Link
+              to="/inbox"
               aria-label={unreadInboxLabel(current)}
               className="soft-button-primary pending-review-cta relative"
             >

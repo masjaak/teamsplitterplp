@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const pageSource = read("src/features/landing/LandingPage.tsx");
+const querySource = read("src/features/landing/PublicLandingWithQueries.tsx");
+const analyticsSource = read("src/features/landing/useSupabaseAnalyticsEvent.ts");
 const contentSource = read("src/features/landing/LandingPageContent.tsx");
 const sectionsSource = read("src/features/landing/LandingSections.tsx");
 const eventSource = read("src/features/landing/LandingEventSection.tsx");
@@ -13,6 +15,7 @@ const seoSource = read("src/features/landing/landingPageSeo.ts");
 const revealSource = read("src/features/landing/usePublicReveal.ts");
 const source = [
   pageSource,
+  querySource,
   contentSource,
   sectionsSource,
   eventSource,
@@ -163,6 +166,13 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).toContain("isSupabaseDevPublicLandingAssetsEnabled");
     expect(source).toContain("getSupabaseDevPublicLandingAssets");
     expect(source).toContain("subscribeToSupabaseDevPublicLandingAssets");
+    expect(pageSource).toContain("VITE_PLP_SUPABASE_ANALYTICS_EVENTS");
+    expect(analyticsSource).toContain("useAuth");
+    expect(analyticsSource).toContain("recordSupabaseDevAnalyticsEvent");
+    expect(querySource).toContain(
+      'if (analyticsFromSupabase || typeof window === "undefined") return;',
+    );
+    expect(source).toContain("isSupabaseDevAnalyticsEnabled");
     expect(source).toMatch(
       /api\.landingAssets\.listPublic,\s*landingAssetsFromSupabase \? "skip" : \{\}/,
     );

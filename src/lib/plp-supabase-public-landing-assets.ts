@@ -16,6 +16,11 @@ export type SupabaseDevPublicLandingAssetsEnv = SupabaseDevRoomsEnv & {
   VITE_PLP_SUPABASE_LANDING_ASSETS?: string;
 };
 
+export type SupabaseDevPublicLandingAssets = {
+  assets: LandingImageAsset[];
+  upcomingEventSlides: PublicUpcomingEventSlide[];
+};
+
 const imageSchema = z
   .object({
     publicMediaId: z
@@ -130,7 +135,7 @@ function resolveImages(
 export async function getSupabaseDevPublicLandingAssets(
   env: SupabaseDevPublicLandingAssetsEnv,
   fetcher: typeof fetch = fetch,
-): Promise<{ assets: LandingImageAsset[]; upcomingEventSlides: PublicUpcomingEventSlide[] }> {
+): Promise<SupabaseDevPublicLandingAssets> {
   if (!isSupabaseDevPublicLandingAssetsEnabled(env)) {
     throw new Error("PLP Supabase DEV landing assets require explicit staging opt-in");
   }

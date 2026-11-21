@@ -8,8 +8,8 @@ const pendingHome = source.slice(source.indexOf("function PendingReviewHome"));
 describe("Stage 4.2H pending Home Inbox CTA", () => {
   it("uses direct router links without async work or a hard reload", () => {
     expect(source).toContain('import { Link, createFileRoute } from "@tanstack/react-router"');
-    expect(pendingHome).toContain('<Link to="/inbox"');
-    expect(pendingHome).toContain('<Link to="/profile"');
+    expect(pendingHome).toMatch(/<Link\s+to="\/inbox"/);
+    expect(pendingHome).toMatch(/<Link\s+to="\/profile"/);
     expect(pendingHome).not.toContain("<a ");
     expect(pendingHome).not.toContain("onClick");
     expect(pendingHome).not.toContain("isLoading");
