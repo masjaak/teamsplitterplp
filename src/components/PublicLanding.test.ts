@@ -160,6 +160,15 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).toContain("useSupabaseDevPublicLandingStats");
     expect(source).toContain("getSupabaseDevPublicLandingStats");
     expect(source).toContain("subscribeToSupabaseDevPublicLandingStats");
+    expect(source).toContain("isSupabaseDevPublicLandingAssetsEnabled");
+    expect(source).toContain("getSupabaseDevPublicLandingAssets");
+    expect(source).toContain("subscribeToSupabaseDevPublicLandingAssets");
+    expect(source).toMatch(
+      /api\.landingAssets\.listPublic,\s*landingAssetsFromSupabase \? "skip" : \{\}/,
+    );
+    expect(source).toContain(
+      "assets={landingAssetsFromSupabase ? supabaseLandingAssets : undefined}",
+    );
     expect(source).toContain("listSupabaseDevPublicTournamentCards");
     expect(source).toContain("useSupabaseDevPublicTournamentCards");
     expect(source).toMatch(

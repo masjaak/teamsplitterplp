@@ -11,6 +11,12 @@ import {
   SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY,
   useSupabaseDevPublicLandingStats,
 } from "@/lib/plp-supabase-public-landing-stats";
+import {
+  getSupabaseDevPublicLandingAssets,
+  isSupabaseDevPublicLandingAssetsEnabled,
+  subscribeToSupabaseDevPublicLandingAssets,
+  SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY,
+} from "@/lib/plp-supabase-public-landing-assets";
 
 type CommunitySettings = {
   sosmedLinks: Array<{ platform: string; username: string; url: string }>;
@@ -32,6 +38,8 @@ export function useAboutPublicData() {
       VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
       VITE_PLP_SUPABASE_LANDING_STATS: import.meta.env.VITE_PLP_SUPABASE_LANDING_STATS as
         string | undefined,
+      VITE_PLP_SUPABASE_LANDING_ASSETS: import.meta.env.VITE_PLP_SUPABASE_LANDING_ASSETS as
+        string | undefined,
       VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
       VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
         string | undefined,
@@ -39,6 +47,7 @@ export function useAboutPublicData() {
     [],
   );
   const stagingSupabase = useSupabaseDevPublicLandingStats(stagingEnv);
+  const landingAssetsFromSupabase = isSupabaseDevPublicLandingAssetsEnabled(stagingEnv);
   const convexSettings = useQuery(
     anyApi.community.getCommunitySettings,
     stagingSupabase ? "skip" : {},
@@ -54,8 +63,21 @@ export function useAboutPublicData() {
     staleTime: 60_000,
     retry: 1,
   });
-  const assets = useQuery(api.landingAssets.listPublic, stagingSupabase ? "skip" : {}) as
+  const { data: supabaseAssets } = useReactQuery({
+    queryKey: SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY,
+    queryFn: () => getSupabaseDevPublicLandingAssets(stagingEnv),
+    enabled: landingAssetsFromSupabase,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const skipConvexAssets = stagingSupabase || landingAssetsFromSupabase;
+  const convexAssets = useQuery(api.landingAssets.listPublic, skipConvexAssets ? "skip" : {}) as
     LandingImageAsset[] | undefined;
+  const assets = landingAssetsFromSupabase
+    ? supabaseAssets
+    : stagingSupabase
+      ? undefined
+      : convexAssets;
 
   useEffect(() => {
     if (!stagingSupabase) return;
@@ -64,10 +86,19 @@ export function useAboutPublicData() {
     });
   }, [queryClient, stagingEnv, stagingSupabase]);
 
+  useEffect(() => {
+    if (!landingAssetsFromSupabase) return;
+    return subscribeToSupabaseDevPublicLandingAssets(stagingEnv, () => {
+      void queryClient.invalidateQueries({
+        queryKey: SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY,
+      });
+    });
+  }, [landingAssetsFromSupabase, queryClient, stagingEnv]);
+
   return {
     assetMap: buildLandingAssetMap(assets),
     socialLinks: buildPublicSocialLinks(stagingSupabase ? [] : (convexSettings?.sosmedLinks ?? [])),
     stats: stagingSupabase ? supabaseStats : convexStats,
-    loading: assets === undefined && !stagingSupabase,
+    loading: assets === undefined && !stagingSupabase && !landingAssetsFromSupabase,
   };
 }

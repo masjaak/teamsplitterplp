@@ -25,6 +25,7 @@ describe("public About route contract", () => {
     expect(dataSource).toContain("community.getCommunitySettings");
     expect(dataSource).toContain("landingStats.getLandingStats");
     expect(dataSource).toContain("landingAssets.listPublic");
+    expect(dataSource).toContain("getSupabaseDevPublicLandingAssets");
     expect(source).toContain("community_visual");
   });
 
@@ -34,9 +35,17 @@ describe("public About route contract", () => {
     expect(dataSource).toContain("subscribeToSupabaseDevPublicLandingStats");
     expect(dataSource).toContain('stagingSupabase ? "skip" : {}');
     expect(dataSource).toMatch(
-      /api\.landingAssets\.listPublic,\s*stagingSupabase \? "skip" : \{\}/,
+      /api\.landingAssets\.listPublic,\s*skipConvexAssets \? "skip" : \{\}/,
     );
-    expect(dataSource).toContain("loading: assets === undefined && !stagingSupabase");
+    expect(dataSource).toContain(
+      "const skipConvexAssets = stagingSupabase || landingAssetsFromSupabase",
+    );
+    expect(dataSource).toMatch(
+      /const assets = landingAssetsFromSupabase\s*\? supabaseAssets\s*:\s*stagingSupabase\s*\? undefined\s*:\s*convexAssets/,
+    );
+    expect(dataSource).toContain(
+      "loading: assets === undefined && !stagingSupabase && !landingAssetsFromSupabase",
+    );
     expect(source).toContain("metric(stats?.signedInMembersCount)");
   });
 });

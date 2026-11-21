@@ -14,6 +14,12 @@ import {
   useSupabaseDevPublicLandingStats,
 } from "@/lib/plp-supabase-public-landing-stats";
 import {
+  getSupabaseDevPublicLandingAssets,
+  isSupabaseDevPublicLandingAssetsEnabled,
+  subscribeToSupabaseDevPublicLandingAssets,
+  SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY,
+} from "@/lib/plp-supabase-public-landing-assets";
+import {
   listSupabaseDevPublicTournamentCards,
   useSupabaseDevPublicTournamentCards,
   type PublicTournamentCard,
@@ -45,6 +51,8 @@ export function PublicLanding() {
       VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
       VITE_PLP_SUPABASE_LANDING_STATS: import.meta.env.VITE_PLP_SUPABASE_LANDING_STATS as
         string | undefined,
+      VITE_PLP_SUPABASE_LANDING_ASSETS: import.meta.env.VITE_PLP_SUPABASE_LANDING_ASSETS as
+        string | undefined,
       VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
       VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
         string | undefined,
@@ -52,6 +60,7 @@ export function PublicLanding() {
     [],
   );
   const landingStatsFromSupabase = useSupabaseDevPublicLandingStats(landingStatsStagingEnv);
+  const landingAssetsFromSupabase = isSupabaseDevPublicLandingAssetsEnabled(landingStatsStagingEnv);
   const tournamentsFromSupabase = useSupabaseDevPublicTournamentCards(landingStatsStagingEnv);
   const reviewsFromSupabase = useSupabaseDevPublicReviews(landingStatsStagingEnv);
   const { data: supabaseLandingStats } = useReactQuery({
@@ -60,6 +69,13 @@ export function PublicLanding() {
     enabled: landingStatsFromSupabase,
     staleTime: 60_000,
     retry: 1,
+  });
+  const { data: supabaseLandingAssets } = useReactQuery({
+    queryKey: SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY,
+    queryFn: () => getSupabaseDevPublicLandingAssets(landingStatsStagingEnv),
+    enabled: landingAssetsFromSupabase,
+    staleTime: 60_000,
+    retry: false,
   });
   const { data: supabaseReviews } = useReactQuery({
     queryKey: ["plp", "supabase-dev", "public-reviews"],
@@ -81,6 +97,7 @@ export function PublicLanding() {
       stats={landingStatsFromSupabase ? supabaseLandingStats : undefined}
       reviews={reviewsFromSupabase ? supabaseReviews : undefined}
       tournaments={tournamentsFromSupabase ? supabaseTournaments : undefined}
+      assets={landingAssetsFromSupabase ? supabaseLandingAssets : undefined}
     />
   );
 
@@ -90,6 +107,15 @@ export function PublicLanding() {
       void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY });
     });
   }, [landingStatsFromSupabase, landingStatsStagingEnv, queryClient]);
+
+  useEffect(() => {
+    if (!landingAssetsFromSupabase) return;
+    return subscribeToSupabaseDevPublicLandingAssets(landingStatsStagingEnv, () => {
+      void queryClient.invalidateQueries({
+        queryKey: SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY,
+      });
+    });
+  }, [landingAssetsFromSupabase, landingStatsStagingEnv, queryClient]);
 
   if (landingStatsFromSupabase) return landingStatsFallback;
 
@@ -102,6 +128,8 @@ export function PublicLanding() {
         supabaseReviews={supabaseReviews}
         tournamentsFromSupabase={tournamentsFromSupabase}
         supabaseTournaments={supabaseTournaments}
+        landingAssetsFromSupabase={landingAssetsFromSupabase}
+        supabaseLandingAssets={supabaseLandingAssets}
       />
     </RouteErrorBoundary>
   );
@@ -114,6 +142,8 @@ function PublicLandingWithQueries({
   supabaseReviews,
   tournamentsFromSupabase,
   supabaseTournaments,
+  landingAssetsFromSupabase,
+  supabaseLandingAssets,
 }: {
   landingStatsFromSupabase: boolean;
   supabaseLandingStats: LandingStats | undefined;
@@ -121,6 +151,8 @@ function PublicLandingWithQueries({
   supabaseReviews: PublicReview[] | undefined;
   tournamentsFromSupabase: boolean;
   supabaseTournaments: PublicTournamentCard[] | undefined;
+  landingAssetsFromSupabase: boolean;
+  supabaseLandingAssets: Awaited<ReturnType<typeof getSupabaseDevPublicLandingAssets>> | undefined;
 }) {
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
     CommunitySettings | null | undefined;
@@ -142,7 +174,11 @@ function PublicLandingWithQueries({
     reviewsFromSupabase ? "skip" : {},
   ) as PublicReview[] | undefined;
   const reviews = reviewsFromSupabase ? supabaseReviews : convexReviews;
-  const assets = useQuery(api.landingAssets.listPublic, {});
+  const convexAssets = useQuery(
+    api.landingAssets.listPublic,
+    landingAssetsFromSupabase ? "skip" : {},
+  );
+  const assets = landingAssetsFromSupabase ? supabaseLandingAssets : convexAssets;
   const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
   const convexStats = useQuery(
     anyApi.landingStats.getLandingStats,
