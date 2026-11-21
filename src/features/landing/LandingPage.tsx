@@ -47,6 +47,7 @@ export function PublicLanding() {
     [],
   );
   const landingStatsFromSupabase = useSupabaseDevPublicLandingStats(landingStatsStagingEnv);
+  const reviewsFromSupabase = useSupabaseDevPublicReviews(landingStatsStagingEnv);
   const { data: supabaseLandingStats } = useReactQuery({
     queryKey: SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY,
     queryFn: () => getSupabaseDevPublicLandingStats(landingStatsStagingEnv),
@@ -54,8 +55,18 @@ export function PublicLanding() {
     staleTime: 60_000,
     retry: 1,
   });
+  const { data: supabaseReviews } = useReactQuery({
+    queryKey: ["plp", "supabase-dev", "public-reviews"],
+    queryFn: () => listSupabaseDevPublicReviews(landingStatsStagingEnv),
+    enabled: reviewsFromSupabase,
+    staleTime: 60_000,
+    retry: 1,
+  });
   const landingStatsFallback = (
-    <PublicLandingContent stats={landingStatsFromSupabase ? supabaseLandingStats : undefined} />
+    <PublicLandingContent
+      stats={landingStatsFromSupabase ? supabaseLandingStats : undefined}
+      reviews={reviewsFromSupabase ? supabaseReviews : undefined}
+    />
   );
 
   useEffect(() => {
@@ -70,6 +81,8 @@ export function PublicLanding() {
       <PublicLandingWithQueries
         landingStatsFromSupabase={landingStatsFromSupabase}
         supabaseLandingStats={supabaseLandingStats}
+        reviewsFromSupabase={reviewsFromSupabase}
+        supabaseReviews={supabaseReviews}
       />
     </RouteErrorBoundary>
   );
@@ -78,9 +91,13 @@ export function PublicLanding() {
 function PublicLandingWithQueries({
   landingStatsFromSupabase,
   supabaseLandingStats,
+  reviewsFromSupabase,
+  supabaseReviews,
 }: {
   landingStatsFromSupabase: boolean;
   supabaseLandingStats: LandingStats | undefined;
+  reviewsFromSupabase: boolean;
+  supabaseReviews: PublicReview[] | undefined;
 }) {
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
     CommunitySettings | null | undefined;
@@ -94,26 +111,10 @@ function PublicLandingWithQueries({
     Tournament[] | undefined;
   // Staging-only Supabase adapters cover public reviews and landing aggregates;
   // remaining landing reads stay on isolated Convex staging until verified.
-  const reviewsStagingEnv = {
-    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
-      string | undefined,
-    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
-      string | undefined,
-  };
-  const reviewsFromSupabase = useSupabaseDevPublicReviews(reviewsStagingEnv);
   const convexReviews = useQuery(
     anyApi.publicReviews.listApproved,
     reviewsFromSupabase ? "skip" : {},
   ) as PublicReview[] | undefined;
-  const { data: supabaseReviews } = useReactQuery({
-    queryKey: ["plp", "supabase-dev", "public-reviews"],
-    queryFn: () => listSupabaseDevPublicReviews(reviewsStagingEnv),
-    enabled: reviewsFromSupabase,
-    staleTime: 60_000,
-    retry: 1,
-  });
   const reviews = reviewsFromSupabase ? supabaseReviews : convexReviews;
   const assets = useQuery(api.landingAssets.listPublic, {});
   const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});

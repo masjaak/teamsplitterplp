@@ -162,6 +162,9 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).toMatch(
       /const landingStatsFallback = \([\s\S]*?stats=\{landingStatsFromSupabase \? supabaseLandingStats : undefined\}/,
     );
+    expect(source).toMatch(
+      /reviews=\{reviewsFromSupabase\s*\?\s*supabaseReviews\s*:\s*undefined\}/,
+    );
     expect(source).toContain("fallback={landingStatsFallback}");
     expect(source).toContain("stats={landingStatsFromSupabase ? supabaseLandingStats : undefined}");
     expect(source).toContain('landingStatsFromSupabase ? "skip" : {}');
