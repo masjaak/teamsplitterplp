@@ -1,4 +1,5 @@
 import { rowToSnapshot, type SnapshotRow } from "@/lib/distribution-snapshots";
+import type { PublicDistributionMap } from "@/lib/plp-supabase-public-distribution";
 import type { CityData } from "@/services/locationAggregator";
 import type { Distribution, DistributionPreview } from "./landingTypes";
 
@@ -73,5 +74,14 @@ export function buildDistributionPreview(
     totalCities: dist && dist.totalCities > 0 ? dist.totalCities : null,
     totalProvinces: dist && dist.totalProvinces > 0 ? dist.totalProvinces : null,
     cities: [],
+  };
+}
+
+export function buildLiveDistributionPreview(live: PublicDistributionMap): DistributionPreview {
+  return {
+    totalMembers: live.totalMembers || null,
+    totalCities: live.totalCities || null,
+    totalProvinces: live.totalProvinces || null,
+    cities: [...live.cities].sort((a, b) => b.count - a.count).slice(0, 40),
   };
 }

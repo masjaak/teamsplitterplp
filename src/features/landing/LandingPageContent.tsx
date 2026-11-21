@@ -44,6 +44,7 @@ const LandingDistributionMap = lazy(() =>
 
 export function PublicLandingContent({
   dist,
+  distributionPreview,
   activeSnapshot,
   settings,
   tournaments,
@@ -58,10 +59,11 @@ export function PublicLandingContent({
   const motionRootRef = usePublicReveal();
   const socialLinks = buildPublicSocialLinks(settings?.sosmedLinks ?? []);
   const assetMap = useMemo(() => buildLandingAssetMap(assets), [assets]);
-  const mapPreview = buildDistributionPreview(activeSnapshot, dist);
+  const mapPreview = distributionPreview ?? buildDistributionPreview(activeSnapshot, dist);
   const landingReviews = buildLandingReviews(reviews, reviews === undefined);
   const mapLoading =
-    activeSnapshot === undefined || (activeSnapshot === null && dist === undefined);
+    distributionPreview === undefined &&
+    (activeSnapshot === undefined || (activeSnapshot === null && dist === undefined));
   const safeUpcomingEventSlides = upcomingEventSlides ?? [];
   const assetsLoading = assets === undefined;
   const statsItems: PublicStat[] = [
@@ -238,10 +240,18 @@ export function PublicLandingContent({
           <div className="plp-map-product" aria-label="Preview peta sebaran member PLP">
             <div className="plp-map-product-top">
               <span>Public snapshot</span>
-              <span>{activeSnapshot ? "Live aggregate" : "Menunggu dataset"}</span>
+              <span>
+                {distributionPreview === null
+                  ? "Live map unavailable"
+                  : distributionPreview || activeSnapshot
+                    ? "Live aggregate"
+                    : "Menunggu dataset"}
+              </span>
             </div>
             <div className="plp-map-render">
-              {mapPreview.cities.length > 0 ? (
+              {distributionPreview === null ? (
+                <div className="plp-map-state">Data sebaran belum tersedia saat ini.</div>
+              ) : mapPreview.cities.length > 0 ? (
                 <Suspense fallback={<div className="plp-map-state">Memuat map...</div>}>
                   <LandingDistributionMap
                     data={mapPreview.cities}

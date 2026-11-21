@@ -166,6 +166,14 @@ describe("PublicLanding V3 product contract", () => {
     expect(source).toContain("isSupabaseDevPublicLandingAssetsEnabled");
     expect(source).toContain("getSupabaseDevPublicLandingAssets");
     expect(source).toContain("subscribeToSupabaseDevPublicLandingAssets");
+    expect(pageSource).toContain("VITE_PLP_SUPABASE_PUBLIC_DISTRIBUTION_MAP");
+    expect(pageSource).toContain("fetchSupabaseDevPublicDistributionMap");
+    expect(querySource).toMatch(
+      /anyApi\.distributionSnapshots\.getActive,\s*distributionFromSupabase \? "skip" : \{\}/,
+    );
+    expect(querySource).toMatch(
+      /anyApi\.memberDirectory\.getMemberDistributionFromDatabase,\s*distributionFromSupabase \? "skip" : landingDistributionArgs\(activeSnapshot\)/,
+    );
     expect(pageSource).toContain("VITE_PLP_SUPABASE_ANALYTICS_EVENTS");
     expect(analyticsSource).toContain("useAuth");
     expect(analyticsSource).toContain("recordSupabaseDevAnalyticsEvent");

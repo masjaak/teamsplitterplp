@@ -43,6 +43,7 @@ export type LandingStats = {
 
 export interface PublicLandingProps {
   dist?: Distribution;
+  distributionPreview?: DistributionPreview | null;
   activeSnapshot?: SnapshotRow | null;
   settings?: CommunitySettings | null;
   tournaments?: Tournament[];

@@ -20,6 +20,7 @@ import { landingDistributionArgs } from "@/lib/phase4a-query-activation";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
 import type { SupabaseDevPublicLandingAssets } from "@/lib/plp-supabase-public-landing-assets";
 import type { PublicTournamentCard } from "@/lib/plp-supabase-public-tournament-cards";
+import type { DistributionPreview } from "@/features/landing/landingTypes";
 
 export function PublicLandingWithQueries({
   landingStatsFromSupabase,
@@ -31,6 +32,8 @@ export function PublicLandingWithQueries({
   landingAssetsFromSupabase,
   supabaseLandingAssets,
   analyticsFromSupabase,
+  distributionFromSupabase,
+  distributionPreview,
 }: {
   landingStatsFromSupabase: boolean;
   supabaseLandingStats: LandingStats | undefined;
@@ -41,14 +44,18 @@ export function PublicLandingWithQueries({
   landingAssetsFromSupabase: boolean;
   supabaseLandingAssets: SupabaseDevPublicLandingAssets | undefined;
   analyticsFromSupabase: boolean;
+  distributionFromSupabase: boolean;
+  distributionPreview: DistributionPreview | null | undefined;
 }) {
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
     CommunitySettings | null | undefined;
-  const activeSnapshot = useQuery(anyApi.distributionSnapshots.getActive, {}) as
-    SnapshotRow | null | undefined;
+  const activeSnapshot = useQuery(
+    anyApi.distributionSnapshots.getActive,
+    distributionFromSupabase ? "skip" : {},
+  ) as SnapshotRow | null | undefined;
   const dist = useQuery(
     anyApi.memberDirectory.getMemberDistributionFromDatabase,
-    landingDistributionArgs(activeSnapshot),
+    distributionFromSupabase ? "skip" : landingDistributionArgs(activeSnapshot),
   ) as Distribution | undefined;
   const convexTournaments = useQuery(
     anyApi.publicContent.publicTournamentList,
@@ -110,6 +117,7 @@ export function PublicLandingWithQueries({
   return (
     <PublicLandingContent
       dist={dist}
+      distributionPreview={distributionPreview}
       activeSnapshot={activeSnapshot}
       settings={settings}
       tournaments={tournaments}

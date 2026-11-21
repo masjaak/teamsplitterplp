@@ -22,9 +22,16 @@ import {
 } from "@/lib/plp-supabase-public-tournament-cards";
 import { isSupabaseDevAnalyticsEnabled } from "@/lib/plp-supabase-analytics-events";
 import { useSupabaseAnalyticsEvent } from "@/features/landing/useSupabaseAnalyticsEvent";
+import { buildLiveDistributionPreview } from "@/features/landing/landingContentData";
 import { PublicLandingWithQueries } from "@/features/landing/PublicLandingWithQueries";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { PublicLandingContent } from "@/features/landing/LandingPageContent";
+import {
+  fetchSupabaseDevPublicDistributionMap,
+  isSupabaseDevPublicDistributionMapEnabled,
+  subscribeToSupabaseDevPublicDistributionMap,
+  SUPABASE_DEV_PUBLIC_DISTRIBUTION_MAP_QUERY_KEY,
+} from "@/lib/plp-supabase-public-distribution";
 
 export function PublicLanding() {
   const queryClient = useQueryClient();
@@ -39,6 +46,8 @@ export function PublicLanding() {
         string | undefined,
       VITE_PLP_SUPABASE_ANALYTICS_EVENTS: import.meta.env.VITE_PLP_SUPABASE_ANALYTICS_EVENTS as
         string | undefined,
+      VITE_PLP_SUPABASE_PUBLIC_DISTRIBUTION_MAP: import.meta.env
+        .VITE_PLP_SUPABASE_PUBLIC_DISTRIBUTION_MAP as string | undefined,
       VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
       VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
         string | undefined,
@@ -48,6 +57,8 @@ export function PublicLanding() {
   const landingStatsFromSupabase = useSupabaseDevPublicLandingStats(landingStatsStagingEnv);
   const landingAssetsFromSupabase = isSupabaseDevPublicLandingAssetsEnabled(landingStatsStagingEnv);
   const analyticsFromSupabase = isSupabaseDevAnalyticsEnabled(landingStatsStagingEnv);
+  const distributionFromSupabase =
+    isSupabaseDevPublicDistributionMapEnabled(landingStatsStagingEnv);
   useSupabaseAnalyticsEvent(analyticsFromSupabase, landingStatsStagingEnv, "landing_view");
   const tournamentsFromSupabase = useSupabaseDevPublicTournamentCards(landingStatsStagingEnv);
   const reviewsFromSupabase = useSupabaseDevPublicReviews(landingStatsStagingEnv);
@@ -80,9 +91,25 @@ export function PublicLanding() {
     retry: false,
     staleTime: 30_000,
   });
+  const { data: supabasePublicDistribution, isError: supabasePublicDistributionError } =
+    useReactQuery({
+      queryKey: SUPABASE_DEV_PUBLIC_DISTRIBUTION_MAP_QUERY_KEY,
+      queryFn: () => fetchSupabaseDevPublicDistributionMap(landingStatsStagingEnv),
+      enabled: distributionFromSupabase,
+      retry: false,
+      staleTime: 30_000,
+    });
+  const distributionPreview = useMemo(() => {
+    if (!distributionFromSupabase) return undefined;
+    if (supabasePublicDistribution) {
+      return buildLiveDistributionPreview(supabasePublicDistribution.live);
+    }
+    return supabasePublicDistributionError ? null : undefined;
+  }, [distributionFromSupabase, supabasePublicDistribution, supabasePublicDistributionError]);
   const landingStatsFallback = (
     <PublicLandingContent
       stats={landingStatsFromSupabase ? supabaseLandingStats : undefined}
+      distributionPreview={distributionPreview}
       reviews={reviewsFromSupabase ? supabaseReviews : undefined}
       tournaments={tournamentsFromSupabase ? supabaseTournaments : undefined}
       assets={landingAssetsFromSupabase ? supabaseLandingAssets?.assets : undefined}
@@ -108,6 +135,15 @@ export function PublicLanding() {
     });
   }, [landingAssetsFromSupabase, landingStatsStagingEnv, queryClient]);
 
+  useEffect(() => {
+    if (!distributionFromSupabase) return;
+    return subscribeToSupabaseDevPublicDistributionMap(landingStatsStagingEnv, () => {
+      void queryClient.invalidateQueries({
+        queryKey: SUPABASE_DEV_PUBLIC_DISTRIBUTION_MAP_QUERY_KEY,
+      });
+    });
+  }, [distributionFromSupabase, landingStatsStagingEnv, queryClient]);
+
   if (landingStatsFromSupabase) return landingStatsFallback;
 
   return (
@@ -122,6 +158,8 @@ export function PublicLanding() {
         landingAssetsFromSupabase={landingAssetsFromSupabase}
         supabaseLandingAssets={supabaseLandingAssets}
         analyticsFromSupabase={analyticsFromSupabase}
+        distributionFromSupabase={distributionFromSupabase}
+        distributionPreview={distributionPreview}
       />
     </RouteErrorBoundary>
   );
