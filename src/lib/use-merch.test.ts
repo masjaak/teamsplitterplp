@@ -4,15 +4,34 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { getAllProducts, getProductBySlug, getFeaturedProduct } from "@/data/merch";
 
 const mockUseQuery = vi.fn();
+const merchBackend = vi.hoisted(() => ({ enabled: false, catalog: null as unknown }));
 vi.mock("convex/react", () => ({ useQuery: (...args: unknown[]) => mockUseQuery(...args) }));
+const mockTanstackQuery = vi.fn();
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: (...args: unknown[]) => mockTanstackQuery(...args),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+vi.mock("./plp-supabase-dev-config", () => ({
+  getSupabaseDevRoomsEnvFromVite: () => ({}),
+  isSupabaseDevPublicMerchEnabled: () => merchBackend.enabled,
+}));
+vi.mock("./plp-supabase-public-merch", () => ({
+  getSupabaseDevPublicMerchCatalog: async () => merchBackend.catalog,
+  subscribeToSupabaseDevPublicMerch: () => undefined,
+  SUPABASE_DEV_PUBLIC_MERCH_QUERY_KEY: ["plp", "supabase-dev", "public-merch"],
+}));
 vi.mock("../../convex/_generated/api", () => ({ api: { merch: { getSourceMode: "merch:getSourceMode", listPublic: "merch:listPublic", getPublicBySlug: "merch:getPublicBySlug", getFeaturedPublic: "merch:getFeaturedPublic" } } }));
 
 beforeEach(() => {
   mockUseQuery.mockReset();
+  mockTanstackQuery.mockReset().mockReturnValue({ data: undefined, error: null });
+  merchBackend.enabled = false;
+  merchBackend.catalog = null;
 });
 
 // Import after mocks
-const { useMerchProducts, useMerchProductBySlug, useFeaturedMerchProduct } = await import("./use-merch");
+const { useMerchProducts, useMerchProductBySlug, useFeaturedMerchProduct, useLandingShowcase } =
+  await import("./use-merch");
 
 function setupQuery(returnValues: Record<string, unknown>) {
   mockUseQuery.mockImplementation((query: string, ...args: unknown[]) => {
@@ -233,5 +252,42 @@ describe("Mode switching — query skipping", () => {
     for (const [, args] of managedQueries) {
       expect(args).not.toBe("skip");
     }
+  });
+});
+
+describe("Supabase DEV catalog selection", () => {
+  it("uses the typed Supabase catalog and skips Convex catalog reads when enabled", () => {
+    merchBackend.enabled = true;
+    merchBackend.catalog = {
+      sourceMode: "managed",
+      products: [{ id: "managed-only", slug: "managed-only", name: "Managed only", images: [] }],
+      featuredProduct: null,
+      landingShowcase: [],
+      settings: { sourceMode: "managed", landingAutoplayEnabled: false, landingAutoplayIntervalMs: 4200 },
+    };
+    setupQuery({ sourceMode: undefined });
+    mockTanstackQuery.mockReturnValue({ data: merchBackend.catalog, error: null });
+
+    const { result } = renderHook(() => useMerchProducts());
+    expect(result.current.map((product) => product.slug)).toEqual(["managed-only"]);
+    expect(mockUseQuery.mock.calls.some(([query, args]) => query === "merch:listPublic" && args !== "skip")).toBe(false);
+  });
+
+  it("serves detail, featured, and landing showcase reads from the same Supabase catalog", () => {
+    merchBackend.enabled = true;
+    merchBackend.catalog = {
+      sourceMode: "managed",
+      products: [{ id: "managed-only", slug: "managed-only", name: "Managed only", images: [] }],
+      featuredProduct: { id: "managed-only", slug: "managed-only", name: "Managed only", images: [] },
+      landingShowcase: [{ slug: "managed-only", name: "Managed only", category: "apparel" }],
+      settings: { sourceMode: "managed", landingAutoplayEnabled: false, landingAutoplayIntervalMs: 4200 },
+    };
+    setupQuery({ sourceMode: undefined });
+    mockTanstackQuery.mockReturnValue({ data: merchBackend.catalog, error: null });
+
+    expect(renderHook(() => useMerchProductBySlug("managed-only")).result.current?.slug).toBe("managed-only");
+    expect(renderHook(() => useFeaturedMerchProduct()).result.current?.slug).toBe("managed-only");
+    expect(renderHook(() => useLandingShowcase()).result.current.products?.[0].slug).toBe("managed-only");
+    expect(mockUseQuery.mock.calls.every(([, args]) => args === "skip")).toBe(true);
   });
 });

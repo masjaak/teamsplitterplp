@@ -12,6 +12,7 @@ export type SupabaseDevRoomsEnv = {
   VITE_PLP_SUPABASE_LANDING_STATS?: string;
   VITE_PLP_SUPABASE_ANALYTICS_EVENTS?: string;
   VITE_PLP_SUPABASE_PUBLIC_REVIEWS?: string;
+  VITE_PLP_SUPABASE_PUBLIC_MERCH?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 };
@@ -36,6 +37,8 @@ export function getSupabaseDevRoomsEnvFromVite(): SupabaseDevRoomsEnv {
     VITE_PLP_SUPABASE_ANALYTICS_EVENTS: import.meta.env.VITE_PLP_SUPABASE_ANALYTICS_EVENTS as
       string | undefined,
     VITE_PLP_SUPABASE_PUBLIC_REVIEWS: import.meta.env.VITE_PLP_SUPABASE_PUBLIC_REVIEWS as
+      string | undefined,
+    VITE_PLP_SUPABASE_PUBLIC_MERCH: import.meta.env.VITE_PLP_SUPABASE_PUBLIC_MERCH as
       string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
@@ -85,6 +88,10 @@ export function isSupabaseDevPublicReviewsEnabled(env: SupabaseDevRoomsEnv): boo
     env.VITE_PLP_SUPABASE_MEMBER_SELF === "true" &&
     env.VITE_PLP_SUPABASE_PUBLIC_REVIEWS === "true"
   );
+}
+
+export function isSupabaseDevPublicMerchEnabled(env: SupabaseDevRoomsEnv): boolean {
+  return isSupabaseDevRoomsEnabled(env) && env.VITE_PLP_SUPABASE_PUBLIC_MERCH === "true";
 }
 
 // Compatibility exports for existing callers; these are configuration predicates, not hooks.

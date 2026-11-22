@@ -181,6 +181,8 @@ describe("PublicLanding V3 product contract", () => {
       'if (analyticsFromSupabase || typeof window === "undefined") return;',
     );
     expect(source).toContain("isSupabaseDevAnalyticsEnabled");
+    expect(source).toContain("isSupabaseDevPublicMerchEnabled");
+    expect(source).toContain("getSupabaseDevPublicMerchCatalog");
     expect(source).toMatch(
       /api\.landingAssets\.listPublic,\s*landingAssetsFromSupabase \? "skip" : \{\}/,
     );
@@ -191,6 +193,8 @@ describe("PublicLanding V3 product contract", () => {
       "assets={landingAssetsFromSupabase ? supabaseLandingAssets?.assets : undefined}",
     );
     expect(source).toContain("supabaseLandingAssets?.upcomingEventSlides");
+    expect(source).toContain('merchFromSupabase && supabaseMerch?.sourceMode === "managed"');
+    expect(source).toContain("getFeaturedProduct()");
     expect(source).toContain("listSupabaseDevPublicTournamentCards");
     expect(source).toContain("useSupabaseDevPublicTournamentCards");
     expect(source).toMatch(

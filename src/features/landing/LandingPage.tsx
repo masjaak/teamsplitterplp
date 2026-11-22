@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useQuery as useReactQuery, useQueryClient } from "@tanstack/react-query";
+import { getFeaturedProduct } from "@/data/merch";
 import {
   listSupabaseDevPublicReviews,
   subscribeToSupabaseDevPublicReviews,
@@ -23,6 +24,12 @@ import {
   useSupabaseDevPublicTournamentCards,
 } from "@/lib/plp-supabase-public-tournament-cards";
 import { isSupabaseDevAnalyticsEnabled } from "@/lib/plp-supabase-analytics-events";
+import {
+  getSupabaseDevPublicMerchCatalog,
+  isSupabaseDevPublicMerchEnabled,
+  subscribeToSupabaseDevPublicMerch,
+  SUPABASE_DEV_PUBLIC_MERCH_QUERY_KEY,
+} from "@/lib/plp-supabase-public-merch";
 import { useSupabaseAnalyticsEvent } from "@/features/landing/useSupabaseAnalyticsEvent";
 import { buildLiveDistributionPreview } from "@/features/landing/landingContentData";
 import { PublicLandingWithQueries } from "@/features/landing/PublicLandingWithQueries";
@@ -48,6 +55,8 @@ export function PublicLanding() {
         string | undefined,
       VITE_PLP_SUPABASE_ANALYTICS_EVENTS: import.meta.env.VITE_PLP_SUPABASE_ANALYTICS_EVENTS as
         string | undefined,
+      VITE_PLP_SUPABASE_PUBLIC_MERCH: import.meta.env.VITE_PLP_SUPABASE_PUBLIC_MERCH as
+        string | undefined,
       VITE_PLP_SUPABASE_PUBLIC_DISTRIBUTION_MAP: import.meta.env
         .VITE_PLP_SUPABASE_PUBLIC_DISTRIBUTION_MAP as string | undefined,
       VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
@@ -59,6 +68,7 @@ export function PublicLanding() {
   const landingStatsFromSupabase = useSupabaseDevPublicLandingStats(landingStatsStagingEnv);
   const landingAssetsFromSupabase = isSupabaseDevPublicLandingAssetsEnabled(landingStatsStagingEnv);
   const analyticsFromSupabase = isSupabaseDevAnalyticsEnabled(landingStatsStagingEnv);
+  const merchFromSupabase = isSupabaseDevPublicMerchEnabled(landingStatsStagingEnv);
   const distributionFromSupabase =
     isSupabaseDevPublicDistributionMapEnabled(landingStatsStagingEnv);
   useSupabaseAnalyticsEvent(analyticsFromSupabase, landingStatsStagingEnv, "landing_view");
@@ -84,6 +94,13 @@ export function PublicLanding() {
     enabled: reviewsFromSupabase,
     staleTime: 60_000,
     retry: 1,
+  });
+  const { data: supabaseMerch } = useReactQuery({
+    queryKey: SUPABASE_DEV_PUBLIC_MERCH_QUERY_KEY,
+    queryFn: () => getSupabaseDevPublicMerchCatalog(landingStatsStagingEnv),
+    enabled: merchFromSupabase,
+    staleTime: 30_000,
+    retry: false,
   });
   const { data: supabaseTournaments } = useReactQuery({
     // The imported card projection has no Realtime publication; it is a staging snapshot.
@@ -118,6 +135,24 @@ export function PublicLanding() {
       upcomingEventSlides={
         landingAssetsFromSupabase ? supabaseLandingAssets?.upcomingEventSlides : undefined
       }
+      featuredProduct={
+        merchFromSupabase && supabaseMerch?.sourceMode === "managed"
+          ? supabaseMerch.featuredProduct
+          : merchFromSupabase
+            ? getFeaturedProduct()
+            : undefined
+      }
+      showcaseProducts={
+        merchFromSupabase ? (supabaseMerch?.landingShowcase ?? undefined) : undefined
+      }
+      showcaseSettings={
+        merchFromSupabase && supabaseMerch
+          ? {
+              autoplayEnabled: supabaseMerch.settings.landingAutoplayEnabled,
+              autoplayIntervalMs: supabaseMerch.settings.landingAutoplayIntervalMs,
+            }
+          : undefined
+      }
     />
   );
 
@@ -143,6 +178,13 @@ export function PublicLanding() {
       void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PUBLIC_REVIEWS_QUERY_KEY });
     });
   }, [landingStatsStagingEnv, queryClient, reviewsFromSupabase]);
+
+  useEffect(() => {
+    if (!merchFromSupabase) return;
+    return subscribeToSupabaseDevPublicMerch(landingStatsStagingEnv, () => {
+      void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PUBLIC_MERCH_QUERY_KEY });
+    });
+  }, [landingStatsStagingEnv, merchFromSupabase, queryClient]);
 
   useEffect(() => {
     if (!distributionFromSupabase) return;

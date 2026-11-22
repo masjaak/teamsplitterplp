@@ -1,7 +1,14 @@
-export const VALID_CATEGORIES = ["apparel", "sticker", "patch", "accessories"] as const;
+export const VALID_CATEGORIES = [
+  "apparel",
+  "sticker",
+  "patch",
+  "accessories",
+  "accessory",
+  "other",
+] as const;
 export type MerchCategory = (typeof VALID_CATEGORIES)[number];
 
-export const VALID_STATUSES = ["coming_soon", "in_development", "preview"] as const;
+export const VALID_STATUSES = ["coming_soon", "in_development", "preview", "available"] as const;
 export type MerchStatus = (typeof VALID_STATUSES)[number];
 
 export interface MerchImage {

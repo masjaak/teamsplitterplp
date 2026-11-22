@@ -62,7 +62,7 @@ export function PublicLandingWithQueries({
     tournamentsFromSupabase ? "skip" : {},
   ) as Tournament[] | undefined;
   const tournaments = tournamentsFromSupabase ? supabaseTournaments : convexTournaments;
-  // Staging-only Supabase adapters cover public reviews and landing aggregates;
+  // Staging-only Supabase adapters cover public reviews, merch, and landing aggregates;
   // remaining landing reads stay on isolated Convex staging until verified.
   const convexReviews = useQuery(
     anyApi.publicReviews.listApproved,
