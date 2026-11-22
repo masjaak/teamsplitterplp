@@ -62,7 +62,7 @@ export function landingPublicApiConfig(env: {
 export function PublicLanding() {
   const [snapshot, setSnapshot] = useState<PublicLandingSnapshot | null>(null);
   useEffect(() => {
-    const config = landingPublicApiConfig(import.meta.env);
+    const config = landingPublicApiConfig(import.meta.env as unknown as Parameters<typeof landingPublicApiConfig>[0]);
     if (!config) return;
     const controller = new AbortController();
     void fetch(config.url, {
