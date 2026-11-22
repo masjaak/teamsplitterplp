@@ -69,6 +69,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run Supabase DEV staging auth and public room tests
         run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts src/lib/plp-supabase-member-self.test.ts src/lib/plp-supabase-public-tournaments.test.ts src/lib/plp-supabase-public-reviews.test.ts src/lib/plp-supabase-public-tournament-cards.test.ts src/lib/plp-supabase-admin-recovery.test.ts
+      - name: Generate typed TanStack route tree in CI before TypeScript checks
+        run: npm run build
       - name: Typecheck TanStack Start integration
         run: ./node_modules/.bin/tsc --noEmit --pretty false
       - name: Typecheck replacement Edge runtime
