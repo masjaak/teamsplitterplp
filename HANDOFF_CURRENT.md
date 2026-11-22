@@ -19,7 +19,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - React + TypeScript + TanStack Router (file-based routes in `src/routes/`)
 - TailwindCSS for styling, custom `soft-card` / `soft-card-flat` utilities in `src/styles.css`
 - Legacy backend: Convex (`mellow-ermine-742`), currently unavailable on its free-plan limit; selected Supabase DEV slices are staged, with no production cutover. Schema remains in `convex/schema.ts`.
-- Vitest for testing — **4,489 tests** at this migration checkpoint
+- Vitest for testing — **4,521 tests** collected; latest full result is recorded under Recent changes
 - Vite build, prerendered single page
 
 ## Engineering rules — agent_rule.txt
@@ -101,6 +101,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 
+- **`(6715d7f)` — DEV Supabase merch request and admin-control slice (22 Nov 2026 WIB).** Added typed request/item/event storage, JWT-owned checkout preview/submit, idempotency, profile/contact/quantity guards, owner-scoped receipt readback, and `plp-admin` readiness/open/close operations guarded by the `merch` capability. Admin mode changes write audit records and update a server-only runtime switch. `catalog_authority_transferred` defaults false and blocks effective open/preview/submit until an owner-controlled catalog-authority transfer; Convex merch editing remains active, so the flags stay off. Receipt query caching now includes the Clerk user ID. Corrected a privacy-test false positive caused by scanning numeric timestamps. Full Vitest 4,521/4,521 across 444 files, both typechecks, production build, 49/49 isolated route smoke, env-safety, public-artifact, `git diff --check`, and changed-file ESLint with the repository’s Prettier rule excluded passed. SQL and the transaction/concurrency fixture were not executed against PostgreSQL. Supabase plugin is available but not installed; Supabase CLI, `psql`, Docker, and access credentials are absent. Clerk CLI is authenticated to a different application; PLP app/instance verification failed. R2 credentials are absent. No hosted migrations, gate writes, push, or deployment. Latest locally recorded readiness is 4/11; live DEV/PROD registries are **NOT VERIFIED**.
+
 - **`(fb93ca4)` — DEV public managed merch catalog read (22 Nov 2026 WIB).** Added typed, source-preserving projections for `merchProducts` (1), `merchProductImages` (9), `merchProductVariants` (0), and `merchSettings` (1), plus a public-safe catalog RPC and DEV R2 media aliases restricted to visible, non-archived products. Listing, product detail, featured, and landing-showcase reads can select Supabase behind `VITE_PLP_SUPABASE_PUBLIC_MERCH` (off); static fallback remains unchanged. Merch admin writes, source-mode changes, variants/orders, and checkout still use Convex, so the staged projection is not a live replacement and must not be enabled against changing source data. Full Vitest 4,509/4,509, typecheck, migration typecheck, production build, 49/49 offline route smoke, env-safety, public-artifact, and changed-file ESLint rules (excluding Prettier formatting findings) passed. SQL and R2 alias checks were not run against DEV: Supabase CLI/access, PostgreSQL, and Docker are unavailable. No hosted writes or deployment; readiness remains 4/11.
 
 - **`(73d9b37)` — DEV public review vertical slice (22 Nov 2026 WIB).** Added the Supabase DEV submit RPC with Clerk-JWT-derived ownership, source-payload preservation, capability-checked admin list/count/moderation operations, live sanitized projection, and Realtime invalidation for the public landing and moderation UI. The profile/admin adapters are gated by `VITE_PLP_SUPABASE_PUBLIC_REVIEWS` (off); Convex fallback remains. Full Vitest 4,503/4,503, typecheck, migration typecheck, production build, 49/49 offline route smoke, env-safety, public-artifact, and changed-file ESLint rules (excluding the repository’s legacy Prettier formatting violations) passed. The migration/test/rollback SQL was not executed: Supabase CLI, local PostgreSQL, and Supabase MCP access are unavailable; hosted Clerk TPA and real JWT verification remain untested. No hosted writes or deployment; readiness stays 4/11.
@@ -118,16 +120,6 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - **`(fca87cb)` — DEV public tournament cards in Home fallback (21 Nov 2026 WIB).** Home reuses the existing public-card adapter and its `/turnamen` React Query key, skips the matching Convex list in selected Supabase DEV staging, and retains the data through the existing fallback. Local browser read the 200 DEV response and rendered `testroom` / `8 season tercatat`. The imported projection is not published to Realtime, so this remains a snapshot read. Full Vitest 4,457/4,457, typecheck, staging build, targeted ESLint, and 49/49 offline route smoke passed. No preview/production deployment; gates remain 4/11.
 
 - **`(f5af756)` — Read-only Convex export deltas (21–22 Nov 2026 WIB).** Added privacy-safe document, generated-schema, and storage-blob comparison. The authenticated `mellow-ermine-742` CLI export from 22 Nov matches the Nov 17 and Nov 21 observations: zero inserts, updates, or deletions across 63,571 documents and 71 schemas; 137/137 media objects unchanged at 166,028,343 bytes with SHA-256 verified. This is an observation, not a frozen final export, and Supabase PROD target readback is unavailable, so `source_deltas_synced` remains blocked. No source or target writes were applied.
-
-- **`(8e9e6f7)` — Preserve Supabase landing data through the Home fallback (21 Nov 2026 WIB).** Lifted the staged public-review query beside the landing-stats query and pass both verified datasets to the existing error-boundary fallback. A clean local browser run rendered 995 members, 89 cities, 2 active rooms, and 72 public reviews when the Convex community-settings query failed. The remainder of Home still depends on Convex, and the local production Clerk key rejects localhost. Targeted tests/ESLint, full Vitest 4,457/4,457, typecheck, staging build, and 49/49 offline route smoke passed. No Vercel or production deployment; gates remain 4/11.
-
-
-
-
-
-
-
-
 
 ## Roadmap state
 
