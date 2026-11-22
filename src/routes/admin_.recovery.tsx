@@ -7,7 +7,7 @@ import {
 } from "@/lib/plp-supabase-admin-recovery";
 
 /**
- * Temporary isolated DEV operations route. Never a production cutover.
+ * Isolated Supabase admin recovery route for protected staging and production.
  * No Convex import, subscription, or fallback. PLP admin RPC enforces member_review.
  */
 export const Route = createFileRoute("/admin_/recovery")({
@@ -15,7 +15,8 @@ export const Route = createFileRoute("/admin_/recovery")({
   component: AdminRecoveryPage,
 });
 
-const STORAGE_KEY = "plp:dev:admin-recovery-session:v1";
+const isProdRuntime = import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production";
+const STORAGE_KEY = isProdRuntime ? "plp:prod:admin-recovery-session:v1" : "plp:dev:admin-recovery-session:v1";
 type Session = { token: string; expiresAt: number; label?: string };
 type UpdateRequest = {
   requestId: string;
@@ -49,6 +50,7 @@ type MemberReviewRow = {
   moderationStatus: string | null;
   updatedAt: number;
   requiresLiveSourceReconciliation: boolean;
+  canManualApprove: boolean;
 };
 type MemberReviewPage = {
   rows: MemberReviewRow[];
@@ -56,7 +58,7 @@ type MemberReviewPage = {
   hasMore: boolean;
   nextCursor: string | null;
   readOnly: true;
-  approvalEnabled: false;
+  approvalEnabled: boolean;
   sourceSnapshotDate: string;
 };
 type AdminAccess = { status?: string; role?: string; permissions?: string[] };
@@ -103,7 +105,7 @@ function formatValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function AdminRecoveryPage() {
+export function AdminRecoveryPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -124,10 +126,10 @@ function AdminRecoveryPage() {
   async function refresh(token: string, cursor?: string) {
     const [verifiedAccess, page, pendingClaims, reviewQueue] = await Promise.all([
       callRecoveryAdmin<AdminAccess | null>(env, "getCurrentAdminAccess", { adminToken: token }),
-      callRecoveryAdmin<UpdatesPage>(env, "listPendingProfileUpdateRequests", {
+      isProdRuntime ? Promise.resolve(null) : callRecoveryAdmin<UpdatesPage>(env, "listPendingProfileUpdateRequests", {
         adminToken: token, limit: 25, ...(cursor ? { cursor } : {}),
       }),
-      cursor ? Promise.resolve(null) :
+      isProdRuntime || cursor ? Promise.resolve(null) :
         callRecoveryAdmin<PendingClaim[]>(env, "listPendingMemberClaims", { adminToken: token }),
       cursor ? Promise.resolve(null) :
         callRecoveryAdmin<MemberReviewPage>(env, "listMemberVerificationQueue", {
@@ -138,7 +140,7 @@ function AdminRecoveryPage() {
       throw new Error("Admin belum memiliki akses aktif.");
     }
     setAccess(verifiedAccess);
-    setUpdates(current => cursor && current
+    if (page) setUpdates(current => cursor && current
       ? { ...page, rows: [...current.rows, ...page.rows] } : page);
     if (pendingClaims) setClaims(pendingClaims);
     if (reviewQueue) setMemberQueue(reviewQueue);
@@ -198,6 +200,33 @@ function AdminRecoveryPage() {
     }
   }
 
+  async function manualApprove(row: MemberReviewRow) {
+    if (!session || !row.canManualApprove || !memberQueue?.approvalEnabled) return;
+    const answer = window.prompt(
+      "Alasan manual approve wajib diisi (maksimal 500 karakter). Pastikan data member sudah diperiksa."
+    );
+    if (answer === null) return;
+    const reason = answer.trim();
+    if (reason.length < 1 || reason.length > 500) {
+      setError("Alasan wajib diisi, maksimal 500 karakter.");
+      return;
+    }
+    if (!window.confirm("Setujui manual member ini? Keputusan akan dicatat sebagai audit dan mengubah status jadi verified_member.")) return;
+    setBusy(row.profileId);
+    setError("");
+    try {
+      await callRecoveryAdmin(env, "manualApproveMember", {
+        adminToken: session.token, profileId: row.profileId,
+        expectedUpdatedAt: row.updatedAt, reason,
+      });
+      await refresh(session.token);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function logout() {
     const token = session?.token;
     persistSession(null);
@@ -214,19 +243,17 @@ function AdminRecoveryPage() {
 
   if (!configured) return (
     <main className="page-shell calm mx-auto max-w-3xl px-5 py-12">
-      <h1 className="hero-display-md">Admin Recovery DEV</h1>
-      <p className="mt-4">Halaman ini hanya aktif untuk Supabase DEV staging.
-        Production tidak boleh mengakses snapshot DEV.</p>
+      <h1 className="hero-display-md">Admin Recovery</h1>
+      <p className="mt-4">Konfigurasi Supabase admin untuk environment ini tidak cocok atau belum tersedia.</p>
     </main>
   );
 
   return (
     <main className="page-shell calm mx-auto max-w-5xl px-5 py-10">
       <header className="mb-6">
-        <p className="eyebrow">Pak Login Pak / isolated staging</p>
+        <p className="eyebrow">{isProdRuntime ? "Pak Login Pak / Production" : "Pak Login Pak / Staging"}</p>
         <h1 className="hero-display-md">Admin Recovery</h1>
-        <p className="mt-2 text-sm">Pengujian Supabase DEV. Tidak terhubung ke Convex dan
-          tidak mengubah data production.</p>
+        <p className="mt-2 text-sm">{isProdRuntime ? "Dashboard operasional Supabase PROD tanpa Convex." : "Pengujian Supabase DEV, tidak mengubah data production."}</p>
       </header>
       {error && <p role="alert" className="soft-card mb-5 p-4 text-sm text-destructive">{error}</p>}
 
@@ -264,8 +291,8 @@ function AdminRecoveryPage() {
             <h2 className="text-lg font-semibold">Member Verification Queue</h2>
             <p className="mt-1 text-sm">{memberQueue?.totalMatched ?? 0} profil needs_review atau pending_review.</p>
             <p className="mt-2 text-sm text-destructive">
-              Read-only dari snapshot {memberQueue?.sourceSnapshotDate ?? "17 November 2026"}.
-              Approval belum diaktifkan karena data terbaru dan aturan eligibility belum selesai diverifikasi.
+              Data hasil migrasi snapshot {memberQueue?.sourceSnapshotDate ?? "17 November 2026"}.
+              Manual approve hanya untuk profil yang memenuhi syarat, setelah admin memeriksa data dan menulis alasan.
             </p>
             <div className="mt-4 grid gap-3">
               {(memberQueue?.rows ?? []).map(row => (
@@ -277,6 +304,13 @@ function AdminRecoveryPage() {
                     <p className="mt-1 text-sm text-destructive">Moderation hold: {row.moderationStatus}</p>
                   ) : null}
                   <p className="mt-1 text-xs">Terakhir di snapshot: {new Date(row.updatedAt).toLocaleString("id-ID")}</p>
+                  {memberQueue?.approvalEnabled && row.canManualApprove ? (
+                    <button type="button" className="soft-button-primary mt-3"
+                      disabled={busy !== "" || !session}
+                      onClick={() => void manualApprove(row)}>
+                      Manual approve
+                    </button>
+                  ) : <p className="mt-2 text-xs">Belum memenuhi syarat approve manual. Lengkapi dan verifikasi data member dulu.</p>}
                 </article>
               ))}
             </div>
@@ -295,6 +329,7 @@ function AdminRecoveryPage() {
                 }}>Muat member berikutnya</button>
             )}
           </section>
+          {!isProdRuntime && (<>
           <section className="soft-card mb-6 p-5">
             <h2 className="text-lg font-semibold">Profile updates yang menunggu review</h2>
             <p className="mt-1 text-sm">{updates?.totalMatched ?? 0} permintaan.
@@ -352,6 +387,7 @@ function AdminRecoveryPage() {
               ))}
             </div>
           </section>
+          </>)}
         </section>
       )}
     </main>
