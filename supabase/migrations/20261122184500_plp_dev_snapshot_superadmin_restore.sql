@@ -11,7 +11,7 @@ BEGIN
     AND admin_doc.payload->>'passwordHash' ~ '^[a-f0-9]{64}$'
     AND admin_doc.payload->>'salt' ~ '^[a-f0-9]{32}$'
     AND admin_doc.payload->>'username' ~ '^[a-z0-9._-]+$'
-    AND admin_doc.payload->>'iterations' ~ '^[0-9]{1,7}(\.0+)?
+    AND admin_doc.payload->>'iterations' ~ '^[0-9]{1,7}(\.0+)?$'
     AND (admin_doc.payload->>'iterations')::numeric::integer BETWEEN 100000 AND 1000000;
   IF v_expected<>1 THEN RAISE EXCEPTION 'DEV superadmin credential source does not meet unique safety preflight'; END IF;
   IF EXISTS(
