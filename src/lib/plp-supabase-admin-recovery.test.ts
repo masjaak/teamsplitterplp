@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { callRecoveryAdmin, recoveryConfig } from "./plp-supabase-admin-recovery";
 
 const staging = {
@@ -65,4 +66,17 @@ describe("PLP Supabase admin recovery boundary", () => {
       { adminToken: "fake" }, malformed as unknown as typeof fetch))
       .rejects.toThrow("Respons layanan admin tidak valid");
   });
+  it("mounts the recovery route before any missing Convex check and without Convex provider wrappers", () => {
+    const root = readFileSync("src/components/root/RootApp.tsx", "utf8");
+    const recovery = root.indexOf("if (isSupabaseAdminRecoveryRoute) {");
+    const missingBackend = root.indexOf("if (!convex) {");
+    expect(recovery).toBeGreaterThan(-1);
+    expect(missingBackend).toBeGreaterThan(recovery);
+    const recoveryBranch = root.slice(recovery, missingBackend);
+    expect(recoveryBranch).toContain("<Outlet />");
+    expect(recoveryBranch).not.toContain("ConvexProvider");
+    expect(recoveryBranch).not.toContain("PushSubscriptionLifecycle");
+    expect(root).toContain('pathname === "/admin/recovery"');
+  });
+
 });
