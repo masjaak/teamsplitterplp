@@ -5,6 +5,7 @@ import {
   isSupabaseDevProfileUpdatesEnabled,
   isSupabaseDevAnalyticsEnabled,
   isSupabaseDevPublicReviewsEnabled,
+  isSupabaseDevMerchOrdersEnabled,
   validatedDevConfig,
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
@@ -22,6 +23,8 @@ export type SupabasePortalAdminOperation =
   | "listPendingProfileUpdateRequests"
   | "reviewProfileUpdateRequest"
   | "getAdminAnalyticsStats"
+  | "getMerchOrderingReadiness"
+  | "setMerchOrderingMode"
   | "listPublicReviews"
   | "pendingPublicReviewCount"
   | "setPublicReviewStatus"
@@ -39,6 +42,10 @@ const profileUpdateOperations = new Set<SupabasePortalAdminOperation>([
   "reviewProfileUpdateRequest",
 ]);
 const analyticsOperations = new Set<SupabasePortalAdminOperation>(["getAdminAnalyticsStats"]);
+const merchOrderingOperations = new Set<SupabasePortalAdminOperation>([
+  "getMerchOrderingReadiness",
+  "setMerchOrderingMode",
+]);
 const publicReviewOperations = new Set<SupabasePortalAdminOperation>([
   "listPublicReviews",
   "pendingPublicReviewCount",
@@ -60,6 +67,7 @@ const adminModes = [
   isSupabaseDevProfileUpdatesEnabled,
   isSupabaseDevAnalyticsEnabled,
   isSupabaseDevPublicReviewsEnabled,
+  isSupabaseDevMerchOrdersEnabled,
 ];
 
 export class SupabasePortalAdminError extends Error {
@@ -82,6 +90,8 @@ export async function callSupabaseDevPortalAdmin<T>(
 ): Promise<T> {
   const enabled = analyticsOperations.has(operation)
     ? isSupabaseDevAnalyticsEnabled(env)
+    : merchOrderingOperations.has(operation)
+      ? isSupabaseDevMerchOrdersEnabled(env)
     : publicReviewOperations.has(operation)
       ? isSupabaseDevPublicReviewsEnabled(env)
       : memberDatabaseOperations.has(operation)

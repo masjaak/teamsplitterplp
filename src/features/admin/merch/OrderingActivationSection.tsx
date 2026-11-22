@@ -1,23 +1,65 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { ChevronRight, Loader2, Check, X, AlertTriangle } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
+import { getSupabaseDevRoomsEnvFromVite, isSupabaseDevMerchOrdersEnabled } from "@/lib/plp-supabase-dev-config";
+import {
+  getSupabaseDevMerchOrderingReadiness,
+  setSupabaseDevMerchOrderingMode,
+  type SupabaseDevMerchOrderingReadiness,
+} from "@/lib/plp-supabase-merch-order-admin";
 
 // ---------------------------------------------------------------------------
 // Ordering Activation Section
 // ---------------------------------------------------------------------------
 
 export function OrderingActivationSection({ adminToken }: { adminToken: string }) {
-  const settings = useQuery(api.merch.getAdminSettings, { adminToken });
-  const readiness = useQuery(api.merchOrders.getOrderingReadiness, { adminToken });
+  const env = useMemo(() => getSupabaseDevRoomsEnvFromVite(), []);
+  const useSupabase = isSupabaseDevMerchOrdersEnabled(env);
+  const settings = useQuery(api.merch.getAdminSettings, useSupabase ? "skip" : { adminToken });
+  const convexReadiness = useQuery(
+    api.merchOrders.getOrderingReadiness,
+    useSupabase ? "skip" : { adminToken },
+  );
+  const [supabaseReadinessState, setSupabaseReadinessState] = useState<
+    { data: SupabaseDevMerchOrderingReadiness } | { error: unknown } | null
+  >(null);
+  const [readinessRevision, setReadinessRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setSupabaseReadinessState(null);
+    if (useSupabase && adminToken) {
+      void getSupabaseDevMerchOrderingReadiness(env, adminToken)
+        .then((data) => {
+          if (active) setSupabaseReadinessState({ data });
+        })
+        .catch((error: unknown) => {
+          if (active) setSupabaseReadinessState({ error });
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [adminToken, env, readinessRevision, useSupabase]);
+  const supabaseReadiness =
+    supabaseReadinessState && "data" in supabaseReadinessState
+      ? supabaseReadinessState.data
+      : undefined;
+  const supabaseReadinessError =
+    supabaseReadinessState && "error" in supabaseReadinessState
+      ? supabaseReadinessState.error
+      : undefined;
+  const readiness = useSupabase ? supabaseReadiness : convexReadiness;
   const setOrderingMode = useMutation(api.merchOrders.setOrderingMode);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const orderingMode = settings?.orderingMode ?? "disabled";
+  const orderingMode = useSupabase
+    ? supabaseReadiness?.orderingMode ?? "disabled"
+    : settings?.orderingMode ?? "disabled";
   const isOpen = orderingMode === "request_order";
 
   const showToast = (msg: string) => {
@@ -28,10 +70,13 @@ export function OrderingActivationSection({ adminToken }: { adminToken: string }
   const handleToggle = async (open: boolean) => {
     setBusy(true);
     try {
-      const result = await setOrderingMode({
-        adminToken,
-        orderingMode: open ? "request_order" : "disabled",
-      });
+      const nextMode = open ? "request_order" : "disabled";
+      if (useSupabase) {
+        await setSupabaseDevMerchOrderingMode(env, adminToken, nextMode);
+        setReadinessRevision((revision) => revision + 1);
+      } else {
+        await setOrderingMode({ adminToken, orderingMode: nextMode });
+      }
       showToast(open ? "Permintaan pesanan dibuka" : "Permintaan pesanan ditutup");
       setConfirmOpen(false);
     } catch (err) {
@@ -89,7 +134,11 @@ export function OrderingActivationSection({ adminToken }: { adminToken: string }
               Kesiapan Pemesanan
             </p>
             <div className="space-y-2">
-              {readiness === undefined ? (
+              {useSupabase && supabaseReadinessError ? (
+                <p role="alert" className="text-xs text-rose-700">
+                  {extractErrorMessage(supabaseReadinessError, "Gagal memeriksa kesiapan pemesanan.")}
+                </p>
+              ) : readiness === undefined ? (
                 <div className="flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin text-[var(--ink-muted)]" />
                   <span className="text-xs text-[var(--ink-muted)]">Memeriksa...</span>

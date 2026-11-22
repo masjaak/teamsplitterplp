@@ -168,7 +168,15 @@ describe("public player display privacy", () => {
         expect.objectContaining({ name: "LegacyNick", nickname: "LegacyNick" }),
       ]),
     );
-    expect(JSON.stringify(publicRows)).not.toMatch(/0812|private@example\.com/);
+    const publicText = publicRows
+      .flatMap((row) =>
+        Object.entries(row).flatMap(([key, value]) =>
+          typeof value === "string" && key !== "_id" && key !== "roomId" ? [value] : [],
+        ),
+      )
+      .join(" ");
+    expect(publicText).not.toMatch(/(?:\+?62|0)[\d\s-]{8,}/);
+    expect(publicText).not.toContain("private@example.com");
   });
 
   it("sanitizes admin profile-to-player creation without changing the private profile", async () => {

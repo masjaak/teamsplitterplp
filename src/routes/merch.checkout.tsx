@@ -1,12 +1,10 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useState, useCallback, useEffect, useMemo } from "react";
-import { useQuery, useMutation } from "convex/react";
-import { api } from "../../convex/_generated/api";
+import { useState, useMemo } from "react";
 import { useMerchCart } from "@/lib/use-merch-cart";
-import { useConvexAuth } from "convex/react";
 import { extractErrorMessage } from "@/lib/errors";
 import { ShoppingCart, AlertTriangle, Loader2, ArrowLeft, Check, X, ChevronRight, LogIn } from "lucide-react";
 import { formatCurrency } from "@/lib/use-merch-cart";
+import { useMerchCheckoutBackend, type MerchCheckoutPreview } from "@/features/merch/useMerchCheckoutBackend";
 
 function generateIdempotencyKey(): string {
   return `ck-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
@@ -23,7 +21,6 @@ export const Route = createFileRoute("/merch/checkout")({
 });
 
 function MerchCheckoutPage() {
-  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
   const navigate = useNavigate();
   const cart = useMerchCart();
   const [idempotencyKey, setIdempotencyKey] = useState(generateIdempotencyKey);
@@ -38,19 +35,16 @@ function MerchCheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const submitOrder = useMutation(api.merchOrders.submitOrderRequest);
-
   // Preview query - only when authenticated and cart is hydrated
   const previewLines = useMemo(() => {
     return cart.validItems.map((item) => ({
-      variantId: item.variantId as any,
+      variantId: item.variantId,
       quantity: item.quantity,
     }));
   }, [cart.validItems]);
-
-  const preview = useQuery(
-    api.merchOrders.getCheckoutPreview,
-    isAuthenticated && cart.isHydrated && previewLines.length > 0 ? { lines: previewLines } : "skip",
+  const { authLoading, isAuthenticated, preview, submitOrder } = useMerchCheckoutBackend(
+    previewLines,
+    cart.isHydrated,
   );
 
   // Auth loading / cart hydration
@@ -104,7 +98,7 @@ function MerchCheckoutPage() {
             type="button"
             onClick={() => {
               const callbackUrl = window.location.pathname;
-              navigate({ to: "/sign-in", search: { redirect_url: callbackUrl } as any });
+              navigate({ href: `/sign-in?redirect_url=${encodeURIComponent(callbackUrl)}` });
             }}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--landing-blue)] px-6 py-2 text-sm font-bold text-[var(--landing-dark)]"
           >
@@ -214,7 +208,7 @@ function MerchCheckoutPage() {
                     try {
                       const result = await submitOrder({
                         lines: cart.validItems.map((item) => ({
-                          variantId: item.variantId as any,
+                          variantId: item.variantId,
                           quantity: item.quantity,
                         })),
                         contactName: contactName.trim(),
@@ -249,13 +243,13 @@ function CheckoutItemsSection({
   preview,
   cart,
 }: {
-  preview: any;
+  preview: MerchCheckoutPreview | undefined;
   cart: ReturnType<typeof useMerchCart>;
 }) {
   if (!preview) return null;
 
   const hasPriceChanges = preview.lines?.some(
-    (line: any, i: number) =>
+    (line, i) =>
       line.valid &&
       cart.validItems[i] &&
       line.unitPrice !== cart.validItems[i].unitPriceAmountSnapshot,
@@ -279,7 +273,7 @@ function CheckoutItemsSection({
       )}
 
       <div className="divide-y divide-[var(--line)]">
-        {preview.lines?.map((line: any, idx: number) => (
+        {preview.lines?.map((line, idx) => (
           <div key={line.variantId ?? idx} className="flex gap-3 px-4 py-3">
             <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-frame)]">
               {line.coverUrl ? (
@@ -410,13 +404,13 @@ function CheckoutSummary({
   submitting,
   onSubmit,
 }: {
-  preview: any;
+  preview: MerchCheckoutPreview | undefined;
   contactName: string;
   contactPhone: string;
   submitting: boolean;
   onSubmit: () => Promise<void>;
 }) {
-  const hasInvalidLines = preview?.lines?.some((l: any) => !l.valid);
+  const hasInvalidLines = preview?.lines?.some((line) => !line.valid);
   const canSubmit = !submitting && !hasInvalidLines && contactName.trim() && contactPhone.trim();
 
   return (

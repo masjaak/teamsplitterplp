@@ -24,6 +24,8 @@ const required: Record<string, string[]> = {
   listPendingProfileUpdateRequests: ["adminToken"],
   reviewProfileUpdateRequest: ["adminToken", "requestId", "decision"],
   getAdminAnalyticsStats: ["adminToken"],
+  getMerchOrderingReadiness: ["adminToken"],
+  setMerchOrderingMode: ["adminToken", "orderingMode"],
   listPublicReviews: ["adminToken"],
   pendingPublicReviewCount: ["adminToken"],
   setPublicReviewStatus: ["adminToken", "reviewId", "status"],
@@ -61,6 +63,10 @@ const publicReviewOperations = new Set([
   "setPublicReviewVisibility",
   "setPublicReviewRoleLabel",
   "setPublicReviewerModerationStatus",
+]);
+const merchOrderingOperations = new Set([
+  "getMerchOrderingReadiness",
+  "setMerchOrderingMode",
 ]);
 const settingsOperations = new Set([
   "getSettings",
@@ -302,6 +308,12 @@ export function createAdminHandler(rpc: Rpc) {
       )
         throw new Error();
       if (
+        operation === "setMerchOrderingMode" &&
+        (typeof args.orderingMode !== "string" ||
+          !["disabled", "request_order"].includes(args.orderingMode))
+      )
+        throw new Error();
+      if (
         publicReviewOperations.has(operation) &&
         typeof args.reviewId !== "undefined" &&
         (typeof args.reviewId !== "string" || !args.reviewId.trim() || args.reviewId.length > 128)
@@ -345,6 +357,17 @@ export function createAdminHandler(rpc: Rpc) {
       if (operation === "getAdminAnalyticsStats") {
         return reply({
           result: await rpc("plp_admin_analytics_stats_v1", { p_admin_token: args.adminToken }),
+        });
+      }
+      if (merchOrderingOperations.has(operation)) {
+        return reply({
+          result: await rpc("plp_merch_ordering_admin_v1", {
+            p_admin_token: args.adminToken,
+            p_operation: operation,
+            p_args: operation === "setMerchOrderingMode"
+              ? { orderingMode: args.orderingMode }
+              : {},
+          }),
         });
       }
       if (publicReviewOperations.has(operation)) {

@@ -14,6 +14,8 @@ const publicReviewErrors: Record<string, string> = {
   public_review_security_flagged: "Review ini terdeteksi berisiko dan tidak bisa di-approve.",
   public_review_not_eligible: "Hanya review approved yang boleh ditampilkan.",
   public_review_role_invalid: "Role label tidak valid.",
+  merch_ordering_not_ready: "Lengkapi kesiapan katalog sebelum membuka permintaan pesanan.",
+  merch_ordering_settings_missing: "Pengaturan katalog merch belum tersedia.",
 };
 const url = Deno.env.get("SUPABASE_URL");
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");

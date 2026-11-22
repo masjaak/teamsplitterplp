@@ -1,10 +1,13 @@
-import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
+import { useQuery as useTanstackQuery } from "@tanstack/react-query";
 import { api } from "../../convex/_generated/api";
 import { useConvexAuth } from "convex/react";
-import { useState, useEffect } from "react";
+import { useAuth, useUser } from "@clerk/tanstack-react-start";
 import { CheckCircle, ArrowLeft, ShoppingCart, Loader2, AlertTriangle } from "lucide-react";
 import { formatCurrency } from "@/lib/use-merch-cart";
+import { getSupabaseDevRoomsEnvFromVite, isSupabaseDevMerchOrdersEnabled } from "@/lib/plp-supabase-dev-config";
+import { getSupabaseDevMerchOrderByNumber } from "@/lib/plp-supabase-merch-orders";
 
 export const Route = createFileRoute("/merch/order-success/$orderNumber")({
   head: ({ params }) => ({
@@ -18,13 +21,27 @@ export const Route = createFileRoute("/merch/order-success/$orderNumber")({
 
 function MerchOrderSuccessPage() {
   const { orderNumber } = Route.useParams();
-  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+  const convexAuth = useConvexAuth();
+  const { user, isLoaded } = useUser();
+  const { getToken } = useAuth();
+  const supabaseEnv = getSupabaseDevRoomsEnvFromVite();
+  const useSupabaseOrders = isSupabaseDevMerchOrdersEnabled(supabaseEnv);
+  const isAuthenticated = useSupabaseOrders ? Boolean(user) : convexAuth.isAuthenticated;
+  const authLoading = useSupabaseOrders ? !isLoaded : convexAuth.isLoading;
   const navigate = useNavigate();
 
-  const order = useQuery(
+  const convexOrder = useQuery(
     api.merchOrders.getMyOrderByNumber,
-    isAuthenticated ? { orderNumber } : "skip",
+    !useSupabaseOrders && isAuthenticated ? { orderNumber } : "skip",
   );
+  const supabaseOrder = useTanstackQuery({
+    queryKey: ["plp", "supabase-dev", "merch-order", user?.id, orderNumber],
+    queryFn: () => getSupabaseDevMerchOrderByNumber(supabaseEnv, orderNumber, () => getToken()),
+    enabled: useSupabaseOrders && isAuthenticated,
+    retry: false,
+  });
+  if (useSupabaseOrders && supabaseOrder.error) throw supabaseOrder.error;
+  const order = useSupabaseOrders ? supabaseOrder.data : convexOrder;
 
   // Auth loading
   if (authLoading) {
@@ -39,7 +56,7 @@ function MerchOrderSuccessPage() {
           <p className="text-base font-bold text-[var(--ink)]">Masuk untuk melihat detail pesanan</p>
           <button
             type="button"
-            onClick={() => navigate({ to: "/sign-in", search: { redirect_url: `/merch/order-success/${orderNumber}` } as any })}
+            onClick={() => navigate({ href: `/sign-in?redirect_url=${encodeURIComponent(`/merch/order-success/${orderNumber}`)}` })}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--landing-blue)] px-6 py-2 text-sm font-bold text-[var(--landing-dark)]"
           >
             Masuk
@@ -133,7 +150,7 @@ function MerchOrderSuccessPage() {
             <p className="text-sm font-bold text-[var(--ink)]">Item ({order.items.length})</p>
           </div>
           <div className="divide-y divide-[var(--line)]">
-            {order.items.map((item: any, idx: number) => (
+            {order.items.map((item, idx) => (
               <div key={idx} className="flex items-start gap-3 px-4 py-3">
                 {item.coverUrlSnapshot ? (
                   <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-frame)]">

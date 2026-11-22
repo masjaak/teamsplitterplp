@@ -345,6 +345,54 @@ describe("replacement admin credential boundary", () => {
     });
   });
 
+  it("routes merch readiness and mode changes through the capability-checked service RPC", async () => {
+    const rpc = vi.fn(async (_name: string, args: Record<string, unknown>) =>
+      args.p_operation === "getMerchOrderingReadiness"
+        ? {
+            ready: false,
+            issues: ["Belum ada produk yang siap dipesan."],
+            catalogAuthorityTransferred: false,
+          }
+        : { ok: true, orderingMode: "request_order" },
+    );
+    const token = "c".repeat(64);
+    const handler = createAdminHandler(rpc);
+    const readiness = await handler(
+      request({ operation: "getMerchOrderingReadiness", args: { adminToken: token } }),
+    );
+    expect(readiness.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("plp_merch_ordering_admin_v1", {
+      p_admin_token: token,
+      p_operation: "getMerchOrderingReadiness",
+      p_args: {},
+    });
+    rpc.mockClear();
+    const opened = await handler(
+      request({
+        operation: "setMerchOrderingMode",
+        args: { adminToken: token, orderingMode: "request_order" },
+      }),
+    );
+    expect(opened.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("plp_merch_ordering_admin_v1", {
+      p_admin_token: token,
+      p_operation: "setMerchOrderingMode",
+      p_args: { orderingMode: "request_order" },
+    });
+    rpc.mockClear();
+    expect(
+      (
+        await handler(
+          request({
+            operation: "setMerchOrderingMode",
+            args: { adminToken: token, orderingMode: "open_payments" },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("routes public-review admin reads and decisions through the review capability RPC", async () => {
     const rpc = vi.fn(async (_name: string, args: Record<string, unknown>) =>
       args.p_operation === "listPublicReviews"
