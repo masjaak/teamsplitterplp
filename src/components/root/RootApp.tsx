@@ -27,7 +27,7 @@ import { PushSubscriptionLifecycle } from "../PushSubscriptionLifecycle";
 import { AuthPage, PendingSessionGate } from "./AuthFlowComponents";
 import { SignedInWithProfileGate } from "./SignedInWithProfileGate";
 import { ClerkBootErrorScreen } from "./RootShell";
-import { AdminRecoveryPage } from "@/routes/admin_.recovery";
+import { AdminRecoveryPage } from "@/features/admin/recovery/AdminRecoveryPage";
 import { MemberRecoveryPage } from "@/features/member-recovery/MemberRecoveryPage";
 
 export function RootApp({ queryClient }: { queryClient: QueryClient }) {
