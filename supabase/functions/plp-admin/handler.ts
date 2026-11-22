@@ -5,6 +5,7 @@ const required: Record<string, string[]> = {
   getCurrentAdmin: ["adminToken"],
   getCurrentAdminAccess: ["adminToken"],
   listMemberVerificationQueue: ["adminToken"],
+  manualApproveMember: ["adminToken", "profileId", "expectedUpdatedAt", "reason"],
   revokeAdminSession: ["token"],
   createAdminInvite: ["adminToken", "permissions"],
   registerAdminWithInvite: ["inviteCode", "username", "password"],
@@ -191,6 +192,9 @@ export function createAdminHandler(rpc: Rpc) {
             throw new Error();
         } else if (key === "expiresInDays") {
           if (![1, 3, 7].includes(value as number)) throw new Error();
+        } else if (key === "expectedUpdatedAt") {
+          if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+            throw new Error();
         } else if (key === "limit") {
           if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 100)
             throw new Error();
@@ -252,6 +256,16 @@ export function createAdminHandler(rpc: Rpc) {
     }
     try {
       const { operation, args } = input;
+      if (operation === "manualApproveMember") {
+        return reply({
+          result: await rpc("plp_admin_manual_approve_member_v1", {
+            p_admin_token: args.adminToken,
+            p_profile_id: args.profileId,
+            p_expected_updated_at: args.expectedUpdatedAt,
+            p_reason: args.reason,
+          }),
+        });
+      }
       if (operation === "listMemberVerificationQueue") {
         return reply({
           result: await rpc("plp_admin_member_review_queue_v1", {
