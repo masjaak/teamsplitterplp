@@ -63,10 +63,12 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   // Isolated DEV admin recovery must never mount Convex hooks or PushSubscriptionLifecycle.
   const prodCoreCutover = import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
     import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
+  const devCorePilot = import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
+    import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_admin";
   const isSupabaseAdminRecoveryRoute = pathname === "/admin/recovery" ||
     (prodCoreCutover && isAdminPath(pathname));
   // Recovery scoped to the broken authenticated routes; public landing stays unchanged.
-  const isSupabaseMemberCoreRoute = prodCoreCutover && (
+  const isSupabaseMemberCoreRoute = (prodCoreCutover || devCorePilot) && (
     pathname === "/profile" || pathname.startsWith("/profile/") ||
     pathname === "/complete-profile" || pathname === "/home" ||
     pathname === "/sign-in" || pathname === "/sign-up" ||
