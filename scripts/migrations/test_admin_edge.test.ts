@@ -175,4 +175,30 @@ describe("replacement admin credential boundary", () => {
       error: { code: "ADMIN_SESSION_INVALID", message: "Akses admin ditolak." },
     });
   });
+  it("routes a read-only member verification queue only through admin RPC and validates pagination", async () => {
+    const rpc = vi.fn(async () => ({ rows: [], totalMatched: 203, hasMore: false, readOnly: true, approvalEnabled: false }));
+    const handler = createAdminHandler(rpc);
+    const response = await handler(request({
+      operation: "listMemberVerificationQueue",
+      args: { adminToken: "a".repeat(64), limit: 5 },
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      result: { totalMatched: 203, readOnly: true, approvalEnabled: false },
+    });
+    expect(rpc).toHaveBeenCalledWith("plp_admin_member_review_queue_v1", {
+      p_admin_token: "a".repeat(64), p_limit: 5, p_cursor: null,
+    });
+    for (const args of [
+      { adminToken: "a".repeat(64), limit: 0 },
+      { adminToken: "a".repeat(64), limit: 101 },
+      { adminToken: "a".repeat(64), cursor: "x".repeat(201) },
+    ]) {
+      expect((await handler(request({
+        operation: "listMemberVerificationQueue", args,
+      }))).status).toBe(400);
+    }
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
 });

@@ -4,12 +4,19 @@ on:
   pull_request:
     branches:
       - production/plp-canonical
+      - migration/plp-supabase-r2
     paths:
       - "scripts/migrations/**"
       - "src/lib/plp-supabase-public-rooms*"
       - "src/lib/plp-supabase-public-reviews*"
       - "src/features/landing/LandingPage.tsx"
       - "src/lib/plp-supabase-member-self*"
+      - "src/lib/plp-supabase-admin-recovery*"
+      - "src/lib/plp-supabase-member-core*"
+      - "src/features/member-recovery/**"
+      - "src/components/root/RootApp.tsx"
+      - "scripts/vercel-build-environment*"
+      - "src/routes/admin_.recovery.tsx"
       - "src/lib/plp-supabase-public-tournaments*"
       - "src/lib/plp-supabase-public-tournament-cards*"
       - "src/routes/turnamen.tsx"
@@ -65,7 +72,9 @@ jobs:
       - name: Install pinned app dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run Supabase DEV staging auth and public room tests
-        run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts src/lib/plp-supabase-member-self.test.ts src/lib/plp-supabase-public-tournaments.test.ts src/lib/plp-supabase-public-reviews.test.ts src/lib/plp-supabase-public-tournament-cards.test.ts
+        run: ./node_modules/.bin/vitest run src/lib/plp-supabase-public-rooms.test.ts src/lib/plp-supabase-member-self.test.ts src/lib/plp-supabase-public-tournaments.test.ts src/lib/plp-supabase-public-reviews.test.ts src/lib/plp-supabase-public-tournament-cards.test.ts src/lib/plp-supabase-admin-recovery.test.ts src/lib/plp-supabase-member-core.test.ts scripts/vercel-build-environment.test.ts
+      - name: Generate typed TanStack route tree in CI before TypeScript checks
+        run: npm run build
       - name: Typecheck TanStack Start integration
         run: ./node_modules/.bin/tsc --noEmit --pretty false
       - name: Typecheck replacement Edge runtime

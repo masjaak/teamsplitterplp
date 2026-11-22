@@ -27,6 +27,8 @@ import { PushSubscriptionLifecycle } from "../PushSubscriptionLifecycle";
 import { AuthPage, PendingSessionGate } from "./AuthFlowComponents";
 import { SignedInWithProfileGate } from "./SignedInWithProfileGate";
 import { ClerkBootErrorScreen } from "./RootShell";
+import { AdminRecoveryPage } from "@/routes/admin_.recovery";
+import { MemberRecoveryPage } from "@/features/member-recovery/MemberRecoveryPage";
 
 export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const convex = getConvexClient();
@@ -48,6 +50,8 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   }, [clientMounted]);
 
   useEffect(() => {
+    // No service worker on isolated recovery: avoid cached legacy Convex app shells.
+    if (typeof window !== "undefined" && window.location.pathname === "/admin/recovery") return;
     return registerPlpServiceWorker();
   }, []);
 
@@ -56,6 +60,20 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   // — only the visible Clerk card differs.
   const router = useRouter();
   const pathname = router.state.location.pathname;
+  // Isolated DEV admin recovery must never mount Convex hooks or PushSubscriptionLifecycle.
+  const prodCoreCutover = import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
+    import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
+  const devCorePilot = import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
+    import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_admin";
+  const isSupabaseAdminRecoveryRoute = pathname === "/admin/recovery" ||
+    (prodCoreCutover && isAdminPath(pathname));
+  // Recovery scoped to the broken authenticated routes; public landing stays unchanged.
+  const isSupabaseMemberCoreRoute = (prodCoreCutover || devCorePilot) && (
+    pathname === "/profile" || pathname.startsWith("/profile/") ||
+    pathname === "/complete-profile" || pathname === "/home" ||
+    pathname === "/sign-in" || pathname === "/sign-up" ||
+    pathname === "/auth-callback"
+  );
   const clerkAuthPathProps = getClerkAuthPathProps(pathname);
   const authView = clerkAuthPathProps.authView;
   // The exact alias must mount its client-router <Navigate>; running
@@ -171,6 +189,27 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
       if (t !== undefined) window.clearTimeout(t);
     };
   }, []);
+  // This route has an independent Supabase admin login and RBAC. Bypass *all*
+  // Convex providers, profile gates, push lifecycle, and missing-Convex guard.
+  // Keep this branch after the unconditional hooks above for stable React hook order.
+  if (isSupabaseAdminRecoveryRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          {pathname === "/admin/recovery" ? <Outlet /> : <AdminRecoveryPage />}
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isSupabaseMemberCoreRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <MemberRecoveryPage />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
   if (!convex) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4">
