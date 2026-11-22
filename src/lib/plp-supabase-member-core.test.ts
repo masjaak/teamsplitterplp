@@ -46,7 +46,7 @@ describe("PLP Supabase production member bridge", () => {
     await expect(readMemberProfile(prod,async()=> "synthetic.jwt", "user_owner",
       request as unknown as typeof fetch)).rejects.toThrow("ownership");
     expect(request.mock.calls[0][0].toString()).toContain("/plp_member_self_v1?");
-    expect(request.mock.calls[0][1]?.headers?.authorization).toBe("Bearer synthetic.jwt");
+    expect((request.mock.calls[0][1]?.headers as Record<string,string>)?.authorization).toBe("Bearer synthetic.jwt");
     expect(JSON.stringify(request.mock.calls)).not.toContain("service_role");
   });
 
