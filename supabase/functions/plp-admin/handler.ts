@@ -1,9 +1,10 @@
 import { ADMIN_CAPABILITIES } from "../../../src/lib/admin-capabilities.ts";
-type Rpc = (name: string, args: Record<string, unknown>) => Promise<any>;
+type Rpc = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 const required: Record<string, string[]> = {
   loginAdmin: ["username", "password"],
   getCurrentAdmin: ["adminToken"],
   getCurrentAdminAccess: ["adminToken"],
+  listMemberVerificationQueue: ["adminToken"],
   revokeAdminSession: ["token"],
   createAdminInvite: ["adminToken", "permissions"],
   registerAdminWithInvite: ["inviteCode", "username", "password"],
@@ -18,6 +19,11 @@ const required: Record<string, string[]> = {
   disableAdmin: ["adminToken", "accessId"],
   grantPermission: ["adminToken", "accessId", "capability"],
   revokePermission: ["adminToken", "accessId", "capability"],
+  listPendingMemberClaims: ["adminToken"],
+  listClaimedMemberRows: ["adminToken"],
+  reviewMemberClaim: ["adminToken", "claimId", "decision"],
+  listPendingProfileUpdateRequests: ["adminToken"],
+  reviewProfileUpdateRequest: ["adminToken", "requestId", "decision"],
   getSettings: [],
   ensureDefaultSettings: [],
   saveSettings: ["adminToken", "id", "patch"],
@@ -29,7 +35,20 @@ const optional: Record<string, string[]> = {
   createAdminInvite: ["expiresInDays"],
   registerAdminWithInvite: ["label"],
   setPortalStatus: ["message", "subtext"],
+  reviewMemberClaim: ["adminNote"],
+  listPendingProfileUpdateRequests: ["search", "limit", "cursor"],
+  listMemberVerificationQueue: ["limit", "cursor"],
+  reviewProfileUpdateRequest: ["reason"],
 };
+const memberDatabaseOperations = new Set([
+  "listPendingMemberClaims",
+  "listClaimedMemberRows",
+  "reviewMemberClaim",
+]);
+const profileUpdateOperations = new Set([
+  "listPendingProfileUpdateRequests",
+  "reviewProfileUpdateRequest",
+]);
 const settingsOperations = new Set([
   "getSettings",
   "ensureDefaultSettings",
@@ -39,6 +58,9 @@ const settingsOperations = new Set([
   "setPortalStatus",
 ]);
 const capabilities = new Set<string>(ADMIN_CAPABILITIES.map((item) => item.id));
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 export class AdminRpcError extends Error {
   constructor(
     public data: { code?: string; message: string },
@@ -95,7 +117,7 @@ export function createAdminHandler(rpc: Rpc) {
       return new Response(null, { status: 204, headers });
     }
     if (request.method !== "POST") return reply({ error: { message: "Method not allowed." } }, 405);
-    let input: any;
+    let input: { operation: string; args: Record<string, unknown> };
     try {
       const reader = request.body?.getReader();
       if (!reader) throw new Error();
@@ -117,26 +139,26 @@ export function createAdminHandler(rpc: Rpc) {
         bytes.set(chunk, offset);
         offset += chunk.length;
       }
-      input = JSON.parse(new TextDecoder().decode(bytes));
+      const decoded: unknown = JSON.parse(new TextDecoder().decode(bytes));
       if (
-        !input ||
-        typeof input !== "object" ||
-        Array.isArray(input) ||
-        Object.keys(input).some((k) => k !== "operation" && k !== "args") ||
-        !Object.hasOwn(required, input.operation)
+        !isRecord(decoded) ||
+        Object.keys(decoded).some((k) => k !== "operation" && k !== "args") ||
+        typeof decoded.operation !== "string" ||
+        !Object.hasOwn(required, decoded.operation) ||
+        !isRecord(decoded.args)
       )
         throw new Error();
-      const args = input.args;
-      if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error();
-      const keys = required[input.operation];
+      input = { operation: decoded.operation, args: decoded.args };
+      const { operation, args } = input;
+      const keys = required[operation];
       if (
         keys.some((k) => !(k in args)) ||
-        Object.keys(args).some((k) => !keys.includes(k) && !optional[input.operation]?.includes(k))
+        Object.keys(args).some((k) => !keys.includes(k) && !optional[operation]?.includes(k))
       )
         throw new Error();
       for (const [key, value] of Object.entries(args)) {
         if (key === "patch") {
-          if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
+          if (!isRecord(value)) throw new Error();
           for (const [field, content] of Object.entries(value)) {
             if (
               ![
@@ -156,7 +178,7 @@ export function createAdminHandler(rpc: Rpc) {
               throw new Error();
             if (field === "closedMessage") {
               if (!(content as string).trim()) throw new Error();
-              (value as Record<string, unknown>)[field] = (content as string).trim();
+              value[field] = (content as string).trim();
             }
           }
         } else if (key === "permissions") {
@@ -169,35 +191,57 @@ export function createAdminHandler(rpc: Rpc) {
             throw new Error();
         } else if (key === "expiresInDays") {
           if (![1, 3, 7].includes(value as number)) throw new Error();
+        } else if (key === "limit") {
+          if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 100)
+            throw new Error();
+        } else if (key === "search") {
+          if (typeof value !== "string" || value.length > 100) throw new Error();
+        } else if (key === "cursor") {
+          if (typeof value !== "string" || !value || value.length > 200) throw new Error();
         } else if (
           typeof value !== "string" ||
           (!value && !["label", "message", "subtext"].includes(key)) ||
           value.length >
             (key.toLowerCase().includes("password")
               ? 1024
-              : key === "subtext"
-                ? 240
-                : key === "message"
-                  ? 120
-                  : 128)
+              : key === "adminNote"
+                ? 500
+                : key === "reason"
+                  ? 500
+                  : key === "subtext"
+                    ? 240
+                    : key === "message"
+                      ? 120
+                      : 128)
         )
           throw new Error();
       }
       if (
-        args.capability &&
+        typeof args.capability === "string" &&
         (args.capability === "admin_management" || !capabilities.has(args.capability))
       )
         throw new Error();
       if (
-        (input.operation === "registerAdminWithInvite" && args.password.length < 8) ||
-        (input.operation === "changeMyAdminPassword" && args.newPassword.length < 8)
+        (operation === "registerAdminWithInvite" && (args.password as string).length < 8) ||
+        (operation === "changeMyAdminPassword" && (args.newPassword as string).length < 8)
+      )
+        throw new Error();
+      if (
+        operation === "reviewMemberClaim" &&
+        (typeof args.decision !== "string" || !["approved", "rejected"].includes(args.decision))
+      )
+        throw new Error();
+      if (
+        operation === "reviewProfileUpdateRequest" &&
+        (typeof args.decision !== "string" || !["approved", "rejected"].includes(args.decision))
       )
         throw new Error();
       if (typeof args.username === "string") {
         args.username = args.username.trim().toLowerCase();
         if (!args.username) throw new Error();
       }
-      if (input.operation === "setPortalStatus") {
+      if (operation === "setPortalStatus") {
+        if (typeof args.status !== "string") throw new Error();
         args.status = args.status.trim().toLowerCase();
         if (!["open", "maintenance"].includes(args.status)) throw new Error();
         for (const field of ["message", "subtext"])
@@ -208,6 +252,33 @@ export function createAdminHandler(rpc: Rpc) {
     }
     try {
       const { operation, args } = input;
+      if (operation === "listMemberVerificationQueue") {
+        return reply({
+          result: await rpc("plp_admin_member_review_queue_v1", {
+            p_admin_token: args.adminToken,
+            p_limit: args.limit ?? 25,
+            p_cursor: args.cursor ?? null,
+          }),
+        });
+      }
+      if (memberDatabaseOperations.has(operation)) {
+        return reply({
+          result: await rpc("plp_member_claims_admin_v1", {
+            p_admin_token: args.adminToken,
+            p_operation: operation,
+            p_args: args,
+          }),
+        });
+      }
+      if (profileUpdateOperations.has(operation)) {
+        return reply({
+          result: await rpc("plp_member_profile_updates_admin_v1", {
+            p_admin_token: args.adminToken,
+            p_operation: operation,
+            p_args: args,
+          }),
+        });
+      }
       if (settingsOperations.has(operation))
         return reply({
           result: await rpc("plp_settings_v1", { p_operation: operation, p_args: args }),
@@ -215,7 +286,9 @@ export function createAdminHandler(rpc: Rpc) {
       const command = (name: string, params = args) =>
         rpc("plp_admin_command_v1", { p_operation: name, p_args: params });
       if (operation === "createAdminInvite") {
-        const session = await rpc("plp_admin_session_v1", { p_token: args.adminToken });
+        const session = (await rpc("plp_admin_session_v1", { p_token: args.adminToken })) as {
+          access?: { role?: string };
+        } | null;
         if (session?.access?.role !== "superadmin")
           return reply(
             { error: { code: "ADMIN_RBAC_FORBIDDEN", message: "Akses admin ditolak." } },
@@ -239,14 +312,14 @@ export function createAdminHandler(rpc: Rpc) {
       }
       if (operation === "registerAdminWithInvite") {
         const salt = randomHex().slice(0, 32);
-        const result = await command("_registerInvite", {
+        const result = (await command("_registerInvite", {
           username: args.username,
           label: args.label ?? "",
           salt,
           iterations: 600000,
           passwordHash: await passwordHash(args.password, salt, 600000),
           codeHash: await hashText(args.inviteCode.trim().toUpperCase().replace(/\s+/g, "")),
-        });
+        })) as { kind: string; username?: string };
         if (result.kind !== "created")
           return reply(
             {
@@ -262,7 +335,10 @@ export function createAdminHandler(rpc: Rpc) {
         return reply({ result: { username: result.username } });
       }
       if (operation === "changeMyAdminPassword") {
-        const current = await command("_getPassword", { adminToken: args.adminToken });
+        const current = (await command("_getPassword", { adminToken: args.adminToken })) as {
+          salt: string;
+          iterations: number;
+        };
         const currentHash = await passwordHash(
           args.currentPassword,
           current.salt,
@@ -278,7 +354,13 @@ export function createAdminHandler(rpc: Rpc) {
         return reply({ result });
       }
       if (operation === "loginAdmin") {
-        const attempt = await rpc("plp_admin_login_begin_v1", { p_username: args.username });
+        const attempt = (await rpc("plp_admin_login_begin_v1", { p_username: args.username })) as {
+          kind: string;
+          retryAfterMs?: number;
+          iterations?: number;
+          salt?: string;
+          attemptId?: string;
+        };
         if (attempt.kind === "rate_limited") {
           const minutes = Math.max(1, Math.ceil(attempt.retryAfterMs / 60000));
           return reply(
@@ -301,11 +383,11 @@ export function createAdminHandler(rpc: Rpc) {
         const candidate = await passwordHash(args.password, attempt.salt, attempt.iterations);
         const bytes = crypto.getRandomValues(new Uint8Array(32));
         const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-        const result = await rpc("plp_admin_login_finish_v1", {
+        const result = (await rpc("plp_admin_login_finish_v1", {
           p_attempt_id: attempt.attemptId,
           p_candidate: candidate,
           p_token: token,
-        });
+        })) as { kind: string; expiresAt?: number; label?: string };
         if (result.kind !== "authenticated")
           return reply({ error: { message: "Username atau password salah." } }, 401);
         return reply({ result: { token, expiresAt: result.expiresAt, label: result.label } });
@@ -315,7 +397,10 @@ export function createAdminHandler(rpc: Rpc) {
         return reply({ result: null });
       }
       if (operation === "getCurrentAdmin" || operation === "getCurrentAdminAccess") {
-        const session = await rpc("plp_admin_session_v1", { p_token: args.adminToken });
+        const session = (await rpc("plp_admin_session_v1", { p_token: args.adminToken })) as {
+          admin?: unknown;
+          access?: unknown;
+        } | null;
         return reply({
           result: session?.[operation === "getCurrentAdmin" ? "admin" : "access"] ?? null,
         });
