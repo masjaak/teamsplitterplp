@@ -19,6 +19,7 @@ export function LandingHero({ asset, stats }: { asset?: LandingImageAsset; stats
         <img
           className="plp-hero-background"
           src={getLandingAssetUrl(asset) ?? "/images/plp-hero-app.png"}
+          onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/plp-hero-app.png"; }}
           alt=""
           loading="eager"
           fetchPriority="high"
@@ -121,6 +122,7 @@ export function FinalCta({ asset, loading }: { asset?: LandingImageAsset; loadin
           <img
             className="plp-cta-background"
             src={image?.imageUrl ?? "/backgroundtimsplitterlandscape.webp"}
+            onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/backgroundtimsplitterlandscape.webp"; }}
             alt=""
             loading={loading ? "lazy" : "eager"}
           />
@@ -186,7 +188,8 @@ export function ImagePanel({
       data-assets-loading={loading}
     >
       {src ? (
-        <img src={src} alt={image?.altText ?? asset?.altText ?? fallbackAlt} loading="eager" />
+        <img src={src} alt={image?.altText ?? asset?.altText ?? fallbackAlt} loading="eager"
+          onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackSrc; }} />
       ) : (
         <div className="plp-image-loading" aria-label="Memuat visual landing" />
       )}
