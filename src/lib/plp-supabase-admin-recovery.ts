@@ -15,6 +15,7 @@ export type RecoveryEnv = {
 export type RecoveryOperation =
   | "loginAdmin"
   | "getCurrentAdminAccess"
+  | "listMemberVerificationQueue"
   | "listPendingProfileUpdateRequests"
   | "reviewProfileUpdateRequest"
   | "listPendingMemberClaims"
@@ -24,6 +25,7 @@ export type RecoveryOperation =
 const supported = new Set<RecoveryOperation>([
   "loginAdmin",
   "getCurrentAdminAccess",
+  "listMemberVerificationQueue",
   "listPendingProfileUpdateRequests",
   "reviewProfileUpdateRequest",
   "listPendingMemberClaims",
