@@ -350,6 +350,7 @@ export function PublicLandingContent({
                     "/og-pakloginpakseason2.jpg"
                   }
                   alt=""
+                  onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/og-pakloginpakseason2.jpg"; }}
                   loading="lazy"
                   decoding="async"
                 />

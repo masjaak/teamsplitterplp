@@ -12,8 +12,11 @@ describe("analytics client identity", () => {
     expect(analyticsCall).not.toContain("user.id");
   });
 
-  it("uses the same anonymous session helper on public and member callers", () => {
+  it("keeps member analytics anonymous and disables the old Convex landing writer", () => {
     expect(home).toContain("getAnalyticsSessionId(window.sessionStorage)");
-    expect(landing).toContain("getAnalyticsSessionId(window.sessionStorage)");
+    expect(landing).not.toContain("recordEvent");
+    expect(landing).not.toContain("convex/react");
+    expect(landing).not.toContain("user.id");
+    expect(landing).toContain("plp_public_landing_summary_v1");
   });
 });

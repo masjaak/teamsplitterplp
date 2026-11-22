@@ -1,94 +1,108 @@
-import { useEffect } from "react";
-import { useMutation, useQuery } from "convex/react";
-import { anyApi } from "convex/server";
-import { api } from "../../../convex/_generated/api";
+import { useEffect, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { PublicLandingContent } from "@/features/landing/LandingPageContent";
-import type {
-  CommunitySettings,
-  Distribution,
-  LandingStats,
-  Tournament,
-} from "@/features/landing/landingTypes";
-import { useFeaturedMerchProduct, useLandingShowcase } from "@/lib/use-merch";
-import type { SnapshotRow } from "@/lib/distribution-snapshots";
-import {
-  buildAnalyticsEventId,
-  claimAnalyticsEvent,
-  getAnalyticsSessionId,
-} from "@/lib/analytics-dedupe";
-import { landingDistributionArgs } from "@/lib/phase4a-query-activation";
+import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
+import type { LandingStats, Tournament } from "@/features/landing/landingTypes";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
 
-export function PublicLanding() {
-  return (
-    <RouteErrorBoundary fallback={<PublicLandingContent />}>
-      <PublicLandingWithQueries />
-    </RouteErrorBoundary>
-  );
+/**
+ * Live production landing is explicitly Convex-free.
+ * Only the seven independently verified, intentionally public landing image
+ * derivatives are readable through the allowlisted R2 Worker. Other R2 files
+ * remain private and cannot be guessed/downloaded through this worker.
+ */
+const PUBLIC_MEDIA = "https://plp-public-landing-assets.palevvi-bfg.workers.dev";
+const assetNames = [
+  ["hero_visual", "Hero PLP"],
+  ["community_visual", "Komunitas PLP"],
+  ["tournament_visual", "Turnamen PLP"],
+  ["mabar_moment_visual", "Momen mabar PLP"],
+  ["app_preview_visual", "PLP Apps"],
+  ["upcoming_event_charity_match", "Charity Match PLP"],
+  ["upcoming_event_perang_bintang", "Perang Bintang PLP"],
+] as const;
+
+export const PUBLIC_LANDING_ASSETS: LandingImageAsset[] = assetNames.map(([slotKey, label]) => ({
+  slotKey,
+  label,
+  altText: label,
+  caption: null,
+  imageUrl: PUBLIC_MEDIA + "/" + slotKey + ".webp",
+  images: [{
+    imageUrl: PUBLIC_MEDIA + "/" + slotKey + ".webp",
+    altText: label,
+    caption: null,
+    sortOrder: 1,
+    isActive: true,
+  }],
+}));
+
+type PublicLandingSnapshot = LandingStats & {
+  tournaments?: Tournament[];
+  reviews?: PublicReview[];
+  sourceSnapshotDate?: string;
+};
+
+const PROD_SUPABASE = "https://suvtgnqkjbafvaqcnpes.supabase.co";
+const DEV_SUPABASE = "https://rlbyswuwtbhssbicgeao.supabase.co";
+
+export function landingPublicApiConfig(env: {
+  VITE_SUPABASE_URL?: string;
+  VITE_SUPABASE_PUBLISHABLE_KEY?: string;
+  VITE_PLP_RUNTIME_ENVIRONMENT?: string;
+}) {
+  const target = env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" ? PROD_SUPABASE :
+    env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" ? DEV_SUPABASE : null;
+  if (!target || env.VITE_SUPABASE_URL?.replace(/\/$/, "") !== target) return null;
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!key || !/^(?:sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)$/.test(key)) return null;
+  return { url: target + "/rest/v1/rpc/plp_public_landing_summary_v1", key };
 }
 
-function PublicLandingWithQueries() {
-  const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | CommunitySettings
-    | null
-    | undefined;
-  const activeSnapshot = useQuery(anyApi.distributionSnapshots.getActive, {}) as
-    | SnapshotRow
-    | null
-    | undefined;
-  const dist = useQuery(
-    anyApi.memberDirectory.getMemberDistributionFromDatabase,
-    landingDistributionArgs(activeSnapshot),
-  ) as Distribution | undefined;
-  const tournaments = useQuery(anyApi.publicContent.publicTournamentList, {}) as
-    | Tournament[]
-    | undefined;
-  const reviews = useQuery(anyApi.publicReviews.listApproved, {}) as PublicReview[] | undefined;
-  const assets = useQuery(api.landingAssets.listPublic, {});
-  const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
-  const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
-  const featuredProduct = useFeaturedMerchProduct();
-  const { products: showcaseProducts, settings: showcaseSettingsRaw } = useLandingShowcase();
-  const showcaseSettings = showcaseSettingsRaw
-    ? {
-        autoplayEnabled: showcaseSettingsRaw.landingAutoplayEnabled,
-        autoplayIntervalMs: showcaseSettingsRaw.landingAutoplayIntervalMs,
-      }
-    : undefined;
-  const recordEvent = useMutation(anyApi.analytics.recordEvent);
-
+export function PublicLanding() {
+  const [snapshot, setSnapshot] = useState<PublicLandingSnapshot | null>(null);
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const sessionId = getAnalyticsSessionId(window.sessionStorage);
-    const eventId = buildAnalyticsEventId({
-      eventType: "landing_view",
-      path: window.location.pathname,
-      sessionId,
+    const config = landingPublicApiConfig(import.meta.env as unknown as Parameters<typeof landingPublicApiConfig>[0]);
+    if (!config) return;
+    const controller = new AbortController();
+    void fetch(config.url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        apikey: config.key,
+      },
+      body: "{}",
+      signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) throw new Error("Public landing data unavailable");
+      const value: unknown = await response.json();
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error("Invalid public landing payload");
+      }
+      const result = value as Record<string, unknown>;
+      for (const field of ["signedInMembersCount", "uniqueCitiesCount", "activeRoomCount", "seasonCount"]) {
+        if (typeof result[field] !== "number" || !Number.isFinite(result[field])) {
+          throw new Error("Invalid public landing aggregates");
+        }
+      }
+      setSnapshot(result as PublicLandingSnapshot);
+    }).catch(() => {
+      // Public fallback remains available when the public stats endpoint is
+      // unreachable. Never fall back to disabled Convex or private member data.
     });
-    if (!claimAnalyticsEvent(window.sessionStorage, eventId)) return;
-    void recordEvent({
-      eventType: "landing_view",
-      path: window.location.pathname,
-      referrer: document.referrer || undefined,
-      anonymousSessionId: sessionId,
-      eventId,
-    }).catch(() => {});
-  }, [recordEvent]);
+    return () => controller.abort();
+  }, []);
 
   return (
-    <PublicLandingContent
-      dist={dist}
-      activeSnapshot={activeSnapshot}
-      settings={settings}
-      tournaments={tournaments}
-      reviews={reviews}
-      assets={assets}
-      upcomingEventSlides={upcomingEventSlides}
-      stats={stats}
-      featuredProduct={featuredProduct}
-      showcaseProducts={showcaseProducts ?? null}
-      showcaseSettings={showcaseSettings}
-    />
+    <RouteErrorBoundary fallback={<PublicLandingContent assets={PUBLIC_LANDING_ASSETS} />}>
+      <PublicLandingContent
+        assets={PUBLIC_LANDING_ASSETS}
+        activeSnapshot={null}
+        stats={snapshot ?? undefined}
+        tournaments={snapshot?.tournaments ?? []}
+        reviews={snapshot?.reviews ?? []}
+        upcomingEventSlides={[]}
+      />
+    </RouteErrorBoundary>
   );
 }

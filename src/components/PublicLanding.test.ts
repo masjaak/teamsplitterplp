@@ -142,20 +142,16 @@ describe("PublicLanding V3 product contract", () => {
   });
 
   it("keeps Admin-owned public data connected to the redesigned sections", () => {
-    for (const query of [
-      "community.getCommunitySettings",
-      "distributionSnapshots.getActive",
-      "memberDirectory.getMemberDistributionFromDatabase",
-      "publicContent.publicTournamentList",
-      "publicReviews.listApproved",
-      "landingAssets.listPublic",
-      "landingAssets.listUpcomingEventPublic",
-      "landingStats.getLandingStats",
-      "useFeaturedMerchProduct",
-      "useLandingShowcase",
-    ]) {
-      expect(source).toContain(query);
-    }
+    // Emergency recovery: public data must use a sanitized Supabase RPC and
+    // seven allowlisted media objects, never the disabled Convex runtime.
+    expect(pageSource).toContain("plp_public_landing_summary_v1");
+    expect(pageSource).toContain("PUBLIC_LANDING_ASSETS");
+    expect(pageSource).toContain("plp-public-landing-assets.palevvi-bfg.workers.dev");
+    expect(pageSource).not.toContain("convex/react");
+    expect(pageSource).not.toContain("useMutation");
+    expect(pageSource).not.toContain("useQuery");
+    expect(read("cloudflare/workers/plp-public-landing-assets/worker.mjs"))
+      .toContain("Object.hasOwn(ASSETS, filename)");
     expect(source).toContain("slides={safeUpcomingEventSlides}");
     expect(source).toContain("<LandingDistributionMap");
     expect(source).toContain("<MerchQuickViewModal");

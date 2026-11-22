@@ -48,6 +48,28 @@ describe("Vercel build environment contract", () => {
     ).toThrow();
   });
 
+  it("accepts strict Supabase PROD core without requiring a disabled Convex URL", () => {
+    const prod = {
+      VERCEL_ENV: "production",
+      VITE_PLP_RUNTIME_ENVIRONMENT: "production",
+      VITE_PLP_BACKEND_SOURCE: "supabase_prod_core",
+      VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_testfixture_public_key_only",
+      VITE_CLERK_PUBLISHABLE_KEY: "pk_live_syntheticfixture",
+    };
+    expect(validateVercelBuildEnvironment(prod)).toEqual({
+      environment: "production", backend: "supabase_prod_core",
+    });
+    for (const broken of [
+      { VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co" },
+      { VITE_SUPABASE_PUBLISHABLE_KEY: "sb_secret_not_public" },
+      { VITE_CLERK_PUBLISHABLE_KEY: "pk_test_wrong_environment" },
+      { VITE_PLP_RUNTIME_ENVIRONMENT: "staging" },
+    ]) {
+      expect(() => validateVercelBuildEnvironment({ ...prod, ...broken })).toThrow();
+    }
+  });
+
   it("does not impose Vercel deployment bindings on local build and smoke modes", () => {
     expect(validateVercelBuildEnvironment({})).toEqual({ environment: "local" });
     expect(validateVercelBuildEnvironment({ PLP_ROUTE_SMOKE_MODE: "offline" })).toEqual({

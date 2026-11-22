@@ -38,11 +38,9 @@ function textContent(node: ReactNode): string {
 describe("RouteErrorBoundary route recovery", () => {
   it("keys every root route boundary by pathname", () => {
     const tags = rootSource.match(/<RouteErrorBoundary(?:\s+key=\{pathname\})?>/g) ?? [];
-    // 8 = 7 pre-existing route/outlet boundaries + 1 wrapped around
-    // SignedInWithProfileGate (added so a transient canonical-profile query
-    // error is a recoverable card, never a full-app crash or a redirect to
-    // the registration form).
-    expect(tags).toHaveLength(8);
+    // 11 = existing route/outlet boundaries plus isolated Supabase landing,
+    // admin and member recovery paths. Every one must remain pathname-keyed.
+    expect(tags).toHaveLength(11);
     expect(tags.every((tag) => tag === "<RouteErrorBoundary key={pathname}>")).toBe(true);
   });
 
