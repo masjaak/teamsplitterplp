@@ -28,6 +28,7 @@ import { AuthPage, PendingSessionGate } from "./AuthFlowComponents";
 import { SignedInWithProfileGate } from "./SignedInWithProfileGate";
 import { ClerkBootErrorScreen } from "./RootShell";
 import { AdminRecoveryPage } from "@/routes/admin_.recovery";
+import { MemberRecoveryPage } from "@/features/member-recovery/MemberRecoveryPage";
 
 export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const convex = getConvexClient();
@@ -64,6 +65,13 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
     import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
   const isSupabaseAdminRecoveryRoute = pathname === "/admin/recovery" ||
     (prodCoreCutover && isAdminPath(pathname));
+  // Recovery scoped to the broken authenticated routes; public landing stays unchanged.
+  const isSupabaseMemberCoreRoute = prodCoreCutover && (
+    pathname === "/profile" || pathname.startsWith("/profile/") ||
+    pathname === "/complete-profile" || pathname === "/home" ||
+    pathname === "/sign-in" || pathname === "/sign-up" ||
+    pathname === "/auth-callback"
+  );
   const clerkAuthPathProps = getClerkAuthPathProps(pathname);
   const authView = clerkAuthPathProps.authView;
   // The exact alias must mount its client-router <Navigate>; running
@@ -187,6 +195,15 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
       <QueryClientProvider client={queryClient}>
         <RouteErrorBoundary key={pathname}>
           {pathname === "/admin/recovery" ? <Outlet /> : <AdminRecoveryPage />}
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isSupabaseMemberCoreRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <MemberRecoveryPage />
         </RouteErrorBoundary>
       </QueryClientProvider>
     );
