@@ -48,6 +48,8 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   }, [clientMounted]);
 
   useEffect(() => {
+    // No service worker on isolated recovery: avoid cached legacy Convex app shells.
+    if (typeof window !== "undefined" && window.location.pathname === "/admin/recovery") return;
     return registerPlpServiceWorker();
   }, []);
 
@@ -56,6 +58,8 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   // — only the visible Clerk card differs.
   const router = useRouter();
   const pathname = router.state.location.pathname;
+  // Isolated DEV admin recovery must never mount Convex hooks or PushSubscriptionLifecycle.
+  const isSupabaseAdminRecoveryRoute = pathname === "/admin/recovery";
   const clerkAuthPathProps = getClerkAuthPathProps(pathname);
   const authView = clerkAuthPathProps.authView;
   // The exact alias must mount its client-router <Navigate>; running
@@ -171,6 +175,18 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
       if (t !== undefined) window.clearTimeout(t);
     };
   }, []);
+  // This route has an independent Supabase admin login and RBAC. Bypass *all*
+  // Convex providers, profile gates, push lifecycle, and missing-Convex guard.
+  // Keep this branch after the unconditional hooks above for stable React hook order.
+  if (isSupabaseAdminRecoveryRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
   if (!convex) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4">
