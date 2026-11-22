@@ -39,6 +39,26 @@ type PendingClaim = {
   matchReason?: string;
   requestedAt?: number;
 };
+type MemberReviewRow = {
+  profileId: string;
+  displayName: string;
+  nickname: string;
+  mainRole: string;
+  currentRank: string;
+  memberStatus: string;
+  moderationStatus: string | null;
+  updatedAt: number;
+  requiresLiveSourceReconciliation: boolean;
+};
+type MemberReviewPage = {
+  rows: MemberReviewRow[];
+  totalMatched: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+  readOnly: true;
+  approvalEnabled: false;
+  sourceSnapshotDate: string;
+};
 type AdminAccess = { status?: string; role?: string; permissions?: string[] };
 
 const env = import.meta.env as RecoveryEnv;
@@ -89,6 +109,7 @@ function AdminRecoveryPage() {
   const [password, setPassword] = useState("");
   const [updates, setUpdates] = useState<UpdatesPage | null>(null);
   const [claims, setClaims] = useState<PendingClaim[]>([]);
+  const [memberQueue, setMemberQueue] = useState<MemberReviewPage | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [access, setAccess] = useState<AdminAccess | null>(null);
@@ -101,13 +122,17 @@ function AdminRecoveryPage() {
   }, [configured]);
 
   async function refresh(token: string, cursor?: string) {
-    const [verifiedAccess, page, pendingClaims] = await Promise.all([
+    const [verifiedAccess, page, pendingClaims, reviewQueue] = await Promise.all([
       callRecoveryAdmin<AdminAccess | null>(env, "getCurrentAdminAccess", { adminToken: token }),
       callRecoveryAdmin<UpdatesPage>(env, "listPendingProfileUpdateRequests", {
         adminToken: token, limit: 25, ...(cursor ? { cursor } : {}),
       }),
       cursor ? Promise.resolve(null) :
         callRecoveryAdmin<PendingClaim[]>(env, "listPendingMemberClaims", { adminToken: token }),
+      cursor ? Promise.resolve(null) :
+        callRecoveryAdmin<MemberReviewPage>(env, "listMemberVerificationQueue", {
+          adminToken: token, limit: 25,
+        }),
     ]);
     if (!verifiedAccess || verifiedAccess.status !== "active") {
       throw new Error("Admin belum memiliki akses aktif.");
@@ -116,6 +141,7 @@ function AdminRecoveryPage() {
     setUpdates(current => cursor && current
       ? { ...page, rows: [...current.rows, ...page.rows] } : page);
     if (pendingClaims) setClaims(pendingClaims);
+    if (reviewQueue) setMemberQueue(reviewQueue);
   }
 
   useEffect(() => {
@@ -179,6 +205,7 @@ function AdminRecoveryPage() {
     setAccess(null);
     setUpdates(null);
     setClaims([]);
+    setMemberQueue(null);
     if (token) {
       try { await callRecoveryAdmin(env, "revokeAdminSession", { token }); }
       catch { /* Local session is always cleared. */ }
@@ -233,6 +260,41 @@ function AdminRecoveryPage() {
               </button>
             </div>
           </div>
+          <section className="soft-card mb-6 p-5">
+            <h2 className="text-lg font-semibold">Member Verification Queue</h2>
+            <p className="mt-1 text-sm">{memberQueue?.totalMatched ?? 0} profil needs_review atau pending_review.</p>
+            <p className="mt-2 text-sm text-destructive">
+              Read-only dari snapshot {memberQueue?.sourceSnapshotDate ?? "17 November 2026"}.
+              Approval belum diaktifkan karena data terbaru dan aturan eligibility belum selesai diverifikasi.
+            </p>
+            <div className="mt-4 grid gap-3">
+              {(memberQueue?.rows ?? []).map(row => (
+                <article key={row.profileId} className="rounded-xl border border-[var(--line)] p-4">
+                  <h3 className="font-semibold">{row.displayName || row.nickname}</h3>
+                  <p className="mt-1 text-sm">{row.nickname} · {row.currentRank} · {row.mainRole}</p>
+                  <p className="text-sm">Status: {row.memberStatus}</p>
+                  {row.moderationStatus === "blocked" || row.moderationStatus === "security_review" ? (
+                    <p className="mt-1 text-sm text-destructive">Moderation hold: {row.moderationStatus}</p>
+                  ) : null}
+                  <p className="mt-1 text-xs">Terakhir di snapshot: {new Date(row.updatedAt).toLocaleString("id-ID")}</p>
+                </article>
+              ))}
+            </div>
+            {memberQueue?.hasMore && memberQueue.nextCursor && (
+              <button className="soft-button-secondary mt-4" type="button" disabled={busy !== ""}
+                onClick={() => {
+                  if (!memberQueue.nextCursor) return;
+                  const cursor = memberQueue.nextCursor;
+                  setBusy("more-review");
+                  void callRecoveryAdmin<MemberReviewPage>(env, "listMemberVerificationQueue", {
+                    adminToken: session.token, limit: 25, cursor,
+                  }).then(next => setMemberQueue(current => current
+                    ? { ...next, rows: [...current.rows, ...next.rows] } : next))
+                    .catch(err => setError(message(err)))
+                    .finally(() => setBusy(""));
+                }}>Muat member berikutnya</button>
+            )}
+          </section>
           <section className="soft-card mb-6 p-5">
             <h2 className="text-lg font-semibold">Profile updates yang menunggu review</h2>
             <p className="mt-1 text-sm">{updates?.totalMatched ?? 0} permintaan.
