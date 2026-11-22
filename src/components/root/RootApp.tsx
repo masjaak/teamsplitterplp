@@ -65,6 +65,9 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
     import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
   const devCorePilot = import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
     import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_admin";
+  // The public landing owns only sanitized Supabase data and R2 media.
+  // It must never mount disabled Convex subscriptions, including on production.
+  const isSupabasePublicLandingRoute = pathname === "/";
   const isSupabaseAdminRecoveryRoute = pathname === "/admin/recovery" ||
     (prodCoreCutover && isAdminPath(pathname));
   // Recovery scoped to the broken authenticated routes; public landing stays unchanged.
@@ -192,6 +195,15 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   // This route has an independent Supabase admin login and RBAC. Bypass *all*
   // Convex providers, profile gates, push lifecycle, and missing-Convex guard.
   // Keep this branch after the unconditional hooks above for stable React hook order.
+  if (isSupabasePublicLandingRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
   if (isSupabaseAdminRecoveryRoute) {
     return (
       <QueryClientProvider client={queryClient}>
