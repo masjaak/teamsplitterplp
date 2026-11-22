@@ -1,0 +1,297 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import {
+  callRecoveryAdmin,
+  recoveryConfig,
+  type RecoveryEnv,
+} from "@/lib/plp-supabase-admin-recovery";
+
+/**
+ * Temporary isolated DEV operations route. Never a production cutover.
+ * No Convex import, subscription, or fallback. PLP admin RPC enforces member_review.
+ */
+export const Route = createFileRoute("/admin_/recovery")({
+  head: () => ({ meta: [{ title: "Admin Recovery DEV - Pak Login Pak" }] }),
+  component: AdminRecoveryPage,
+});
+
+const STORAGE_KEY = "plp:dev:admin-recovery-session:v1";
+type Session = { token: string; expiresAt: number; label?: string };
+type UpdateRequest = {
+  requestId: string;
+  profileId: string;
+  profile?: { displayName?: string | null; plpUsername?: string | null };
+  changedFields?: string[];
+  currentSnapshot?: Record<string, unknown>;
+  proposedChanges?: Record<string, unknown>;
+  submittedAt?: number;
+};
+type UpdatesPage = {
+  rows: UpdateRequest[];
+  totalMatched: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+};
+type PendingClaim = {
+  _id: string;
+  requesterName?: string | null;
+  requesterEmailMasked?: string | null;
+  matchReason?: string;
+  requestedAt?: number;
+};
+type AdminAccess = { status?: string; role?: string; permissions?: string[] };
+
+const env = import.meta.env as RecoveryEnv;
+
+function readSession(): Session | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null) return null;
+    const candidate = value as Partial<Session>;
+    if (typeof candidate.token !== "string" || candidate.token.length < 32 ||
+        typeof candidate.expiresAt !== "number" || candidate.expiresAt <= Date.now()) {
+      window.sessionStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    return { token: candidate.token, expiresAt: candidate.expiresAt,
+      label: typeof candidate.label === "string" ? candidate.label : undefined };
+  } catch {
+    return null;
+  }
+}
+
+function persistSession(session: Session | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (session) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    else window.sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Session storage can be unavailable; subsequent calls still use in-memory state.
+  }
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : "Layanan admin tidak tersedia.";
+}
+
+function formatValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value === undefined || value === null) return "-";
+  return JSON.stringify(value);
+}
+
+function AdminRecoveryPage() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [updates, setUpdates] = useState<UpdatesPage | null>(null);
+  const [claims, setClaims] = useState<PendingClaim[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [access, setAccess] = useState<AdminAccess | null>(null);
+
+  let configured = true;
+  try { recoveryConfig(env); } catch { configured = false; }
+
+  useEffect(() => {
+    if (configured) setSession(readSession());
+  }, [configured]);
+
+  async function refresh(token: string, cursor?: string) {
+    const [verifiedAccess, page, pendingClaims] = await Promise.all([
+      callRecoveryAdmin<AdminAccess | null>(env, "getCurrentAdminAccess", { adminToken: token }),
+      callRecoveryAdmin<UpdatesPage>(env, "listPendingProfileUpdateRequests", {
+        adminToken: token, limit: 25, ...(cursor ? { cursor } : {}),
+      }),
+      cursor ? Promise.resolve(null) :
+        callRecoveryAdmin<PendingClaim[]>(env, "listPendingMemberClaims", { adminToken: token }),
+    ]);
+    if (!verifiedAccess || verifiedAccess.status !== "active") {
+      throw new Error("Admin belum memiliki akses aktif.");
+    }
+    setAccess(verifiedAccess);
+    setUpdates(current => cursor && current
+      ? { ...page, rows: [...current.rows, ...page.rows] } : page);
+    if (pendingClaims) setClaims(pendingClaims);
+  }
+
+  useEffect(() => {
+    if (!session || !configured) return;
+    let active = true;
+    setBusy("refresh");
+    void refresh(session.token).catch(err => {
+      if (active) setError(message(err));
+    }).finally(() => {
+      if (active) setBusy("");
+    });
+    return () => { active = false; };
+  }, [session?.token, configured]);
+
+  async function login(e: React.FormEvent) {
+    e.preventDefault();
+    if (!username.trim() || !password) return;
+    setError("");
+    setBusy("login");
+    try {
+      const result = await callRecoveryAdmin<Session>(env, "loginAdmin", {
+        username: username.trim(), password,
+      });
+      if (!result.token || result.token.length < 32 || result.expiresAt <= Date.now()) {
+        throw new Error("Respons login tidak valid.");
+      }
+      persistSession(result);
+      setSession(result);
+      setPassword("");
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function review(operation: "reviewProfileUpdateRequest" | "reviewMemberClaim",
+                        id: string, decision: "approved" | "rejected") {
+    if (!session || !window.confirm(
+      decision === "approved" ? "Setujui permintaan member ini?" : "Tolak permintaan member ini?"
+    )) return;
+    setError("");
+    setBusy(id);
+    try {
+      const args = operation === "reviewProfileUpdateRequest"
+        ? { adminToken: session.token, requestId: id, decision }
+        : { adminToken: session.token, claimId: id, decision };
+      await callRecoveryAdmin(env, operation, args);
+      await refresh(session.token);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function logout() {
+    const token = session?.token;
+    persistSession(null);
+    setSession(null);
+    setAccess(null);
+    setUpdates(null);
+    setClaims([]);
+    if (token) {
+      try { await callRecoveryAdmin(env, "revokeAdminSession", { token }); }
+      catch { /* Local session is always cleared. */ }
+    }
+  }
+
+  if (!configured) return (
+    <main className="page-shell calm mx-auto max-w-3xl px-5 py-12">
+      <h1 className="hero-display-md">Admin Recovery DEV</h1>
+      <p className="mt-4">Halaman ini hanya aktif untuk Supabase DEV staging.
+        Production tidak boleh mengakses snapshot DEV.</p>
+    </main>
+  );
+
+  return (
+    <main className="page-shell calm mx-auto max-w-5xl px-5 py-10">
+      <header className="mb-6">
+        <p className="eyebrow">Pak Login Pak / isolated staging</p>
+        <h1 className="hero-display-md">Admin Recovery</h1>
+        <p className="mt-2 text-sm">Pengujian Supabase DEV. Tidak terhubung ke Convex dan
+          tidak mengubah data production.</p>
+      </header>
+      {error && <p role="alert" className="soft-card mb-5 p-4 text-sm text-destructive">{error}</p>}
+
+      {!session ? (
+        <form onSubmit={login} className="soft-card max-w-md p-5">
+          <h2 className="text-lg font-semibold">Masuk sebagai admin</h2>
+          <label className="mt-4 block text-sm">Username
+            <input className="soft-input mt-1 w-full" autoComplete="username" value={username}
+              onChange={e => setUsername(e.target.value)} required />
+          </label>
+          <label className="mt-3 block text-sm">Password
+            <input className="soft-input mt-1 w-full" autoComplete="current-password" type="password"
+              value={password} onChange={e => setPassword(e.target.value)} required />
+          </label>
+          <button className="soft-button-primary mt-4" type="submit" disabled={busy !== ""}>
+            {busy === "login" ? "Memeriksa…" : "Masuk"}
+          </button>
+        </form>
+      ) : (
+        <section>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">Akses: {access?.role ?? "memeriksa"} / {access?.status ?? "-"}</p>
+            <div className="flex gap-2">
+              <button className="soft-button-secondary" type="button" disabled={busy !== ""}
+                onClick={() => { setError(""); setBusy("refresh");
+                  void refresh(session.token).catch(e => setError(message(e))).finally(() => setBusy("")); }}>
+                Muat ulang
+              </button>
+              <button className="soft-button-secondary" type="button" onClick={() => void logout()}>
+                Logout
+              </button>
+            </div>
+          </div>
+          <section className="soft-card mb-6 p-5">
+            <h2 className="text-lg font-semibold">Profile updates yang menunggu review</h2>
+            <p className="mt-1 text-sm">{updates?.totalMatched ?? 0} permintaan.
+              Perubahan hanya diterapkan setelah admin menyetujui.</p>
+            <div className="mt-4 grid gap-3">
+              {(updates?.rows ?? []).map(row => (
+                <article key={row.requestId} className="rounded-xl border border-[var(--line)] p-4">
+                  <h3 className="font-semibold">{row.profile?.displayName || row.profile?.plpUsername || "Member"}</h3>
+                  <p className="text-xs">Permintaan: {row.requestId}</p>
+                  <p className="mt-2 text-sm">Field: {(row.changedFields ?? []).join(", ") || "-"}</p>
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-sm">Periksa data sebelum approve</summary>
+                    <div className="mt-2 grid gap-2 text-sm">
+                      {(row.changedFields ?? []).map(field => (
+                        <div key={field} className="rounded-lg bg-[var(--surface-frame)] p-3">
+                          <strong>{field}</strong>
+                          <p>Sebelum: {formatValue(row.currentSnapshot?.[field])}</p>
+                          <p>Sesudah: {formatValue(row.proposedChanges?.[field])}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                  <div className="mt-3 flex gap-2">
+                    <button className="soft-button-primary" type="button" disabled={busy !== ""}
+                      onClick={() => void review("reviewProfileUpdateRequest", row.requestId, "approved")}>Approve</button>
+                    <button className="soft-button-secondary" type="button" disabled={busy !== ""}
+                      onClick={() => void review("reviewProfileUpdateRequest", row.requestId, "rejected")}>Reject</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {updates?.hasMore && updates.nextCursor && (
+              <button className="soft-button-secondary mt-4" type="button" disabled={busy !== ""}
+                onClick={() => { setBusy("next");
+                  void refresh(session.token, updates.nextCursor!).catch(e => setError(message(e)))
+                    .finally(() => setBusy("")); }}>Muat permintaan berikutnya</button>
+            )}
+          </section>
+          <section className="soft-card p-5">
+            <h2 className="text-lg font-semibold">Member claims</h2>
+            <p className="mt-1 text-sm">{claims.length} permintaan dalam halaman pertama.</p>
+            <div className="mt-4 grid gap-3">
+              {claims.map(claim => (
+                <article key={claim._id} className="rounded-xl border border-[var(--line)] p-4">
+                  <h3 className="font-semibold">{claim.requesterName || "Member"}</h3>
+                  <p className="text-sm">{claim.requesterEmailMasked || "-"}</p>
+                  <p className="text-sm">Alasan pencocokan: {claim.matchReason || "-"}</p>
+                  <div className="mt-3 flex gap-2">
+                    <button className="soft-button-primary" type="button" disabled={busy !== ""}
+                      onClick={() => void review("reviewMemberClaim", claim._id, "approved")}>Approve claim</button>
+                    <button className="soft-button-secondary" type="button" disabled={busy !== ""}
+                      onClick={() => void review("reviewMemberClaim", claim._id, "rejected")}>Reject claim</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </section>
+      )}
+    </main>
+  );
+}
