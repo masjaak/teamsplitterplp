@@ -27,6 +27,7 @@ import {
   isSupabaseDevPortalStatusEnabled,
   isSupabaseDevProfileUpdatesEnabled,
   isSupabaseDevAnalyticsEnabled,
+  isSupabaseDevPublicReviewsEnabled,
   getSupabaseDevRoomsEnvFromVite,
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
@@ -66,7 +67,8 @@ function hasSupabaseAdminBackend(env: SupabaseDevRoomsEnv): boolean {
     isSupabaseDevPortalStatusEnabled(env) ||
     isSupabaseDevMemberDatabaseEnabled(env) ||
     isSupabaseDevProfileUpdatesEnabled(env) ||
-    isSupabaseDevAnalyticsEnabled(env)
+    isSupabaseDevAnalyticsEnabled(env) ||
+    isSupabaseDevPublicReviewsEnabled(env)
   );
 }
 
@@ -227,7 +229,8 @@ export async function loginAdminWithPassword(
     if (
       (isSupabaseDevMemberDatabaseEnabled(env) ||
         isSupabaseDevProfileUpdatesEnabled(env) ||
-        isSupabaseDevAnalyticsEnabled(env)) &&
+        isSupabaseDevAnalyticsEnabled(env) ||
+        isSupabaseDevPublicReviewsEnabled(env)) &&
       supabaseSession
     ) {
       const session = {

@@ -38,6 +38,8 @@ describe("/profile route UI", () => {
     expect(profileSrc).toContain('memberStatus === "verified_member"');
     expect(profileSrc).toContain("useSupabaseProfileUpdates");
     expect(profileSrc).toContain("updateMemberProfileInSupabaseDev");
+    expect(profileSrc).toContain("submitPublicReviewInSupabaseDev");
+    expect(profileSrc).toContain("isSupabaseDevPublicReviewsEnabled");
     expect(profileSrc).toContain("submitOnboarding({");
     expect(profileSrc).toContain("...onboardingProfile");
   });

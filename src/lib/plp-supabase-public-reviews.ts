@@ -32,7 +32,14 @@ export type PlpPublicReview = {
   createdAt?: number;
 };
 
-export function useSupabaseDevPublicReviews(env: Env): boolean {
+export const SUPABASE_DEV_PUBLIC_REVIEWS_QUERY_KEY = [
+  "plp",
+  "staging",
+  "supabase-dev",
+  "public-reviews",
+] as const;
+
+export function isSupabaseDevPublicReviewsReadEnabled(env: Env): boolean {
   return env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
     (env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_rooms" ||
      env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_public_reads");
@@ -42,7 +49,7 @@ export async function listSupabaseDevPublicReviews(
   env: Env,
   fetcher: typeof fetch = fetch,
 ): Promise<PlpPublicReview[]> {
-  if (!useSupabaseDevPublicReviews(env)) {
+  if (!isSupabaseDevPublicReviewsReadEnabled(env)) {
     throw new Error("PLP public review Supabase DEV requires staging opt-in");
   }
   if (env.VITE_SUPABASE_URL?.replace(/\/$/, "") !== DEV_ORIGIN) {
@@ -84,4 +91,57 @@ export async function listSupabaseDevPublicReviews(
       ![row.displayName,row.username ?? "",row.roleLabel,row.reviewText]
         .some(text=>detectSuspiciousUserText(text).suspicious)
     );
+}
+
+export function subscribeToSupabaseDevPublicReviews(
+  env: Env,
+  onChange: () => void,
+): (() => void) | undefined {
+  if (!isSupabaseDevPublicReviewsReadEnabled(env)) return;
+  const publishableKey = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (
+    !publishableKey ||
+    !/^(?:sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)$/.test(publishableKey)
+  ) {
+    throw new Error("Missing Supabase DEV publishable key");
+  }
+  let disposed = false;
+  let removeChannel: (() => void) | undefined;
+  void import("@supabase/supabase-js")
+    .then(({ createClient }) => {
+      if (disposed) return;
+      const client = createClient(DEV_ORIGIN, publishableKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+      const channel = client
+        .channel("plp-public-reviews")
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "plp_public_reviews_signal_v1",
+            filter: "singleton=eq.true",
+          },
+          () => {
+            if (!disposed) onChange();
+          },
+        )
+        .subscribe((status) => {
+          if (
+            !disposed &&
+            ["SUBSCRIBED", "CHANNEL_ERROR", "TIMED_OUT"].includes(status)
+          ) {
+            onChange();
+          }
+        });
+      removeChannel = () => void client.removeChannel(channel);
+    })
+    .catch(() => {
+      if (!disposed) onChange();
+    });
+  return () => {
+    disposed = true;
+    removeChannel?.();
+  };
 }

@@ -25,13 +25,11 @@ export function useReviewApproval(adminToken: string | null, enabled: boolean) {
   const setReviewRoleLabel = useMutation(anyApi.publicReviews.setRoleLabel);
   const setReviewerModerationStatus = useMutation(anyApi.publicReviews.setReviewerModerationStatus);
   const [reviewFilter, setReviewFilter] = useState<PublicReviewAdminStatus | "all">("all");
-  const reviewCounts = useMemo(() => {
-    return countAdminReviews(reviews ?? []);
-  }, [reviews]);
-
-  const sortedReviews = useMemo(() => {
-    return filterAdminReviews(reviews ?? [], reviewFilter);
-  }, [reviews, reviewFilter]);
+  const reviewCounts = useMemo(() => countAdminReviews(reviews ?? []), [reviews]);
+  const sortedReviews = useMemo(
+    () => filterAdminReviews(reviews ?? [], reviewFilter),
+    [reviews, reviewFilter],
+  );
 
   function getReviewId(review: PublicReviewAdminRow) {
     return review.reviewId ?? review.id ?? review._id;
@@ -167,8 +165,15 @@ export function useReviewApproval(adminToken: string | null, enabled: boolean) {
   }
 
   return {
-    reviews, reviewCounts, sortedReviews, reviewFilter, setReviewFilter,
-    getReviewId, updateReviewStatus, updateReviewVisibility,
-    updateReviewRoleLabel, updateReviewerModeration,
+    reviews,
+    reviewCounts,
+    sortedReviews,
+    reviewFilter,
+    setReviewFilter,
+    getReviewId,
+    updateReviewStatus,
+    updateReviewVisibility,
+    updateReviewRoleLabel,
+    updateReviewerModeration,
   };
 }

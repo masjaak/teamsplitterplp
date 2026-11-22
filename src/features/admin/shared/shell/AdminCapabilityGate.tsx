@@ -9,6 +9,7 @@ import {
   isSupabaseDevMemberDatabaseEnabled,
   isSupabaseDevProfileUpdatesEnabled,
   isSupabaseDevAnalyticsEnabled,
+  isSupabaseDevPublicReviewsEnabled,
 } from "@/lib/plp-supabase-dev-config";
 
 export function AdminCapabilityGate({
@@ -22,7 +23,8 @@ export function AdminCapabilityGate({
   const supabaseMode =
     isSupabaseDevMemberDatabaseEnabled(env) ||
     (capability === "member_review" && isSupabaseDevProfileUpdatesEnabled(env)) ||
-    (capability === "dashboard" && isSupabaseDevAnalyticsEnabled(env));
+    (capability === "dashboard" && isSupabaseDevAnalyticsEnabled(env)) ||
+    (capability === "review_approval" && isSupabaseDevPublicReviewsEnabled(env));
   return supabaseMode ? (
     <SupabaseAdminCapabilityGate capability={capability}>{children}</SupabaseAdminCapabilityGate>
   ) : (

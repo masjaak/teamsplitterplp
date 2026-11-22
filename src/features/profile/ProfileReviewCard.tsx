@@ -15,18 +15,15 @@ import { toast } from "sonner";
 const REVIEW_ROLE_OPTIONS = PUBLIC_REVIEW_ROLE_LABELS;
 
 export function ProfileReviewCard({
-  clerkUserId,
   defaultDisplayName,
   defaultPublicTag,
   avatarUrl,
   submitReview,
 }: {
-  clerkUserId: string;
   defaultDisplayName: string;
   defaultPublicTag: string;
   avatarUrl?: string;
   submitReview: (args: {
-    clerkUserId: string;
     displayName: string;
     publicTag?: string;
     avatarUrl?: string;
@@ -57,7 +54,6 @@ export function ProfileReviewCard({
     setSubmitting(true);
     try {
       const result = await submitReview({
-        clerkUserId,
         displayName,
         ...(publicTag ? { publicTag } : {}),
         avatarUrl,

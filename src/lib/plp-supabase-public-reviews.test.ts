@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   listSupabaseDevPublicReviews,
-  useSupabaseDevPublicReviews,
+  isSupabaseDevPublicReviewsReadEnabled,
 } from "./plp-supabase-public-reviews";
 
 const env = {
@@ -21,9 +21,9 @@ const approved = {
 
 describe("PLP DEV public testimonial read contract", () => {
   it("only enables Supabase for explicitly opted-in staging", async () => {
-    expect(useSupabaseDevPublicReviews(env)).toBe(true);
-    expect(useSupabaseDevPublicReviews({ ...env, VITE_PLP_RUNTIME_ENVIRONMENT: "production" })).toBe(false);
-    expect(useSupabaseDevPublicReviews({ ...env, VITE_PLP_BACKEND_SOURCE: "convex" })).toBe(false);
+    expect(isSupabaseDevPublicReviewsReadEnabled(env)).toBe(true);
+    expect(isSupabaseDevPublicReviewsReadEnabled({ ...env, VITE_PLP_RUNTIME_ENVIRONMENT: "production" })).toBe(false);
+    expect(isSupabaseDevPublicReviewsReadEnabled({ ...env, VITE_PLP_BACKEND_SOURCE: "convex" })).toBe(false);
     const fetcher = vi.fn();
     await expect(listSupabaseDevPublicReviews(
       { ...env, VITE_PLP_RUNTIME_ENVIRONMENT: "production" },

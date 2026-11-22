@@ -26,7 +26,8 @@ import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getCanonicalMemberStatus, getMissingMemberVerificationFields } from "@/lib/member-status";
 import { formatMlbbIdentity, resolveMlbbIdentity } from "@/lib/mlbb-identity";
 import { useMemberProfileQuery } from "@/lib/use-member-profile-query";
-import { getSupabaseMemberAuthEnvFromVite } from "@/lib/plp-supabase-member-self";
+import * as supabaseDevConfig from "@/lib/plp-supabase-dev-config";
+import { submitPublicReviewInSupabaseDev } from "@/lib/plp-supabase-public-review-writes";
 import {
   getSupabaseMemberProfileUpdateEnvFromVite,
   isSupabaseDevProfileUpdatesEnabled,
@@ -81,12 +82,13 @@ export function ProfilePage() {
   const { getToken } = useAuth();
   const clerk = useClerk();
   const profileUpdateEnv = getSupabaseMemberProfileUpdateEnvFromVite();
+  const publicReviewEnv = supabaseDevConfig.getSupabaseDevRoomsEnvFromVite();
   const useSupabaseProfileUpdates = isSupabaseDevProfileUpdatesEnabled(profileUpdateEnv);
   const profile = useMemberProfileQuery(user?.id, isLoaded && Boolean(user)) as
     ProfileRow | null | undefined;
   const updateProfile = useMutation(anyApi.profiles.updateProfile);
   const submitOnboarding = useMutation(anyApi.profiles.submitOnboarding);
-  const submitReview = useMutation(anyApi.publicReviews.submit);
+  const submitReviewConvex = useMutation(anyApi.publicReviews.submit);
   const [editing, setEditing] = useState(false);
   const [profileUpdateNotice, setProfileUpdateNotice] = useState(false);
   // Phase: logout, disabled state for the "Keluar dari Akun" button.
@@ -500,11 +502,14 @@ export function ProfilePage() {
 
           {!editing && memberStatus === "verified_member" && (
             <ProfileReviewCard
-              clerkUserId={user.id}
               defaultDisplayName={nickDisplay}
               defaultPublicTag={user.username?.trim() || nickDisplay}
               avatarUrl={user.imageUrl || undefined}
-              submitReview={submitReview}
+              submitReview={(review) =>
+                supabaseDevConfig.isSupabaseDevPublicReviewsEnabled(publicReviewEnv)
+                  ? submitPublicReviewInSupabaseDev(publicReviewEnv, review, () => getToken())
+                  : submitReviewConvex({ clerkUserId: user.id, ...review })
+              }
             />
           )}
 

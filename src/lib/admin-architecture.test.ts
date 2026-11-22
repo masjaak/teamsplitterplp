@@ -281,10 +281,20 @@ describe("admin shell architecture", () => {
     const page = readFileSync("src/features/admin/review-approval/ReviewApprovalPage.tsx", "utf8");
     expect(page.split("\n").length).toBeLessThanOrEqual(250);
     expect(page).toContain("useReviewApproval(adminToken, true)");
+    expect(page).toContain("useSupabaseReviewApproval(adminToken, true)");
+    expect(page).toContain("isSupabaseDevPublicReviewsEnabled(env)");
+    expect(page).toContain("getSupabaseAdminToken()");
     expect(page).toContain("<ReviewApprovalPanel");
+    const supabaseHook = readFileSync(
+      "src/features/admin/review-approval/useSupabaseReviewApproval.ts",
+      "utf8",
+    );
+    expect(supabaseHook).not.toContain('from "convex/react"');
+    expect(supabaseHook).not.toContain('from "convex/server"');
     for (const path of [
       "src/features/admin/review-approval/ReviewApprovalPage.tsx",
       "src/features/admin/review-approval/useReviewApproval.ts",
+      "src/features/admin/review-approval/useSupabaseReviewApproval.ts",
       "src/features/admin/review-approval/ReviewApprovalPanel.tsx",
       "src/features/admin/review-approval/types.ts",
     ]) {

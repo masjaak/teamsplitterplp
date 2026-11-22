@@ -344,4 +344,79 @@ describe("replacement admin credential boundary", () => {
       p_admin_token: token,
     });
   });
+
+  it("routes public-review admin reads and decisions through the review capability RPC", async () => {
+    const rpc = vi.fn(async (_name: string, args: Record<string, unknown>) =>
+      args.p_operation === "listPublicReviews"
+        ? []
+        : { ok: true, reviewId: "review-1", adminStatus: "approved" },
+    );
+    const token = "f".repeat(64);
+    const handler = createAdminHandler(rpc);
+    const listed = await handler(
+      request({ operation: "listPublicReviews", args: { adminToken: token } }),
+    );
+    expect(listed.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("plp_public_reviews_admin_v1", {
+      p_admin_token: token,
+      p_operation: "listPublicReviews",
+      p_args: { adminToken: token },
+    });
+    rpc.mockClear();
+    const reviewed = await handler(
+      request({
+        operation: "setPublicReviewStatus",
+        args: { adminToken: token, reviewId: "review-1", status: "approved" },
+      }),
+    );
+    expect(reviewed.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "plp_public_reviews_admin_v1",
+      expect.objectContaining({ p_admin_token: token, p_operation: "setPublicReviewStatus" }),
+    );
+  });
+
+  it("keeps public-review admin operations behind the session-checked RPC", async () => {
+    const rpc = vi.fn(async () => ({ rows: [], counts: { pending: 0 } }));
+    const token = "e".repeat(64);
+    const response = await createAdminHandler(rpc)(
+      request({ operation: "listPublicReviews", args: { adminToken: token } }),
+    );
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("plp_public_reviews_admin_v1", {
+      p_admin_token: token,
+      p_operation: "listPublicReviews",
+      p_args: { adminToken: token },
+    });
+    rpc.mockClear();
+    expect(
+      (
+        await createAdminHandler(rpc)(
+          request({
+            operation: "setPublicReviewStatus",
+            args: { adminToken: token, reviewId: "review-1", status: "approve" },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["setPublicReviewVisibility", { reviewId: "review-1", isVisible: false }],
+    ["setPublicReviewRoleLabel", { reviewId: "review-1", roleLabel: "MEMBER PLP" }],
+    ["setPublicReviewerModerationStatus", { reviewId: "review-1", moderationStatus: "blocked" }],
+  ])("routes %s through the review capability RPC", async (operation, extraArgs) => {
+    const rpc = vi.fn(async () => ({ ok: true }));
+    const token = "d".repeat(64);
+    const response = await createAdminHandler(rpc)(
+      request({ operation, args: { adminToken: token, ...extraArgs } }),
+    );
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("plp_public_reviews_admin_v1", {
+      p_admin_token: token,
+      p_operation: operation,
+      p_args: { adminToken: token, ...extraArgs },
+    });
+  });
 });

@@ -30,6 +30,7 @@ import {
   isSupabaseDevMemberDatabaseEnabled,
   isSupabaseDevProfileUpdatesEnabled,
   isSupabaseDevAnalyticsEnabled,
+  isSupabaseDevPublicReviewsEnabled,
 } from "@/lib/plp-supabase-dev-config";
 import {
   AdminNotificationButtonsFallback,
@@ -70,9 +71,12 @@ type CurrentAdmin = { _id: string; username: string; label: string };
 
 function AdminHeader(props: AdminHeaderProps) {
   const env = getSupabaseDevRoomsEnvFromVite();
-  return isSupabaseDevMemberDatabaseEnabled(env) ||
-    isSupabaseDevProfileUpdatesEnabled(env) ||
-    isSupabaseDevAnalyticsEnabled(env) ? (
+  const supabaseAdminPageMode =
+    (props.currentPath === "/admin" && isSupabaseDevAnalyticsEnabled(env)) ||
+    (props.currentPath === "/admin/review-approval" && isSupabaseDevPublicReviewsEnabled(env)) ||
+    (props.currentPath === "/admin/database-member" && isSupabaseDevMemberDatabaseEnabled(env)) ||
+    (props.currentPath === "/admin/member-verification" && isSupabaseDevProfileUpdatesEnabled(env));
+  return supabaseAdminPageMode ? (
     <SupabaseAdminHeader {...props} />
   ) : (
     <ConvexAdminHeader {...props} />
@@ -138,9 +142,12 @@ function AdminHeaderView({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
+  const env = getSupabaseDevRoomsEnvFromVite();
   const supabaseAdminMode =
-    isSupabaseDevMemberDatabaseEnabled(getSupabaseDevRoomsEnvFromVite()) ||
-    isSupabaseDevProfileUpdatesEnabled(getSupabaseDevRoomsEnvFromVite());
+    (currentPath === "/admin" && isSupabaseDevAnalyticsEnabled(env)) ||
+    (currentPath === "/admin/review-approval" && isSupabaseDevPublicReviewsEnabled(env)) ||
+    (currentPath === "/admin/database-member" && isSupabaseDevMemberDatabaseEnabled(env)) ||
+    (currentPath === "/admin/member-verification" && isSupabaseDevProfileUpdatesEnabled(env));
   const { user } = useUser();
   const effectiveAccess = resolveEffectiveAdminAccess(currentAdminAccess);
   const roleLabel = effectiveAdminRoleLabel(currentAdminAccess);

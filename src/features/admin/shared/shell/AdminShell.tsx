@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminSessionExpiredCard, RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import {
@@ -11,12 +12,19 @@ import { SidebarContent } from "./AdminSidebar";
 import { AdminHeaderBoundary } from "./AdminHeader";
 import { getAdminRouteCapability } from "@/lib/admin-nav";
 import { AdminCapabilityGate } from "./AdminCapabilityGate";
+import { getSupabaseAdminToken } from "@/lib/admin-auth";
 import {
   getSupabaseDevRoomsEnvFromVite,
   isSupabaseDevMemberDatabaseEnabled,
   isSupabaseDevProfileUpdatesEnabled,
   isSupabaseDevAnalyticsEnabled,
+  isSupabaseDevPublicReviewsEnabled,
 } from "@/lib/plp-supabase-dev-config";
+import {
+  getSupabaseDevPendingPublicReviewCount,
+  subscribeToSupabaseDevPublicReviewsSignal,
+  SUPABASE_DEV_PUBLIC_REVIEW_COUNT_QUERY_KEY,
+} from "@/lib/plp-supabase-public-review-admin";
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   "/admin": {
@@ -141,6 +149,7 @@ function AdminShellFrame({
   const stagingEnv = getSupabaseDevRoomsEnvFromVite();
   const supabaseAdminPageMode =
     (currentPath === "/admin" && isSupabaseDevAnalyticsEnabled(stagingEnv)) ||
+    (currentPath === "/admin/review-approval" && isSupabaseDevPublicReviewsEnabled(stagingEnv)) ||
     (currentPath === "/admin/database-member" && isSupabaseDevMemberDatabaseEnabled(stagingEnv)) ||
     (currentPath === "/admin/member-verification" &&
       isSupabaseDevProfileUpdatesEnabled(stagingEnv));
@@ -155,6 +164,10 @@ function AdminShellFrame({
           <AdminNotificationDataBridge currentPath={currentPath} onChange={setNotifications} />
         </RouteErrorBoundary>
       )}
+      {currentPath === "/admin/review-approval" &&
+        isSupabaseDevPublicReviewsEnabled(stagingEnv) && (
+          <SupabaseReviewCountBridge revision={revision} onChange={setNotifications} />
+        )}
       <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
         <aside className="hidden border-r border-[var(--line)] bg-[var(--surface)] lg:block">
           <div className="sticky top-0 flex h-screen flex-col px-5 py-5">
@@ -192,6 +205,43 @@ function AdminShellFrame({
       </div>
     </main>
   );
+}
+
+function SupabaseReviewCountBridge({
+  revision,
+  onChange,
+}: {
+  revision: number;
+  onChange: React.Dispatch<React.SetStateAction<AdminNotificationCounts>>;
+}) {
+  const env = useMemo(() => getSupabaseDevRoomsEnvFromVite(), []);
+  const adminToken = getSupabaseAdminToken();
+  const queryClient = useQueryClient();
+  const { data: pendingReviewCount } = useQuery({
+    queryKey: [...SUPABASE_DEV_PUBLIC_REVIEW_COUNT_QUERY_KEY, revision],
+    queryFn: () => getSupabaseDevPendingPublicReviewCount(env, adminToken ?? ""),
+    enabled: Boolean(adminToken),
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (pendingReviewCount === undefined) return;
+    onChange((current) => ({ ...current, pendingReviewCount }));
+  }, [onChange, pendingReviewCount]);
+
+  useEffect(() => {
+    if (!adminToken) return;
+    return subscribeToSupabaseDevPublicReviewsSignal(env, () => {
+      void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PUBLIC_REVIEW_COUNT_QUERY_KEY });
+    });
+  }, [adminToken, env, queryClient]);
+
+  useEffect(
+    () => () => onChange((current) => ({ ...current, pendingReviewCount: undefined })),
+    [onChange],
+  );
+
+  return null;
 }
 
 export function AdminNav({

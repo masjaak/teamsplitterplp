@@ -24,6 +24,12 @@ const required: Record<string, string[]> = {
   listPendingProfileUpdateRequests: ["adminToken"],
   reviewProfileUpdateRequest: ["adminToken", "requestId", "decision"],
   getAdminAnalyticsStats: ["adminToken"],
+  listPublicReviews: ["adminToken"],
+  pendingPublicReviewCount: ["adminToken"],
+  setPublicReviewStatus: ["adminToken", "reviewId", "status"],
+  setPublicReviewVisibility: ["adminToken", "reviewId", "isVisible"],
+  setPublicReviewRoleLabel: ["adminToken", "reviewId", "roleLabel"],
+  setPublicReviewerModerationStatus: ["adminToken", "reviewId", "moderationStatus"],
   getSettings: [],
   ensureDefaultSettings: [],
   saveSettings: ["adminToken", "id", "patch"],
@@ -47,6 +53,14 @@ const memberDatabaseOperations = new Set([
 const profileUpdateOperations = new Set([
   "listPendingProfileUpdateRequests",
   "reviewProfileUpdateRequest",
+]);
+const publicReviewOperations = new Set([
+  "listPublicReviews",
+  "pendingPublicReviewCount",
+  "setPublicReviewStatus",
+  "setPublicReviewVisibility",
+  "setPublicReviewRoleLabel",
+  "setPublicReviewerModerationStatus",
 ]);
 const settingsOperations = new Set([
   "getSettings",
@@ -202,6 +216,8 @@ export function createAdminHandler(rpc: Rpc) {
           if (typeof value !== "string" || value.length > 100) throw new Error();
         } else if (key === "cursor") {
           if (typeof value !== "string" || !value || value.length > 200) throw new Error();
+        } else if (key === "isVisible") {
+          if (typeof value !== "boolean") throw new Error();
         } else if (
           typeof value !== "string" ||
           (!value && !["label", "message", "subtext"].includes(key)) ||
@@ -238,6 +254,57 @@ export function createAdminHandler(rpc: Rpc) {
       if (
         operation === "reviewProfileUpdateRequest" &&
         (typeof args.decision !== "string" || !["approved", "rejected"].includes(args.decision))
+      )
+        throw new Error();
+      if (
+        operation === "setPublicReviewStatus" &&
+        (typeof args.status !== "string" ||
+          !["pending", "approved", "rejected", "security_flagged"].includes(args.status))
+      )
+        throw new Error();
+      if (
+        operation === "setPublicReviewRoleLabel" &&
+        (typeof args.roleLabel !== "string" ||
+          ![
+            "MEMBER PLP",
+            "ADMIN PLP",
+            "ADMIN TURNAMEN",
+            "ROAMER RUMAHAN",
+            "JUNGLER SHIFT MALAM",
+            "EXP LANE PULANG KERJA",
+            "GOLD LANE CICILAN",
+            "MIDLANER NGOPI",
+            "HYPER SETELAH ANAK TIDUR",
+            "TANKER KELUARGA",
+            "MAGE WARUNG KOPI",
+            "MARKSMAN WEEKEND",
+            "SHOTCALLER SANTAI",
+            "DRAFT PICK BAPAK",
+            "PUSH RANK MALAM",
+            "SPARRING REGULER",
+            "KOMENTATOR WAR",
+            "PENJAGA BASE",
+            "ANTI TOXIC CLUB",
+            "MABAR AFTER WORK",
+            "Member PLP",
+            "Captain Team",
+            "Admin Turnamen",
+            "Roamer Rumahan",
+            "Jungler Pulang Kerja",
+            "Admin PLP",
+          ].includes(args.roleLabel))
+      )
+        throw new Error();
+      if (
+        operation === "setPublicReviewerModerationStatus" &&
+        (typeof args.moderationStatus !== "string" ||
+          !["normal", "security_review", "blocked"].includes(args.moderationStatus))
+      )
+        throw new Error();
+      if (
+        publicReviewOperations.has(operation) &&
+        typeof args.reviewId !== "undefined" &&
+        (typeof args.reviewId !== "string" || !args.reviewId.trim() || args.reviewId.length > 128)
       )
         throw new Error();
       if (typeof args.username === "string") {
@@ -278,6 +345,15 @@ export function createAdminHandler(rpc: Rpc) {
       if (operation === "getAdminAnalyticsStats") {
         return reply({
           result: await rpc("plp_admin_analytics_stats_v1", { p_admin_token: args.adminToken }),
+        });
+      }
+      if (publicReviewOperations.has(operation)) {
+        return reply({
+          result: await rpc("plp_public_reviews_admin_v1", {
+            p_admin_token: args.adminToken,
+            p_operation: operation,
+            p_args: args,
+          }),
         });
       }
       if (settingsOperations.has(operation))

@@ -2,7 +2,9 @@ import { useEffect, useMemo } from "react";
 import { useQuery as useReactQuery, useQueryClient } from "@tanstack/react-query";
 import {
   listSupabaseDevPublicReviews,
-  useSupabaseDevPublicReviews,
+  subscribeToSupabaseDevPublicReviews,
+  SUPABASE_DEV_PUBLIC_REVIEWS_QUERY_KEY,
+  isSupabaseDevPublicReviewsReadEnabled,
 } from "@/lib/plp-supabase-public-reviews";
 import {
   getSupabaseDevPublicLandingStats,
@@ -61,7 +63,7 @@ export function PublicLanding() {
     isSupabaseDevPublicDistributionMapEnabled(landingStatsStagingEnv);
   useSupabaseAnalyticsEvent(analyticsFromSupabase, landingStatsStagingEnv, "landing_view");
   const tournamentsFromSupabase = useSupabaseDevPublicTournamentCards(landingStatsStagingEnv);
-  const reviewsFromSupabase = useSupabaseDevPublicReviews(landingStatsStagingEnv);
+  const reviewsFromSupabase = isSupabaseDevPublicReviewsReadEnabled(landingStatsStagingEnv);
   const { data: supabaseLandingStats } = useReactQuery({
     queryKey: SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY,
     queryFn: () => getSupabaseDevPublicLandingStats(landingStatsStagingEnv),
@@ -77,7 +79,7 @@ export function PublicLanding() {
     retry: false,
   });
   const { data: supabaseReviews } = useReactQuery({
-    queryKey: ["plp", "supabase-dev", "public-reviews"],
+    queryKey: SUPABASE_DEV_PUBLIC_REVIEWS_QUERY_KEY,
     queryFn: () => listSupabaseDevPublicReviews(landingStatsStagingEnv),
     enabled: reviewsFromSupabase,
     staleTime: 60_000,
@@ -134,6 +136,13 @@ export function PublicLanding() {
       });
     });
   }, [landingAssetsFromSupabase, landingStatsStagingEnv, queryClient]);
+
+  useEffect(() => {
+    if (!reviewsFromSupabase) return;
+    return subscribeToSupabaseDevPublicReviews(landingStatsStagingEnv, () => {
+      void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PUBLIC_REVIEWS_QUERY_KEY });
+    });
+  }, [landingStatsStagingEnv, queryClient, reviewsFromSupabase]);
 
   useEffect(() => {
     if (!distributionFromSupabase) return;

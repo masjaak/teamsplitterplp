@@ -1,11 +1,20 @@
-import { getAdminToken } from "@/lib/admin-auth";
+import { getAdminToken, getSupabaseAdminToken } from "@/lib/admin-auth";
+import {
+  getSupabaseDevRoomsEnvFromVite,
+  isSupabaseDevPublicReviewsEnabled,
+} from "@/lib/plp-supabase-dev-config";
 import { useReviewApproval } from "./useReviewApproval";
+import { useSupabaseReviewApproval } from "./useSupabaseReviewApproval";
 import { ReviewApprovalPanel } from "./ReviewApprovalPanel";
 
 export function ReviewApprovalPage() {
-  const adminToken = typeof window !== "undefined" ? getAdminToken() : null;
-  const reviewState = useReviewApproval(adminToken, true);
-
+  const env = getSupabaseDevRoomsEnvFromVite();
+  const adminToken =
+    typeof window === "undefined"
+      ? null
+      : isSupabaseDevPublicReviewsEnabled(env)
+        ? getSupabaseAdminToken()
+        : getAdminToken();
   return (
     <section className="soft-card mb-6 p-5 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -18,7 +27,19 @@ export function ReviewApprovalPage() {
         </div>
       </div>
 
-      <ReviewApprovalPanel state={reviewState} />
+      {isSupabaseDevPublicReviewsEnabled(env) ? (
+        <SupabaseReviewApproval adminToken={adminToken} />
+      ) : (
+        <ConvexReviewApproval adminToken={adminToken} />
+      )}
     </section>
   );
+}
+
+function SupabaseReviewApproval({ adminToken }: { adminToken: string | null }) {
+  return <ReviewApprovalPanel state={useSupabaseReviewApproval(adminToken, true)} />;
+}
+
+function ConvexReviewApproval({ adminToken }: { adminToken: string | null }) {
+  return <ReviewApprovalPanel state={useReviewApproval(adminToken, true)} />;
 }
