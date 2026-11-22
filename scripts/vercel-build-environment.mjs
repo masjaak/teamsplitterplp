@@ -66,6 +66,19 @@ export function validateVercelBuildEnvironment(env = process.env) {
   }
 
   if (env.VERCEL_ENV === "production") {
+    if (env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core") {
+      const origin = exactHttpsOrigin(env.VITE_SUPABASE_URL, "VITE_SUPABASE_URL");
+      if (env.VITE_PLP_RUNTIME_ENVIRONMENT !== "production" ||
+        origin.origin !== "https://suvtgnqkjbafvaqcnpes.supabase.co" ||
+        !/^(?:sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)$/.test(
+          env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "",
+        ) ||
+        !/^pk_live_[A-Za-z0-9_-]+$/.test(env.VITE_CLERK_PUBLISHABLE_KEY ?? "")
+      ) {
+        throw new Error("Production Supabase+Clerk core bindings are invalid.");
+      }
+      return { environment: "production", backend: "supabase_prod_core" };
+    }
     if (
       env.VITE_PLP_RUNTIME_ENVIRONMENT !== "production" ||
       env.VITE_CONVEX_URL !== PRODUCTION_CONVEX_URL ||
