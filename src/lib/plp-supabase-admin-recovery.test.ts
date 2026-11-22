@@ -32,7 +32,7 @@ describe("PLP Supabase admin recovery boundary", () => {
   });
 
   it("sends an opaque admin operation only to the isolated DEV function", async () => {
-    const fetcher = vi.fn(async () => ({
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
       ok: true, json: async () => ({ result: { rows: [], totalMatched: 0 } }),
     }));
     const result = await callRecoveryAdmin<{ rows: unknown[]; totalMatched: number }>(
