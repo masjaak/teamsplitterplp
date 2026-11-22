@@ -27,6 +27,7 @@ import { PushSubscriptionLifecycle } from "../PushSubscriptionLifecycle";
 import { AuthPage, PendingSessionGate } from "./AuthFlowComponents";
 import { SignedInWithProfileGate } from "./SignedInWithProfileGate";
 import { ClerkBootErrorScreen } from "./RootShell";
+import { AdminRecoveryPage } from "@/routes/admin_.recovery";
 
 export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const convex = getConvexClient();
@@ -59,7 +60,10 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const router = useRouter();
   const pathname = router.state.location.pathname;
   // Isolated DEV admin recovery must never mount Convex hooks or PushSubscriptionLifecycle.
-  const isSupabaseAdminRecoveryRoute = pathname === "/admin/recovery";
+  const prodCoreCutover = import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
+    import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
+  const isSupabaseAdminRecoveryRoute = pathname === "/admin/recovery" ||
+    (prodCoreCutover && isAdminPath(pathname));
   const clerkAuthPathProps = getClerkAuthPathProps(pathname);
   const authView = clerkAuthPathProps.authView;
   // The exact alias must mount its client-router <Navigate>; running
@@ -182,7 +186,7 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
     return (
       <QueryClientProvider client={queryClient}>
         <RouteErrorBoundary key={pathname}>
-          <Outlet />
+          {pathname === "/admin/recovery" ? <Outlet /> : <AdminRecoveryPage />}
         </RouteErrorBoundary>
       </QueryClientProvider>
     );
