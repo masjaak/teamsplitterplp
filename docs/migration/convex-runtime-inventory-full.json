@@ -6135,6 +6135,850 @@
       "file": "convex/tournaments.ts"
     }
   ],
+  "collectionUsageInventory": [
+    {
+      "collection": "adminAccess",
+      "references": 3,
+      "files": [
+        "convex/authAccessHandlers.ts",
+        "convex/authCredentialHandlers.ts",
+        "convex/hermesOnboarding.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "adminAuditLogs",
+      "references": 10,
+      "files": [
+        "convex/authAccessHandlers.ts",
+        "convex/authAccountHandlers.ts",
+        "convex/authCredentialHandlers.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "adminInvites",
+      "references": 2,
+      "files": [
+        "convex/authAccessHandlers.ts",
+        "convex/authCredentialHandlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "admins",
+      "references": 5,
+      "files": [
+        "convex/authAccessHandlers.ts",
+        "convex/authAccountHandlers.ts",
+        "convex/authCredentialHandlers.ts",
+        "convex/notificationAdminOps.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "adminSessions",
+      "references": 4,
+      "files": [
+        "convex/authAccountHandlers.ts",
+        "convex/authCredentialHandlers.ts",
+        "convex/authSessionHandlers.ts",
+        "convex/devE2EFixtures.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "analyticsCounters",
+      "references": 2,
+      "files": [
+        "convex/analytics.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "analyticsEvents",
+      "references": 2,
+      "files": [
+        "convex/analytics.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "announcementDeliveries",
+      "references": 1,
+      "files": [
+        "convex/push.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "auditLogs",
+      "references": 13,
+      "files": [
+        "convex/auditLogs.ts",
+        "convex/competitive_selection.ts",
+        "convex/playersManualHandlers.ts",
+        "convex/playersRegistrationHandlers.ts",
+        "convex/playersRosterAssignmentHandlers.ts",
+        "convex/roomLifecycleHandlers.ts",
+        "convex/tournament_api_db.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "backupExports",
+      "references": 3,
+      "files": [
+        "convex/backups.ts",
+        "convex/sheetsBackup.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "bracketMatches",
+      "references": 2,
+      "files": [
+        "convex/lib/legacyBracketBuilder.ts",
+        "convex/lib/legacyBracketLifecycle.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "brackets",
+      "references": 7,
+      "files": [
+        "convex/communityStats.ts",
+        "convex/devE2EFixtures.ts",
+        "convex/hermesTournamentOps.ts",
+        "convex/lib/legacyBracketBuilder.ts",
+        "convex/lib/legacyBracketLifecycle.ts",
+        "convex/lib/legacyBracketQueries.ts",
+        "convex/tournament_admin_query_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "calendarEngagement",
+      "references": 2,
+      "files": [
+        "convex/playerHistoryMemberHandlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "communityInviteAuditLogs",
+      "references": 1,
+      "files": [
+        "convex/lib/communityInviteCampaignCore.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "communityInviteJoinClaimAuditLogs",
+      "references": 1,
+      "files": [
+        "convex/communityInviteJoinClaims.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "communityInviteJoinClaims",
+      "references": 1,
+      "files": [
+        "convex/communityInviteJoinClaims.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "communityInviteSettings",
+      "references": 2,
+      "files": [
+        "convex/lib/communityInviteCampaignAdmin.ts",
+        "convex/lib/communityInviteCampaignDelivery.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "communitySettings",
+      "references": 3,
+      "files": [
+        "convex/communityShared.ts",
+        "convex/landingAssets.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "distributionSnapshots",
+      "references": 3,
+      "files": [
+        "convex/distributionSnapshots.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesAgents",
+      "references": 2,
+      "files": [
+        "convex/hermesOps.ts",
+        "convex/hermesOpsLedgerMetrics.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesChatInteractions",
+      "references": 1,
+      "files": [
+        "convex/hermesOpsLearning.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "hermesEventLog",
+      "references": 2,
+      "files": [
+        "convex/hermesOnboarding.ts",
+        "convex/hermesOpsUtils.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "hermesFeatureFlags",
+      "references": 1,
+      "files": [
+        "convex/hermesOpsFeatureControl.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "hermesInvitationAttempts",
+      "references": 5,
+      "files": [
+        "convex/hermesInvitations.ts",
+        "convex/hermesOpsLedgerMetrics.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesInvitationOutbox",
+      "references": 7,
+      "files": [
+        "convex/hermesInvitations.ts",
+        "convex/hermesOpsLedgerMetrics.ts",
+        "convex/lib/hermesInvitationProducer.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesLearningPatterns",
+      "references": 1,
+      "files": [
+        "convex/hermesOpsLearning.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "hermesMembershipHygieneCases",
+      "references": 5,
+      "files": [
+        "convex/hermesHygiene.ts",
+        "convex/hermesOpsLedgerMetrics.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesOutboundEvents",
+      "references": 3,
+      "files": [
+        "convex/hermesOpsOutbound.ts",
+        "convex/hermesOpsTournamentEvents.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "landingAssetMigrations",
+      "references": 1,
+      "files": [
+        "convex/landingAssets.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "landingImageAssets",
+      "references": 13,
+      "files": [
+        "convex/landingAssets.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "mabarSettings",
+      "references": 4,
+      "files": [
+        "convex/playersRegistrationHandlers.ts",
+        "convex/settings.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "matchAttendance",
+      "references": 3,
+      "files": [
+        "convex/attendance.ts",
+        "convex/devE2EFixtures.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "memberClaims",
+      "references": 4,
+      "files": [
+        "convex/backups.ts",
+        "convex/memberLink.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "memberDatabaseAuditLogs",
+      "references": 2,
+      "files": [
+        "convex/backups.ts",
+        "convex/memberDatabaseAdmin.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "memberDatabaseRows",
+      "references": 6,
+      "files": [
+        "convex/backups.ts",
+        "convex/communityCensus.ts",
+        "convex/memberDatabase.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "memberImports",
+      "references": 1,
+      "files": [
+        "convex/memberDatabase.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchOrderEvents",
+      "references": 2,
+      "files": [
+        "convex/merchOrders.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchOrderItems",
+      "references": 1,
+      "files": [
+        "convex/merchOrders.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchOrders",
+      "references": 2,
+      "files": [
+        "convex/merchOrders.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "merchProductImages",
+      "references": 1,
+      "files": [
+        "convex/lib/merchMediaMutations.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchProducts",
+      "references": 3,
+      "files": [
+        "convex/lib/merchAdminQueries.ts",
+        "convex/lib/merchCatalogMutations.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "merchProductVariants",
+      "references": 2,
+      "files": [
+        "convex/merchVariants.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchSettings",
+      "references": 20,
+      "files": [
+        "convex/lib/merchAdminQueries.ts",
+        "convex/lib/merchLandingSettings.ts",
+        "convex/lib/merchPublicCatalog.ts",
+        "convex/merchOrders.ts",
+        "convex/merchVariants.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "notificationCampaignRecipients",
+      "references": 3,
+      "files": [
+        "convex/lib/communityInviteCampaignDelivery.ts",
+        "convex/lib/hermesInvitationProducer.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "notificationCampaigns",
+      "references": 2,
+      "files": [
+        "convex/lib/communityInviteCampaignAdmin.ts",
+        "convex/lib/communityInviteCampaignDelivery.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "notificationDeliveries",
+      "references": 2,
+      "files": [
+        "convex/notifications.ts",
+        "convex/push.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "pinAttempts",
+      "references": 1,
+      "files": [
+        "convex/authSessionHandlers.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "playerBadges",
+      "references": 4,
+      "files": [
+        "convex/player_badges.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "playerMatchHistory",
+      "references": 2,
+      "files": [
+        "convex/playerHistoryAdminHandlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "players",
+      "references": 15,
+      "files": [
+        "convex/backups.ts",
+        "convex/devE2EFixtureCleanupHelpers.ts",
+        "convex/devE2EFixtures.ts",
+        "convex/playersManualHandlers.ts",
+        "convex/playersQueryHandlers.ts",
+        "convex/playersRegistrationHandlers.ts",
+        "convex/playersSharedHandlers.ts",
+        "convex/tournamentParticipation.ts",
+        "convex/tournament_admin_query_handlers.ts",
+        "convex/tournament_participation_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "playerTournamentHistory",
+      "references": 1,
+      "files": [
+        "convex/playerHistoryAdminHandlers.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "profiles",
+      "references": 33,
+      "files": [
+        "convex/authz.ts",
+        "convex/backups.ts",
+        "convex/communityCensus.ts",
+        "convex/communityStats.ts",
+        "convex/hermesInvitations.ts",
+        "convex/hermesOnboarding.ts",
+        "convex/hermesOpsLedgerMetrics.ts",
+        "convex/hermesOpsReadModel.ts",
+        "convex/lib/communityInviteCampaignDelivery.ts",
+        "convex/lib/hermesInvitationProducer.ts",
+        "convex/lib/profileMapExports.ts",
+        "convex/lib/profileOnboarding.ts",
+        "convex/lib/profileVerificationActions.ts",
+        "convex/lib/profileVerificationQueries.ts",
+        "convex/memberDistributionProjection.ts",
+        "convex/notificationAnnouncement.ts",
+        "convex/notifications.ts",
+        "convex/playerHistoryAdminHandlers.ts",
+        "convex/playersManualHandlers.ts",
+        "convex/pushAnnouncementQueries.ts",
+        "convex/pushAudience.ts",
+        "convex/tournamentParticipation.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "profileUpdateRequests",
+      "references": 1,
+      "files": [
+        "convex/lib/profileUpdateReview.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "profileVerificationAuditLogs",
+      "references": 12,
+      "files": [
+        "convex/devE2EFixtures.ts",
+        "convex/hermesOpsLedgerMetrics.ts",
+        "convex/lib/profileMemberEditing.ts",
+        "convex/lib/profileMembershipLifecycle.ts",
+        "convex/lib/profileOnboarding.ts",
+        "convex/lib/profileUpdateReview.ts",
+        "convex/lib/profileVerificationActions.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "publicReviews",
+      "references": 3,
+      "files": [
+        "convex/publicReviews.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "pushAnnouncements",
+      "references": 2,
+      "files": [
+        "convex/notificationAnnouncement.ts",
+        "convex/push.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "pushSubscriptions",
+      "references": 8,
+      "files": [
+        "convex/backups.ts",
+        "convex/notificationAnnouncement.ts",
+        "convex/push.ts",
+        "convex/pushAudience.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "roomCompetitiveSelections",
+      "references": 1,
+      "files": [
+        "convex/competitive_selection.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "roomCompetitiveTeamGenerations",
+      "references": 1,
+      "files": [
+        "convex/competitive_selection.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "rooms",
+      "references": 12,
+      "files": [
+        "convex/attendance.ts",
+        "convex/backups.ts",
+        "convex/communityStats.ts",
+        "convex/landingStats.ts",
+        "convex/push.ts",
+        "convex/roomLifecycleHandlers.ts",
+        "convex/roomQueryHandlers.ts",
+        "convex/tournament_admin_query_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "signedUsers",
+      "references": 11,
+      "files": [
+        "convex/backups.ts",
+        "convex/communityCensus.ts",
+        "convex/lib/communityInviteSelection.ts",
+        "convex/lib/profileVerificationQueries.ts",
+        "convex/signedUsers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "teamCatalog",
+      "references": 7,
+      "files": [
+        "convex/playersRegistrationHandlers.ts",
+        "convex/teams.ts",
+        "convex/tournament_delete_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "teamCatalogSettings",
+      "references": 5,
+      "files": [
+        "convex/teams.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "tournamentMatches",
+      "references": 2,
+      "files": [
+        "convex/hermesTournamentOps.ts",
+        "convex/tournament_stage_management_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "tournamentParticipants",
+      "references": 6,
+      "files": [
+        "convex/hermesTournamentOps.ts",
+        "convex/tournament_admin_query_handlers.ts",
+        "convex/tournament_participation_handlers.ts",
+        "convex/tournament_registration_handlers.ts",
+        "convex/tournament_team_generation_handler.ts",
+        "convex/tournament_waitlist_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "tournamentResponses",
+      "references": 1,
+      "files": [
+        "convex/tournamentResponses.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "tournaments",
+      "references": 4,
+      "files": [
+        "convex/hermesTournamentOps.ts",
+        "convex/tournament_admin_query_handlers.ts",
+        "convex/tournament_registration_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "tournamentStages",
+      "references": 3,
+      "files": [
+        "convex/hermesTournamentOps.ts",
+        "convex/tournament_registration_handlers.ts",
+        "convex/tournament_stage_management_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "userNotifications",
+      "references": 2,
+      "files": [
+        "convex/notificationAdminOps.ts",
+        "convex/notificationModel.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    }
+  ],
   "parseFailures": [],
   "productionSupabaseCutoverReadyByDependencyCheck": false,
   "samples": {
@@ -6213,104 +7057,114 @@
       "scripts/vercel-build-environment.mjs"
     ]
   },
-  "generatedAt": "2026-11-23T10:07:32.892Z",
-  "sourceCommit": "c9173b80ad2205575c5c664523962a5231233f71",
+  "generatedAt": "2026-11-23T10:24:34.860Z",
+  "sourceCommit": "80c59f6f3ef902ea76ce10666b4ec862a372cbd3",
   "dynamicOperationExpansions": [
     {
       "namespace": "anyApi.backups",
       "caller": "src/features/admin/backup/BackupCenterPage.tsx:205",
-      "mappingSource": "EXPORT_FN Record<BackupType,string> in the same source file",
+      "mappingSource": "EXPORT_FN literal mapping in BackupCenterPage.tsx",
       "operations": [
         {
           "operation": "exportMemberDatabaseBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportSignedUsersBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportProfilesBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportRoomsBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportParticipantsBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportClaimsBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportAuditLogsBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportPushSummaryBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportVerifiedMemberProfilesBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportMemberLocationReviewBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         },
         {
           "operation": "exportAccountProfileCoverageBackup",
           "migrationStatus": "CONVEX_RUNTIME_REMAINS",
           "supabaseContract": "NOT_MAPPED",
-          "authorization": "Convex export query is admin-token-gated; Supabase equivalent unverified",
-          "realtime": "No live subscription; snapshot export contract remains to be mapped",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
           "tests": "UNMAPPED"
         }
       ]
     }
   ],
-  "expandedFrontendOperationCount": 343
+  "expandedFrontendOperationCount": 343,
+  "sourceSnapshotSummary": {
+    "runId": "9285d269-f05e-41c3-92d7-353559a62d1f",
+    "deployment": "mellow-ermine-742",
+    "totalCollections": 71,
+    "totalDocuments": 63571,
+    "typedCollections": 10,
+    "rawOnlyCollections": 61,
+    "snapshotDate": "2026-11-17"
+  },
+  "sourceWorktreeState": "Generated from canonical source with uncommitted inventory-helper changes; sourceCommit records the pre-helper HEAD."
 }

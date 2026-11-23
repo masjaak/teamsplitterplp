@@ -158,4 +158,33 @@ describe("PLP migration dependency inventory", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it("maps literal Convex database collection references to backend files and operations", async () => {
+    const root = await mkdtemp(join(tmpdir(), "plp-collection-uses-"));
+    try {
+      await mkdir(join(root, "scripts"), { recursive: true });
+      await mkdir(join(root, "convex"), { recursive: true });
+      await mkdir(join(root, "src"), { recursive: true });
+      await writeFile(
+        join(root, "convex", "rooms.ts"),
+        'export const read = (ctx) => ctx.db.query("rooms");\n' +
+          'export const insert = (ctx) => ctx.db.insert("players", {});\n' +
+          "export const dynamic = (ctx, table) => ctx.db.query(table);\n",
+      );
+
+      const report = await inventory(root);
+
+      assert.deepEqual(report.collectionUsageInventory, [
+        {
+          collection: "players",
+          references: 1,
+          files: ["convex/rooms.ts"],
+          operations: ["insert"],
+        },
+        { collection: "rooms", references: 1, files: ["convex/rooms.ts"], operations: ["query"] },
+      ]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

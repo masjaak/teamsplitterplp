@@ -1,0 +1,1652 @@
+{
+  "generatedAt": "2026-11-23T10:27:28.767Z",
+  "sourceCommit": "80c59f6f3ef902ea76ce10666b4ec862a372cbd3",
+  "snapshot": {
+    "date": "2026-11-17",
+    "runId": "9285d269-f05e-41c3-92d7-353559a62d1f",
+    "totalCollections": 71,
+    "totalDocuments": 63571,
+    "typedCollections": 10,
+    "rawOnlyCollections": 61
+  },
+  "currentSchema": {
+    "tableCount": 70,
+    "tableNames": [
+      "adminAccess",
+      "adminAuditLogs",
+      "adminInvites",
+      "adminSessions",
+      "admins",
+      "analyticsCounters",
+      "analyticsEvents",
+      "announcementDeliveries",
+      "auditLogs",
+      "backupExports",
+      "bracketMatches",
+      "brackets",
+      "calendarEngagement",
+      "communityInviteAuditLogs",
+      "communityInviteJoinClaimAuditLogs",
+      "communityInviteJoinClaims",
+      "communityInviteSettings",
+      "communitySettings",
+      "distributionSnapshots",
+      "hermesAgents",
+      "hermesChatInteractions",
+      "hermesEventLog",
+      "hermesFeatureFlags",
+      "hermesInvitationAttempts",
+      "hermesInvitationOutbox",
+      "hermesLearningPatterns",
+      "hermesMembershipHygieneCases",
+      "hermesOutboundEvents",
+      "landingAssetMigrations",
+      "landingImageAssets",
+      "mabarSettings",
+      "matchAttendance",
+      "memberClaims",
+      "memberDatabaseAuditLogs",
+      "memberDatabaseRows",
+      "memberImports",
+      "merchOrderEvents",
+      "merchOrderItems",
+      "merchOrders",
+      "merchProductImages",
+      "merchProductVariants",
+      "merchProducts",
+      "merchSettings",
+      "notificationCampaignRecipients",
+      "notificationCampaigns",
+      "notificationDeliveries",
+      "pinAttempts",
+      "playerBadges",
+      "playerMatchHistory",
+      "playerTournamentHistory",
+      "players",
+      "profileUpdateRequests",
+      "profileVerificationAuditLogs",
+      "profiles",
+      "publicReviews",
+      "pushAnnouncements",
+      "pushSubscriptions",
+      "roomCompetitiveSelections",
+      "roomCompetitiveTeamGenerations",
+      "rooms",
+      "signedUsers",
+      "storageAuditHistory",
+      "teamCatalog",
+      "teamCatalogSettings",
+      "tournamentMatches",
+      "tournamentParticipants",
+      "tournamentResponses",
+      "tournamentStages",
+      "tournaments",
+      "userNotifications"
+    ],
+    "snapshotCollectionsMissingFromCurrentSchema": [
+      "hermesRuntimeControl"
+    ],
+    "currentSchemaTablesMissingFromSnapshot": []
+  },
+  "usageMethod": "Literal ctx.db query/insert/replace collection references in convex source; id-based patch/get/delete are not attributed by table name.",
+  "dispositionPolicy": "candidateRole is a source-level hypothesis only. finalDisposition remains UNVERIFIED for every collection until controlled source delta and live authorization/schema checks pass.",
+  "collections": [
+    {
+      "collection": "adminAccess",
+      "snapshotDocuments": 5,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/authAccessHandlers.ts",
+          "convex/authCredentialHandlers.ts",
+          "convex/hermesOnboarding.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "adminAuditLogs",
+      "snapshotDocuments": 14,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 10,
+        "files": [
+          "convex/authAccessHandlers.ts",
+          "convex/authAccountHandlers.ts",
+          "convex/authCredentialHandlers.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "adminInvites",
+      "snapshotDocuments": 6,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/authAccessHandlers.ts",
+          "convex/authCredentialHandlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "admins",
+      "snapshotDocuments": 8,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 5,
+        "files": [
+          "convex/authAccessHandlers.ts",
+          "convex/authAccountHandlers.ts",
+          "convex/authCredentialHandlers.ts",
+          "convex/notificationAdminOps.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "adminSessions",
+      "snapshotDocuments": 238,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 4,
+        "files": [
+          "convex/authAccountHandlers.ts",
+          "convex/authCredentialHandlers.ts",
+          "convex/authSessionHandlers.ts",
+          "convex/devE2EFixtures.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "analyticsCounters",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/analytics.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "analyticsEvents",
+      "snapshotDocuments": 15742,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/analytics.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "announcementDeliveries",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/push.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "auditLogs",
+      "snapshotDocuments": 402,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 13,
+        "files": [
+          "convex/auditLogs.ts",
+          "convex/competitive_selection.ts",
+          "convex/playersManualHandlers.ts",
+          "convex/playersRegistrationHandlers.ts",
+          "convex/playersRosterAssignmentHandlers.ts",
+          "convex/roomLifecycleHandlers.ts",
+          "convex/tournament_api_db.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "backupExports",
+      "snapshotDocuments": 5,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/backups.ts",
+          "convex/sheetsBackup.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "bracketMatches",
+      "snapshotDocuments": 30,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/lib/legacyBracketBuilder.ts",
+          "convex/lib/legacyBracketLifecycle.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "brackets",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 7,
+        "files": [
+          "convex/communityStats.ts",
+          "convex/devE2EFixtures.ts",
+          "convex/hermesTournamentOps.ts",
+          "convex/lib/legacyBracketBuilder.ts",
+          "convex/lib/legacyBracketLifecycle.ts",
+          "convex/lib/legacyBracketQueries.ts",
+          "convex/tournament_admin_query_handlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "calendarEngagement",
+      "snapshotDocuments": 93,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/playerHistoryMemberHandlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "communityInviteAuditLogs",
+      "snapshotDocuments": 805,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/lib/communityInviteCampaignCore.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "communityInviteJoinClaimAuditLogs",
+      "snapshotDocuments": 41,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/communityInviteJoinClaims.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "communityInviteJoinClaims",
+      "snapshotDocuments": 29,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/communityInviteJoinClaims.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "communityInviteSettings",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/lib/communityInviteCampaignAdmin.ts",
+          "convex/lib/communityInviteCampaignDelivery.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "CONFIGURATION_CANDIDATE",
+      "candidateBasis": "Collection name and schema/source contract indicate application configuration; exact current purpose still requires runtime parity.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "communitySettings",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/communityShared.ts",
+          "convex/landingAssets.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "CONFIGURATION_CANDIDATE",
+      "candidateBasis": "Collection name and schema/source contract indicate application configuration; exact current purpose still requires runtime parity.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "distributionSnapshots",
+      "snapshotDocuments": 18,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/distributionSnapshots.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesAgents",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/hermesOps.ts",
+          "convex/hermesOpsLedgerMetrics.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesChatInteractions",
+      "snapshotDocuments": 20,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/hermesOpsLearning.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesEventLog",
+      "snapshotDocuments": 31399,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/hermesOnboarding.ts",
+          "convex/hermesOpsUtils.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesFeatureFlags",
+      "snapshotDocuments": 2,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/hermesOpsFeatureControl.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesInvitationAttempts",
+      "snapshotDocuments": 31,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 5,
+        "files": [
+          "convex/hermesInvitations.ts",
+          "convex/hermesOpsLedgerMetrics.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesInvitationOutbox",
+      "snapshotDocuments": 30,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 7,
+        "files": [
+          "convex/hermesInvitations.ts",
+          "convex/hermesOpsLedgerMetrics.ts",
+          "convex/lib/hermesInvitationProducer.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesLearningPatterns",
+      "snapshotDocuments": 3,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/hermesOpsLearning.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesMembershipHygieneCases",
+      "snapshotDocuments": 230,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 5,
+        "files": [
+          "convex/hermesHygiene.ts",
+          "convex/hermesOpsLedgerMetrics.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesOutboundEvents",
+      "snapshotDocuments": 591,
+      "snapshotTypedTable": "plp_ops.hermes_outbound_events",
+      "snapshotContractStatus": "typed_data_only_dispatch_disabled",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/hermesOpsOutbound.ts",
+          "convex/hermesOpsTournamentEvents.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "hermesRuntimeControl",
+      "snapshotDocuments": 2,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": false,
+      "directConvexDatabaseUse": null,
+      "candidateRole": "UNCLASSIFIED",
+      "candidateBasis": "No reliable role classification from the current source scan.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "landingAssetMigrations",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/landingAssets.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "landingImageAssets",
+      "snapshotDocuments": 7,
+      "snapshotTypedTable": "landing_image_assets",
+      "snapshotContractStatus": "typed_core_projected",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 13,
+        "files": [
+          "convex/landingAssets.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "mabarSettings",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 4,
+        "files": [
+          "convex/playersRegistrationHandlers.ts",
+          "convex/settings.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "CONFIGURATION_CANDIDATE",
+      "candidateBasis": "Collection name and schema/source contract indicate application configuration; exact current purpose still requires runtime parity.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "matchAttendance",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/attendance.ts",
+          "convex/devE2EFixtures.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "memberClaims",
+      "snapshotDocuments": 3,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 4,
+        "files": [
+          "convex/backups.ts",
+          "convex/memberLink.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "memberDatabaseAuditLogs",
+      "snapshotDocuments": 49,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/backups.ts",
+          "convex/memberDatabaseAdmin.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "memberDatabaseRows",
+      "snapshotDocuments": 582,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 6,
+        "files": [
+          "convex/backups.ts",
+          "convex/communityCensus.ts",
+          "convex/memberDatabase.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "memberImports",
+      "snapshotDocuments": 2,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/memberDatabase.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "merchOrderEvents",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/merchOrders.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "merchOrderItems",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/merchOrders.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "merchOrders",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/merchOrders.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "merchProductImages",
+      "snapshotDocuments": 9,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/lib/merchMediaMutations.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "merchProducts",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/lib/merchAdminQueries.ts",
+          "convex/lib/merchCatalogMutations.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "merchProductVariants",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/merchVariants.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "merchSettings",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 20,
+        "files": [
+          "convex/lib/merchAdminQueries.ts",
+          "convex/lib/merchLandingSettings.ts",
+          "convex/lib/merchPublicCatalog.ts",
+          "convex/merchOrders.ts",
+          "convex/merchVariants.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "CONFIGURATION_CANDIDATE",
+      "candidateBasis": "Collection name and schema/source contract indicate application configuration; exact current purpose still requires runtime parity.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "notificationCampaignRecipients",
+      "snapshotDocuments": 3375,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/lib/communityInviteCampaignDelivery.ts",
+          "convex/lib/hermesInvitationProducer.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "notificationCampaigns",
+      "snapshotDocuments": 172,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/lib/communityInviteCampaignAdmin.ts",
+          "convex/lib/communityInviteCampaignDelivery.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "notificationDeliveries",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/notifications.ts",
+          "convex/push.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "pinAttempts",
+      "snapshotDocuments": 679,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/authSessionHandlers.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "playerBadges",
+      "snapshotDocuments": 7,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 4,
+        "files": [
+          "convex/player_badges.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "playerMatchHistory",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/playerHistoryAdminHandlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "players",
+      "snapshotDocuments": 412,
+      "snapshotTypedTable": "players",
+      "snapshotContractStatus": "typed_core_projected",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 15,
+        "files": [
+          "convex/backups.ts",
+          "convex/devE2EFixtureCleanupHelpers.ts",
+          "convex/devE2EFixtures.ts",
+          "convex/playersManualHandlers.ts",
+          "convex/playersQueryHandlers.ts",
+          "convex/playersRegistrationHandlers.ts",
+          "convex/playersSharedHandlers.ts",
+          "convex/tournamentParticipation.ts",
+          "convex/tournament_admin_query_handlers.ts",
+          "convex/tournament_participation_handlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "playerTournamentHistory",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/playerHistoryAdminHandlers.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "profiles",
+      "snapshotDocuments": 873,
+      "snapshotTypedTable": "profiles",
+      "snapshotContractStatus": "typed_core_projected",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 33,
+        "files": [
+          "convex/authz.ts",
+          "convex/backups.ts",
+          "convex/communityCensus.ts",
+          "convex/communityStats.ts",
+          "convex/hermesInvitations.ts",
+          "convex/hermesOnboarding.ts",
+          "convex/hermesOpsLedgerMetrics.ts",
+          "convex/hermesOpsReadModel.ts",
+          "convex/lib/communityInviteCampaignDelivery.ts",
+          "convex/lib/hermesInvitationProducer.ts",
+          "convex/lib/profileMapExports.ts",
+          "convex/lib/profileOnboarding.ts",
+          "convex/lib/profileVerificationActions.ts",
+          "convex/lib/profileVerificationQueries.ts",
+          "convex/memberDistributionProjection.ts",
+          "convex/notificationAnnouncement.ts",
+          "convex/notifications.ts",
+          "convex/playerHistoryAdminHandlers.ts",
+          "convex/playersManualHandlers.ts",
+          "convex/pushAnnouncementQueries.ts",
+          "convex/pushAudience.ts",
+          "convex/tournamentParticipation.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "profileUpdateRequests",
+      "snapshotDocuments": 473,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/lib/profileUpdateReview.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "profileVerificationAuditLogs",
+      "snapshotDocuments": 2284,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 12,
+        "files": [
+          "convex/devE2EFixtures.ts",
+          "convex/hermesOpsLedgerMetrics.ts",
+          "convex/lib/profileMemberEditing.ts",
+          "convex/lib/profileMembershipLifecycle.ts",
+          "convex/lib/profileOnboarding.ts",
+          "convex/lib/profileUpdateReview.ts",
+          "convex/lib/profileVerificationActions.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "publicReviews",
+      "snapshotDocuments": 75,
+      "snapshotTypedTable": "public_reviews",
+      "snapshotContractStatus": "typed_core_projected",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/publicReviews.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "pushAnnouncements",
+      "snapshotDocuments": 3,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/notificationAnnouncement.ts",
+          "convex/push.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "pushSubscriptions",
+      "snapshotDocuments": 494,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 8,
+        "files": [
+          "convex/backups.ts",
+          "convex/notificationAnnouncement.ts",
+          "convex/push.ts",
+          "convex/pushAudience.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "roomCompetitiveSelections",
+      "snapshotDocuments": 278,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/competitive_selection.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "roomCompetitiveTeamGenerations",
+      "snapshotDocuments": 28,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/competitive_selection.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "rooms",
+      "snapshotDocuments": 8,
+      "snapshotTypedTable": "rooms",
+      "snapshotContractStatus": "typed_core_projected",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 12,
+        "files": [
+          "convex/attendance.ts",
+          "convex/backups.ts",
+          "convex/communityStats.ts",
+          "convex/landingStats.ts",
+          "convex/push.ts",
+          "convex/roomLifecycleHandlers.ts",
+          "convex/roomQueryHandlers.ts",
+          "convex/tournament_admin_query_handlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "signedUsers",
+      "snapshotDocuments": 995,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 11,
+        "files": [
+          "convex/backups.ts",
+          "convex/communityCensus.ts",
+          "convex/lib/communityInviteSelection.ts",
+          "convex/lib/profileVerificationQueries.ts",
+          "convex/signedUsers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "storageAuditHistory",
+      "snapshotDocuments": 28,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": null,
+      "candidateRole": "HISTORICAL_EVENT_AUDIT_CANDIDATE",
+      "candidateBasis": "Collection name indicates audit/history/event/attempt/delivery data; retain it and preserve its operational writer/reader contract.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "teamCatalog",
+      "snapshotDocuments": 40,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 7,
+        "files": [
+          "convex/playersRegistrationHandlers.ts",
+          "convex/teams.ts",
+          "convex/tournament_delete_handlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "teamCatalogSettings",
+      "snapshotDocuments": 1,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 5,
+        "files": [
+          "convex/teams.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "CONFIGURATION_CANDIDATE",
+      "candidateBasis": "Collection name and schema/source contract indicate application configuration; exact current purpose still requires runtime parity.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "tournamentMatches",
+      "snapshotDocuments": 2638,
+      "snapshotTypedTable": "tournament_matches",
+      "snapshotContractStatus": "typed_core_projected",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/hermesTournamentOps.ts",
+          "convex/tournament_stage_management_handlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "tournamentParticipants",
+      "snapshotDocuments": 256,
+      "snapshotTypedTable": "tournament_participants",
+      "snapshotContractStatus": "typed_core_projected",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 6,
+        "files": [
+          "convex/hermesTournamentOps.ts",
+          "convex/tournament_admin_query_handlers.ts",
+          "convex/tournament_participation_handlers.ts",
+          "convex/tournament_registration_handlers.ts",
+          "convex/tournament_team_generation_handler.ts",
+          "convex/tournament_waitlist_handlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "tournamentResponses",
+      "snapshotDocuments": 0,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 1,
+        "files": [
+          "convex/tournamentResponses.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "EMPTY_AT_SNAPSHOT",
+      "candidateBasis": "The pinned 2026-11-17 manifest records zero source documents; later writes/deletes are unverified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "tournaments",
+      "snapshotDocuments": 12,
+      "snapshotTypedTable": "tournaments",
+      "snapshotContractStatus": "typed_core_projected",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 4,
+        "files": [
+          "convex/hermesTournamentOps.ts",
+          "convex/tournament_admin_query_handlers.ts",
+          "convex/tournament_registration_handlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "tournamentStages",
+      "snapshotDocuments": 22,
+      "snapshotTypedTable": "tournament_stages",
+      "snapshotContractStatus": "typed_core_projected",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 3,
+        "files": [
+          "convex/hermesTournamentOps.ts",
+          "convex/tournament_registration_handlers.ts",
+          "convex/tournament_stage_management_handlers.ts"
+        ],
+        "operations": [
+          "insert",
+          "query"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    },
+    {
+      "collection": "userNotifications",
+      "snapshotDocuments": 13,
+      "snapshotTypedTable": null,
+      "snapshotContractStatus": "raw_staging_only",
+      "currentCanonicalSchema": true,
+      "directConvexDatabaseUse": {
+        "references": 2,
+        "files": [
+          "convex/notificationAdminOps.ts",
+          "convex/notificationModel.ts"
+        ],
+        "operations": [
+          "insert"
+        ]
+      },
+      "candidateRole": "ACTIVE_OPERATIONAL_CANDIDATE",
+      "candidateBasis": "Current schema and literal Convex database references exist; production reachability and current source deltas are not verified.",
+      "finalDisposition": "UNVERIFIED",
+      "proofGap": "Requires live source-delta proof, current PROD catalog/counts, and authorization/realtime contract review."
+    }
+  ],
+  "sourceWorktreeState": "Generated at HEAD 80c59f6 with uncommitted inventory-helper changes; final disposition remains unverified."
+}
