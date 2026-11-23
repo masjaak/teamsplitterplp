@@ -21,7 +21,23 @@ try {
     page.on("pageerror", (error) => jsErrors.push(error.message));
     const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 50000 });
     if (!response?.ok()) throw new Error(`Preview returned ${response?.status()}`);
-    await page.locator("#hero-title").waitFor({ timeout: 30000 });
+    await page.waitForTimeout(1400);
+    await page.screenshot({
+      path: `qa/production-visual/${viewport.name}-preflight.png`,
+      fullPage: false,
+    });
+    const pageInfo = {
+      requestedUrl: url,
+      navigatedUrl: page.url(),
+      title: await page.title(),
+      bodyExcerpt: (await page.locator("body").innerText()).slice(0, 380),
+    };
+    console.log("Preview browser preflight", JSON.stringify(pageInfo));
+    await fs.writeFile(
+      `qa/production-visual/${viewport.name}-preflight.json`,
+      JSON.stringify(pageInfo, null, 2),
+    );
+    await page.locator("#hero-title").waitFor({ timeout: 8000 });
     await page.waitForTimeout(1200);
     const selectors = ["#home", "#mabar", "#gallery", "#map", "#champions", "#merch", "#reviews", "#join", ".plp-public-footer"];
     const missing = [];
