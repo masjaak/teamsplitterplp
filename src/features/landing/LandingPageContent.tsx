@@ -17,6 +17,7 @@ import {
   previewActivityCards,
   previewPhotoStories,
 } from "@/features/landing/landingEditorialPreview";
+import { publishedActivityArchive } from "@/features/landing/landingActivityArchive";
 
 export function PublicLandingContent({
   publicDataError = false,
@@ -59,7 +60,7 @@ export function PublicLandingContent({
     activityCards ??
     (activityPreview
       ? { status: "ready" as const, items: previewActivityCards }
-      : { status: "empty" as const });
+      : { status: "ready" as const, items: publishedActivityArchive });
   const photoStoryCollection =
     photoStories ??
     (photoStoryPreview

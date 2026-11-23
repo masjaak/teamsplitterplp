@@ -71,7 +71,14 @@ export function HallPortal({
   const sceneRef = useRef<HallScene | undefined>(undefined);
   const heroMotionRef = useRef<HeroMotionModule | undefined>(undefined);
   const [sceneState, setSceneState] = useState<HallSceneState>("poster");
-  const posterView = sceneState === "reduced" || sceneState === "fallback" ? "static" : "intro";
+  // The production 3D runtime has not passed real-device visual acceptance.
+  // Keep a complete, existing PLP Hall render on screen instead of a broken WebGL frame.
+  // WebGL can be re-enabled in an isolated QA preview after actual browser verification.
+  const enableWebgl =
+    import.meta.env.DEV || import.meta.env.VITE_PLP_HALL_WEBGL_ENABLED === "true";
+  const posterView = enableWebgl && sceneState !== "fallback" && sceneState !== "reduced"
+    ? "intro"
+    : "static";
 
   useEffect(() => {
     // React StrictMode replays effects in development; each mount owns a fresh scene lifecycle.
@@ -207,7 +214,7 @@ export function HallPortal({
     };
 
     const startScene = async () => {
-      if (disposed || preference.matches || window.innerHeight <= 620) return;
+      if (!enableWebgl || disposed || preference.matches || window.innerHeight <= 620) return;
       // Do not silently restart 14 MB+ downloads after a failed attempt on every scroll.
       // The static poster remains the stable fallback until the next page visit.
       if (stateRef.current !== "poster") return;
@@ -370,7 +377,7 @@ export function HallPortal({
       heroMotionRef.current = undefined;
       portal.dispose();
     };
-  }, []);
+  }, [enableWebgl]);
 
   return (
     <>

@@ -66,94 +66,13 @@ export const LandingHeroIntro = memo(function LandingHeroIntro() {
 export function FinalCta() {
   const closingRef = useRef<HTMLElement>(null);
   useLandingButtons(closingRef);
-  useEffect(() => {
-    const section = closingRef.current;
-    if (!section) return;
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const invitation = section.querySelector<HTMLElement>(".plp-closing-invitation")!;
-    const text = section.querySelector<HTMLElement>(".plp-closing-prelude p")!;
-    let frame = 0;
-    let disposed = false;
-    let keyboard = false;
-    let closingState:
-      | ((
-          p: number,
-          w: number,
-          h: number,
-          textWidth: number,
-        ) => {
-          textX: number;
-          textOpacity: number;
-          circleScale: number;
-          finalOpacity: number;
-          finalY: number;
-        })
-      | undefined;
-    const draw = () => {
-      frame = 0;
-      const enabled =
-        Boolean(closingState) && !preference.matches && !keyboard && innerHeight > 620;
-      section.dataset.enhanced = String(enabled);
-      if (!enabled || !closingState) {
-        invitation.style.removeProperty("opacity");
-        invitation.style.removeProperty("transform");
-        invitation.style.removeProperty("visibility");
-        text.style.removeProperty("transform");
-        text.style.removeProperty("opacity");
-        return;
-      }
-      const p = Math.max(
-        0,
-        Math.min(1, -section.getBoundingClientRect().top / (innerHeight * 1.6)),
-      );
-      const state = closingState(p, innerWidth, innerHeight, text.scrollWidth);
-      text.style.transform = `translateX(${state.textX}px)`;
-      text.style.opacity = String(state.textOpacity);
-      section.style.setProperty("--closing-circle", String(state.circleScale));
-      invitation.style.opacity = String(state.finalOpacity);
-      invitation.style.transform = `translateY(${state.finalY}px)`;
-      invitation.style.visibility = state.finalOpacity > 0.9 ? "visible" : "hidden";
-    };
-    const schedule = () => {
-      if (!disposed && !frame) frame = requestAnimationFrame(draw);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Tab") {
-        keyboard = true;
-        draw();
-      }
-    };
-    const url = new URL("/assets/plp-hall/runtime/scene-state.mjs", location.origin).href;
-    void import(/* @vite-ignore */ url)
-      .then((module) => {
-        if (!disposed) {
-          closingState = module.closingState;
-          schedule();
-        }
-      })
-      .catch(() => {});
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    window.addEventListener("keydown", onKey);
-    preference.addEventListener("change", schedule);
-    schedule();
-    return () => {
-      disposed = true;
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("keydown", onKey);
-      preference.removeEventListener("change", schedule);
-    };
-  }, []);
 
+  // The former 260svh scroll-driven marquee could trap the viewport for several
+  // screen heights and display huge clipped text. The approved Pen footer is a
+  // centered yellow invitation: keep it stable on all viewport sizes.
   return (
     <section ref={closingRef} className="plp-closing" id="join" aria-labelledby="final-cta-title">
       <div className="plp-closing-stage">
-        <div className="plp-closing-circle" aria-hidden="true" />
-        <div className="plp-closing-prelude" aria-hidden="true">
-          <p>PAK, NANTI MALAM LOGIN LAGI?</p>
-        </div>
         <div className="plp-closing-invitation">
           <img className="plp-cta-mark" src="/plp-logo.png" width={64} height={64} alt="" />
           <h2 id="final-cta-title">

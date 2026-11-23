@@ -1532,3 +1532,56 @@
   font-size: clamp(20px, 3vw, 32px);
   line-height: 1.25;
 }
+
+/* Screen-recording recovery: no clipped marquee, trapped sticky CTA, or giant
+   260svh black lead-in before the approved yellow Pen footer. */
+.plp-closing,
+.plp-closing-stage { height: auto; min-height: 0; }
+.plp-closing-stage { position: relative; overflow: visible; }
+.plp-closing-invitation {
+  position: relative;
+  inset: auto;
+  min-height: min(82svh, 780px);
+  padding: clamp(72px, 10vh, 128px) 24px clamp(64px, 8vh, 112px);
+  background: #ffde50;
+}
+.plp-closing-invitation h2 {
+  max-width: min(100%, 1080px);
+  text-wrap: balance;
+  overflow-wrap: normal;
+}
+@media (max-width: 767px) {
+  .plp-closing-invitation { min-height: min(78svh, 700px); padding: 64px 24px; }
+}
+/* Production Hall uses the verified PLP poster while the optional 3D engine
+   remains gated behind an explicit preview-only acceptance flag. */
+.plp-hall-portal-hero[data-scene-state="poster"] .scene-fallback img {
+  object-fit: contain;
+}
+/* Empty kopdar gallery remains branded and deliberately shorter than
+   a full-screen black void. Published stories retain their full-bleed stage. */
+.plp-editorial-section.plp-photo-section[data-empty="true"] {
+  min-height: clamp(460px, 68svh, 740px);
+}
+.plp-photo-section[data-empty="true"] .plp-photo-stage {
+  min-height: clamp(460px, 68svh, 740px);
+  height: clamp(460px, 68svh, 740px);
+  background: radial-gradient(ellipse at 80% 65%, #38342a 0%, #252520 40%, #171815 85%);
+}
+.plp-photo-empty-emblem {
+  position: absolute;
+  z-index: 0;
+  width: clamp(128px, 25vw, 300px);
+  height: auto;
+  left: 50%;
+  top: 56%;
+  transform: translate(-50%, -50%);
+  opacity: 0.12;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+.plp-photo-section[data-empty="true"] .plp-photo-status {
+  max-width: min(420px, calc(100% - 48px));
+  background: rgb(23 24 21 / 65%);
+  backdrop-filter: blur(14px);
+}
