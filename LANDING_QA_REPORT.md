@@ -117,3 +117,9 @@ The actual `/` application route was inspected in Playwright at 375, 390, 430, 7
 | Environment and stable routes | PASS — no tracked env files; all 29 stable route files present | `check:env-safety` and `check:routes`, 23 Nov |
 
 The final client build retains a pre-existing main chunk warning (792.26 kB minified / 239.18 kB gzip); the Landing home chunk is 74.76 kB / 23.88 kB gzip. The Hall model set is already Draco-compressed and its responsive posters are WebP. The asset tree is about 22 MB on disk. Real-device load time, sustained FPS and memory remain unverified.
+
+## Vercel preview outcome — 23 November 2026
+
+The GitHub push triggered an isolated preview in the verified `teamsplitterplp` project (`prj_q1DQnttZX1oNNRWi8UQlmuhRAZjZ`, team `team_E99dpe08xO9ya2nG299DLdit`). Deployment `teamsplitterplp-gdewtsjuu-masjaaks-projects.vercel.app` is **ERROR** and did not serve the app. Its build log stops in `vite.config.ts` at the missing `VITE_PLP_RUNTIME_ENVIRONMENT=staging` guard for `release/plp-landing-a`. The guard also validates a matching non-production Convex endpoint and Clerk test-key/issuer. Branch-scoped settings are present for `migration/plp-supabase-r2`, not the release branch. No Vercel environment settings were changed and no protection bypass was used.
+
+The deployed browser checks and automated screenshot baseline refresh are therefore **NOT VERIFIED**. The local actual-root responsive/interaction pass above and the committed native/browser comparisons do not substitute for the failed Vercel preview. The migration/Vercel environment owner must provision an authorized preview binding or run the review from the reconciled integration branch, then rerun `check:public-visual` against that working preview. Production was not deployed.
