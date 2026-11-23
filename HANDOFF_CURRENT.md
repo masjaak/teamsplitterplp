@@ -61,6 +61,7 @@ This section supersedes the older Convex-first stack and roadmap notes below for
 - The local candidate now returns an `X-Correlation-ID` on each request and, for unexpected upstream failures, logs only the ID and validated operation. It does not log tokens, request bodies, or raw error messages. Expected 403/400 semantics remain unchanged.
 - `scripts/migrations/plp-admin-edge-runtime.test.ts` passes 7/7 for profile-review dispatch, existing manual-approval RPC mapping, disabled claim/settings operations, 403 preservation, malformed request rejection, and redacted 503 correlation logging.
 - The full 71-collection/settings source review cannot be completed against live PROD schema in this execution because Supabase MCP and CLI authorization are unavailable. Existing Convex source confirms these settings collections have distinct contracts; do not merge them into a generic `plp_settings_v1` payload.
+- Generated `docs/migration/convex-runtime-inventory.json` from current non-test `src` call sites: 191 unique `anyApi` operations, 257 call sites, 80 files, and 37 modules. The file records callers and explicit UNVERIFIED replacement/auth/realtime/test states instead of assuming runtime reachability. The graph index is dated 2026-10-09 (30 caller paths have changed metadata, one is untracked); current-source grep is authoritative for this snapshot. Typed `api.*` references, including Merch, remain a separate inventory scope.
 
 ### Production HTTP probe — 2026-11-23 07:53 UTC
 
@@ -190,6 +191,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
 ## Recent changes (newest first — keep ≤ 10 entries)
+
+- **`(working tree, 2026-11-23)`** — Added a source-callsite inventory for 191 unique frontend `anyApi` operations (257 call sites across 80 files/37 modules), excluding tests. It records caller files and marks replacement, authorization, realtime, tests, and runtime reachability explicitly UNVERIFIED where current source/live evidence is missing. Typed `api.*` references remain separate scope.
 
 - **`(working tree, 2026-11-23)`** — Confirmed PROD `plp-admin` v3's six-operation production allowlist is the source of 503 responses for profile-update review; local candidate keeps the guard and enables only the two profile-review operations backed by the existing `member_review` RPC. Added correlation IDs and secret-safe infrastructure failure logs with contract coverage. Vercel CLI is authenticated and linked, but required `VITE_*` values are typed Secret and unreadable to local builds; Supabase MCP/CLI authorization requires reconnect. No database write or deployment occurred.
 

@@ -1,0 +1,2932 @@
+{
+  "generatedAt": "2026-11-23",
+  "source": {
+    "repository": "/Users/masjak/Developer/teamsplitterplp-hermes-release",
+    "branch": "production/plp-canonical",
+    "head": "3b3a989b18c479e8599168cc57b0d4ac03569814",
+    "extraction": "rg over src/**/*.ts(x), excluding *.test.* and *.spec.*; unique API path plus all call-site files"
+  },
+  "graphEvidence": {
+    "indexedAt": "2026-10-09T14:58:01Z",
+    "currentCallSiteFiles": 80,
+    "changedMetadataFiles": 30,
+    "notTrackedFiles": 1,
+    "note": "Graph generation predates the current worktree. Inventory uses current source grep; source-call presence does not prove route/runtime reachability."
+  },
+  "summary": {
+    "uniqueAnyApiOperations": 191,
+    "sourceCallSites": 257,
+    "callerFiles": 80,
+    "apiModules": 37,
+    "typedApiReferences": "Not included; typed api.* callers such as Merch and other direct Convex clients require a separate inventory."
+  },
+  "domainNotes": {
+    "profiles": {
+      "contract": "Partial: src/lib/plp-supabase-member-core.ts exposes GET plp_member_self_v1, plp_member_pending_profile_update_v1, plp_create_member_profile_v1, and plp_update_member_profile_v1.",
+      "implementation": "Adapter exists; source callers include app-launch and MemberRecoveryPage. Other Convex callers remain; production JWT/RLS E2E is unverified.",
+      "authorization": "Clerk subject plus Supabase RLS ownership is intended; local adapter tests are mocked and live member identity boundary is unverified.",
+      "realtime": "No Supabase realtime replacement verified for profile subscriptions.",
+      "tests": [
+        "src/lib/plp-supabase-member-core.test.ts",
+        "src/lib/pwa-launch.test.ts"
+      ]
+    },
+    "rooms": {
+      "contract": "Partial staging read: public.plp_public_rooms_v1 via src/lib/plp-supabase-public-rooms.ts.",
+      "implementation": "Read-only DEV projection behind staging flag; no Supabase mutation contract for room lifecycle.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtime": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ]
+    },
+    "settings": {
+      "contract": "Partial mabar candidate: public.plp_settings_v1 operations getSettings, ensureDefaultSettings, saveSettings, openRegistration, closeRegistration, setPortalStatus.",
+      "implementation": "Unapplied guarded migration covers mabarSettings only. The other four settings collections have separate Convex domain contracts and no verified Supabase mapping.",
+      "authorization": "Writes require an active admin session in the candidate; PROD execution is service-role-only; migration and live authorization are unverified.",
+      "realtime": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/test_settings_runtime.sql",
+        "scripts/migrations/plp-settings-prod-migration.test.ts",
+        "scripts/migrations/plp-admin-edge-runtime.test.ts"
+      ]
+    },
+    "auth": {
+      "contract": "Partial admin recovery: plp-admin Edge Function operations are bound to existing username/password admin sessions and guarded RPCs.",
+      "implementation": "Production v3 has a six-operation allowlist; local candidate adds profile-update review only. Broad admin management remains Convex.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtime": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ]
+    },
+    "communityStats": {
+      "contract": "Partial public landing summary exists as public.plp_public_landing_summary_v1, but this does not replace all source call sites.",
+      "implementation": "Public landing RPC is deployed; sourceSnapshotDate is 2026-11-17. Other dashboard/home callers remain Convex.",
+      "authorization": "Public-summary sanitization was reviewed historically; current live data freshness is not verified.",
+      "realtime": "No realtime equivalent verified.",
+      "tests": [
+        "src/components/PublicLanding.test.ts"
+      ]
+    },
+    "landingAssets": {
+      "contract": "Partial published-content summary exists in public.plp_public_landing_summary_v1.",
+      "implementation": "Public production landing path is present, but the anyApi source call sites have not been shown to use the replacement.",
+      "authorization": "Public payload is intended to be sanitized; parity for each caller is unverified.",
+      "realtime": "No realtime equivalent verified.",
+      "tests": [
+        "src/components/PublicLanding.test.ts"
+      ]
+    },
+    "publicContent": {
+      "contract": "No current Supabase caller found for publicContent.publicTournamentList.",
+      "implementation": "/turnamen still calls anyApi.publicContent.publicTournamentList; the Supabase tournament-card snapshot is stale and not wired to this route.",
+      "authorization": "Public response privacy contract remains on Convex; Supabase replacement is unverified.",
+      "realtime": "No realtime equivalent verified.",
+      "tests": [
+        "convex/upcomingEventCanonicalSource.test.ts"
+      ]
+    }
+  },
+  "operations": [
+    {
+      "convexOperation": "anyApi.analytics.recordEvent",
+      "callerFiles": [
+        "src/routes/home.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.attendance.adminMarkAttendance",
+      "callerFiles": [
+        "src/components/admin/AttendanceRosterAdmin.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.attendance.clearAttendance",
+      "callerFiles": [
+        "src/components/admin/AttendanceRosterAdmin.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.attendance.getMyAttendance",
+      "callerFiles": [
+        "src/components/AttendanceCheckInCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.attendance.getRoomAttendance",
+      "callerFiles": [
+        "src/components/admin/AttendanceRosterAdmin.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.attendance.selfCheckIn",
+      "callerFiles": [
+        "src/components/AttendanceCheckInCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.attendance.summarizeAttendance",
+      "callerFiles": [
+        "src/components/admin/AttendanceRosterAdmin.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.auth.activateAdmin",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.changeMyAdminPassword",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.createAdminInvite",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.deleteAdmin",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.disableAdmin",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.getCurrentAdmin",
+      "callerFiles": [
+        "src/lib/admin-auth.ts",
+        "src/features/admin/tournaments/LegacyRoomToolsPage.tsx",
+        "src/features/admin/shared/shell/AdminHeader.tsx"
+      ],
+      "callSiteCount": 3,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.getCurrentAdminAccess",
+      "callerFiles": [
+        "src/lib/admin-auth.ts",
+        "src/features/admin/shared/overview/AdminDashboardWidgets.tsx",
+        "src/features/admin/shared/shell/AdminCapabilityGate.tsx",
+        "src/features/admin/shared/shell/AdminHeader.tsx",
+        "src/features/admin/shared/shell/AdminNotifications.tsx"
+      ],
+      "callSiteCount": 5,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.grantPermission",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.listAdminAccess",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.listAdminInvites",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.listAdmins",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.loginAdmin",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.registerAdminWithInvite",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.revokeAdminInvite",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.revokeAdminSession",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.revokePermission",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.auth.updateMyAdminProfile",
+      "callerFiles": [
+        "src/lib/admin-auth.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Opaque admin session and capability checks remain backend-owned; live authorized readback is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/plp-admin-edge-runtime.test.ts",
+        "src/lib/plp-supabase-admin-recovery.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.backups.getBackupCounts",
+      "callerFiles": [
+        "src/features/admin/backup/BackupCenterPage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.backups.listBackupExports",
+      "callerFiles": [
+        "src/features/admin/backup/BackupCenterPage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.backups.recordBackupExport",
+      "callerFiles": [
+        "src/features/admin/backup/BackupCenterPage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.brackets.getBracketBoard",
+      "callerFiles": [
+        "src/features/room/RoomRegistrationPage.tsx",
+        "src/routes/room.$roomCode.bracket.tsx",
+        "src/routes/team.$roomCode.$teamSlug.tsx",
+        "src/features/admin/dashboard/RoomHealthPanel.tsx",
+        "src/features/admin/bracket/BracketAdminSection.tsx"
+      ],
+      "callSiteCount": 5,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.brackets.getBracketByRoom",
+      "callerFiles": [
+        "src/features/admin/bracket/BracketRoomShell.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.brackets.listBrackets",
+      "callerFiles": [
+        "src/routes/t.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.community.getCommunitySettings",
+      "callerFiles": [
+        "src/features/onboarding/OnboardingFlow.tsx",
+        "src/routes/about.tsx",
+        "src/components/HomeTab.tsx",
+        "src/features/profile/ProfileStatusSections.tsx",
+        "src/components/home/HomeSupportingSections.tsx"
+      ],
+      "callSiteCount": 6,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.cancelCampaign",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.createCampaignDraft",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.getCampaignDetail",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.getInviteState",
+      "callerFiles": [
+        "src/routes/inbox_.$notificationId.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.getNeedsReviewInviteStatuses",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.listCampaigns",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx",
+        "src/features/admin/member-verification/JoinClaimsPanel.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.prepareCampaign",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.previewNeedsReviewSelection",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.previewReviewNotification",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.queueCampaign",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.recordInviteOpened",
+      "callerFiles": [
+        "src/routes/inbox_.$notificationId.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.resolveInvite",
+      "callerFiles": [
+        "src/routes/community-invite.$notificationId.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteCampaigns.sendReviewNotification",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteJoinClaims.approveMemberFromJoinClaim",
+      "callerFiles": [
+        "src/features/admin/member-verification/JoinClaimsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteJoinClaims.confirmJoinClaim",
+      "callerFiles": [
+        "src/features/admin/member-verification/JoinClaimsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteJoinClaims.getJoinClaimForAdmin",
+      "callerFiles": [
+        "src/features/admin/member-verification/JoinClaimsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteJoinClaims.getJoinClaimSummary",
+      "callerFiles": [
+        "src/features/admin/member-verification/JoinClaimsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteJoinClaims.getMyJoinClaim",
+      "callerFiles": [
+        "src/routes/inbox_.$notificationId.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteJoinClaims.getNeedsReviewJoinClaimStatuses",
+      "callerFiles": [
+        "src/features/admin/member-verification/CommunityInviteNeedsReviewTools.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteJoinClaims.listJoinClaims",
+      "callerFiles": [
+        "src/features/admin/member-verification/JoinClaimsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteJoinClaims.rejectJoinClaim",
+      "callerFiles": [
+        "src/features/admin/member-verification/JoinClaimsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityInviteJoinClaims.submitMyJoinClaim",
+      "callerFiles": [
+        "src/routes/inbox_.$notificationId.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.communityStats.getAdminAnalyticsStats",
+      "callerFiles": [
+        "src/features/admin/shared/overview/AdminDashboardWidgets.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public-summary sanitization was reviewed historically; current live data freshness is not verified.",
+      "realtimeBehavior": "No realtime equivalent verified.",
+      "tests": [
+        "src/components/PublicLanding.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.communityStats.getAdminDashboardStats",
+      "callerFiles": [
+        "src/features/admin/shared/overview/AdminDashboardWidgets.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public-summary sanitization was reviewed historically; current live data freshness is not verified.",
+      "realtimeBehavior": "No realtime equivalent verified.",
+      "tests": [
+        "src/components/PublicLanding.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.communityStats.getLiveCommunityStats",
+      "callerFiles": [
+        "src/components/HomeTab.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public-summary sanitization was reviewed historically; current live data freshness is not verified.",
+      "realtimeBehavior": "No realtime equivalent verified.",
+      "tests": [
+        "src/components/PublicLanding.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.applyBalancedTeamsToSplit",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.generateBalancedTeamsByRoom",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.getApplyPreviewByRoom",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.getBalancedTeamsByRoom",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.getSavedSelectionByRoom",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.overridePlayerSelection",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.previewByRoom",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.resetBalancedTeamsByRoom",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.resetSelectionByRoom",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.competitive_selection.runSelectionByRoom",
+      "callerFiles": [
+        "src/features/admin/competitive/CompetitiveRoomWorkflow.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.distributionSnapshots.getLiveCensus",
+      "callerFiles": [
+        "src/features/admin/analytics/CommunityAnalytics.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.distributionSnapshots.listAdmin",
+      "callerFiles": [
+        "src/features/admin/analytics/CommunityAnalytics.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.distributionSnapshots.listAll",
+      "callerFiles": [
+        "src/routes/distribution-map.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.hermesOps.approveLearningPattern",
+      "callerFiles": [
+        "src/features/admin/hermes/HermesOpsPage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.hermesOps.getOps",
+      "callerFiles": [
+        "src/components/admin/HermesOpsCard.tsx",
+        "src/features/admin/hermes/HermesOpsPage.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.hermesOps.rejectLearningPattern",
+      "callerFiles": [
+        "src/features/admin/hermes/HermesOpsPage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.hermesOps.setFeatureEnabled",
+      "callerFiles": [
+        "src/features/admin/hermes/HermesOpsPage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.landingAssets.listUpcomingEventPublic",
+      "callerFiles": [
+        "src/components/HomeTab.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public payload is intended to be sanitized; parity for each caller is unverified.",
+      "realtimeBehavior": "No realtime equivalent verified.",
+      "tests": [
+        "src/components/PublicLanding.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.landingStats.getLandingStats",
+      "callerFiles": [
+        "src/routes/about.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabase.addMemberImportRows",
+      "callerFiles": [
+        "src/features/admin/member-database/DatabaseMemberPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabase.createMemberImport",
+      "callerFiles": [
+        "src/features/admin/member-database/DatabaseMemberPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabase.finalizeMemberImport",
+      "callerFiles": [
+        "src/features/admin/member-database/DatabaseMemberPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabase.getMemberDatabaseRowDetail",
+      "callerFiles": [
+        "src/features/admin/member-database/components/MemberDrawers.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabase.getMemberDatabaseStats",
+      "callerFiles": [
+        "src/features/admin/member-database/components/MemberDatabasePresentation.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabase.listMemberDatabaseRows",
+      "callerFiles": [
+        "src/features/admin/member-database/components/MemberDatabaseTable.tsx",
+        "src/features/admin/member-database/components/MemberClaimsSection.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabase.listMemberImports",
+      "callerFiles": [
+        "src/features/admin/member-database/components/MemberDatabaseTable.tsx",
+        "src/features/admin/member-database/components/ImportHistoryTab.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabase.markMemberImportFailed",
+      "callerFiles": [
+        "src/features/admin/member-database/DatabaseMemberPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabaseAdmin.getMemberImportDetail",
+      "callerFiles": [
+        "src/features/admin/member-database/components/ImportHistoryTab.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabaseAdmin.listMemberDatabaseAuditLogs",
+      "callerFiles": [
+        "src/features/admin/member-database/components/AuditLogTab.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabaseAdmin.listMemberRowsForExport",
+      "callerFiles": [
+        "src/features/admin/member-database/components/MemberDatabaseTable.tsx",
+        "src/features/admin/member-database/components/DuplicateResolverTab.tsx",
+        "src/features/admin/member-database/components/ImportHistoryTab.tsx"
+      ],
+      "callSiteCount": 3,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabaseAdmin.markMemberRowStatus",
+      "callerFiles": [
+        "src/features/admin/member-database/components/DuplicateResolverTab.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabaseAdmin.recordCsvExport",
+      "callerFiles": [
+        "src/features/admin/member-database/components/MemberDatabaseTable.tsx",
+        "src/features/admin/member-database/components/ImportHistoryTab.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabaseAdmin.resolveMemberDuplicate",
+      "callerFiles": [
+        "src/features/admin/member-database/components/DuplicateResolverTab.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDatabaseAdmin.updateMemberDatabaseRow",
+      "callerFiles": [
+        "src/features/admin/member-database/components/MemberDrawers.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDirectory.getLiveMemberDistribution",
+      "callerFiles": [
+        "src/routes/distribution-map.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberDirectory.searchSafeMemberDatabaseRows",
+      "callerFiles": [
+        "src/routes/members.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberLink.getMyMemberLinkStatus",
+      "callerFiles": [
+        "src/features/onboarding/OnboardingFlow.tsx",
+        "src/features/profile/ProfileAccountSections.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberLink.linkMyMemberRow",
+      "callerFiles": [
+        "src/features/onboarding/OnboardingFlow.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberLink.listPendingMemberClaims",
+      "callerFiles": [
+        "src/features/admin/member-database/components/MemberClaimsSection.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberLink.requestMemberClaim",
+      "callerFiles": [
+        "src/features/onboarding/OnboardingFlow.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.memberLink.reviewMemberClaim",
+      "callerFiles": [
+        "src/features/admin/member-database/components/MemberClaimsSection.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.adminUnreadSummary",
+      "callerFiles": [
+        "src/features/admin/shared/shell/AdminNotifications.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.getAdminDetail",
+      "callerFiles": [
+        "src/routes/inbox_.$notificationId.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.getMineDetail",
+      "callerFiles": [
+        "src/routes/inbox_.$notificationId.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.listAdminMine",
+      "callerFiles": [
+        "src/features/admin/inbox/AdminInboxContent.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.listAdminUnreadPreview",
+      "callerFiles": [
+        "src/features/admin/shared/shell/AdminNotifications.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.listMine",
+      "callerFiles": [
+        "src/routes/inbox.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.markAdminRead",
+      "callerFiles": [
+        "src/routes/inbox_.$notificationId.tsx",
+        "src/features/admin/inbox/AdminInboxContent.tsx",
+        "src/features/admin/shared/shell/AdminNotifications.tsx"
+      ],
+      "callSiteCount": 3,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.markRead",
+      "callerFiles": [
+        "src/routes/inbox_.$notificationId.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.resolveAttachment",
+      "callerFiles": [
+        "src/routes/inbox_.$notificationId.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.notifications.unreadSummary",
+      "callerFiles": [
+        "src/routes/home.tsx",
+        "src/components/MobileShell.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.player_badges.addPlayerBadge",
+      "callerFiles": [
+        "src/features/admin/player-badges/BadgeManagement.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.player_badges.autoAwardChampionBadges",
+      "callerFiles": [
+        "src/features/admin/player-badges/BadgeManagement.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.player_badges.getMyBadges",
+      "callerFiles": [
+        "src/features/profile/ProfileAccountSections.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.player_badges.listPlayerBadges",
+      "callerFiles": [
+        "src/features/admin/player-badges/BadgeManagement.tsx",
+        "src/components/ui/player-badges-provider.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.player_badges.removePlayerBadge",
+      "callerFiles": [
+        "src/features/admin/player-badges/BadgeManagement.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.playerHistory.getPlayerHistoryPage",
+      "callerFiles": [
+        "src/routes/history.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.playerHistory.logCalendarEngagement",
+      "callerFiles": [
+        "src/components/RoomAddToCalendarButton.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.players.getValidPlayerCountByRoom",
+      "callerFiles": [
+        "src/features/room/RoomRegistrationPage.tsx",
+        "src/features/admin/tournaments/LegacyRoomToolsPage.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.players.listPlayersByRoom",
+      "callerFiles": [
+        "src/features/room/RoomRegistrationPage.tsx",
+        "src/routes/room.$roomCode.bracket.tsx",
+        "src/routes/team.$roomCode.$teamSlug.tsx",
+        "src/features/admin/tournaments/RoomManagementPage.tsx",
+        "src/features/admin/tournaments/LegacyRoomToolsPage.tsx",
+        "src/features/admin/bracket/BracketRoomShell.tsx"
+      ],
+      "callSiteCount": 6,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.profiles.getMyPendingProfileUpdate",
+      "callerFiles": [
+        "src/features/profile/ProfileStatusSections.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Clerk subject plus Supabase RLS ownership is intended; local adapter tests are mocked and live member identity boundary is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified for profile subscriptions.",
+      "tests": [
+        "src/lib/plp-supabase-member-core.test.ts",
+        "src/lib/pwa-launch.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.profiles.getMyProfile",
+      "callerFiles": [
+        "src/features/onboarding/CompleteProfilePage.tsx",
+        "src/routes/home.tsx",
+        "src/routes/auth-callback.tsx",
+        "src/components/HomeTab.tsx",
+        "src/features/room/RoomRegistrationPage.tsx",
+        "src/routes/app-launch.tsx",
+        "src/features/profile/ProfilePage.tsx",
+        "src/components/root/SignedInWithProfileGate.tsx"
+      ],
+      "callSiteCount": 8,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Clerk subject plus Supabase RLS ownership is intended; local adapter tests are mocked and live member identity boundary is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified for profile subscriptions.",
+      "tests": [
+        "src/lib/plp-supabase-member-core.test.ts",
+        "src/lib/pwa-launch.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.profiles.submitOnboarding",
+      "callerFiles": [
+        "src/features/onboarding/CompleteProfilePage.tsx",
+        "src/features/profile/ProfilePage.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Clerk subject plus Supabase RLS ownership is intended; local adapter tests are mocked and live member identity boundary is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified for profile subscriptions.",
+      "tests": [
+        "src/lib/plp-supabase-member-core.test.ts",
+        "src/lib/pwa-launch.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.profiles.updateProfile",
+      "callerFiles": [
+        "src/features/profile/ProfilePage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Clerk subject plus Supabase RLS ownership is intended; local adapter tests are mocked and live member identity boundary is unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified for profile subscriptions.",
+      "tests": [
+        "src/lib/plp-supabase-member-core.test.ts",
+        "src/lib/pwa-launch.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.publicContent.publicTournamentList",
+      "callerFiles": [
+        "src/routes/turnamen.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public response privacy contract remains on Convex; Supabase replacement is unverified.",
+      "realtimeBehavior": "No realtime equivalent verified.",
+      "tests": [
+        "convex/upcomingEventCanonicalSource.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.publicReviews.listForAdmin",
+      "callerFiles": [
+        "src/features/admin/review-approval/useReviewApproval.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.publicReviews.pendingCount",
+      "callerFiles": [
+        "src/features/admin/shared/shell/AdminNotifications.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.publicReviews.setReviewerModerationStatus",
+      "callerFiles": [
+        "src/features/admin/review-approval/useReviewApproval.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.publicReviews.setRoleLabel",
+      "callerFiles": [
+        "src/features/admin/review-approval/useReviewApproval.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.publicReviews.setStatus",
+      "callerFiles": [
+        "src/features/admin/review-approval/useReviewApproval.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.publicReviews.setVisibility",
+      "callerFiles": [
+        "src/features/admin/review-approval/useReviewApproval.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.publicReviews.submit",
+      "callerFiles": [
+        "src/features/profile/ProfilePage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.deactivatePushSubscriptionByEndpoint",
+      "callerFiles": [
+        "src/components/PushOptInBanner.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.deleteAnnouncement",
+      "callerFiles": [
+        "src/features/admin/announcements/AnnouncementHistoryItem.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.generateAnnouncementImageUploadUrl",
+      "callerFiles": [
+        "src/features/admin/announcements/AnnouncementsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.getAnnouncementAudienceStats",
+      "callerFiles": [
+        "src/features/admin/announcements/AnnouncementsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.getAnnouncementImageUrl",
+      "callerFiles": [
+        "src/features/admin/announcements/AnnouncementsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.getMyPushStatus",
+      "callerFiles": [
+        "src/components/PushOptInBanner.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.getVapidConfig",
+      "callerFiles": [
+        "src/components/PushSubscriptionLifecycle.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.getVapidPublicKey",
+      "callerFiles": [
+        "src/components/PushOptInBanner.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.listAnnouncementHistory",
+      "callerFiles": [
+        "src/features/admin/announcements/AnnouncementsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.listDeliveriesForAnnouncement",
+      "callerFiles": [
+        "src/features/admin/announcements/AnnouncementHistoryItem.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.listLatestAnnouncements",
+      "callerFiles": [
+        "src/components/HomeTab.tsx",
+        "src/components/MobileShell.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.push.subscribePush",
+      "callerFiles": [
+        "src/components/PushOptInBanner.tsx",
+        "src/components/PushSubscriptionLifecycle.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.pushActions.sendAdminTestPushToSelf",
+      "callerFiles": [
+        "src/features/admin/announcements/AnnouncementsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.pushActions.sendPushToAllMembers",
+      "callerFiles": [
+        "src/features/admin/announcements/AnnouncementsPanel.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.rooms.archiveRoom",
+      "callerFiles": [
+        "src/lib/use-admin-mutation.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtimeBehavior": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.rooms.clearRoomOgImage",
+      "callerFiles": [
+        "src/features/admin/rooms/components/RoomMediaFields.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtimeBehavior": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.rooms.clearRoomWinnerPhoto",
+      "callerFiles": [
+        "src/features/admin/rooms/components/RoomMediaFields.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtimeBehavior": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.rooms.generateRoomOgUploadUrl",
+      "callerFiles": [
+        "src/features/admin/rooms/components/RoomMediaFields.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtimeBehavior": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.rooms.getRoomByCode",
+      "callerFiles": [
+        "src/features/room/RoomRegistrationPage.tsx",
+        "src/routes/room.$roomCode.bracket.tsx",
+        "src/routes/team.$roomCode.$teamSlug.tsx",
+        "src/features/admin/bracket/BracketRoomShell.tsx"
+      ],
+      "callSiteCount": 4,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtimeBehavior": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.rooms.listRooms",
+      "callerFiles": [
+        "src/routes/t.tsx",
+        "src/features/admin/tournaments/LegacyRoomToolsPage.tsx",
+        "src/features/admin/bracket/BracketMatchSection.tsx"
+      ],
+      "callSiteCount": 3,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtimeBehavior": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.rooms.listRoomsWithCounts",
+      "callerFiles": [
+        "src/features/room/JadwalRoomList.tsx",
+        "src/features/admin/tournaments/RoomManagementPage.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtimeBehavior": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.rooms.setRoomOgImage",
+      "callerFiles": [
+        "src/features/admin/rooms/components/RoomMediaFields.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtimeBehavior": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.rooms.setRoomWinnerPhoto",
+      "callerFiles": [
+        "src/features/admin/rooms/components/RoomMediaFields.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Public projection grants are part of historical schema evidence; current live policy refresh is unavailable.",
+      "realtimeBehavior": "DEV supabase_realtime invalidation only; PROD publication/data freshness is not verified.",
+      "tests": [
+        "src/lib/plp-supabase-public-rooms.test.ts",
+        "src/lib/plp-supabase-public-rooms-realtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.roomTournamentSummary.getForRoom",
+      "callerFiles": [
+        "src/features/tournament-participation/TournamentParticipationCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.settings.getSettings",
+      "callerFiles": [
+        "src/components/PortalGate.tsx",
+        "src/features/admin/announcements/AdminAnnouncementsSection.tsx"
+      ],
+      "callSiteCount": 3,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Writes require an active admin session in the candidate; PROD execution is service-role-only; migration and live authorization are unverified.",
+      "realtimeBehavior": "No Supabase realtime replacement verified.",
+      "tests": [
+        "scripts/migrations/test_settings_runtime.sql",
+        "scripts/migrations/plp-settings-prod-migration.test.ts",
+        "scripts/migrations/plp-admin-edge-runtime.test.ts"
+      ],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "DOMAIN_TESTS_NOT_MAPPED_TO_OPERATION"
+    },
+    {
+      "convexOperation": "anyApi.sheetsBackup.getGoogleSheetsBackupStatus",
+      "callerFiles": [
+        "src/features/admin/backup/BackupCenterPage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.sheetsBackupActions.exportBackupToGoogleSheets",
+      "callerFiles": [
+        "src/features/admin/backup/BackupCenterPage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.signedUsers.upsertCurrentUserSeen",
+      "callerFiles": [
+        "src/components/root/SignedInWithProfileGate.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.teams.getTeamCatalogSettings",
+      "callerFiles": [
+        "src/features/admin/tournaments/LegacyRoomToolsPage.tsx",
+        "src/features/admin/teams/TeamManagementSection.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentParticipation.getMyTournamentParticipation",
+      "callerFiles": [
+        "src/features/tournament-participation/TournamentParticipationCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentParticipation.joinTournamentSolo",
+      "callerFiles": [
+        "src/features/tournament-participation/TournamentParticipationCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentParticipation.joinTournamentWithParty",
+      "callerFiles": [
+        "src/features/tournament-participation/TournamentParticipationCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentParticipation.leaveTournament",
+      "callerFiles": [
+        "src/features/tournament-participation/TournamentParticipationCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentParticipation.listMemberPickerOptions",
+      "callerFiles": [
+        "src/features/tournament-participation/TournamentParticipationCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentParticipation.listMyActiveTournamentParticipations",
+      "callerFiles": [
+        "src/features/tournament-participation/ProfileActiveTournaments.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentResponses.clearMyResponse",
+      "callerFiles": [
+        "src/components/RsvpCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentResponses.getMyResponse",
+      "callerFiles": [
+        "src/components/RsvpCard.tsx",
+        "src/components/AttendanceCheckInCard.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentResponses.listResponsesForRoom",
+      "callerFiles": [
+        "src/components/admin/RsvpSummaryAdmin.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentResponses.setMyResponse",
+      "callerFiles": [
+        "src/components/RsvpCard.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournamentResponses.summarizeResponses",
+      "callerFiles": [
+        "src/components/RsvpCard.tsx",
+        "src/components/admin/RsvpSummaryAdmin.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.applyCapacityChange",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.applySchedule",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.createEvent",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.dashboardSummary",
+      "callerFiles": [
+        "src/features/admin/dashboard/DashboardPage.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.deletePermanent",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.getPublic",
+      "callerFiles": [
+        "src/routes/tournament.$tournamentId.player.$participantId.tsx",
+        "src/routes/tournament.$tournamentId.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.getPublishedBracket",
+      "callerFiles": [
+        "src/features/admin/bracket/BracketMatchSection.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.healthCheck",
+      "callerFiles": [
+        "src/lib/tournaments.ts",
+        "src/features/admin/tournaments/tabs/TournamentActivityTab.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.list",
+      "callerFiles": [
+        "src/features/admin/tournaments/RoomManagementPage.tsx",
+        "src/features/admin/tournaments/TournamentListPage.tsx",
+        "src/features/admin/shared/shell/AdminSearch.tsx",
+        "src/features/admin/bracket/BracketRoomShell.tsx",
+        "src/features/admin/bracket/BracketMatchSection.tsx"
+      ],
+      "callSiteCount": 5,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.lockRoster",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.previewCapacityChange",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.previewMatchCorrection",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.previewMatchSchedule",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.previewPermanentDelete",
+      "callerFiles": [
+        "src/lib/tournaments.ts",
+        "src/features/admin/tournaments/tabs/TournamentSettingsTab.tsx"
+      ],
+      "callSiteCount": 2,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.previewSchedule",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.previewStage",
+      "callerFiles": [
+        "src/features/admin/tournaments/tabs/TournamentFormatTab.tsx"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.previewSubstitution",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.previewTeamGeneration",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.promoteWaitlistEntry",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.repairStage",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.setTournamentMatchSchedule",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.substituteRosterMember",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    },
+    {
+      "convexOperation": "anyApi.tournaments.updateGroupAssignments",
+      "callerFiles": [
+        "src/lib/tournaments.ts"
+      ],
+      "callSiteCount": 1,
+      "intendedSupabaseContract": "NOT_MAPPED",
+      "migrationImplementation": "No operation-level replacement verified in this execution.",
+      "authorization": "Supabase authorization/RLS parity not verified.",
+      "realtimeBehavior": "Realtime/subscription parity not verified.",
+      "tests": [],
+      "status": "CONVEX_SOURCE_CALLSITE__REACHABILITY_AND_REPLACEMENT_UNVERIFIED",
+      "testEvidenceStatus": "NOT_MAPPED"
+    }
+  ]
+}
