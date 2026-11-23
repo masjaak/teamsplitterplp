@@ -24,14 +24,14 @@ jobs:
         run: npm ci
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
-      - name: Landing typecheck and focused regression
-        run: |
-          npm run typecheck
-          npx vitest run src/features/landing/LandingEditorial.test.tsx
+      - name: Landing focused regression
+        run: npx vitest run src/features/landing/LandingEditorial.test.tsx
       - name: Production-like preview browser acceptance
         env:
-          PLP_VISUAL_URL: https://teamsplitterplp-eeyfrw0nc-masjaaks-projects.vercel.app
+          PLP_VISUAL_URL: https://teamsplitterplp-53hldo8jt-masjaaks-projects.vercel.app
         run: node scripts/plp-landing-browser-qa.mjs
+      - name: Repository typecheck (separate gate, including Admin route codegen)
+        run: npm run typecheck
       - name: Upload visual evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
