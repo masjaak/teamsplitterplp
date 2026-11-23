@@ -1,0 +1,34 @@
+{
+  "release": "A",
+  "status": "BLOCKED_NOT_DEPLOYED",
+  "branch": "release/plp-landing-a",
+  "base": "f3ccf8e306858ccf3f5d64abcf9f977c9442d450",
+  "remoteMain": "45319871e0a7046623ac2a795d5cf9174ae51b46",
+  "releaseCommit": null,
+  "productionDeployment": "dpl_7d9v4trAwaw7UzW6ZfzmpKMrc7as",
+  "checks": {
+    "typecheck": "PASS",
+    "unitIntegration": { "status": "PASS", "files": 403, "tests": 4335 },
+    "productionBuild": "PASS",
+    "artifact": "PASS",
+    "scopedLint": { "status": "PASS", "errors": 0, "warnings": 0 },
+    "mainLintBaseline": { "errors": 7787, "warnings": 50 },
+    "canonicalSourceLintBaseline": { "errors": 8073, "warnings": 46 },
+    "candidateLint": { "errors": 8052, "warnings": 46 },
+    "dependencyAudit": { "high": 0, "critical": 0, "moderate": 11 },
+    "routeSmoke": { "status": "PASS_OFFLINE_FIXTURE_ONLY", "hydrated": 49, "total": 49, "runtimeErrors": 0 },
+    "responsiveCommunity": "PASS_PARTIAL_SEE_RESPONSIVE_JSON",
+    "publicVisualGate": "FAIL_LIVE_STAT_READINESS_TIMEOUT",
+    "liveDataAndPrivacyAcceptance": "BLOCKED_CONVEX_DISABLED",
+    "completeReleaseCheck": "NOT_COMPLETE"
+  },
+  "blocker": {
+    "deployment": "mellow-ermine-742",
+    "message": "You have exceeded the free plan limits, so your deployments have been disabled.",
+    "nextStep": "Service owner restores the existing Convex deployment, then rerun live acceptance and release gates. Reconcile remote main with existing canonical production history before integration."
+  },
+  "productionChanged": false,
+  "billingChanged": false,
+  "integrationBranchPreserved": true,
+  "releaseBStarted": false
+}

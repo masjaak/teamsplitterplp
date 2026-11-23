@@ -1,5 +1,4 @@
 import type { PublicSocialLink } from "@/features/landing/PublicChrome";
-import { faqItems } from "@/features/landing/landingContentData";
 
 export function buildLandingStructuredData(socialLinks: PublicSocialLink[]) {
   return {
@@ -14,14 +13,6 @@ export function buildLandingStructuredData(socialLinks: PublicSocialLink[]) {
         sameAs: socialLinks.map((item) => item.url),
       },
       { "@type": "WebSite", name: "Pak Login Pak", url: "https://pakloginpak.web.id" },
-      {
-        "@type": "FAQPage",
-        mainEntity: faqItems.map((item) => ({
-          "@type": "Question",
-          name: item.q,
-          acceptedAnswer: { "@type": "Answer", text: item.a },
-        })),
-      },
     ],
   };
 }

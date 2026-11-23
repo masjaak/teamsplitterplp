@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   assertArtifactContract,
   assertDeploymentIdentity,
@@ -8,14 +9,22 @@ import {
   assertSingleRootRoute,
 } from "./release-guard-lib.mjs";
 
+const releaseContract = JSON.parse(
+  readFileSync(new URL("../release-contract.json", import.meta.url), "utf8"),
+);
+
 const contract = {
   canonicalWorktree: "/canonical/plp",
   canonicalBranch: "production/plp-canonical",
   remote: "https://github.com/masjaak/teamsplitterplp.git",
   vercel: { orgId: "team", projectId: "project" },
   public: {
-    artifactMarkers: ["data-landing-v3-structure", "plp-public", "Mabar rapi, turnamen jalan."],
-    forbiddenLegacyTokens: ["landing-shell", "SISTEM KOMUNITAS YANG TERASA RAPI."],
+    artifactMarkers: ["data-landing-v3-structure", "plp-public", "MAIN BARENG."],
+    forbiddenLegacyTokens: [
+      "landing-shell",
+      "SISTEM KOMUNITAS YANG TERASA RAPI.",
+      "Mabar rapi, turnamen jalan.",
+    ],
   },
 };
 
@@ -123,13 +132,48 @@ describe("PLP release guard", () => {
     );
   });
 
-  it("D: accepts an unchanged canonical artifact after a Hermes-only change", () => {
+  it("release contract targets the active Landing V02 composition", () => {
+    expect(releaseContract.public.artifactMarkers).toEqual(
+      expect.arrayContaining(["MAIN BARENG.", "BESOK SIBUK LAGI."]),
+    );
+    expect(releaseContract.public.requiredMarkers).toEqual(
+      expect.arrayContaining(["LandingActivityCards", "LandingPhotoStories", "PublicFooter"]),
+    );
+    expect(releaseContract.public.requiredMarkers).not.toContain(
+      "Yang sering ditanya sebelum login.",
+    );
+    expect(releaseContract.public.stylesheet).toBe("src/features/landing/landingEditorial.css");
+    expect(releaseContract.public.requiredMarkers).toEqual(
+      expect.arrayContaining(["MALAM YANG", "JADI CERITA."]),
+    );
+    expect(releaseContract.public.requiredMarkers).not.toContain("MALAM YANG JADI CERITA.");
+  });
+
+  it("accepts the real composed V02 route and stylesheet", () => {
+    const routeSource = readFileSync(releaseContract.public.route, "utf8");
+    const componentSource = readFileSync(releaseContract.public.component, "utf8");
+    const componentSources = releaseContract.public.componentSources.map((path: string) =>
+      readFileSync(path, "utf8"),
+    );
+    const stylesheet = readFileSync(releaseContract.public.stylesheet, "utf8");
+    expect(() =>
+      assertPublicSourceContract({
+        routeSource,
+        componentSource,
+        componentSources,
+        stylesheet,
+        legacyPaths: [],
+      }),
+    ).not.toThrow();
+  });
+
+  it("D: accepts the active V02 artifact after a Hermes-only change", () => {
     expect(() => assertReleaseScope("HERMES_ONLY", ["convex/hermesOps.ts"])).not.toThrow();
     expect(() =>
       assertArtifactContract({
-        indexHtml: '<main data-landing-v3-structure="true">Mabar rapi, turnamen jalan.</main>',
-        artifactText: "data-landing-v3-structure plp-public Mabar rapi, turnamen jalan.",
-        contract,
+        indexHtml: '<main data-landing-v3-structure="true">MAIN BARENG. BESOK SIBUK LAGI.</main>',
+        artifactText: "data-landing-v3-structure plp-public MAIN BARENG. BESOK SIBUK LAGI.",
+        contract: releaseContract,
       }),
     ).not.toThrow();
   });
@@ -168,15 +212,15 @@ describe("PLP release guard", () => {
     expect(() =>
       assertArtifactContract({
         indexHtml:
-          '<main data-landing-v3-structure="true">Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.</main>',
+          '<main data-landing-v3-structure="true">MAIN BARENG. BESOK SIBUK LAGI. Mabar rapi, turnamen jalan.</main>',
         artifactText:
-          "data-landing-v3-structure plp-public Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.",
-        contract,
+          "data-landing-v3-structure plp-public MAIN BARENG. BESOK SIBUK LAGI. Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.",
+        contract: releaseContract,
       }),
     ).toThrow("legacy homepage token");
   });
 
-  it("rejects a public source that does not expose the V3 route contract", () => {
+  it("rejects a public source that does not expose the Landing route contract", () => {
     expect(() =>
       assertPublicSourceContract({
         routeSource: "export function Route() { return null; }",
@@ -187,18 +231,19 @@ describe("PLP release guard", () => {
     ).toThrow("canonical PublicLanding");
   });
 
-  it("checks public markers across the composed landing owners", () => {
+  it("checks V02 composition markers across the active landing owners", () => {
     expect(() =>
       assertPublicSourceContract({
         routeSource:
           'import { PublicLanding } from "@/components/PublicLanding"; return <PublicLanding />',
         componentSource:
-          'data-landing-v3-structure="true" plp-opening-frame plp-team-strip plp-community-section',
+          'data-landing-v3-structure="true" LandingActivityCards LandingPhotoStories PublicFooter',
         componentSources: [
-          'plp-map-stage plp-public-cta "Tempat mabar yang santai, rapi, dan solid."',
-          '"Sebaran member, tanpa buka data pribadi." "Yang sering ditanya sebelum login." "Siap login bareng PLP?"',
+          "plp-hall-portal-hero CommunityMap LandingChampions MerchandiseEditorial EditorialReviews FinalCta",
+          '"MAIN BARENG." "CERITA PANJANG." "KEGIATAN" "MEMBER." "DARI MANA" "BAWA PLP" "KELUAR ROOM." "MALAM YANG" "JADI CERITA." "BESOK SIBUK LAGI."',
         ],
-        stylesheet: ".plp-public .plp-team-strip @keyframes plp-hero-team-orbit {}",
+        stylesheet:
+          ".plp-editorial-section .plp-photo-stage @media (prefers-reduced-motion: reduce) {}",
         legacyPaths: [],
       }),
     ).not.toThrow();

@@ -1,0 +1,137 @@
+{
+  "mode": "final production build; backend disabled; populated sections NOT VERIFIED",
+  "focus": {
+    "visible": true,
+    "outline": "rgb(255, 222, 80)",
+    "width": "3px"
+  },
+  "reducedMotion": true,
+  "results": [
+    {
+      "width": 1440,
+      "overflow": false,
+      "titleLines": 2,
+      "ctaHeight": 48,
+      "hero": true,
+      "community": 1,
+      "mapFactWidths": [
+        320,
+        320,
+        320
+      ],
+      "mapValueTops": [
+        2302.3359375,
+        2363.7734375,
+        2425.2109375
+      ],
+      "mapLabelsFit": true,
+      "artworkLoaded": true,
+      "liveDataAvailable": false
+    },
+    {
+      "width": 1024,
+      "overflow": false,
+      "titleLines": 2,
+      "ctaHeight": 48,
+      "hero": true,
+      "community": 1,
+      "mapFactWidths": [
+        298.6640625,
+        298.6640625,
+        298.6640625
+      ],
+      "mapValueTops": [
+        2071.8828125,
+        2133.3203125,
+        2194.7578125
+      ],
+      "mapLabelsFit": true,
+      "artworkLoaded": true,
+      "liveDataAvailable": false
+    },
+    {
+      "width": 768,
+      "overflow": false,
+      "titleLines": 2,
+      "ctaHeight": 48,
+      "hero": true,
+      "community": 1,
+      "mapFactWidths": [
+        208,
+        208,
+        208
+      ],
+      "mapValueTops": [
+        2654.5,
+        2654.5,
+        2654.5
+      ],
+      "mapLabelsFit": true,
+      "artworkLoaded": true,
+      "liveDataAvailable": false
+    },
+    {
+      "width": 390,
+      "overflow": false,
+      "titleLines": 3,
+      "ctaHeight": 48,
+      "hero": true,
+      "community": 1,
+      "mapFactWidths": [
+        98,
+        98,
+        98
+      ],
+      "mapValueTops": [
+        2138.9765625,
+        2138.9765625,
+        2138.9765625
+      ],
+      "mapLabelsFit": true,
+      "artworkLoaded": true,
+      "liveDataAvailable": false
+    },
+    {
+      "width": 360,
+      "overflow": false,
+      "titleLines": 3,
+      "ctaHeight": 48,
+      "hero": true,
+      "community": 1,
+      "mapFactWidths": [
+        88,
+        88,
+        88
+      ],
+      "mapValueTops": [
+        2130.4140625,
+        2130.4140625,
+        2130.4140625
+      ],
+      "mapLabelsFit": true,
+      "artworkLoaded": true,
+      "liveDataAvailable": false
+    },
+    {
+      "width": 320,
+      "overflow": false,
+      "titleLines": 3,
+      "ctaHeight": 48,
+      "hero": true,
+      "community": 1,
+      "mapFactWidths": [
+        74.6640625,
+        74.6640625,
+        74.6640625
+      ],
+      "mapValueTops": [
+        2080.0625,
+        2080.0625,
+        2080.0625
+      ],
+      "mapLabelsFit": true,
+      "artworkLoaded": true,
+      "liveDataAvailable": false
+    }
+  ]
+}

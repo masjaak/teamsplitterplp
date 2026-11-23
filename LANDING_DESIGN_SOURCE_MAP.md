@@ -1,0 +1,66 @@
+# PLP Landing Design Source Map
+
+Status: native sources recovered and inspected through authenticated Pen CLI. No original .pen document was saved or modified. Native design approval and implementation parity are tracked separately.
+
+## Source hierarchy
+
+1. **Hero/Hall and locked ending:** PLP V06.1.pen contains the V06 full-page master and V06.1 Hero desktop/mobile storyboards. V02 information architecture marks Hero/Hall and closing/Footer locked. V06.3-F/G are later local runtime prototypes; no V06.3 .pen was found.
+2. **Current middle page:** PLP-Landing-Middle-Sections-V02.pen is the native current source. Its xBzhO board is “Approved Consolidated Information Architecture”; q5FeX calls its revisions “Current V02.” It contains current Community, Activity Cards, Member Gallery, Map, Champions, Merch, Testimonials, and Portal-boundary frames.
+3. **Hero buttons:** Button Lab V01.2 is the protected native Join/Liquid revision.
+4. **Portal history:** Hall Portal Section02 V01 is the original proposal/export set; the V02 native document includes the later Portal-to-Editorial geometry.
+
+The “PLP / Landing / Desktop — V02” frames inside PLP V06.1.pen are an older internal iteration, not the separate current Middle Sections V02 document. The V01 middle source and its Member App showcase are superseded by current V02. V02 explicitly has no standalone Member App showcase and no separate Upcoming Events list; Passport remains a compact /profile utility.
+
+Owner-directed Gallery revision (23 November 2026): the V02 export remains the source for PLP typography, community tone, story selection, and motion behavior, while its outer heading, inset gray photo stage, upper-right selector, and visible story caption are superseded by the latest explicit feedback. The active implementation is full-bleed with the heading and glass selector over the photo. This approved owner correction intentionally differs from the earlier native Gallery frame.
+
+## Native document inventory
+
+| Document | Last modified | Inspected frame references | Status |
+| --- | --- | --- | --- |
+| /Users/masjak/Documents/PAKLOGINPAK/plp-landing-middle-sections-v01/PLP-Landing-Middle-Sections-V02.pen | 2026-11-17 10:27:07 | IA xBzhO; audit q5FeX; desktop/tablet/mobile flows zuN3r/SVoRo/l064k; Community SZ9Mk and responsive siblings; Activity rskXo/oekRf/riLPi/HIGPr/g3H9is/uxLYq/dt5GD; dynamic scenarios i4lYo; Gallery rxYu9/S7yH8/cuD9C/TymLC/AEO5j; Map NRQxO; Champions SiKbc; Merch Pvrzq; Testimonials pUI0r; Portal boundary C263QX/pBUbo/ypJ0y. | **APPROVED** current middle source; native screenshots and text were inspected through CLI. |
+| /Users/masjak/Documents/PAKLOGINPAK/plp-motion-lab-v06.1/PLP V06.1.pen | 2026-11-14 01:43:37 | V06 full-page CgSVh/oaRJD; Hero sX9TQ/G3ysfz; V06.1 storyboards EDlxO/jtCCW/e8yi6X/o1uGc9/SnYQg/UFWvX/ncyql; desktop navigation OiuCp; locked closing TD7LK, yellow CTA child pyTH1. | **APPROVED** locked Hero/closing baseline per V02 IA. |
+| /Users/masjak/Documents/PAKLOGINPAK/plp-landing-button-lab-v01/PLP-Landing-Button-Lab-V01.2.pen | 2026-11-15 16:52:55 | Join/Liquid default, hover, pressed, focus and disabled components; Join RYaUK, Liquid TtmdI. | **APPROVED** protected control revision. |
+| /Users/masjak/Documents/PAKLOGINPAK/plp-hall-portal-design-v01/PLP-Hall-Portal-Section02-V01.pen | 2026-11-15 21:19:51 | Original Portal proposal and desktop/tablet/mobile/reduced-motion exports. | **SUPERSEDED** as the standalone current layout; retained for history. |
+| /Users/masjak/Documents/PAKLOGINPAK/plp-landing-middle-sections-v01/PLP-Landing-Middle-Sections-V01.pen | 2026-11-16 09:58:02 | Earlier Community, Member App showcase, Map, Seasons, Merch and Reviews boards. | **SUPERSEDED** by current Middle Sections V02. |
+| /Users/masjak/Documents/PAKLOGINPAK/WEB ASSET NEW/PLP-Landing-Middle-Sections-V01.pen | 2026-11-16 08:50:48 | Opened in CLI; no top-level nodes. | **EMPTY COPY**, not a source. |
+| /Users/masjak/Documents/PAKLOGINPAK/WEB ASSET NEW/untitled.pen | 2026-11-15 20:40:18 | Opened in CLI; no top-level nodes. | **EMPTY / EXPERIMENTAL**, not a source. |
+| /Users/masjak/Documents/PAKLOGINPAK/plp-motion-lab/PLP V06.pen | 2026-11-13 11:05:00 | Original V06 native design retained in V06.1 history. | **SUPERSEDED** by V06.1 Hero updates and V02 middle frames. |
+| /Users/masjak/Documents/PAKLOGINPAK/plp-landing-button-lab-v01/PLP-Landing-Button-Lab-V01.1.pen | 2026-11-15 14:04:41 | Earlier full-pill button revision. | **SUPERSEDED** by V01.2. |
+
+No PLP REDESIGN WEB.pen or V06.3-F/G .pen was found under Documents, Developer, Downloads, or Desktop. The V06.3-F/G directories are local runtime prototypes, not native design files. Pen CLI workspace listing returns Personal/Shared only; it provides no supported recent-document listing.
+
+## Approved section-to-component map
+
+| Landing section | Approved native source and frame | Design/interaction contract | Current component | Final local review — 23 November 2026 |
+| --- | --- | --- | --- | --- |
+| Navbar | V06.1 native Hero/navigation baseline, followed by the preserved V06.3-G header and V02 compact Passport utility. OiuCp is an older navy navigation component. | Preserve destinations. No duplicate Join CTA; V01.2 Hero Join remains the sign-up action. | PublicNav in src/features/landing/PublicChrome.tsx | **PASS — local browser.** Desktop links and mobile menu render; opening the mobile menu exposes Mabar, Cerita PLP, Player Passport and Merch. |
+| Hero | V06 sX9TQ desktop / G3ysfz mobile; V06.1 storyboards; V02 IA xBzhO locks Hero/Hall. | Centered invitation, Hall/trophy/flag/team scene; CTA behavior from Button Lab V01.2. | LandingHeroIntro in LandingSections.tsx, hosted by HallPortal.tsx | **PASS — local browser at all six widths.** One primary heading and both Hero actions remain in the layout. |
+| Hall Portal | V02 C263QX desktop, pBUbo tablet, ypJ0y mobile; V02 audit q5FeX. | Existing Hall scene releases into Community; one progress owner, reverse traversal, reduced-motion/static path. | HallPortal.tsx, hall/hallPortalRuntime.ts | **PASS — local browser and interaction QA.** Normal motion uses one canvas; reduced motion selects the static poster and removes the canvas. Physical-device FPS and memory remain unverified. |
+| Community Introduction | V02 SZ9Mk desktop and responsive Community frames | KENAL PLP; MAIN BARENG. CERITA PANJANG.; authentic Ngobrol Santai artwork; supplied copy and /about CTA. Native desktop positions include 96px display title, image x880/y160 at 480×270, copy and CTA in the right column. | CommunityEditorial in LandingReleaseA.tsx | **PASS — desktop/mobile comparisons.** Copy and supplied archive artwork are present in the approved two-column desktop and stacked phone compositions. |
+| Activity Cards | V02 rskXo and responsive siblings; dynamic board i4lYo; spec dated 16 Nov | 0 omits stage; 1 has no pin; 2 shortens stack; 3 featured stack; 4+ first three plus same-section continuation. One parent progress value; covered cards inert; stable links stay available. Phone/reduced motion use ordered normal flow. | LandingActivityCards.tsx | **PASS — presentation and interaction tests.** Count states and focus/reduced-motion paths are covered. Local development records are labeled; production CMS records remain unconnected. |
+| Upcoming Events | V02 IA xBzhO, audit q5FeX, dynamic Activity spec | No standalone event list. Schedule availability/routes belong to Activity Cards; release goes to Member Gallery, never another event list. Preserve /jadwal. | LandingActivityCards.tsx retains schedule anchor and destination | **PASS.** No standalone Events section; the existing `/jadwal` link navigates. Its local signed-out route stops at the auth-loading shell because this browser has no Clerk binding. |
+| Member Gallery | V02 S7yH8 1440, rxYu9 1920, cuD9C 1024, TymLC 768, AEO5j 390; owner revision 23 Nov 2026 | Full-bleed photo stage; heading and horizontal glass selector at upper-left; no visible selected-story caption; manual selection, shared desktop scroll progress, responsive and reduced-motion flow. Owner revision supersedes the older inset/upper-right/caption composition. Authentic photography remains pending. | LandingPhotoStories.tsx | **PASS — structure and keyboard/touch selection.** Full-bleed stage and heading/selector position are correct at all six widths. Story controls respond to Tab+Enter. Real photo crop, contrast and CMS delivery remain blocked on authorized member photography. |
+| Community Map | V02 NRQxO | Map-left/data-rail-right; heading DARI MANA AJA, PAK?; public aggregates, province selector, dated/stale + privacy labels, /distribution-map CTA. | CommunityMap in LandingReleaseA.tsx | **PASS — layout comparison.** Public aggregate and privacy labels remain in the composition; current live values were not verified without a backend binding. |
+| Hall of Champions | V02 SiKbc | Dark warm surface; featured champion artwork, verified metadata selector, archive hierarchy and /history CTA. | LandingChampions.tsx | **PASS — desktop/mobile comparison.** Selector and archive route remain; live data is still owned by the existing public projection. |
+| Merchandise | V02 Pvrzq | Product image plane, BAWA PLP KELUAR ROOM., Hitam/Putih selectors, dark /merch CTA; keep catalog/Quick View owners. | MerchandiseEditorial in LandingMerchShowcase.tsx | **PASS — local browser.** Approved product composition and the existing Quick View modal render; product data remains on its current owner. |
+| Testimonials | V02 pUI0r, audit q5FeX | One authentic quote at a time, attribution, manual controls, no autoplay; light quote surface. | EditorialReviews.tsx | **PASS — presentation comparison.** Manual quote navigation remains; live public review data was unavailable in the local browser. |
+| Closing CTA + Footer | V06.1 TD7LK, CTA child pyTH1; V02 IA xBzhO locks it | Kinetic headline, yellow closing surface, /sign-up CTA, compact footer identity/links. Preserve required social/legal destinations without the old blue footer treatment. | FinalCta in LandingSections.tsx, PublicFooter in PublicChrome.tsx | **PASS — desktop/mobile comparison.** Yellow closing, sign-up/sign-in utilities and retained social/legal/footer destinations are present. |
+
+V02 order: Hero/Hall → Community → Activity Cards → Member Gallery → Map → Hall of Champions → Merchandise → Testimonials → locked closing/Footer. V02 explicitly excludes a separate Upcoming Events list and a standalone Member App showcase; Passport remains a compact /profile utility. The old V01 Member App showcase is superseded.
+
+## Tokens and evidence
+
+V02 token board BwiTF: Bricolage Grotesque / DM Sans; #171815, #F5F4F0, #FFDE50, #BFC0B8; content radius 12px, product plane 20px; desktop/tablet/mobile gutters 80/48/40/24px; story type 96px, Activity 84px, Gallery/Map/Champions 80px; Activity-card title 36px desktop / 28px phone; body 20/18/17/16px; 64/80/96px section rhythm. No section numbers, fabricated photos, glow, extra product section, or second closing.
+
+Native V02/V06.1 screenshots were captured with TakeScreenshot and inspected in the prior authenticated Pen CLI session. The live Pencil app was disconnected during this finalization session, so review used the saved native/browser comparisons under qa/landing-v02. The old Gallery frame is not the acceptance target after the owner-directed 23 November full-bleed revision.
+
+
+## Implemented candidate — 23 November 2026
+
+The active root composition now uses the V02 section order. Activity has reversible shared-progress card motion and a keyboard/static path. Gallery now follows the 23 November owner revision: edge-to-edge viewport-height photography, heading and glass story navigation overlaid at upper-left, no visible bottom-left story caption, and a horizontally scrollable mobile selector. Map uses the approved Indonesia geometry with dynamic public-city circles. Community, Champions, Merchandise, and Reviews retain their public content owners. The approved closing replaces the old photo CTA, and the Landing Footer uses the same yellow surface.
+
+Native V02 current exports were compared with the browser in qa/landing-v02/comparisons.html and comparisons-mobile.html. Their screenshot counterparts are under qa/landing-v02/screenshots/comparison-*.png. Normal-motion Hero captures cover all six requested widths on the actual root route. Native exact pixel equivalence is not asserted because CMS content, image ratios, available records, and font rasterization vary.
+
+The V01.2 button geometry and later runtime refinements take precedence over the older V06 yellow-button specimen. The latest Champions and Merch exports use dark surfaces/buttons. The older source-map description of light Champions and a yellow Merch CTA was corrected during implementation.
+
+The Footer retains existing legal, social and route destinations in addition to the compact approved ending. A sign-in utility remains beside the sign-up invitation. These functional preservation choices extend the native closing reference. The map specimen in QA uses five sample members in two cities, with values supplied through presentation props. Production values remain data-owned.

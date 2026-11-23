@@ -1,0 +1,127 @@
+{
+  "hall": [
+    {
+      "y": 0,
+      "canvases": 1,
+      "state": "ready"
+    },
+    {
+      "y": 375,
+      "canvases": 1,
+      "state": "ready"
+    },
+    {
+      "y": 750,
+      "canvases": 1,
+      "state": "ready"
+    },
+    {
+      "y": 375,
+      "canvases": 1,
+      "state": "ready"
+    },
+    {
+      "y": 0,
+      "canvases": 1,
+      "state": "ready"
+    }
+  ],
+  "stack": [
+    {
+      "y": 1650,
+      "enhanced": "true",
+      "inert": [
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "y": 2290,
+      "enhanced": "true",
+      "inert": [
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "y": 2930,
+      "enhanced": "true",
+      "inert": [
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "y": 2290,
+      "enhanced": "true",
+      "inert": [
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "y": 1650,
+      "enhanced": "true",
+      "inert": [
+        false,
+        true,
+        true
+      ]
+    }
+  ],
+  "focusStatic": "false",
+  "gallerySelected": "true",
+  "champion": "Awal ceritanya",
+  "merch": "/qa/landing-v02/assets/shirt-white.webp",
+  "review": "Contoh pengujian pergantian ulasan. Bukan ulasan member terbit.",
+  "closing": [
+    {
+      "enabled": "true",
+      "visibility": "hidden",
+      "opacity": "0"
+    },
+    {
+      "enabled": "true",
+      "visibility": "hidden",
+      "opacity": "0"
+    },
+    {
+      "enabled": "true",
+      "visibility": "visible",
+      "opacity": "1"
+    }
+  ],
+  "closingKeyboard": "false",
+  "counts": [
+    {
+      "count": 0,
+      "cards": 0,
+      "stage": 0
+    },
+    {
+      "count": 1,
+      "cards": 1,
+      "stage": 1
+    },
+    {
+      "count": 2,
+      "cards": 2,
+      "stage": 1
+    },
+    {
+      "count": 5,
+      "cards": 5,
+      "stage": 1
+    },
+    {
+      "count": 20,
+      "cards": 20,
+      "stage": 1
+    }
+  ],
+  "pageErrors": []
+}

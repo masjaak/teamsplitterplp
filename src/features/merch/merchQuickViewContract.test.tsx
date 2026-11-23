@@ -99,7 +99,8 @@ describe("Landing page Quick View contract", () => {
   });
 
   it("LandingMerchShowcase opens Quick View not detail route", () => {
-    expect(landingSource).toContain("setQuickViewProduct(product)");
+    expect(landingSource).toContain("setQuickViewProduct(product.slug)");
+    expect(landingSource).toContain("useMerchProductBySlug(slug)");
   });
 });
 

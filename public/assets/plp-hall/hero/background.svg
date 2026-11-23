@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1672" height="941" viewBox="0 0 1672 941">
+  <title>PLP hero full-bleed ivory grid background</title>
+  <defs>
+    <radialGradient id="light" cx="48%" cy="39%" r="78%">
+      <stop offset="0%" stop-color="#fff9f5"/>
+      <stop offset="39%" stop-color="#fbf1eb"/>
+      <stop offset="100%" stop-color="#ebd9cf"/>
+    </radialGradient>
+    <linearGradient id="vertical" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f9eae3" stop-opacity="0.21"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ddc6b8" stop-opacity="0.16"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 H0 V40" fill="none" stroke="#ffffff" stroke-opacity="0.50" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1672" height="941" fill="url(#light)"/>
+  <rect width="1672" height="941" fill="url(#vertical)"/>
+  <rect width="1672" height="941" fill="url(#grid)"/>
+</svg>

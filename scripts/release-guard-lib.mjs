@@ -106,21 +106,35 @@ export function assertPublicSourceContract({
   const composedComponentSource = [componentSource, ...componentSources].join("\n");
   for (const marker of [
     'data-landing-v3-structure="true"',
-    "plp-opening-frame",
-    "plp-team-strip",
-    "plp-community-section",
-    "plp-map-stage",
-    "plp-public-cta",
-    "Tempat mabar yang santai, rapi, dan solid.",
-    "Sebaran member, tanpa buka data pribadi.",
-    "Yang sering ditanya sebelum login.",
-    "Siap login bareng PLP?",
+    "plp-hall-portal-hero",
+    "LandingActivityCards",
+    "LandingPhotoStories",
+    "CommunityMap",
+    "LandingChampions",
+    "MerchandiseEditorial",
+    "EditorialReviews",
+    "FinalCta",
+    "PublicFooter",
+    "MAIN BARENG.",
+    "CERITA PANJANG.",
+    "KEGIATAN",
+    "MEMBER.",
+    "DARI MANA",
+    "BAWA PLP",
+    "KELUAR ROOM.",
+    "MALAM YANG",
+    "JADI CERITA.",
+    "BESOK SIBUK LAGI.",
   ]) {
     if (!composedComponentSource.includes(marker)) {
       fail(`FAIL CLOSED: missing public marker ${marker}`);
     }
   }
-  for (const marker of [".plp-public", ".plp-team-strip", "@keyframes plp-hero-team-orbit"]) {
+  for (const marker of [
+    ".plp-editorial-section",
+    ".plp-photo-stage",
+    "prefers-reduced-motion: reduce",
+  ]) {
     if (!stylesheet.includes(marker))
       fail(`FAIL CLOSED: missing public stylesheet marker ${marker}`);
   }
@@ -143,7 +157,7 @@ export function assertSingleRootRoute({ routeTreeSource, routeFiles, legacyPaths
 
 export function assertArtifactContract({ indexHtml, artifactText, contract }) {
   if (!indexHtml.includes("data-landing-v3-structure")) {
-    fail("FAIL CLOSED: built / artifact does not contain the canonical V3 homepage");
+    fail("FAIL CLOSED: built / artifact does not contain the canonical Landing homepage");
   }
   for (const marker of contract.public.artifactMarkers) {
     if (!artifactText.includes(marker)) fail(`FAIL CLOSED: built artifact is missing ${marker}`);

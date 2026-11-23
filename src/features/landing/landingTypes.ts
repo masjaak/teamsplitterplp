@@ -3,6 +3,11 @@ import type { SnapshotRow } from "@/lib/distribution-snapshots";
 import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
 import type { PublicUpcomingEventSlide } from "@/features/upcoming-events/UpcomingEventCarousel";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
+import type {
+  LandingEditorialCollection,
+  EditorialRecord,
+  PhotoStory,
+} from "@/features/landing/landingEditorialTypes";
 import type { MerchProduct } from "@/data/merch";
 import type { CityData } from "@/services/locationAggregator";
 
@@ -22,34 +27,19 @@ export type DistributionPreview = {
 
 export type CommunitySettings = {
   sosmedLinks: Array<{ platform: string; username: string; url: string }>;
-};
-
-export type Tournament = {
-  id: string;
-  title: string;
-  status: string;
-  champion: string | null;
-  bracketStatus: string | null;
-};
-
-export type LandingStats = {
-  signedInMembersCount: number;
-  uniqueCitiesCount: number;
-  activeRoomCount: number;
-  activeRoomLabel: string | null;
-  seasonCount: number;
-  updatedAt?: number;
+  championShowcases?: import("@/lib/homepage-slides").ChampionShowcaseSlideResolved[];
 };
 
 export interface PublicLandingProps {
+  publicDataError?: boolean;
   dist?: Distribution;
   activeSnapshot?: SnapshotRow | null;
   settings?: CommunitySettings | null;
-  tournaments?: Tournament[];
   reviews?: PublicReview[];
   assets?: LandingImageAsset[];
   upcomingEventSlides?: PublicUpcomingEventSlide[];
-  stats?: LandingStats;
+  activityCards?: LandingEditorialCollection<EditorialRecord>;
+  photoStories?: LandingEditorialCollection<PhotoStory>;
   featuredProduct?: MerchProduct | null;
   showcaseProducts?: LandingShowcaseProduct[] | null;
   showcaseSettings?: { autoplayEnabled: boolean; autoplayIntervalMs: number };

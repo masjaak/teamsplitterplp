@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PLP mobile design comparison</title>
+    <style>
+      :root { color-scheme: light; font: 16px/1.5 sans-serif; color: #171815; background: #eee; }
+      body { margin: 0; }
+      h1 { margin: 24px; }
+      section { padding: 24px; }
+      h2 { font-size: 22px; }
+      .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 390px)); gap: 20px; }
+      .pair img { display: block; width: 100%; height: auto; }
+      figure { margin: 0; }
+      figcaption { margin-bottom: 10px; font-weight: 600; }
+      .note { max-width: 780px; }
+      @media (max-width: 820px) { .pair { grid-template-columns: minmax(0, 390px); } }
+    </style>
+  </head>
+  <body>
+    <h1>PLP mobile design comparison</h1>
+    <p class="note" style="margin: 24px">Earlier native V02 references are on the left. The Gallery right column follows the owner's 23 November full-bleed revision; authentic member photography is pending.</p>
+    <section id="gallery">
+      <h2>Kegiatan Member — owner-directed revision</h2>
+      <p class="note">The previous V02 phone frame is retained for history only. Current implementation puts the heading and a touch-scrollable glass story selector over the full-width stage, with no visible title/description block below.</p>
+      <div class="pair">
+        <figure><figcaption>Earlier V02 native frame</figcaption><img src="references/gallery-390.png" alt="Earlier Gallery mobile layout" /></figure>
+        <figure><figcaption>Current full-bleed Gallery, 390px</figcaption><img src="screenshots/gallery-390-normal.png" alt="Current mobile Gallery layout" /></figure>
+      </div>
+      <div class="pair" style="margin-top: 24px">
+        <figure><figcaption>Glass selector close-up</figcaption><img src="screenshots/gallery-nav-390.png" alt="Current mobile glass story selector" /></figure>
+        <figure><figcaption>Active story state</figcaption><img src="screenshots/gallery-active-390.png" alt="Current selected story on mobile" /></figure>
+      </div>
+    </section>
+    <section id="community"><h2>Community</h2><div class="pair"><figure><figcaption>Native V02</figcaption><img src="references/community-390.png" alt="Native community section" /></figure><figure><figcaption>Browser QA specimen</figcaption><img src="screenshots/community-390.png" alt="Community section in browser" /></figure></div></section>
+    <section id="activity-cards"><h2>Activity Cards</h2><div class="pair"><figure><figcaption>Native V02</figcaption><img src="references/activity-cards-390.png" alt="Native activity cards" /></figure><figure><figcaption>Browser QA specimen</figcaption><img src="screenshots/plp-activity-section-390.png" alt="Activity cards in browser" /></figure></div></section>
+    <section id="map"><h2>Map</h2><div class="pair"><figure><figcaption>Native V02</figcaption><img src="references/map-390.png" alt="Native community map" /></figure><figure><figcaption>Browser QA specimen</figcaption><img src="screenshots/map-390.png" alt="Community map in browser" /></figure></div></section>
+    <section id="champions"><h2>Champions</h2><div class="pair"><figure><figcaption>Native V02</figcaption><img src="references/champions-390.png" alt="Native Champions section" /></figure><figure><figcaption>Browser QA specimen</figcaption><img src="screenshots/champions-390.png" alt="Champions in browser" /></figure></div></section>
+    <section id="merchandise"><h2>Merchandise</h2><div class="pair"><figure><figcaption>Native V02</figcaption><img src="references/merchandise-390.png" alt="Native merchandise" /></figure><figure><figcaption>Browser QA specimen</figcaption><img src="screenshots/merch-390.png" alt="Merchandise in browser" /></figure></div></section>
+    <section id="testimonials"><h2>Testimonials</h2><div class="pair"><figure><figcaption>Native V02</figcaption><img src="references/testimonials-390.png" alt="Native testimonials" /></figure><figure><figcaption>Browser QA specimen</figcaption><img src="screenshots/reviews-390.png" alt="Testimonials in browser" /></figure></div></section>
+    <section id="full-page"><h2>Complete page, reduced motion</h2><div class="pair"><figure><figcaption>Full-page desktop</figcaption><img src="screenshots/full-1440-reduced.png" alt="Full desktop Landing Page" /></figure><figure><figcaption>Full-page mobile</figcaption><img src="screenshots/full-390-reduced.png" alt="Full mobile Landing Page" /></figure></div></section>
+  </body>
+</html>

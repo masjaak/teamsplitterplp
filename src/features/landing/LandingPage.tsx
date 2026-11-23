@@ -1,15 +1,9 @@
 import { useEffect } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { api } from "../../../convex/_generated/api";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { PublicLandingContent } from "@/features/landing/LandingPageContent";
-import type {
-  CommunitySettings,
-  Distribution,
-  LandingStats,
-  Tournament,
-} from "@/features/landing/landingTypes";
+import type { CommunitySettings, Distribution } from "@/features/landing/landingTypes";
 import { useFeaturedMerchProduct, useLandingShowcase } from "@/lib/use-merch";
 import type { SnapshotRow } from "@/lib/distribution-snapshots";
 import {
@@ -19,10 +13,15 @@ import {
 } from "@/lib/analytics-dedupe";
 import { landingDistributionArgs } from "@/lib/phase4a-query-activation";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
+import { useSlowLoading } from "@/lib/use-slow-loading";
+import {
+  landingDataAvailability,
+  landingDataPending,
+} from "@/features/landing/landingDataAvailability";
 
 export function PublicLanding() {
   return (
-    <RouteErrorBoundary fallback={<PublicLandingContent />}>
+    <RouteErrorBoundary fallback={<PublicLandingContent publicDataError />}>
       <PublicLandingWithQueries />
     </RouteErrorBoundary>
   );
@@ -30,32 +29,27 @@ export function PublicLanding() {
 
 function PublicLandingWithQueries() {
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | CommunitySettings
-    | null
-    | undefined;
+    CommunitySettings | null | undefined;
   const activeSnapshot = useQuery(anyApi.distributionSnapshots.getActive, {}) as
-    | SnapshotRow
-    | null
-    | undefined;
+    SnapshotRow | null | undefined;
   const dist = useQuery(
     anyApi.memberDirectory.getMemberDistributionFromDatabase,
     landingDistributionArgs(activeSnapshot),
   ) as Distribution | undefined;
-  const tournaments = useQuery(anyApi.publicContent.publicTournamentList, {}) as
-    | Tournament[]
-    | undefined;
   const reviews = useQuery(anyApi.publicReviews.listApproved, {}) as PublicReview[] | undefined;
-  const assets = useQuery(api.landingAssets.listPublic, {});
-  const upcomingEventSlides = useQuery(api.landingAssets.listUpcomingEventPublic, {});
-  const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
   const featuredProduct = useFeaturedMerchProduct();
-  const { products: showcaseProducts, settings: showcaseSettingsRaw } = useLandingShowcase();
-  const showcaseSettings = showcaseSettingsRaw
-    ? {
-        autoplayEnabled: showcaseSettingsRaw.landingAutoplayEnabled,
-        autoplayIntervalMs: showcaseSettingsRaw.landingAutoplayIntervalMs,
-      }
-    : undefined;
+  const { products: showcaseProducts } = useLandingShowcase();
+  const publicDataPending = landingDataPending([
+    settings,
+    activeSnapshot,
+    dist,
+    reviews,
+    featuredProduct,
+    showcaseProducts,
+  ]);
+  const slowPublicData = useSlowLoading(publicDataPending, 8000);
+  const publicDataError =
+    landingDataAvailability(publicDataPending, slowPublicData) === "unavailable";
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 
   useEffect(() => {
@@ -81,14 +75,10 @@ function PublicLandingWithQueries() {
       dist={dist}
       activeSnapshot={activeSnapshot}
       settings={settings}
-      tournaments={tournaments}
       reviews={reviews}
-      assets={assets}
-      upcomingEventSlides={upcomingEventSlides}
-      stats={stats}
       featuredProduct={featuredProduct}
-      showcaseProducts={showcaseProducts ?? null}
-      showcaseSettings={showcaseSettings}
+      showcaseProducts={showcaseProducts}
+      publicDataError={publicDataError}
     />
   );
 }
