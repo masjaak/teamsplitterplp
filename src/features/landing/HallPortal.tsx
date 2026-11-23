@@ -47,6 +47,7 @@ type HeroMotionModule = {
 };
 
 const POSTER = "/assets/plp-hall/posters";
+const SCENE_LOAD_TIMEOUT_MS = 12_000;
 
 export function HallPortal({
   children,
@@ -207,11 +208,22 @@ export function HallPortal({
 
     const startScene = async () => {
       if (disposed || preference.matches || window.innerHeight <= 620) return;
-      if (stateRef.current !== "poster" && stateRef.current !== "fallback") return;
+      // Do not silently restart 14 MB+ downloads after a failed attempt on every scroll.
+      // The static poster remains the stable fallback until the next page visit.
+      if (stateRef.current !== "poster") return;
       if (!dispatch("load")) return;
       const attempt = ++generation;
       const abort = new AbortController();
       activeAbort = abort;
+      const loadTimeout = window.setTimeout(() => {
+        if (disposed || attempt !== generation || stateRef.current !== "loading") return;
+        world.dataset.fallbackReason = "load-timeout";
+        world.dataset.webgl = "fallback";
+        abort.abort();
+        dispatch("fail");
+        portal.measure();
+        schedule();
+      }, SCENE_LOAD_TIMEOUT_MS);
       try {
         const runtimeUrl = new URL("/assets/plp-hall/runtime/hero-3d.mjs", window.location.origin)
           .href;
@@ -261,12 +273,17 @@ export function HallPortal({
         dispatch("ready");
         portal.measure();
         schedule();
-      } catch {
+      } catch (error) {
         if (disposed || attempt !== generation || preference.matches) return;
+        // Do not suppress the actual failure: it makes deployed 3D diagnostics impossible.
+        world.dataset.fallbackReason = error instanceof Error ? error.message.slice(0, 160) : "unknown";
         world.dataset.webgl = "fallback";
+        console.warn("[PLP Hall] Static poster fallback", error);
         dispatch("fail");
         portal.measure();
         schedule();
+      } finally {
+        window.clearTimeout(loadTimeout);
       }
     };
 

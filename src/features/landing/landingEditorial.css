@@ -1511,3 +1511,9 @@
     padding-top: 28px;
   }
 }
+
+/* Keep the approved Hall poster visible on load failure/context loss. */
+.plp-hall-world[data-webgl="fallback"] canvas,
+.plp-hall-world[data-webgl="recovering"] canvas {
+  visibility: hidden;
+}

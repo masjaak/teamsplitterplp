@@ -569,3 +569,24 @@
   padding: 24px;
   align-self: center;
 }
+
+/* Pen V02 mobile: map metrics precede the snapshot/privacy caption. */
+.plp-a-map-note-mobile { display: none; }
+.plp-a-merch-image-trigger {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.plp-a-merch-image-trigger:focus-visible {
+  outline: 3px solid #171815;
+  outline-offset: 4px;
+}
+@media (max-width: 767px) {
+  .plp-a-map-note-desktop { display: none; }
+  .plp-a-map-note-mobile { display: block; }
+}

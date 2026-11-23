@@ -32,15 +32,22 @@ export function MerchandiseEditorial({
     <section className="plp-release-a plp-a-merch" id="merch" aria-labelledby="merch-title">
       <figure>
         {image && failed !== image.src ? (
-          <img
-            src={image.src}
-            alt={image.alt}
-            width={880}
-            height={650}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailed(image.src)}
-          />
+          <button
+            type="button"
+            className="plp-a-merch-image-trigger"
+            onClick={() => product && setQuickViewProduct(product.slug)}
+            aria-label={`Lihat detail ${product?.name ?? "merch PLP"}`}
+          >
+            <img
+              src={image.src}
+              alt={image.alt}
+              width={880}
+              height={650}
+              loading="lazy"
+              decoding="async"
+              onError={() => setFailed(image.src)}
+            />
+          </button>
         ) : (
           <p role={unavailable && !product ? "alert" : "status"}>
             {loading && !product
@@ -66,10 +73,9 @@ export function MerchandiseEditorial({
           KELUAR ROOM.
         </h2>
         {product && (
-          <>
-            <h3>{product.name}</h3>
-            <p>{product.shortDescription}</p>
-          </>
+          <p>
+            {product.name}{/[.!?]$/.test(product.name) ? "" : "."} {product.shortDescription}
+          </p>
         )}
         {products && products.length > 1 && (
           <label className="plp-a-product-select">
@@ -107,11 +113,7 @@ export function MerchandiseEditorial({
           <a className="plp-a-button" href="/merch">
             Lihat merch PLP
           </a>
-          {product && (
-            <button type="button" onClick={() => setQuickViewProduct(product.slug)}>
-              Lihat detail
-            </button>
-          )}
+
         </div>
       </div>
       {quickViewProduct !== null && (

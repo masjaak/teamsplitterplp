@@ -121,7 +121,7 @@ export function CommunityMap({
               </p>
             )}
           </div>
-          <p className="plp-a-map-note">
+          <p className="plp-a-map-note plp-a-map-note-desktop">
             {date ? `Snapshot ${date}` : "Snapshot agregat publik"}
             {snapshot?.freshnessStatus === "outdated" ? " · Data belum diperbarui." : ""}
             <br />
@@ -137,6 +137,12 @@ export function CommunityMap({
               </div>
             ))}
           </dl>
+          <p className="plp-a-map-note plp-a-map-note-mobile">
+            {date ? `Snapshot ${date}` : "Snapshot agregat publik"}
+            {snapshot?.freshnessStatus === "outdated" ? " · Data belum diperbarui." : ""}
+            <br />
+            Lokasi agregat, bukan alamat anggota.
+          </p>
           <label htmlFor="plp-map-region">Lihat wilayah</label>
           <select
             id="plp-map-region"

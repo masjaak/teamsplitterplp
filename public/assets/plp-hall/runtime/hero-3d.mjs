@@ -375,10 +375,10 @@ export async function createClubhouse(
   if (!valid()) return false;
   const initial = currentState();
   update(initial.progress, initial.reduced, true, false);
+  // Compile once while the static poster is still shown. The old double compile,
+  // duplicate full-scene render and 10s GPU fence delayed first useful content
+  // on slower GPUs and could fail even after a successful WebGL render.
   timings.shaderStart = performance.now();
-  ringLight.visible = beam.visible = false;
-  await renderer.compileAsync(scene, camera);
-  if (!valid()) return false;
   ringLight.visible = beam.visible = true;
   await renderer.compileAsync(scene, camera);
   if (!valid()) return false;
@@ -390,33 +390,18 @@ export async function createClubhouse(
     if (!valid()) return false;
   }
   timings.texturesUploaded = performance.now();
-  // Compilation alone leaves first-use work for materials outside the intro frustum.
+  // Warm the expanded composition once behind the poster, then render the
+  // current scroll state before revealing the canvas.
   update(0.75, false, true, false);
-  ringLight.visible = beam.visible = false;
   renderer.render(scene, camera);
-  ringLight.visible = beam.visible = true;
-  renderer.render(scene, camera);
+  if (!valid()) return false;
   timings.firstUseReady = performance.now();
   const warmState = currentState();
   update(warmState.progress, warmState.reduced, true);
-  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-  gl.flush();
-  try {
-    const complete = await new Promise((resolve, reject) => {
-      const start = performance.now();
-      function check() {
-        const status = gl.clientWaitSync(fence, 0, 0);
-        if (!valid()) resolve(false);
-        else if (status === gl.WAIT_FAILED || performance.now() - start > 10000) reject(new Error("Hero GPU preparation unavailable"));
-        else if (status === gl.TIMEOUT_EXPIRED) setTimeout(check, 8);
-        else resolve(true);
-      }
-      check();
-    });
-    if (!complete) return false;
-  } finally { gl.deleteSync(fence); }
+  if (!valid()) return false;
   timings.gpuReady = performance.now();
   prepared = true;
+  update(warmState.progress, warmState.reduced, true);
   return true;
   }
   await prepareScene();
