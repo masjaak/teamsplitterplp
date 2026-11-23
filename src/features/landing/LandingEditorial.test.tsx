@@ -33,8 +33,23 @@ describe("published activity cards", () => {
     const items = records(count);
     render(<LandingActivityCards collection={ready(items)} />);
     expect(document.querySelectorAll(".plp-editorial-activity-card")).toHaveLength(count);
-    if (count === 0) {
-      expect(document.querySelector(".plp-activity-section")).toBeNull();
+  });
+
+  it("keeps the Activity composition and established destinations when no records are published", () => {
+    const { rerender } = render(<LandingActivityCards collection={{ status: "empty" }} />);
+
+    for (const collection of [{ status: "empty" as const }, ready([])]) {
+      rerender(<LandingActivityCards collection={collection} />);
+      expect(document.querySelector("#mabar.plp-activity-section")).not.toBeNull();
+      expect(screen.getByRole("heading", { name: /beda kota.*satu room/i })).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toMatch(/belum ada kegiatan terbit/i);
+      expect(document.querySelectorAll(".plp-editorial-activity-card")).toHaveLength(0);
+      expect(
+        screen.getByRole("navigation", { name: "Tujuan kegiatan PLP" }).getAttribute("data-empty"),
+      ).toBe("true");
+      expect(screen.getByRole("link", { name: /jadwal plp/i }).getAttribute("href")).toBe(
+        "/jadwal",
+      );
       expect(screen.getByRole("link", { name: "Player Passport" }).getAttribute("href")).toBe(
         "/profile",
       );
@@ -44,8 +59,16 @@ describe("published activity cards", () => {
   it("shows loading and error states as status messages", () => {
     const { rerender } = render(<LandingActivityCards collection={{ status: "loading" }} />);
     expect(screen.getByRole("status").textContent).toMatch(/memuat kegiatan/i);
+    expect(
+      screen.getByRole("navigation", { name: "Tujuan kegiatan PLP" }).getAttribute("data-empty"),
+    ).toBe("true");
+    expect(screen.getByRole("link", { name: /jadwal plp/i }).getAttribute("href")).toBe("/jadwal");
     rerender(<LandingActivityCards collection={{ status: "error" }} />);
     expect(screen.getByRole("alert").textContent).toMatch(/belum dapat memuat kegiatan/i);
+    expect(
+      screen.getByRole("navigation", { name: "Tujuan kegiatan PLP" }).getAttribute("data-empty"),
+    ).toBe("true");
+    expect(screen.getByRole("link", { name: /jadwal plp/i }).getAttribute("href")).toBe("/jadwal");
   });
 
   it("links only records with a supported destination", () => {
@@ -106,9 +129,23 @@ describe("published photo stories", () => {
     expect(overlay?.contains(status)).toBe(false);
   });
 
-  it("omits the gallery when the published collection is empty", () => {
-    const { container } = render(<LandingPhotoStories collection={{ status: "empty" }} />);
-    expect(container.firstChild).toBeNull();
+  it("keeps the full-bleed Gallery stage with an honest empty state and community route", () => {
+    const { rerender } = render(<LandingPhotoStories collection={{ status: "empty" }} />);
+
+    for (const collection of [{ status: "empty" as const }, ready([])]) {
+      rerender(<LandingPhotoStories collection={collection} />);
+      const section = document.querySelector<HTMLElement>("#gallery");
+      const stage = section?.querySelector<HTMLElement>(".plp-photo-stage--status");
+      expect(section).not.toBeNull();
+      expect(stage?.getAttribute("data-gallery-state")).toBe("empty");
+      expect(stage?.contains(screen.getByRole("heading", { name: "KEGIATAN MEMBER." }))).toBe(true);
+      expect(screen.getByRole("status").textContent).toMatch(/belum tersedia/i);
+      expect(screen.getByRole("link", { name: /kenali komunitas plp/i }).getAttribute("href")).toBe(
+        "/about",
+      );
+      expect(section?.querySelector("img")).toBeNull();
+      expect(section?.querySelector(".plp-photo-selectors")).toBeNull();
+    }
   });
 
   it("shows loading and error states without inventing story media", () => {
@@ -123,6 +160,19 @@ describe("published photo stories", () => {
     render(<LandingPhotoStories collection={ready(records(1))} />);
     expect(screen.getByText(/foto asli belum tersedia/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /lihat cerita/i })).toBeNull();
+  });
+
+  it("replaces failed selector thumbnails with the approved placeholder", () => {
+    const items = records(3).map((item) => ({ ...item, imageUrl: `/missing-${item.id}.webp` }));
+    const { container } = render(<LandingPhotoStories collection={ready(items)} />);
+    const button = screen.getByRole("button", { name: "Cerita 0 Dipilih" });
+    const thumbnail = button.querySelector("img");
+
+    expect(thumbnail).not.toBeNull();
+    fireEvent.error(thumbnail!);
+    expect(button.querySelector("img")).toBeNull();
+    expect(button.querySelector(".plp-photo-selector-placeholder")).not.toBeNull();
+    expect(container.querySelector("#gallery .plp-photo-stage")).not.toBeNull();
   });
 
   it("keeps later published stories reachable and commits image and identity together", () => {

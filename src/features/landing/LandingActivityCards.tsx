@@ -87,17 +87,7 @@ export function LandingActivityCards({
     };
   }, [cards, keyboard]);
 
-  if (collection.status === "empty" || (collection.status === "ready" && cards.length === 0)) {
-    return (
-      <nav className="plp-activity-utility" aria-label="Akses member">
-        <span id="activity" />
-        <span id="app" />
-        <span id="upcoming-event" />
-        <Link to="/jadwal">Room mabar</Link>
-        <Link to="/profile">Player Passport</Link>
-      </nav>
-    );
-  }
+  const hasCards = collection.status === "ready" && cards.length > 0;
 
   return (
     <section
@@ -113,9 +103,11 @@ export function LandingActivityCards({
       <div className="plp-activity-track">
         <div ref={composition} className="plp-activity-composition">
           <div className="plp-activity-stack" data-stacked={Math.min(cards.length, 3) > 1}>
-            {cards.slice(0, 3).map((card) => (
-              <ActivityCard key={card.id} card={card} />
-            ))}
+            {hasCards ? (
+              cards.slice(0, 3).map((card) => <ActivityCard key={card.id} card={card} />)
+            ) : (
+              <ActivityCollectionState status={collection.status} />
+            )}
           </div>
           <div className="plp-activity-copy">
             <h2 id="activity-title">
@@ -133,32 +125,24 @@ export function LandingActivityCards({
                 Pratinjau lokal. Konten kegiatan berasal dari contoh, bukan data terbit.
               </p>
             ) : null}
-            <nav aria-label="Tujuan kegiatan PLP">
-              {cards.slice(0, 3).map((card) =>
-                card.destination ? (
-                  <Link key={card.id} to={card.destination}>
-                    {card.label}
-                  </Link>
-                ) : null,
+            <nav aria-label="Tujuan kegiatan PLP" data-empty={!hasCards ? "true" : undefined}>
+              {hasCards ? (
+                cards.slice(0, 3).map((card) =>
+                  card.destination ? (
+                    <Link key={card.id} to={card.destination}>
+                      {card.label}
+                    </Link>
+                  ) : null,
+                )
+              ) : (
+                <Link to="/jadwal">Jadwal PLP</Link>
               )}
               <Link to="/profile">Player Passport</Link>
             </nav>
           </div>
         </div>
       </div>
-      {collection.status === "loading" ? (
-        <p className="plp-editorial-state" role="status">
-          Memuat kegiatan PLP...
-        </p>
-      ) : collection.status === "error" ? (
-        <p className="plp-editorial-state" role="alert">
-          Belum dapat memuat kegiatan. Buka jadwal PLP untuk melihat pilihan yang tersedia.
-        </p>
-      ) : cards.length === 0 ? (
-        <p className="plp-editorial-state">
-          Konten kegiatan belum tersedia saat ini. <Link to="/jadwal">Buka jadwal PLP</Link>
-        </p>
-      ) : cards.length > 3 ? (
+      {cards.length > 3 ? (
         <div className="plp-activity-continuation" aria-label="Kegiatan PLP lainnya">
           {cards.slice(3).map((card) => (
             <ActivityCard key={card.id} card={card} />
@@ -166,6 +150,39 @@ export function LandingActivityCards({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function ActivityCollectionState({
+  status,
+}: {
+  status: LandingEditorialCollection<EditorialRecord>["status"];
+}) {
+  const state = status === "ready" ? "empty" : status;
+  const content = {
+    loading: {
+      title: "Memuat kegiatan PLP...",
+      detail: "Kegiatan publik akan muncul di sini.",
+    },
+    error: {
+      title: "Belum dapat memuat kegiatan PLP.",
+      detail: "Jadwal PLP tetap bisa dibuka selama konten ini diperiksa.",
+    },
+    empty: {
+      title: "Belum ada kegiatan terbit.",
+      detail: "Kegiatan publik akan muncul di sini setelah tersedia.",
+    },
+  }[state];
+
+  return (
+    <div
+      className="plp-activity-state"
+      data-state={state}
+      role={state === "error" ? "alert" : "status"}
+    >
+      <h3>{content.title}</h3>
+      <p>{content.detail}</p>
+    </div>
   );
 }
 

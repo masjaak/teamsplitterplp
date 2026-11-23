@@ -200,4 +200,4 @@ async (page) => {
     pageErrors,
     consoleErrors,
   };
-};
+}

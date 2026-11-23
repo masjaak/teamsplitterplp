@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { rebaseStoryProgress, storyIndex, type ManualStoryAnchor } from "./photoStoryProgress";
 import type { LandingEditorialCollection, PhotoStory } from "./landingEditorialTypes";
@@ -94,24 +95,28 @@ export function LandingPhotoStories({
     }
   }, [stories]);
 
-  if (collection.status === "empty" || (collection.status === "ready" && !story)) return null;
+  if (collection.status !== "ready" || !story) {
+    const state = collection.status === "ready" ? "empty" : collection.status;
+    const message = {
+      loading: "Memuat cerita member...",
+      error: "Cerita komunitas tidak tersedia saat ini.",
+      empty: "Cerita foto member belum tersedia.",
+    }[state];
 
-  if (collection.status === "loading" || collection.status === "error") {
     return (
       <section
         className="plp-editorial-section plp-photo-section"
         id="gallery"
         aria-labelledby="gallery-title"
       >
-        <div className="plp-photo-stage plp-photo-stage--status">
+        <div className="plp-photo-stage plp-photo-stage--status" data-gallery-state={state}>
           <div className="plp-photo-overlay">
             <GalleryHeading />
           </div>
-          <p className="plp-photo-status" role={collection.status === "error" ? "alert" : "status"}>
-            {collection.status === "error"
-              ? "Cerita komunitas tidak tersedia saat ini."
-              : "Memuat cerita member..."}
-          </p>
+          <div className="plp-photo-status" role={state === "error" ? "alert" : "status"}>
+            <p>{message}</p>
+            {state !== "loading" ? <Link to="/about">Kenali komunitas PLP</Link> : null}
+          </div>
         </div>
       </section>
     );
@@ -198,18 +203,7 @@ export function LandingPhotoStories({
                     aria-pressed={item.id === story.id}
                     onClick={() => choose(item)}
                   >
-                    {item.imageUrl ? (
-                      <img
-                        src={item.imageUrl}
-                        alt=""
-                        width={48}
-                        height={48}
-                        loading="lazy"
-                        style={{ objectPosition: item.objectPosition ?? "center" }}
-                      />
-                    ) : (
-                      <span className="plp-photo-selector-placeholder" aria-hidden="true" />
-                    )}
+                    <StoryThumbnail key={item.imageUrl ?? "no-image"} story={item} />
                     <span>
                       <strong>{item.label}</strong>
                       <small>{item.id === story.id ? "Dipilih" : "Lihat cerita"}</small>
@@ -270,6 +264,25 @@ function GalleryHeading({ preview = false }: { preview?: boolean }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+function StoryThumbnail({ story }: { story: PhotoStory }) {
+  const [failed, setFailed] = useState(false);
+  if (!story.imageUrl || failed) {
+    return <span className="plp-photo-selector-placeholder" aria-hidden="true" />;
+  }
+
+  return (
+    <img
+      src={story.imageUrl}
+      alt=""
+      width={48}
+      height={48}
+      loading="lazy"
+      style={{ objectPosition: story.objectPosition ?? "center" }}
+      onError={() => setFailed(true)}
+    />
   );
 }
 

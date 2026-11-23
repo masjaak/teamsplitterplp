@@ -110,9 +110,30 @@ const props: PublicLandingProps = {
     },
   ],
 };
-const count = Number(new URLSearchParams(location.search || location.hash.slice(1)).get("count") ?? 3);
+const parameters = new URLSearchParams(location.search || location.hash.slice(1));
+const count = Number(parameters.get("count") ?? 3);
 if ([0, 1, 2, 3, 5, 20].includes(count)) {
-  props.activityCards = { status: "ready", items: Array.from({ length: count }, (_, index) => ({ ...previewActivityCards[index % 3], id: `qa-${index}` })) };
+  props.activityCards = {
+    status: "ready",
+    items: Array.from({ length: count }, (_, index) => ({
+      ...previewActivityCards[index % 3],
+      id: `qa-${index}`,
+    })),
+  };
+}
+const collectionStates = ["loading", "error", "empty"] as const;
+const activityState = collectionStates.find((state) => state === parameters.get("activity"));
+const galleryState = collectionStates.find((state) => state === parameters.get("gallery"));
+if (activityState) props.activityCards = { status: activityState };
+if (galleryState) props.photoStories = { status: galleryState };
+if (parameters.get("gallery") === "image-failure") {
+  props.photoStories = {
+    status: "ready",
+    items: previewPhotoStories.map((story, index) => ({
+      ...story,
+      imageUrl: `/qa/landing-v02/assets/missing-photo-${index}.webp`,
+    })),
+  };
 }
 const route = createRootRoute({ component: () => <PublicLandingContent {...props} /> });
 const router = createRouter({

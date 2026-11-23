@@ -12,17 +12,17 @@ The Gallery manual-selection regression was reproduced in the browser, corrected
 
 | Check | Current result | Evidence |
 | --- | --- | --- |
-| Focused Landing and root visual contracts | PASS — 15 files / 108 tests in the previous V02 pass; current Gallery regression set passes 2 files / 19 tests | Previous: logs/focused-tests.log; current: `logs/gallery-final-verification.md` |
-| Full repository suite | PASS — 411 files / 4,402 tests with --maxWorkers=2 | Current run: `logs/gallery-final-verification.md`; prior 4,400-test run remains in logs/full-tests.log |
-| TypeScript and API reference contracts | PASS | Current run: `logs/gallery-final-verification.md`; 194 frontend references and 16 Landing Asset references |
-| Production build and prerender | PASS | Current run: `logs/gallery-final-verification.md`; both root and SPA shell prerendered |
-| Scoped ESLint | PASS — changed Gallery files have zero errors and warnings; prior broader pass had one existing PublicChrome Fast Refresh warning | Current run: `logs/gallery-final-verification.md`; earlier warning details remain in logs/lint.log |
-| Offline route smoke | PASS — 49/49 hydrated | Current run: `logs/gallery-final-verification.md`; zero runtime errors and unexpected external requests |
+| Focused Landing and root visual contracts | PASS — final acceptance run: 13 files / 80 tests; previous V02 pass: 15 files / 108 tests | Current acceptance run; previous: logs/focused-tests.log |
+| Full repository suite | PASS — 411 files / 4,406 tests with --maxWorkers=2 | Final acceptance run, 23 Nov |
+| TypeScript and API reference contracts | PASS | Final `npm run typecheck`; previous V02 pass covered 194 frontend references and 16 Landing Asset references |
+| Production build and prerender | PASS | Final local build with loopback Convex placeholders; root and SPA shell prerendered |
+| Scoped ESLint | PASS — changed frontend files have zero errors and warnings; the earlier broad pass had one existing PublicChrome Fast Refresh warning | Final targeted ESLint run; earlier warning details remain in logs/lint.log |
+| Offline route smoke | PASS — 49/49 hydrated | Final `npm run check:route-smoke`; zero runtime errors and unexpected external requests |
 | Whitespace | PASS | git diff --check |
 
 Evidence paths in this report are relative to qa/landing-v02 unless an absolute path is shown.
 
-The initial sandbox full suite failed three local proxy/socket tests with listen EPERM. A host run passed. A later full run under concurrent build load produced two Admin/tournament failures. Both files passed their isolated 48-test rerun, and the subsequent complete run passed. The suite after removing the retired renderer passed 4,399 tests. After the final Footer link regression was added, a default-worker run encountered two failures in reset-teams.test.ts and MerchAdminSection.lifecycle.test.tsx. The reset timing assertion measured 259ms against its unchanged 95ms threshold. The final run with two workers passed all 4,400 tests. Worker concurrency was limited through the command line, with test assertions and timeouts unchanged. No timeout thresholds or assertions were weakened to make those tests pass. The removed renderer's test and old visual-copy assertions were replaced by the native V02 composition contract.
+The initial sandbox full suite failed three local proxy/socket tests with listen EPERM. A host run passed. A later full run under concurrent build load produced two Admin/tournament failures. Both files passed their isolated 48-test rerun, and the subsequent complete run passed. The suite after removing the retired renderer passed 4,399 tests. After the final Footer link regression was added, a default-worker run encountered two failures in reset-teams.test.ts and MerchAdminSection.lifecycle.test.tsx. The reset timing assertion measured 259ms against its unchanged 95ms threshold. The prior V02 final run passed 4,400 tests with two workers; the final acceptance run below passes 4,406. Worker concurrency was limited through the command line, with test assertions and timeouts unchanged. No timeout thresholds or assertions were weakened to make those tests pass. The removed renderer's test and old visual-copy assertions were replaced by the native V02 composition contract.
 
 ## Browser verification
 
@@ -70,9 +70,9 @@ The Hall tree occupies about 22 MB on disk, including responsive model variants,
 
 The build retains a pre-existing main application chunk warning above 500 KB. The final Landing chunk is 74.76 KB minified / 23.88 KB gzip, and the existing main application chunk is 726.61 KB / 222.25 KB gzip. QA fixture identifiers were absent from dist/client/assets. Physical-device loading time, sustained FPS, memory, Safari/Firefox, screen-reader speech, automated accessibility scanning and migrated backend privacy/authentication remain unverified.
 
-Production CMS adapters for Activity and Gallery remain pending. The QA specimen includes authentic historical artwork plus explicitly labeled sample data, and is outside the production route tree. No fake production counts, event availability or member photography were introduced. Current production empty states omit unconfigured Activity/Gallery collections according to the native policy.
+Production CMS adapters for Activity and Gallery remain pending. The QA specimen includes authentic historical artwork plus explicitly labeled sample data, and is outside the production route tree. No fake production counts, event availability or member photography were introduced. The production presentation now keeps both sections visible when collections are empty and describes the missing published content without inventing records or photos.
 
-The full frontend is a locally verified candidate. Supabase/R2 contracts, publishing/permissions, real storage delivery and production release still require integration validation. The canonical backend worktree has concurrent owner changes and was inspected read-only. No merge, push or deployment occurred.
+The full frontend is a locally verified candidate. Supabase/R2 contracts, publishing/permissions, real storage delivery and production release still require integration validation. The canonical backend worktree has concurrent owner changes and was inspected read-only. No backend changes, merge, or deployment occurred.
 
 ## Owner-directed Gallery revision — 23 November 2026
 
@@ -110,7 +110,7 @@ The actual `/` application route was inspected in Playwright at 375, 390, 430, 7
 | Route navigation | PARTIAL — Mabar reached `/jadwal`; local route stopped at Clerk’s session-loading shell because no Clerk preview binding was supplied | Playwright session, 23 Nov |
 | Production artifact | PASS — local build with dummy loopback Convex values; `check:public-artifact` accepted 195 generated HTML/CSS/JS files | finalization build and check, 23 Nov |
 | Mock data in browser bundle | PASS — preview story labels and sample activity identifiers were absent from built client files | marker scan of `dist/client`, 23 Nov |
-| Full test suite | PASS — 411 files, 4,404 tests, two workers | final run, 23 Nov |
+| Full test suite | PASS — 411 files, 4,406 tests, two workers | final run, 23 Nov |
 | Typecheck and generated API contract | PASS | `npm run typecheck`, 23 Nov |
 | Release/source contract | PASS — 26 focused tests; source contract reads the real V02 composition files | `scripts/release-guard.test.ts`, 23 Nov |
 | Scoped lint | PASS — zero errors; one existing React Fast Refresh warning in `PublicChrome.tsx` | targeted ESLint run, 23 Nov |
@@ -123,3 +123,24 @@ The final client build retains a pre-existing main chunk warning (792.26 kB mini
 The GitHub push triggered an isolated preview in the verified `teamsplitterplp` project (`prj_q1DQnttZX1oNNRWi8UQlmuhRAZjZ`, team `team_E99dpe08xO9ya2nG299DLdit`). Deployment `teamsplitterplp-gdewtsjuu-masjaaks-projects.vercel.app` is **ERROR** and did not serve the app. Its build log stops in `vite.config.ts` at the missing `VITE_PLP_RUNTIME_ENVIRONMENT=staging` guard for `release/plp-landing-a`. The guard also validates a matching non-production Convex endpoint and Clerk test-key/issuer. Branch-scoped settings are present for `migration/plp-supabase-r2`, not the release branch. No Vercel environment settings were changed and no protection bypass was used.
 
 The deployed browser checks and automated screenshot baseline refresh are therefore **NOT VERIFIED**. The local actual-root responsive/interaction pass above and the committed native/browser comparisons do not substitute for the failed Vercel preview. The migration/Vercel environment owner must provision an authorized preview binding or run the review from the reconciled integration branch, then rerun `check:public-visual` against that working preview. Production was not deployed.
+
+## Frontend acceptance delta — 23 November 2026
+
+Activity empty, loading, and error states retain the V02 section, use a truthful editorial status card, and keep `/jadwal` and `/profile` available. At mobile widths both links remain visible. Empty Gallery retains its full-bleed charcoal stage and approved heading, displays an honest no-photo status and links to `/about`. No published records, member photography, or CMS rules were added. Broken active images show the existing labeled fallback; broken selector thumbnails use the neutral selector placeholder.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Empty Activity/Gallery responsive presentation | PASS — 375, 390, 430, 768, 1440, 1920px; no document overflow; Gallery stage spans the viewport; Activity links remain available; empty Gallery has zero images | `screenshots/empty-activity-390.png`, `empty-activity-1440.png`, `empty-gallery-390.png`, `empty-gallery-1440.png` |
+| Six-width complete page and section review | PASS — one primary Hero, all V02 sections in order, no legacy event panel, no overflow | `screenshots/full-375-reduced.png` through `full-1920-reduced.png`; `comparisons.html`; `comparisons-mobile.html` |
+| Refreshed local comparison pages | PASS — desktop loaded 29/29 images; mobile loaded 20/20 images; neither page overflows; both include the new Activity and Gallery empty states | `comparisons.html`; `comparisons-mobile.html` |
+| Gallery keyboard and touch | PASS — Enter changes selection; focus-visible outline is 2px; touch pointer changes selection; mobile selector remains horizontally scrollable | `gallery-visual-qa.mjs`; `screenshots/gallery-active-390.png` |
+| Reduced motion and Activity interaction | PASS — Gallery scroll enhancement and animation are off; Activity focus switches to static flow; stack traversal returns through A → B → C → B → A | `interactions.mjs`; `screenshots/stack-0-1440-normal.png` |
+| Gallery image failure | PASS — at 390px and 1440px the active image falls back to “Foto tidak dapat dimuat”; all failed thumbnails use placeholders; zero broken images remain after handling | `screenshots/gallery-image-failure-390.png`, `screenshots/gallery-image-failure-1440.png` |
+| WebGL fallback | PASS — forced context failure at 390px and 1440px shows the static Hall poster, leaves the primary heading/actions present, and keeps viewport width; no uncaught page errors | `screenshots/webgl-fallback-390.png` |
+| Focused Landing tests | PASS — 13 files / 80 tests | `npm test -- --maxWorkers=2 src/features/landing` |
+| Full repository suite | PASS — 411 files / 4,406 tests, two workers | `npm test -- --maxWorkers=2` |
+| Typecheck, build, and artifact contract | PASS — typecheck clean; production build with loopback-only Convex placeholders; public artifact contract accepted 195 files | `npm run typecheck`, `npm run build`, `npm run check:public-artifact` |
+| Route smoke | PASS — 49/49 routes hydrated, zero runtime errors, zero unexpected external requests | `npm run check:route-smoke` |
+| Changed-file lint and whitespace | PASS — targeted ESLint and `git diff --check` | frontend finalization run, 23 Nov |
+
+The UI browser pass uses the isolated QA presentation entry and explicit collection states; it does not verify a deployed Vercel preview or a migrated live CMS projection. The staging preview remains **NOT VERIFIED** because the branch-scoped Vercel staging binding is missing. No backend service, data contract, environment setting, production page, merge, or deployment was changed. PR #11 remains open and unmerged.
