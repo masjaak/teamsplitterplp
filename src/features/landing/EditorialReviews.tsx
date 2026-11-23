@@ -19,7 +19,12 @@ export function EditorialReviews({
   if (!review) {
     if (loading) return <p role="status">Memuat ulasan member…</p>;
     if (error) return <p role="alert">Ulasan tidak dapat dimuat saat ini.</p>;
-    return null;
+    return (
+      <div className="plp-editorial-review plp-editorial-review--empty" role="status">
+        <span className="plp-editorial-quote-mark" aria-hidden="true">“</span>
+        <p>Ulasan member akan tampil setelah tersedia untuk publik.</p>
+      </div>
+    );
   }
   return (
     <div className="plp-editorial-review" aria-label="Ulasan member PLP">

@@ -1517,3 +1517,18 @@
 .plp-hall-world[data-webgl="recovering"] canvas {
   visibility: hidden;
 }
+
+/* Preserve V02 review geometry without inventing unpublished member quotes. */
+.plp-editorial-review--empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 320px;
+  padding: clamp(24px, 5vw, 48px);
+}
+.plp-editorial-review--empty p {
+  margin: 16px 0 0;
+  max-width: 32ch;
+  font-size: clamp(20px, 3vw, 32px);
+  line-height: 1.25;
+}

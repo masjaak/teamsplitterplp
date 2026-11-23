@@ -100,19 +100,17 @@ export function PublicLandingContent({
         unavailable={merchUnavailable}
       />
 
-      {(reviewsLoading || reviewsError || landingReviews.length > 0) && (
-        <section
-          className="plp-release-a plp-a-reviews"
-          id="reviews"
-          aria-label="Ulasan member PLP"
-        >
-          <EditorialReviews
-            reviews={landingReviews}
-            loading={reviewsLoading}
-            error={reviewsError}
-          />
-        </section>
-      )}
+      <section
+        className="plp-release-a plp-a-reviews"
+        id="reviews"
+        aria-label="Ulasan member PLP"
+      >
+        <EditorialReviews
+          reviews={landingReviews}
+          loading={reviewsLoading}
+          error={reviewsError}
+        />
+      </section>
 
       <FinalCta />
       <PublicFooter socialLinks={socialLinks} landing />
