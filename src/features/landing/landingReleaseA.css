@@ -268,7 +268,8 @@
   align-items: center;
   padding-block: 96px;
 }
-.plp-a-merch figure > img {
+.plp-a-merch figure > img,
+.plp-a-merch .plp-a-merch-image-trigger > img {
   width: 100%;
   height: auto;
   aspect-ratio: 656 / 484;
