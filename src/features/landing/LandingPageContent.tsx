@@ -30,21 +30,28 @@ export function PublicLandingContent({
   showcaseProducts,
 }: PublicLandingProps = {}) {
   const motionRootRef = usePublicReveal();
+  // Production public core does not yet provide these editorial collections.
+  // Distinguish an unconfigured public projection from an indefinitely pending query.
+  // Real, published props still take precedence whenever the data owner supplies them.
+  const missingEditorialSources =
+    import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
+    import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
+  const dataUnavailable = publicDataError || missingEditorialSources;
   const socialLinks = buildPublicSocialLinks(settings?.sosmedLinks ?? []);
   const mapPreview = buildDistributionPreview(activeSnapshot, dist);
   const reviewsLoading = reviews === undefined && !publicDataError;
   const reviewsError = reviews === undefined && publicDataError;
   const landingReviews = buildLandingReviews(reviews, reviewsLoading);
   const mapLoading =
-    !publicDataError &&
+    !dataUnavailable &&
     (activeSnapshot === undefined || (activeSnapshot === null && dist === undefined));
-  const mapUnavailable = publicDataError && activeSnapshot === undefined && dist === undefined;
-  const championsLoading = settings === undefined && !publicDataError;
-  const championsUnavailable = publicDataError && settings === undefined;
+  const mapUnavailable = dataUnavailable && dist === undefined && activeSnapshot == null;
+  const championsLoading = settings === undefined && !dataUnavailable;
+  const championsUnavailable = dataUnavailable && settings === undefined;
   const merchLoading =
-    featuredProduct === undefined && showcaseProducts === undefined && !publicDataError;
+    featuredProduct === undefined && showcaseProducts === undefined && !dataUnavailable;
   const merchUnavailable =
-    publicDataError && showcaseProducts === undefined && featuredProduct === undefined;
+    dataUnavailable && showcaseProducts === undefined && featuredProduct === undefined;
   // shortcut: editorial records stay prop-driven until the migrated public CMS projection is verified; wire its route adapter after that contract is signed off.
   const activityPreview = activityCards === undefined && import.meta.env.DEV;
   const photoStoryPreview = photoStories === undefined && import.meta.env.DEV;
