@@ -26,11 +26,27 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Landing focused regression
         run: npx vitest run src/features/landing/LandingEditorial.test.tsx
-      - name: Production-like preview browser acceptance
+      - name: Build offline public presentation from the exact PR revision
         env:
-          PLP_VISUAL_URL: https://teamsplitterplp-53hldo8jt-masjaaks-projects.vercel.app
+          VITE_PLP_RUNTIME_ENVIRONMENT: production
+          VITE_PLP_BACKEND_SOURCE: supabase_prod_core
+        run: npm run build
+      - name: Start local candidate preview
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/plp-landing-preview.log 2>&1 &
+          echo $! > /tmp/plp-landing-preview.pid
+          for i in $(seq 1 50); do
+            if curl --silent --fail http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/plp-landing-preview.log
+          exit 1
+      - name: Local production-mode browser visual acceptance
+        env:
+          PLP_VISUAL_URL: http://127.0.0.1:4173
         run: node scripts/plp-landing-browser-qa.mjs
       - name: Repository typecheck (separate gate, including Admin route codegen)
+        if: always()
         run: npm run typecheck
       - name: Upload visual evidence
         if: always()

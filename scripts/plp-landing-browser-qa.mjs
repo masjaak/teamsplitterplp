@@ -2,7 +2,9 @@ import { chromium } from "playwright";
 import fs from "node:fs/promises";
 
 const url = process.env.PLP_VISUAL_URL;
-if (!url?.startsWith("https://")) throw new Error("PLP_VISUAL_URL must be an https URL");
+const isLocal = /^http:\/\/127\.0\.0\.1:\d+\/?$/.test(url ?? "");
+if (!url?.startsWith("https://") && !isLocal)
+  throw new Error("PLP_VISUAL_URL must be HTTPS or HTTP on 127.0.0.1 only");
 
 await fs.mkdir("qa/production-visual", { recursive: true });
 const browser = await chromium.launch({ headless: true });
