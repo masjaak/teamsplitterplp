@@ -1532,3 +1532,68 @@
   font-size: clamp(20px, 3vw, 32px);
   line-height: 1.25;
 }
+
+
+/* Production visual acceptance 2026-11-23: preserve the approved composition when
+   no Gallery collection is published. Never invent a kopdar photograph. */
+.plp-editorial-archive-note {
+  max-width: 36ch;
+  padding: 12px 0;
+  border-top: 1px solid rgb(23 24 21 / 20%);
+  font-size: 14px !important;
+  line-height: 1.5;
+  color: #55564f;
+}
+.plp-editorial-section.plp-photo-section:has(.plp-photo-stage--status) {
+  min-height: 0;
+}
+.plp-photo-stage--status {
+  height: clamp(540px, 76svh, 760px);
+  min-height: 540px;
+  background:
+    radial-gradient(circle at 83% 66%, rgb(255 222 80 / 18%) 0, transparent 32%),
+    linear-gradient(135deg, #25231d 0%, #171815 62%, #28221b 100%);
+}
+.plp-photo-stage--status::after {
+  background: linear-gradient(90deg, rgb(17 18 16 / 56%), transparent 82%);
+}
+.plp-photo-archive-mark {
+  position: absolute;
+  z-index: 0;
+  right: -4vw;
+  bottom: -0.16em;
+  color: #f5f4f0;
+  font: 700 clamp(180px, 35vw, 540px)/1 "PLP A Bricolage", sans-serif;
+  letter-spacing: -0.1em;
+  opacity: .035;
+  pointer-events: none;
+  user-select: none;
+}
+.plp-photo-stage--status .plp-photo-status {
+  inset: auto 6vw 48px auto;
+  width: min(350px, calc(100% - 48px));
+  padding: 20px 24px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 16px;
+  background: rgb(245 244 240 / 9%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.plp-photo-stage--status .plp-photo-status strong {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.plp-photo-stage--status .plp-photo-status p {
+  opacity: .8;
+}
+@media (max-width: 767px) {
+  .plp-photo-stage--status { height: min(78svh, 700px); min-height: 540px; }
+  .plp-photo-stage--status .plp-photo-status {
+    left: 24px;
+    right: 24px;
+    bottom: 24px;
+    width: auto;
+  }
+}

@@ -100,6 +100,9 @@ export function HallPortal({
       return;
 
     let disposed = false;
+    // The production WebGL scene visibly breaks geometry in the owner's 2026-11-23 recording.
+    // Opt-in via ?plp3d=1 for dedicated browser QA; use the approved clean poster for visitors.
+    const allowUnverified3d = new URLSearchParams(window.location.search).get("plp3d") === "1";
     let visible = false;
     let frame = 0;
     let generation = 0;
@@ -207,7 +210,7 @@ export function HallPortal({
     };
 
     const startScene = async () => {
-      if (disposed || preference.matches || window.innerHeight <= 620) return;
+      if (!allowUnverified3d || disposed || preference.matches || window.innerHeight <= 620) return;
       // Do not silently restart 14 MB+ downloads after a failed attempt on every scroll.
       // The static poster remains the stable fallback until the next page visit.
       if (stateRef.current !== "poster") return;
