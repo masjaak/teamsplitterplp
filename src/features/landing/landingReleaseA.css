@@ -591,3 +591,26 @@
   .plp-a-map-note-desktop { display: none; }
   .plp-a-map-note-mobile { display: block; }
 }
+
+/* Keep the native Indonesia base and authentic PLP archive visuals visible
+   even when the public CMS collection has not been published. */
+.plp-a-map-plane { position: relative; }
+.plp-a-map-unavailable-note {
+  position: absolute;
+  inset-inline: 16px;
+  bottom: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgb(245 244 240 / 92%);
+  color: #55564f;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.plp-champions-artwork > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: 12px;
+}

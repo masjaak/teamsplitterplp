@@ -32,14 +32,29 @@ export function LandingChampions({
     }
     if (!unavailable) return null;
     return (
-      <section className="plp-release-a plp-champions-section" aria-labelledby="champions-title">
+      <section
+        className="plp-release-a plp-champions-section"
+        id="champions"
+        aria-labelledby="champions-title"
+      >
+        <div className="plp-champions-artwork">
+          <img
+            src="/images/landing-a/champion-season2-archive.webp"
+            alt="Arsip poster PLP Season 2: Kredit Immortal, Champion"
+            width={1400}
+            height={788}
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
         <div className="plp-champions-copy">
           <h2 id="champions-title">
             MALAM YANG
             <br />
             JADI CERITA.
           </h2>
-          <p role="status">Riwayat juara tidak tersedia saat ini.</p>
+          <p>Ada yang bawa pulang trophy. Semua bawa pulang cerita.</p>
+          <p role="status">Arsip Season 2. Data showcase terbaru belum tersedia.</p>
           <a className="plp-a-button" href="/history">
             Lihat riwayat kompetisi
           </a>

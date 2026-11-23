@@ -18,6 +18,7 @@ export function MerchandiseEditorial({
   const [selected, setSelected] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const [quickViewProduct, setQuickViewProduct] = useState<string | null>(null);
+  const [archiveColor, setArchiveColor] = useState<"hitam" | "putih">("hitam");
   const product =
     products?.find((item) => item.slug === selectedProduct) ?? products?.[0] ?? featured;
   const images = product
@@ -28,6 +29,11 @@ export function MerchandiseEditorial({
       : product.images
     : [];
   const image = images.find((item) => item.src === selected) ?? images[0];
+  const archiveMedia = !product && unavailable
+    ? archiveColor === "hitam"
+      ? "/images/landing-a/merch-shirt-black-archive.webp"
+      : "/images/landing-a/merch-shirt-white-archive.webp"
+    : null;
   return (
     <section className="plp-release-a plp-a-merch" id="merch" aria-labelledby="merch-title">
       <figure>
@@ -48,17 +54,25 @@ export function MerchandiseEditorial({
               onError={() => setFailed(image.src)}
             />
           </button>
+        ) : archiveMedia ? (
+          <img
+            src={archiveMedia}
+            alt={archiveColor === "hitam" ? "Arsip mockup kaos hitam PLP" : "Arsip mockup kaos putih PLP"}
+            width={880}
+            height={650}
+            loading="lazy"
+            decoding="async"
+          />
         ) : (
-          <p role={unavailable && !product ? "alert" : "status"}>
+          <p role="status">
             {loading && !product
               ? "Memuat katalog merch…"
-              : unavailable && !product
-                ? "Katalog merch tidak dapat dimuat saat ini."
-                : product
-                  ? "Visual merch belum dapat dimuat."
-                  : "Merch resmi mengikuti katalog komunitas."}
+              : product
+                ? "Visual merch belum dapat dimuat."
+                : "Merch resmi mengikuti katalog komunitas."}
           </p>
         )}
+        {archiveMedia ? <figcaption>Arsip kaos PLP / {archiveColor}</figcaption> : null}
         {image && (
           <figcaption>
             {product?.name} / {image.alt}
@@ -77,6 +91,23 @@ export function MerchandiseEditorial({
             {product.name}{/[.!?]$/.test(product.name) ? "" : "."} {product.shortDescription}
           </p>
         )}
+        {archiveMedia ? (
+          <>
+            <p>Kaos resmi Pak Login Pak. Buat hari biasa, bukan cuma pas mabar.</p>
+            <div className="plp-a-product-options" aria-label="Tampilan arsip merchandise">
+              {(["hitam", "putih"] as const).map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-pressed={archiveColor === color}
+                  onClick={() => setArchiveColor(color)}
+                >
+                  {color === "hitam" ? "Hitam" : "Putih"}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
         {products && products.length > 1 && (
           <label className="plp-a-product-select">
             Pilih produk

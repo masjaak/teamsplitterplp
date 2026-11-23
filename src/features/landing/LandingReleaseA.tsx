@@ -87,39 +87,38 @@ export function CommunityMap({
       <div className="plp-a-map-grid plp-map-stage">
         <div>
           <div className="plp-a-map-plane">
-            {cities.length ? (
-              <svg
-                viewBox="0 0 1000 410"
-                role="img"
-                aria-label="Geographic map"
-                className="plp-a-map-svg"
-              >
-                <image href="/assets/plp-hall/hero/indonesia-base.svg" width="1000" height="410" />
-                {cities.map((city) => (
-                  <circle
-                    key={`${city.province}:${city.city}`}
-                    cx={(city.lng - 94) * 21.2}
-                    cy={(6.8 - city.lat) * 21.2}
-                    r={Math.min(9, 3 + Math.sqrt(city.count) * 0.4)}
-                    fill="#171815"
-                    stroke="#ffde50"
-                    strokeWidth="1.3"
-                  >
-                    <title>
-                      {city.city}: {city.count} anggota
-                    </title>
-                  </circle>
-                ))}
-              </svg>
-            ) : (
-              <p role="status">
+            <svg
+              viewBox="0 0 1000 410"
+              role="img"
+              aria-label="Peta Indonesia; titik kota ditampilkan bila data publik tersedia"
+              className="plp-a-map-svg"
+            >
+              <image href="/assets/plp-hall/hero/indonesia-base.svg" width="1000" height="410" />
+              {cities.map((city) => (
+                <circle
+                  key={`${city.province}:${city.city}`}
+                  cx={(city.lng - 94) * 21.2}
+                  cy={(6.8 - city.lat) * 21.2}
+                  r={Math.min(9, 3 + Math.sqrt(city.count) * 0.4)}
+                  fill="#171815"
+                  stroke="#ffde50"
+                  strokeWidth="1.3"
+                >
+                  <title>
+                    {city.city}: {city.count} anggota
+                  </title>
+                </circle>
+              ))}
+            </svg>
+            {cities.length === 0 ? (
+              <p className="plp-a-map-unavailable-note" role="status">
                 {loading
                   ? "Memuat data sebaran…"
                   : unavailable
                     ? "Sebaran belum dapat dimuat saat ini."
                     : "Dataset publik belum tersedia."}
               </p>
-            )}
+            ) : null}
           </div>
           <p className="plp-a-map-note plp-a-map-note-desktop">
             {date ? `Snapshot ${date}` : "Snapshot agregat publik"}
