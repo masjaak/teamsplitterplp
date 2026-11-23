@@ -63,6 +63,12 @@ This section supersedes the older Convex-first stack and roadmap notes below for
 - The full 71-collection/settings source review cannot be completed against live PROD schema in this execution because Supabase MCP and CLI authorization are unavailable. Existing Convex source confirms these settings collections have distinct contracts; do not merge them into a generic `plp_settings_v1` payload.
 - Generated `docs/migration/convex-runtime-inventory.json` from current non-test `src` call sites: 191 unique `anyApi` operations, 257 call sites, 80 files, and 37 modules. The file records callers and explicit UNVERIFIED replacement/auth/realtime/test states instead of assuming runtime reachability. The graph index is dated 2026-10-09 (30 caller paths have changed metadata, one is untracked); current-source grep is authoritative for this snapshot. Typed `api.*` references, including Merch, remain a separate inventory scope.
 
+### Production deploy and source correction — 2026-11-23 10:03 UTC
+
+- Authenticated Vercel CLI inspection shows latest Production deployment `dpl_26SKWAcUL3nF1oeGE7g8aYQoPkyQ`, READY, aliasing both `pakloginpak.web.id` and `www.pakloginpak.web.id`, built from commit `798cf68997518f217205b3c7026885a722a36a68`. GitHub `production/plp-canonical` still points to that same commit. Live homepage and `/admin` return 200; authenticated flows remain unverified.
+- Current `src/routes/turnamen.tsx` still calls `anyApi.publicContent.publicTournamentList`. The older note claiming a staging Supabase `/turnamen` adapter is wired was incorrect; the eight-row `plp_public_tournament_cards_v1` snapshot is not wired to this route and is stale.
+- The current `convex/schema.ts` has 67 literal `defineTable` declarations, while the historical migration registry records 71 source collections. The four-collection difference and per-collection snapshot dispositions cannot be checked against PROD because Supabase MCP/CLI auth is unavailable. Do not classify the missing names as archival or empty.
+
 ### Production HTTP probe — 2026-11-23 07:53 UTC
 
 - `https://www.pakloginpak.web.id/` and `/admin` each redirected with HTTP 308 to the canonical non-www host; both final URLs returned HTTP 200. This confirms public route availability only, not authenticated admin/member workflows or data writes.
@@ -191,6 +197,8 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
 ## Recent changes (newest first — keep ≤ 10 entries)
+
+- **`(working tree, 2026-11-23)`** — Verified the current READY Vercel production deployment and canonical domain responses; remote production branch is unchanged at `798cf689`. Corrected the stale `/turnamen` Supabase claim: its current route still calls Convex. Source schema has 67 current `defineTable` declarations vs. the 71-collection historical registry; live dispositions remain unverified because Supabase auth is unavailable.
 
 - **`(working tree, 2026-11-23)`** — Added a source-callsite inventory for 191 unique frontend `anyApi` operations (257 call sites across 80 files/37 modules), excluding tests. It records caller files and marks replacement, authorization, realtime, tests, and runtime reachability explicitly UNVERIFIED where current source/live evidence is missing. Typed `api.*` references remain separate scope.
 
