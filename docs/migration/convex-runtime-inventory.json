@@ -18,7 +18,8 @@
     "sourceCallSites": 257,
     "callerFiles": 80,
     "apiModules": 37,
-    "typedApiReferences": "Not included; typed api.* callers such as Merch and other direct Convex clients require a separate inventory."
+    "typedApiReferences": "See convex-runtime-inventory-full.json for typed api.* references and backend registrations; this file is the focused anyApi callsite matrix.",
+    "dynamicApiReferences": "See convex-runtime-inventory-full.json dynamicReferences and dynamicOperationExpansions; BackupCenterPage expands one anyApi.backups reference to 11 literal operations."
   },
   "domainNotes": {
     "profiles": {
