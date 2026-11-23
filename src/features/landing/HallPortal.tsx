@@ -307,6 +307,11 @@ export function HallPortal({
     };
 
     const onMotionChange = () => {
+      if (!enableWebgl) {
+        if (stateRef.current !== "reduced") dispatch("reduce");
+        schedule();
+        return;
+      }
       if (preference.matches) {
         generation += 1;
         activeAbort?.abort();
@@ -358,7 +363,10 @@ export function HallPortal({
         : undefined;
     observer?.observe(hero);
     maybeStartScene();
-    if (preference.matches) dispatch("reduce");
+    // Use the existing, visually QA-approved reduced-motion Hall composition
+    // while automatic WebGL is not production-safe. This avoids the broken
+    // partial intro crop without sacrificing the actual PLP artwork.
+    if (preference.matches || !enableWebgl) dispatch("reduce");
     portal.measure();
     portal.arrive();
     schedule();
