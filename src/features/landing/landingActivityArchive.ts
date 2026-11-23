@@ -8,7 +8,7 @@ export const archivedActivityCards: EditorialRecord[] = [
     label: "Mabar & Friendly Match",
     description: "Cari teman main, gabung room, dan mabar bareng member PLP.",
     altText: "Arsip poster Pak Sparring Pak 1 Juli 2026",
-    imageUrl: new URL("./assets/sparring.webp", import.meta.url).href,
+    imageUrl: "/images/landing-a/archive-sparring.webp",
     destination: "/jadwal",
   },
   {
@@ -16,7 +16,7 @@ export const archivedActivityCards: EditorialRecord[] = [
     label: "Turnamen & Season",
     description: "Ikuti kompetisi komunitas dan lihat perjalanan tiap season.",
     altText: "Arsip poster Perang Bintang Pak Login Pak",
-    imageUrl: new URL("./assets/perang-bintang.webp", import.meta.url).href,
+    imageUrl: "/images/landing-a/archive-perang-bintang.webp",
     destination: "/turnamen",
   },
   {
@@ -24,7 +24,7 @@ export const archivedActivityCards: EditorialRecord[] = [
     label: "Kegiatan Komunitas",
     description: "Dari Charity Match sampai Ngobrol Santai, kenali program komunitas.",
     altText: "Arsip poster Charity Match PLP bersama Tim ANOMALI",
-    imageUrl: new URL("./assets/charity.webp", import.meta.url).href,
+    imageUrl: "/images/landing-a/archive-charity.webp",
     destination: "/about",
   },
 ];
