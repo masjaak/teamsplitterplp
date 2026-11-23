@@ -128,8 +128,13 @@ export function LandingActivityCards({
               Ajakan mabar tetap dekat.
             </p>
             {isArchive ? (
-              <p className="plp-editorial-archive-note" role="status">
-                Arsip kegiatan PLP. Foto poster bukan jadwal atau event aktif.
+              <p
+                className="plp-editorial-archive-note"
+                role={collection.status === "error" ? "alert" : "status"}
+              >
+                {collection.status === "error"
+                  ? "Belum dapat memuat kegiatan PLP. Berikut arsip kegiatan terdahulu, bukan jadwal aktif."
+                  : "Belum ada kegiatan terbit. Berikut arsip kegiatan PLP, bukan jadwal atau event aktif."}
               </p>
             ) : preview ? (
               <p className="plp-editorial-preview-note">
