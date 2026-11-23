@@ -1648,3 +1648,15 @@
   .plp-public-footer-simple { grid-template-columns: 1fr auto; padding-top: 24px; }
   .plp-public-footer-simple > span { order: 3; grid-column: 1 / -1; text-align: left; }
 }
+
+/* Verified screenshot fallback: scroll-expand approved Hall poster, not the broken canvas. */
+.plp-hall-portal-hero[data-poster-only="true"] {
+  height: 172svh;
+}
+.plp-hall-portal-hero[data-poster-only="true"] .hero-sticky {
+  position: sticky;
+  top: 0;
+}
+@media (prefers-reduced-motion: reduce), (max-height: 620px) {
+  .plp-hall-portal-hero[data-poster-only="true"] { height: 100svh; }
+}

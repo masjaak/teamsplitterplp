@@ -17,7 +17,9 @@ export function EditorialReviews({
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const review = reviews.find((item) => reviewKey(item) === selected) ?? reviews[0];
-  const selectedIndex = Math.max(0, reviews.findIndex((item) => reviewKey(item) === reviewKey(review ?? reviews[0])));
+  const selectedIndex = review
+    ? Math.max(0, reviews.findIndex((item) => reviewKey(item) === reviewKey(review)))
+    : 0;
   const chooseReview = (next: PublicReview) => {
     setSelected(reviewKey(next));
     setExpanded(false);

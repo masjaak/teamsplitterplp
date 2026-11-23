@@ -71,7 +71,11 @@ export function HallPortal({
   const sceneRef = useRef<HallScene | undefined>(undefined);
   const heroMotionRef = useRef<HeroMotionModule | undefined>(undefined);
   const [sceneState, setSceneState] = useState<HallSceneState>("poster");
-  const posterView = sceneState === "reduced" || sceneState === "fallback" ? "static" : "intro";
+  const [posterExpanded, setPosterExpanded] = useState(false);
+  const posterView =
+    sceneState === "reduced" || sceneState === "fallback" || posterExpanded
+      ? "static"
+      : "intro";
 
   useEffect(() => {
     // React StrictMode replays effects in development; each mount owns a fresh scene lifecycle.
@@ -103,6 +107,19 @@ export function HallPortal({
     // The production WebGL scene visibly breaks geometry in the owner's 2026-11-23 recording.
     // Opt-in via ?plp3d=1 for dedicated browser QA; use the approved clean poster for visitors.
     const allowUnverified3d = new URLSearchParams(window.location.search).get("plp3d") === "1";
+    hero.dataset.posterOnly = String(!allowUnverified3d);
+    if (!allowUnverified3d) {
+      // Retain the scroll-expanding stage while displaying the trusted poster instead of the broken GLB render.
+      const motionUrl = new URL("/assets/plp-hall/runtime/scene-state.mjs", window.location.origin).href;
+      void import(/* @vite-ignore */ motionUrl)
+        .then((module) => {
+          if (!disposed) {
+            heroMotionRef.current = module as HeroMotionModule;
+            schedule();
+          }
+        })
+        .catch(() => {});
+    }
     let visible = false;
     let frame = 0;
     let generation = 0;
@@ -137,6 +154,7 @@ export function HallPortal({
       if (disposed) return;
       const scrollY = window.scrollY;
       const ready = world.dataset.webgl === "ready";
+      const progressReady = ready || !allowUnverified3d;
       if (
         ready &&
         !preference.matches &&
@@ -148,14 +166,22 @@ export function HallPortal({
       }
       portal.render(scrollY);
       const rawProgress = portal.progress(scrollY);
-      const target = portal.sceneProgressAtPortal(rawProgress, scrollY);
+      const target = allowUnverified3d
+        ? portal.sceneProgressAtPortal(rawProgress, scrollY)
+        : Math.min(0.9, Math.max(0, -hero.getBoundingClientRect().top / Math.max(1, window.innerHeight * 0.72)) * 0.9);
       displayedProgress = advanceHeroProgress(
         displayedProgress,
         target,
         time - previousTime,
-        ready,
+        progressReady,
         preference.matches,
       );
+      if (!allowUnverified3d && heroMotionRef.current) {
+        setPosterExpanded((old) => {
+          const next = displayedProgress >= 0.42;
+          return old === next ? old : next;
+        });
+      }
       previousTime = time;
       const staticPresentation =
         preference.matches ||
@@ -206,7 +232,7 @@ export function HallPortal({
         dispatch("fail");
         portal.measure();
       }
-      if (ready && Math.abs(target - displayedProgress) >= 0.0001) schedule();
+      if (progressReady && Math.abs(target - displayedProgress) >= 0.0001) schedule();
     };
 
     const startScene = async () => {
@@ -372,6 +398,7 @@ export function HallPortal({
       sceneRef.current = undefined;
       heroMotionRef.current = undefined;
       portal.dispose();
+      delete hero.dataset.posterOnly;
     };
   }, []);
 
