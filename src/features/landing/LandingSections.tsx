@@ -1,247 +1,191 @@
+import { memo, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
-import type { ReactNode } from "react";
-import {
-  getLandingAssetImages,
-  getLandingAssetUrl,
-  type LandingImageAsset,
-} from "@/features/landing/landingAssetUtils";
-import { buildHeroTeamPool } from "@/features/landing/heroTeamAssets";
-
-const heroTeams = buildHeroTeamPool();
-const heroTeamLoop = [heroTeams, heroTeams];
-export type PublicStat = { label: string; value: string };
-
-export function LandingHero({ asset, stats }: { asset?: LandingImageAsset; stats: PublicStat[] }) {
-  return (
-    <section className="plp-hero" aria-labelledby="landing-title" data-plp-reveal="waiting">
-      <div className="plp-hero-environment">
-        <img
-          className="plp-hero-background"
-          src={getLandingAssetUrl(asset) ?? "/images/plp-hero-app.png"}
-          onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/plp-hero-app.png"; }}
-          alt=""
-          loading="eager"
-          fetchPriority="high"
-        />
-        <div className="plp-hero-copy">
-          <p className="plp-public-eyebrow">Komunitas MLBB bapak-bapak</p>
-          <h1 id="landing-title">
-            <span className="plp-hero-line">Mabar rapi, turnamen jalan.</span>
-            <span className="plp-hero-line">
-              <em>Bapak-bapak</em> tetap solid.
-            </span>
-          </h1>
-          <p>
-            Ruang mabar yang tertata untuk bapak-bapak yang baru punya waktu setelah semua urusan
-            selesai.
-          </p>
-          <div className="plp-hero-actions">
-            <Link to="/jadwal" className="plp-public-button plp-hero-action-button">
-              Lihat jadwal <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link to="/sign-up" className="plp-public-button plp-hero-action-button">
-              Gabung komunitas <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </div>
-        </div>
-        <div className="plp-hero-bottom">
-          {stats.map((stat) => (
-            <div key={stat.label}>
-              <strong>{stat.value}</strong>
-              <span>{stat.label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
+function useLandingButtons(root: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!root.current) return;
+    let disposed = false;
+    let cleanup: (() => void) | undefined;
+    const runtimeUrl = new URL("/assets/plp-hall/runtime/buttons.mjs", window.location.origin).href;
+    void import(/* @vite-ignore */ runtimeUrl)
+      .then((module) => {
+        if (!disposed) cleanup = module.mountButtons(root.current);
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      cleanup?.();
+    };
+  }, [root]);
 }
 
-export function TeamLogoStrip() {
-  return (
-    <section
-      className="plp-team-strip"
-      aria-label="Logo tim komunitas PLP"
-      data-plp-reveal="waiting"
-    >
-      <div className="plp-hero-team-field">
-        <div className="plp-hero-team-viewport">
-          <div
-            className="plp-hero-team-loop"
-            data-team-pool-size={heroTeams.length}
-            data-team-rendered-count={heroTeams.length}
-            role="list"
-            aria-label="Tim komunitas PLP"
-          >
-            {heroTeamLoop.map((teamPool, groupIndex) => {
-              const isDuplicate = groupIndex > 0;
-              return (
-                <div
-                  key={isDuplicate ? "duplicate" : "canonical"}
-                  className="plp-hero-team-group"
-                  data-team-group={isDuplicate ? "duplicate" : "canonical"}
-                  aria-hidden={isDuplicate ? "true" : undefined}
-                >
-                  {teamPool.map((team, index) => (
-                    <span
-                      key={`${team.name}-${groupIndex}`}
-                      className="plp-hero-team-object"
-                      role="listitem"
-                      data-team-index={index}
-                      data-team-canonical={isDuplicate ? "false" : "true"}
-                    >
-                      <img
-                        src={team.image}
-                        alt={isDuplicate ? "" : `Logo tim ${team.name}`}
-                        loading="eager"
-                        decoding="async"
-                      />
-                    </span>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
+export const LandingHeroIntro = memo(function LandingHeroIntro() {
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useLandingButtons(actionsRef);
 
-export function FinalCta({ asset, loading }: { asset?: LandingImageAsset; loading: boolean }) {
-  const image = getLandingAssetImages(asset)[0];
   return (
-    <section
-      className="plp-public-section plp-cta-section"
-      aria-labelledby="final-cta-title"
-      data-plp-reveal="waiting"
-    >
-      <div className="plp-public-container">
-        <div className="plp-public-cta">
-          <img
-            className="plp-cta-background"
-            src={image?.imageUrl ?? "/backgroundtimsplitterlandscape.webp"}
-            onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/backgroundtimsplitterlandscape.webp"; }}
-            alt=""
-            loading={loading ? "lazy" : "eager"}
-          />
-          <div className="plp-cta-overlay" aria-hidden="true" />
-          <div className="plp-cta-content">
-            <img className="plp-cta-mark" src="/plp-logo.png" alt="" />
-            <p className="plp-public-eyebrow">Pak Login Pak</p>
-            <h2 id="final-cta-title">Siap login bareng PLP?</h2>
-            <p>Masuk saat punya waktu. Keluar dari game dengan cerita baru.</p>
-            <div className="plp-cta-actions">
-              <Link to="/sign-in" className="plp-public-button">
-                Masuk PLP Apps <ArrowUpRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </div>
-          </div>
-        </div>
+    <div className="plp-v063-hero-intro">
+      <h1 id="hero-title">
+        Selesai urusan.
+        <br />
+        Saatnya mabar.
+      </h1>
+      <p>
+        Kerjaan beres. Rumah tenang.
+        <br />
+        Sekarang waktunya ketemu teman satu frekuensi.
+      </p>
+      <div ref={actionsRef} className="plp-v063-hero-actions">
+        <Link
+          to="/sign-up"
+          className="plp-v063-hero-cta"
+          data-plp-button="join"
+          aria-label="Gabung Komunitas"
+        >
+          <span className="plp-v063-button-label is-rest" aria-hidden="true">
+            Gabung Komunitas
+          </span>
+          <span className="plp-v063-button-label is-revealed" aria-hidden="true">
+            Gabung Komunitas
+          </span>
+        </Link>
+        <Link
+          to="/jadwal"
+          className="plp-v063-hero-cta"
+          data-plp-button="liquid"
+          aria-label="Lihat Jadwal Mabar"
+        >
+          <span className="plp-v063-button-label" aria-hidden="true">
+            Lihat Jadwal Mabar
+          </span>
+        </Link>
       </div>
-    </section>
-  );
-}
-
-export function SectionIntro({
-  eyebrow,
-  title,
-  copy,
-}: {
-  eyebrow: string;
-  title: string;
-  copy: string;
-}) {
-  return (
-    <div className="plp-section-intro">
-      <p className="plp-public-eyebrow">{eyebrow}</p>
-      <h2>{title}</h2>
-      <p>{copy}</p>
     </div>
   );
-}
+});
 
-export function ImagePanel({
-  asset,
-  fallbackSrc,
-  fallbackAlt,
-  label,
-  icon,
-  loading = false,
-  className = "",
-}: {
-  asset?: LandingImageAsset;
-  fallbackSrc: string;
-  fallbackAlt: string;
-  label: string;
-  icon: ReactNode;
-  loading?: boolean;
-  className?: string;
-}) {
-  const image = getLandingAssetImages(asset)[0];
-  const src = image?.imageUrl ?? fallbackSrc;
-  return (
-    <figure
-      className={`plp-image-panel ${className}`}
-      aria-label={label}
-      data-assets-loading={loading}
-    >
-      {src ? (
-        <img src={src} alt={image?.altText ?? asset?.altText ?? fallbackAlt} loading="eager"
-          onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackSrc; }} />
-      ) : (
-        <div className="plp-image-loading" aria-label="Memuat visual landing" />
-      )}
-      {!src ? (
-        <figcaption>
-          {icon}
-          <span>Visual komunitas</span>
-        </figcaption>
-      ) : null}
-      {image?.caption ? <figcaption>{image.caption}</figcaption> : null}
-    </figure>
-  );
-}
+export function FinalCta() {
+  const closingRef = useRef<HTMLElement>(null);
+  useLandingButtons(closingRef);
+  useEffect(() => {
+    const section = closingRef.current;
+    if (!section) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const invitation = section.querySelector<HTMLElement>(".plp-closing-invitation")!;
+    const text = section.querySelector<HTMLElement>(".plp-closing-prelude p")!;
+    let frame = 0;
+    let disposed = false;
+    let keyboard = false;
+    let closingState:
+      | ((
+          p: number,
+          w: number,
+          h: number,
+          textWidth: number,
+        ) => {
+          textX: number;
+          textOpacity: number;
+          circleScale: number;
+          finalOpacity: number;
+          finalY: number;
+        })
+      | undefined;
+    const draw = () => {
+      frame = 0;
+      const enabled =
+        Boolean(closingState) && !preference.matches && !keyboard && innerHeight > 620;
+      section.dataset.enhanced = String(enabled);
+      if (!enabled || !closingState) {
+        invitation.style.removeProperty("opacity");
+        invitation.style.removeProperty("transform");
+        invitation.style.removeProperty("visibility");
+        text.style.removeProperty("transform");
+        text.style.removeProperty("opacity");
+        return;
+      }
+      const p = Math.max(
+        0,
+        Math.min(1, -section.getBoundingClientRect().top / (innerHeight * 1.6)),
+      );
+      const state = closingState(p, innerWidth, innerHeight, text.scrollWidth);
+      text.style.transform = `translateX(${state.textX}px)`;
+      text.style.opacity = String(state.textOpacity);
+      section.style.setProperty("--closing-circle", String(state.circleScale));
+      invitation.style.opacity = String(state.finalOpacity);
+      invitation.style.transform = `translateY(${state.finalY}px)`;
+      invitation.style.visibility = state.finalOpacity > 0.9 ? "visible" : "hidden";
+    };
+    const schedule = () => {
+      if (!disposed && !frame) frame = requestAnimationFrame(draw);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Tab") {
+        keyboard = true;
+        draw();
+      }
+    };
+    const url = new URL("/assets/plp-hall/runtime/scene-state.mjs", location.origin).href;
+    void import(/* @vite-ignore */ url)
+      .then((module) => {
+        if (!disposed) {
+          closingState = module.closingState;
+          schedule();
+        }
+      })
+      .catch(() => {});
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    window.addEventListener("keydown", onKey);
+    preference.addEventListener("change", schedule);
+    schedule();
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("keydown", onKey);
+      preference.removeEventListener("change", schedule);
+    };
+  }, []);
 
-export function MapStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="plp-map-stat">
-      <strong>{value}</strong>
-      <span>{label}</span>
-    </div>
-  );
-}
-
-export function AppCell({
-  to,
-  eyebrow,
-  title,
-  body,
-  icon,
-  children,
-}: {
-  to: "/jadwal" | "/distribution-map" | "/turnamen" | "/history";
-  eyebrow: string;
-  title: string;
-  body: string;
-  icon: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Link to={to} className="plp-app-cell">
-      <div className="plp-app-cell-top">
-        <span className="plp-object-label">{eyebrow}</span>
-        {icon}
+    <section ref={closingRef} className="plp-closing" id="join" aria-labelledby="final-cta-title">
+      <div className="plp-closing-stage">
+        <div className="plp-closing-circle" aria-hidden="true" />
+        <div className="plp-closing-prelude" aria-hidden="true">
+          <p>PAK, NANTI MALAM LOGIN LAGI?</p>
+        </div>
+        <div className="plp-closing-invitation">
+          <img className="plp-cta-mark" src="/plp-logo.png" width={64} height={64} alt="" />
+          <h2 id="final-cta-title">
+            BESOK SIBUK LAGI.
+            <br />
+            MALAM INI, MABAR DULU.
+          </h2>
+          <p>Ada tempat buat bapak yang masih suka main.</p>
+          <div className="plp-v063-hero-actions">
+            <Link
+              to="/sign-up"
+              className="plp-v063-hero-cta"
+              data-plp-button="join"
+              aria-label="Gabung Komunitas"
+            >
+              <span className="plp-v063-button-label is-rest" aria-hidden="true">
+                Gabung Komunitas
+              </span>
+              <span className="plp-v063-button-label is-revealed" aria-hidden="true">
+                Gabung Komunitas
+              </span>
+            </Link>
+          </div>
+          <Link to="/sign-in" className="plp-closing-login">
+            Masuk PLP Apps
+          </Link>
+        </div>
       </div>
-      <div className="plp-app-cell-preview">{children}</div>
-      <div className="plp-app-cell-copy">
-        <h3>{title}</h3>
-        <p>{body}</p>
-        <span className="plp-app-cell-link">
-          Buka fitur <ArrowUpRight className="h-4 w-4" aria-hidden />
-        </span>
-      </div>
-    </Link>
+    </section>
   );
 }
+
+// Legacy exports are preserved for non-Landing consumers during the V02 presentation cutover.
+export { LandingHero, TeamLogoStrip, SectionIntro, ImagePanel, MapStat, AppCell } from "./LandingLegacySections";
+export type { PublicStat } from "./LandingLegacySections";

@@ -7,9 +7,17 @@ export type PublicSocialLink = {
   url: string;
 };
 
-type PublicNavProps = { active?: string };
+type PublicNavProps = { active?: string; showJoinCta?: boolean };
 
-export function PublicNav({ active = "Home" }: PublicNavProps) {
+export function PublicNav({ active = "Home", showJoinCta = true }: PublicNavProps) {
+  const items = showJoinCta
+    ? PUBLIC_MARKETING_NAV_ITEMS
+    : ([
+        { label: "Mabar", to: "/jadwal" },
+        { label: "Cerita PLP", to: "/about" },
+        { label: "Player Passport", to: "/profile" },
+        { label: "Merch", to: "/merch" },
+      ] as const);
   return (
     <header className="plp-public-nav" aria-label="Navigasi publik Pak Login Pak">
       <Link to="/" className="plp-public-brand" aria-label="Pak Login Pak, beranda">
@@ -17,7 +25,7 @@ export function PublicNav({ active = "Home" }: PublicNavProps) {
         <span>Pak Login Pak</span>
       </Link>
       <nav className="plp-public-nav-links" aria-label="Navigasi utama">
-        {PUBLIC_MARKETING_NAV_ITEMS.map((item) => (
+        {items.map((item) => (
           <Link
             key={item.label}
             to={item.to}
@@ -28,15 +36,17 @@ export function PublicNav({ active = "Home" }: PublicNavProps) {
           </Link>
         ))}
       </nav>
-      <div className="plp-public-nav-actions">
-        <Link to="/sign-up" className="plp-public-button plp-public-button-small">
-          Gabung
-        </Link>
-      </div>
+      {showJoinCta ? (
+        <div className="plp-public-nav-actions">
+          <Link to="/sign-up" className="plp-public-button plp-public-button-small">
+            Gabung
+          </Link>
+        </div>
+      ) : null}
       <details className="plp-public-mobile-menu">
         <summary aria-label="Buka menu publik">Menu</summary>
         <nav aria-label="Navigasi mobile">
-          {PUBLIC_MARKETING_NAV_ITEMS.map((item) => (
+          {items.map((item) => (
             <Link
               key={item.label}
               to={item.to}
@@ -45,7 +55,7 @@ export function PublicNav({ active = "Home" }: PublicNavProps) {
               {item.label}
             </Link>
           ))}
-          <Link to="/sign-up">Gabung komunitas</Link>
+          {showJoinCta ? <Link to="/sign-up">Gabung komunitas</Link> : null}
         </nav>
       </details>
     </header>
@@ -84,8 +94,10 @@ function fallbackSocialUrl(platform: string) {
 
 export function PublicFooter({
   socialLinks = buildPublicSocialLinks([]),
+  landing = false,
 }: {
   socialLinks?: PublicSocialLink[];
+  landing?: boolean;
 }) {
   return (
     <footer className="plp-public-footer">
@@ -95,11 +107,13 @@ export function PublicFooter({
           <span>@pakloginpak</span>
         </Link>
         <nav className="plp-public-footer-nav" aria-label="Tautan footer">
-          {PUBLIC_MARKETING_NAV_ITEMS.slice(0, 6).map((item) => (
-            <Link key={item.label} to={item.to}>
-              {item.label}
-            </Link>
-          ))}
+          {PUBLIC_MARKETING_NAV_ITEMS.slice(0, landing ? PUBLIC_MARKETING_NAV_ITEMS.length : 6).map(
+            (item) => (
+              <Link key={item.label} to={item.to}>
+                {item.label}
+              </Link>
+            ),
+          )}
         </nav>
         <nav className="plp-public-footer-social" aria-label="Sosial Pak Login Pak">
           {socialLinks.map((link) => (

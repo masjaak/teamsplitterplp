@@ -3,6 +3,7 @@ import type { SnapshotRow } from "@/lib/distribution-snapshots";
 import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
 import type { PublicUpcomingEventSlide } from "@/features/upcoming-events/UpcomingEventCarousel";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
+import type { LandingEditorialCollection, EditorialRecord, PhotoStory } from "@/features/landing/landingEditorialTypes";
 import type { MerchProduct } from "@/data/merch";
 import type { CityData } from "@/services/locationAggregator";
 
@@ -22,6 +23,7 @@ export type DistributionPreview = {
 
 export type CommunitySettings = {
   sosmedLinks: Array<{ platform: string; username: string; url: string }>;
+  championShowcases?: import("@/lib/homepage-slides").ChampionShowcaseSlideResolved[];
 };
 
 export type Tournament = {
@@ -42,6 +44,9 @@ export type LandingStats = {
 };
 
 export interface PublicLandingProps {
+  publicDataError?: boolean;
+  activityCards?: LandingEditorialCollection<EditorialRecord>;
+  photoStories?: LandingEditorialCollection<PhotoStory>;
   dist?: Distribution;
   activeSnapshot?: SnapshotRow | null;
   settings?: CommunitySettings | null;
