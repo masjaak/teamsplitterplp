@@ -1,0 +1,57 @@
+name: PLP Landing real-browser visual QA
+on:
+  push:
+    branches:
+      - fix/plp-live-visual-parity-20261123
+  pull_request:
+    branches:
+      - production/plp-canonical
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Landing focused regression
+        run: npx vitest run src/features/landing/LandingEditorial.test.tsx
+      - name: Build offline public presentation from the exact PR revision
+        env:
+          VITE_PLP_RUNTIME_ENVIRONMENT: production
+          VITE_PLP_BACKEND_SOURCE: supabase_prod_core
+        run: npm run build
+      - name: Start local candidate preview
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/plp-landing-preview.log 2>&1 &
+          echo $! > /tmp/plp-landing-preview.pid
+          for i in $(seq 1 50); do
+            if curl --silent --fail http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/plp-landing-preview.log
+          exit 1
+      - name: Local production-mode browser visual acceptance
+        env:
+          PLP_VISUAL_URL: http://127.0.0.1:4173
+        run: node scripts/plp-landing-browser-qa.mjs
+      - name: Repository typecheck (separate gate, including Admin route codegen)
+        if: always()
+        run: npm run typecheck
+      - name: Upload visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: plp-landing-browser-evidence
+          path: qa/production-visual/
+          if-no-files-found: ignore

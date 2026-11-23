@@ -99,6 +99,32 @@ export function PublicFooter({
   socialLinks?: PublicSocialLink[];
   landing?: boolean;
 }) {
+  if (landing) {
+    return (
+      <footer className="plp-public-footer plp-public-footer--landing">
+        <div className="plp-public-footer-simple">
+          <small>PAK LOGIN PAK © 2026</small>
+          <span>Urusan beres. Room siap.</span>
+          <a href="#home">Kembali ke atas</a>
+        </div>
+        <details className="plp-public-footer-directory">
+          <summary>Menu dan sosial</summary>
+          <nav aria-label="Tautan PLP">
+            {PUBLIC_MARKETING_NAV_ITEMS.map((item) => (
+              <Link key={item.label} to={item.to}>{item.label}</Link>
+            ))}
+          </nav>
+          <nav aria-label="Sosial PLP">
+            {socialLinks.map((link) => (
+              <a key={link.platform} href={link.url} target="_blank" rel="noopener noreferrer">
+                {link.platform}
+              </a>
+            ))}
+          </nav>
+        </details>
+      </footer>
+    );
+  }
   return (
     <footer className="plp-public-footer">
       <div className="plp-public-footer-top">

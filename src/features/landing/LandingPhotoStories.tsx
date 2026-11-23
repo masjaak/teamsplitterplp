@@ -113,7 +113,9 @@ export function LandingPhotoStories({
           <div className="plp-photo-overlay">
             <GalleryHeading />
           </div>
+          <div className="plp-photo-archive-mark" aria-hidden="true">PLP</div>
           <div className="plp-photo-status" role={state === "error" ? "alert" : "status"}>
+            <strong>Dokumentasi kegiatan member</strong>
             <p>{message}</p>
             {state !== "loading" ? <Link to="/about">Kenali komunitas PLP</Link> : null}
           </div>

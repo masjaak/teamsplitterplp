@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { activityFrame } from "./activityFrame";
+import { archivedActivityCards } from "./landingActivityArchive";
 import type { EditorialRecord, LandingEditorialCollection } from "./landingEditorialTypes";
 
 const EMPTY_CARDS: EditorialRecord[] = [];
@@ -12,7 +13,13 @@ export function LandingActivityCards({
   collection: LandingEditorialCollection<EditorialRecord>;
   preview?: boolean;
 }) {
-  const cards = collection.status === "ready" ? collection.items : EMPTY_CARDS;
+  // Authentic PLP event posters are approved archive art, never presented as new CMS events.
+  const isArchive = collection.status === "empty" || collection.status === "error" ||
+    (collection.status === "ready" && collection.items.length === 0);
+  const cards =
+    collection.status === "ready" && collection.items.length > 0
+      ? collection.items
+      : isArchive ? archivedActivityCards : EMPTY_CARDS;
 
   const root = useRef<HTMLElement>(null);
   const composition = useRef<HTMLDivElement>(null);
@@ -87,7 +94,7 @@ export function LandingActivityCards({
     };
   }, [cards, keyboard]);
 
-  const hasCards = collection.status === "ready" && cards.length > 0;
+  const hasCards = cards.length > 0;
 
   return (
     <section
@@ -120,7 +127,16 @@ export function LandingActivityCards({
               <br />
               Ajakan mabar tetap dekat.
             </p>
-            {preview ? (
+            {isArchive ? (
+              <p
+                className="plp-editorial-archive-note"
+                role={collection.status === "error" ? "alert" : "status"}
+              >
+                {collection.status === "error"
+                  ? "Belum dapat memuat kegiatan PLP. Berikut arsip kegiatan terdahulu, bukan jadwal aktif."
+                  : "Belum ada kegiatan terbit. Berikut arsip kegiatan PLP, bukan jadwal atau event aktif."}
+              </p>
+            ) : preview ? (
               <p className="plp-editorial-preview-note">
                 Pratinjau lokal. Konten kegiatan berasal dari contoh, bukan data terbit.
               </p>

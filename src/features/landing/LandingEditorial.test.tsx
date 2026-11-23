@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LandingActivityCards } from "./LandingActivityCards";
+import { FinalCta } from "./LandingSections";
+import { PublicFooter } from "./PublicChrome";
 import { LandingPhotoStories } from "./LandingPhotoStories";
 import type { EditorialRecord } from "./landingEditorialTypes";
 
@@ -32,7 +34,7 @@ describe("published activity cards", () => {
   it.each([0, 1, 2, 3, 4, 20])("renders all %i items without a presentation cap", (count) => {
     const items = records(count);
     render(<LandingActivityCards collection={ready(items)} />);
-    expect(document.querySelectorAll(".plp-editorial-activity-card")).toHaveLength(count);
+    expect(document.querySelectorAll(".plp-editorial-activity-card")).toHaveLength(count === 0 ? 3 : count);
   });
 
   it("keeps the Activity composition and established destinations when no records are published", () => {
@@ -43,11 +45,12 @@ describe("published activity cards", () => {
       expect(document.querySelector("#mabar.plp-activity-section")).not.toBeNull();
       expect(screen.getByRole("heading", { name: /beda kota.*satu room/i })).toBeTruthy();
       expect(screen.getByRole("status").textContent).toMatch(/belum ada kegiatan terbit/i);
-      expect(document.querySelectorAll(".plp-editorial-activity-card")).toHaveLength(0);
+      expect(document.querySelectorAll(".plp-editorial-activity-card")).toHaveLength(3);
+      expect(screen.getByRole("status").textContent).toMatch(/arsip kegiatan PLP/i);
       expect(
         screen.getByRole("navigation", { name: "Tujuan kegiatan PLP" }).getAttribute("data-empty"),
-      ).toBe("true");
-      expect(screen.getByRole("link", { name: /jadwal plp/i }).getAttribute("href")).toBe(
+      ).toBeNull();
+      expect(screen.getAllByRole("link", { name: /mabar & friendly match/i })[0].getAttribute("href")).toBe(
         "/jadwal",
       );
       expect(screen.getByRole("link", { name: "Player Passport" }).getAttribute("href")).toBe(
@@ -67,8 +70,8 @@ describe("published activity cards", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/belum dapat memuat kegiatan/i);
     expect(
       screen.getByRole("navigation", { name: "Tujuan kegiatan PLP" }).getAttribute("data-empty"),
-    ).toBe("true");
-    expect(screen.getByRole("link", { name: /jadwal plp/i }).getAttribute("href")).toBe("/jadwal");
+    ).toBeNull();
+    expect(screen.getAllByRole("link", { name: /mabar & friendly match/i })[0].getAttribute("href")).toBe("/jadwal");
   });
 
   it("links only records with a supported destination", () => {
@@ -251,5 +254,23 @@ describe("published photo stories", () => {
     expect(
       screen.getByRole("button", { name: "Cerita 0 Dipilih" }).getAttribute("aria-pressed"),
     ).toBe("true");
+  });
+});
+
+
+describe("approved Pen V02 ending", () => {
+  it("renders the final yellow CTA directly without the broken 260svh marquee", () => {
+    render(<FinalCta />);
+    expect(document.querySelector(".plp-closing--stable")).not.toBeNull();
+    expect(document.querySelector(".plp-closing-prelude")).toBeNull();
+    expect(screen.getByRole("heading", { name: /besok sibuk lagi.*malam ini, mabar dulu/i })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Gabung Komunitas" }).getAttribute("href")).toBe("/sign-up");
+  });
+
+  it("keeps the reference micro-footer while retaining discoverable links", () => {
+    render(<PublicFooter landing />);
+    expect(screen.getByText(/urusan beres\. room siap\./i)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /kembali ke atas/i }).getAttribute("href")).toBe("#home");
+    expect(screen.getByText(/menu dan sosial/i)).toBeTruthy();
   });
 });
