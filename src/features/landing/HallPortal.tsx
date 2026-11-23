@@ -217,6 +217,7 @@ export function HallPortal({
       activeAbort = abort;
       const loadTimeout = window.setTimeout(() => {
         if (disposed || attempt !== generation || stateRef.current !== "loading") return;
+        generation += 1;
         world.dataset.fallbackReason = "load-timeout";
         world.dataset.webgl = "fallback";
         abort.abort();
