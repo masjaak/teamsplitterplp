@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { activityFrame } from "./activityFrame";
-import { previewActivityCards } from "./landingEditorialPreview";
+import { archivedActivityCards } from "./landingActivityArchive";
 import type { EditorialRecord, LandingEditorialCollection } from "./landingEditorialTypes";
 
 const EMPTY_CARDS: EditorialRecord[] = [];
@@ -19,7 +19,7 @@ export function LandingActivityCards({
   const cards =
     collection.status === "ready" && collection.items.length > 0
       ? collection.items
-      : isArchive ? previewActivityCards : EMPTY_CARDS;
+      : isArchive ? archivedActivityCards : EMPTY_CARDS;
 
   const root = useRef<HTMLElement>(null);
   const composition = useRef<HTMLDivElement>(null);

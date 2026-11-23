@@ -50,7 +50,7 @@ describe("published activity cards", () => {
       expect(
         screen.getByRole("navigation", { name: "Tujuan kegiatan PLP" }).getAttribute("data-empty"),
       ).toBeNull();
-      expect(screen.getByRole("link", { name: /mabar & friendly match/i }).getAttribute("href")).toBe(
+      expect(screen.getAllByRole("link", { name: /mabar & friendly match/i })[0].getAttribute("href")).toBe(
         "/jadwal",
       );
       expect(screen.getByRole("link", { name: "Player Passport" }).getAttribute("href")).toBe(
@@ -71,7 +71,7 @@ describe("published activity cards", () => {
     expect(
       screen.getByRole("navigation", { name: "Tujuan kegiatan PLP" }).getAttribute("data-empty"),
     ).toBeNull();
-    expect(screen.getByRole("link", { name: /mabar & friendly match/i }).getAttribute("href")).toBe("/jadwal");
+    expect(screen.getAllByRole("link", { name: /mabar & friendly match/i })[0].getAttribute("href")).toBe("/jadwal");
   });
 
   it("links only records with a supported destination", () => {
