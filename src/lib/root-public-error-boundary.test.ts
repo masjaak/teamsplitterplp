@@ -20,6 +20,14 @@ describe("root public route error boundaries", () => {
     expect(publicBranch).toContain("<Outlet />");
   });
 
+  it("skips the Convex client/provider on static public pages only", () => {
+    expect(rootRouteSource).toContain("isConvexFreeRoute(pathname)");
+    expect(rootRouteSource).toContain("!isConvexFreeRouteForPath");
+    expect(rootRouteSource.indexOf("if (isConvexFreeRouteForPath)")).toBeLessThan(
+      rootRouteSource.indexOf("if (!convex)"),
+    );
+  });
+
   it("does not run member profile onboarding queries before rendering admin routes", () => {
     expect(rootRouteSource).toContain(
       "isPublicMarketingRoute || isAdminRoute || isAuthCallbackRoute",

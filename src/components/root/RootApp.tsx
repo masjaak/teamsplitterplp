@@ -13,6 +13,7 @@ import {
   isAuthCallbackPath,
   isAuthPath,
   isPublicMarketingPath,
+  isConvexFreeRoute,
   captureRedirectTarget,
   buildOnboardingPath,
   getAuthRedirectUrls,
@@ -27,9 +28,13 @@ import { PushSubscriptionLifecycle } from "../PushSubscriptionLifecycle";
 import { AuthPage, PendingSessionGate } from "./AuthFlowComponents";
 import { SignedInWithProfileGate } from "./SignedInWithProfileGate";
 import { ClerkBootErrorScreen } from "./RootShell";
+import { MemberRecoveryPage } from "@/features/member-recovery/MemberRecoveryPage";
+import { isSupabaseDevRoomsRoute as ownsStagingSupabaseRoomsRoute } from "@/lib/plp-supabase-public-rooms-config";
+import { isSupabaseMemberRuntime, type MemberRuntimeEnv } from "@/lib/plp-supabase-member-core";
+import { isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
+import type { SupabaseDevRoomsEnv } from "@/lib/plp-supabase-dev-config";
 
 export function RootApp({ queryClient }: { queryClient: QueryClient }) {
-  const convex = getConvexClient();
   const [clientMounted, setClientMounted] = useState(false);
 
   useEffect(() => {
@@ -48,6 +53,8 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   }, [clientMounted]);
 
   useEffect(() => {
+    // No service worker on isolated recovery: avoid cached legacy Convex app shells.
+    if (typeof window !== "undefined" && window.location.pathname === "/admin/recovery") return;
     return registerPlpServiceWorker();
   }, []);
 
@@ -56,6 +63,43 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   // — only the visible Clerk card differs.
   const router = useRouter();
   const pathname = router.state.location.pathname;
+  // Canonical Supabase admin routes never mount Convex or member Clerk auth.
+  const prodCoreCutover =
+    import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
+    import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
+  const supabaseMemberRuntime = isSupabaseMemberRuntime(import.meta.env as MemberRuntimeEnv);
+  const isSupabaseMemberAppLaunchRoute = supabaseMemberRuntime && isAppLaunchPath(pathname);
+  const isSupabaseDevRoomsRoute = ownsStagingSupabaseRoomsRoute(
+    {
+      VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
+      VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE,
+    },
+    pathname,
+  );
+  const isConvexFreeRouteForPath = isConvexFreeRoute(pathname);
+  // The public landing owns only sanitized Supabase data and R2 media.
+  // It must never mount disabled Convex subscriptions, including on production.
+  const isSupabasePublicLandingRoute = pathname === "/";
+  const isSupabaseAdminRoute =
+    isAdminPath(pathname) && isSupabaseAdminRuntime(import.meta.env as SupabaseDevRoomsEnv);
+  // Recovery scoped to the broken authenticated routes; public landing stays unchanged.
+  const isSupabaseMemberCoreRoute =
+    supabaseMemberRuntime &&
+    (pathname === "/profile" ||
+      pathname.startsWith("/profile/") ||
+      pathname === "/complete-profile" ||
+      pathname === "/home" ||
+      pathname === "/sign-in" ||
+      pathname === "/sign-up" ||
+      pathname === "/auth-callback");
+  const usesConvexRuntime =
+    !isSupabasePublicLandingRoute &&
+    !isSupabaseAdminRoute &&
+    !isSupabaseMemberCoreRoute &&
+    !isSupabaseMemberAppLaunchRoute &&
+    !isSupabaseDevRoomsRoute &&
+    !isConvexFreeRouteForPath;
+  const convex = usesConvexRuntime ? getConvexClient() : null;
   const clerkAuthPathProps = getClerkAuthPathProps(pathname);
   const authView = clerkAuthPathProps.authView;
   // The exact alias must mount its client-router <Navigate>; running
@@ -171,6 +215,61 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
       if (t !== undefined) window.clearTimeout(t);
     };
   }, []);
+  // Keep the canonical admin app on its username/password and RBAC backend.
+  if (isSupabasePublicLandingRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isSupabaseAdminRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isSupabaseMemberCoreRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <MemberRecoveryPage />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isSupabaseMemberAppLaunchRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isSupabaseDevRoomsRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isConvexFreeRouteForPath) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
   if (!convex) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4">

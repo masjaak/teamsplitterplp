@@ -1,5 +1,4 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useUser } from "@clerk/tanstack-react-start";
 import { useQuery as useConvexQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useQuery as useTanstackQuery } from "@tanstack/react-query";
@@ -27,11 +26,8 @@ import {
 } from "@/lib/admin-auth";
 import {
   getSupabaseDevRoomsEnvFromVite,
-  isSupabaseDevMemberDatabaseEnabled,
-  isSupabaseDevProfileUpdatesEnabled,
-  isSupabaseDevAnalyticsEnabled,
-  isSupabaseDevPublicReviewsEnabled,
 } from "@/lib/plp-supabase-dev-config";
+import { isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
 import {
   AdminNotificationButtonsFallback,
   NotificationButtons,
@@ -71,11 +67,7 @@ type CurrentAdmin = { _id: string; username: string; label: string };
 
 function AdminHeader(props: AdminHeaderProps) {
   const env = getSupabaseDevRoomsEnvFromVite();
-  const supabaseAdminPageMode =
-    (props.currentPath === "/admin" && isSupabaseDevAnalyticsEnabled(env)) ||
-    (props.currentPath === "/admin/review-approval" && isSupabaseDevPublicReviewsEnabled(env)) ||
-    (props.currentPath === "/admin/database-member" && isSupabaseDevMemberDatabaseEnabled(env)) ||
-    (props.currentPath === "/admin/member-verification" && isSupabaseDevProfileUpdatesEnabled(env));
+  const supabaseAdminPageMode = isSupabaseAdminRuntime(env);
   return supabaseAdminPageMode ? (
     <SupabaseAdminHeader {...props} />
   ) : (
@@ -143,12 +135,7 @@ function AdminHeaderView({
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
   const env = getSupabaseDevRoomsEnvFromVite();
-  const supabaseAdminMode =
-    (currentPath === "/admin" && isSupabaseDevAnalyticsEnabled(env)) ||
-    (currentPath === "/admin/review-approval" && isSupabaseDevPublicReviewsEnabled(env)) ||
-    (currentPath === "/admin/database-member" && isSupabaseDevMemberDatabaseEnabled(env)) ||
-    (currentPath === "/admin/member-verification" && isSupabaseDevProfileUpdatesEnabled(env));
-  const { user } = useUser();
+  const supabaseAdminMode = isSupabaseAdminRuntime(env);
   const effectiveAccess = resolveEffectiveAdminAccess(currentAdminAccess);
   const roleLabel = effectiveAdminRoleLabel(currentAdminAccess);
   const navCapabilities = effectiveAccess.capabilities;
@@ -156,9 +143,6 @@ function AdminHeaderView({
     adminName?.trim() ||
     currentAdmin?.label?.trim() ||
     currentAdmin?.username?.trim() ||
-    user?.fullName?.trim() ||
-    user?.username?.trim() ||
-    user?.firstName?.trim() ||
     "Admin";
 
   async function signOut() {
@@ -221,7 +205,6 @@ function AdminHeaderView({
             <ProfileDropdown
               displayName={displayName}
               roleLabel={roleLabel}
-              imageUrl={user?.imageUrl}
               onLogout={signOut}
             />
           </div>
@@ -246,7 +229,6 @@ function AdminHeaderView({
             <ProfileDropdown
               displayName={displayName}
               roleLabel={roleLabel}
-              imageUrl={user?.imageUrl}
               onLogout={signOut}
             />
           </div>

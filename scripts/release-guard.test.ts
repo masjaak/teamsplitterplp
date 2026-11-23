@@ -14,7 +14,7 @@ const contract = {
   remote: "https://github.com/masjaak/teamsplitterplp.git",
   vercel: { orgId: "team", projectId: "project" },
   public: {
-    artifactMarkers: ["data-landing-v3-structure", "plp-public", "Mabar rapi, turnamen jalan."],
+    artifactMarkers: ["data-landing-v3-structure", "plp-public", "Selesai urusan."],
     forbiddenLegacyTokens: ["landing-shell", "SISTEM KOMUNITAS YANG TERASA RAPI."],
   },
 };
@@ -127,8 +127,8 @@ describe("PLP release guard", () => {
     expect(() => assertReleaseScope("HERMES_ONLY", ["convex/hermesOps.ts"])).not.toThrow();
     expect(() =>
       assertArtifactContract({
-        indexHtml: '<main data-landing-v3-structure="true">Mabar rapi, turnamen jalan.</main>',
-        artifactText: "data-landing-v3-structure plp-public Mabar rapi, turnamen jalan.",
+        indexHtml: '<main data-landing-v3-structure="true">Selesai urusan.</main>',
+        artifactText: "data-landing-v3-structure plp-public Selesai urusan.",
         contract,
       }),
     ).not.toThrow();
@@ -168,9 +168,9 @@ describe("PLP release guard", () => {
     expect(() =>
       assertArtifactContract({
         indexHtml:
-          '<main data-landing-v3-structure="true">Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.</main>',
+          '<main data-landing-v3-structure="true">Selesai urusan. SISTEM KOMUNITAS YANG TERASA RAPI.</main>',
         artifactText:
-          "data-landing-v3-structure plp-public Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.",
+          "data-landing-v3-structure plp-public Selesai urusan. SISTEM KOMUNITAS YANG TERASA RAPI.",
         contract,
       }),
     ).toThrow("legacy homepage token");
@@ -193,12 +193,9 @@ describe("PLP release guard", () => {
         routeSource:
           'import { PublicLanding } from "@/components/PublicLanding"; return <PublicLanding />',
         componentSource:
-          'data-landing-v3-structure="true" plp-opening-frame plp-team-strip plp-community-section',
-        componentSources: [
-          'plp-map-stage plp-public-cta "Tempat mabar yang santai, rapi, dan solid."',
-          '"Sebaran member, tanpa buka data pribadi." "Yang sering ditanya sebelum login." "Siap login bareng PLP?"',
-        ],
-        stylesheet: ".plp-public .plp-team-strip @keyframes plp-hero-team-orbit {}",
+          'data-landing-v3-structure="true" plp-hall-portal-hero plp-hall-world plp-a-community plp-activity-composition plp-photo-stage plp-map-stage plp-champions-section plp-a-merch plp-a-reviews plp-closing "Selesai urusan." "Saatnya mabar." "Gabung Komunitas" "Lihat Jadwal Mabar"',
+        componentSources: [],
+        stylesheet: ".plp-public .plp-map-stage @keyframes plp-hero-team-orbit {}",
         legacyPaths: [],
       }),
     ).not.toThrow();

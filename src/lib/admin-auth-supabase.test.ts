@@ -16,16 +16,29 @@ vi.mock("./convex", () => ({
       : null,
   getConvexHttpClient: () => null,
 }));
-vi.mock("./plp-supabase-admin", () => ({ callSupabaseDevPortalAdmin: mocks.supabaseAdmin }));
+vi.mock("./plp-supabase-admin", () => ({
+  callSupabaseAdmin: mocks.supabaseAdmin,
+  callSupabaseDevPortalAdmin: mocks.supabaseAdmin,
+  isSupabaseAdminRuntime: (env: { VITE_PLP_RUNTIME_ENVIRONMENT?: string; VITE_PLP_BACKEND_SOURCE?: string; VITE_SUPABASE_URL?: string }) =>
+    env.VITE_PLP_RUNTIME_ENVIRONMENT === "production"
+      ? env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core" && env.VITE_SUPABASE_URL === "https://suvtgnqkjbafvaqcnpes.supabase.co"
+      : env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
+        ["supabase_dev_admin", "supabase_dev_rooms", "supabase_dev_self"].includes(env.VITE_PLP_BACKEND_SOURCE ?? "") &&
+        env.VITE_SUPABASE_URL === "https://rlbyswuwtbhssbicgeao.supabase.co",
+}));
 vi.mock("./admin-session", () => ({ setAdminLabel: mocks.setAdminLabel }));
 
 import {
+  createAdminInvite,
   getCurrentAdmin,
   getCurrentAdminAccess,
   getAdminToken,
+  listAdmins,
+  removeAdmin,
   getSupabaseAdminToken,
   loginAdminWithPassword,
   logoutAdmin,
+  updateMyAdminProfile,
 } from "./admin-auth";
 
 const storage = new Map<string, string>();
@@ -39,7 +52,7 @@ const sessionStorage = {
   },
 };
 
-describe("staged dual admin session for portal settings", () => {
+describe("canonical Supabase username/password admin session", () => {
   beforeEach(() => {
     storage.clear();
     mocks.convexAvailable = true;
@@ -73,9 +86,9 @@ describe("staged dual admin session for portal settings", () => {
     vi.unstubAllEnvs();
   });
 
-  it("stores both sessions and revokes both on logout", async () => {
+  it("stores and revokes one Supabase admin session", async () => {
     await loginAdminWithPassword("admin", "password");
-    expect(getAdminToken()).toBe("convex-admin-session-token");
+    expect(getAdminToken()).toBe("a".repeat(64));
     expect(getSupabaseAdminToken()).toBe("a".repeat(64));
     expect(mocks.supabaseAdmin).toHaveBeenCalledWith(
       expect.objectContaining({ VITE_PLP_RUNTIME_ENVIRONMENT: "staging" }),
@@ -84,7 +97,8 @@ describe("staged dual admin session for portal settings", () => {
     );
 
     await logoutAdmin();
-    expect(mocks.convexMutation).toHaveBeenCalledOnce();
+    expect(mocks.convexAction).not.toHaveBeenCalled();
+    expect(mocks.convexMutation).not.toHaveBeenCalled();
     expect(mocks.supabaseAdmin).toHaveBeenCalledWith(expect.any(Object), "revokeAdminSession", {
       token: "a".repeat(64),
     });
@@ -92,7 +106,9 @@ describe("staged dual admin session for portal settings", () => {
     expect(getSupabaseAdminToken()).toBeNull();
   });
 
-  it("keeps existing Convex-only login when portal migration is disabled", async () => {
+  it("keeps the explicit local Convex runtime out of the Supabase admin path", async () => {
+    vi.stubEnv("VITE_PLP_RUNTIME_ENVIRONMENT", "local");
+    vi.stubEnv("VITE_PLP_BACKEND_SOURCE", "convex");
     vi.stubEnv("VITE_PLP_SUPABASE_PORTAL_STATUS", "false");
     await loginAdminWithPassword("admin", "password");
     expect(getAdminToken()).toBe("convex-admin-session-token");
@@ -100,15 +116,15 @@ describe("staged dual admin session for portal settings", () => {
     expect(mocks.supabaseAdmin).not.toHaveBeenCalled();
   });
 
-  it("revokes the Supabase session if the Convex login fails", async () => {
-    mocks.convexAction.mockRejectedValue(new Error("Convex login unavailable"));
+  it("does not fall back to Convex when the Supabase admin login is rejected", async () => {
+    mocks.convexAvailable = false;
+    mocks.supabaseAdmin.mockRejectedValue(new Error("Akses admin ditolak."));
     await expect(loginAdminWithPassword("admin", "password")).rejects.toThrow(
-      "Convex login unavailable",
+      "Akses admin ditolak.",
     );
-    expect(mocks.supabaseAdmin).toHaveBeenCalledWith(expect.any(Object), "revokeAdminSession", {
-      token: "a".repeat(64),
-    });
     expect(getSupabaseAdminToken()).toBeNull();
+    expect(getAdminToken()).toBeNull();
+    expect(mocks.convexAction).not.toHaveBeenCalled();
   });
 
   it("logs in and reads admin access through Supabase when Convex is unavailable", async () => {
@@ -212,5 +228,91 @@ describe("staged dual admin session for portal settings", () => {
     expect(getSupabaseAdminToken()).toBe("d".repeat(64));
     expect(mocks.convexAction).not.toHaveBeenCalled();
     await logoutAdmin();
+  });
+
+  it("uses one Supabase username/password session for the canonical Production admin", async () => {
+    const token = "f".repeat(64);
+    vi.stubEnv("VITE_PLP_RUNTIME_ENVIRONMENT", "production");
+    vi.stubEnv("VITE_PLP_BACKEND_SOURCE", "supabase_prod_core");
+    vi.stubEnv("VITE_PLP_SUPABASE_PORTAL_STATUS", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_MEMBER_DATABASE", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_MEMBER_SELF", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_PROFILE_UPDATES", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_ANALYTICS_EVENTS", "false");
+    vi.stubEnv("VITE_PLP_SUPABASE_PUBLIC_REVIEWS", "false");
+    vi.stubEnv("VITE_SUPABASE_URL", "https://suvtgnqkjbafvaqcnpes.supabase.co");
+    mocks.supabaseAdmin.mockImplementation(async (_env, operation) => {
+      if (operation === "loginAdmin") {
+        return { token, expiresAt: Date.now() + 60_000, label: "Production Admin" };
+      }
+      if (operation === "getCurrentAdminAccess") {
+        return { role: "superadmin", status: "active", permissions: [] };
+      }
+      if (operation === "getCurrentAdmin") {
+        return { _id: "prod-admin", username: "prod-admin", label: "Production Admin" };
+      }
+      return null;
+    });
+
+    await expect(loginAdminWithPassword("prod-admin", "password")).resolves.toMatchObject({
+      token,
+      label: "Production Admin",
+    });
+    expect(getAdminToken()).toBe(token);
+    expect(getSupabaseAdminToken()).toBe(token);
+    await expect(getCurrentAdminAccess()).resolves.toMatchObject({ role: "superadmin" });
+    await expect(getCurrentAdmin()).resolves.toMatchObject({ username: "prod-admin" });
+    expect(mocks.convexAction).not.toHaveBeenCalled();
+    expect(mocks.convexQuery).not.toHaveBeenCalled();
+
+    await logoutAdmin();
+    expect(mocks.convexMutation).not.toHaveBeenCalled();
+    expect(mocks.supabaseAdmin).toHaveBeenCalledWith(
+      expect.objectContaining({
+        VITE_PLP_RUNTIME_ENVIRONMENT: "production",
+        VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co",
+      }),
+      "revokeAdminSession",
+      { token },
+    );
+  });
+
+  it("routes authorized admin account CRUD through the authenticated Supabase session", async () => {
+    const token = "e".repeat(64);
+    mocks.supabaseAdmin.mockImplementation(async (_env, operation) => {
+      if (operation === "loginAdmin") return { token, expiresAt: Date.now() + 60_000, label: "Admin" };
+      if (operation === "createAdminInvite") {
+        return { code: "PLP-ABCD-EFGH", expiresAt: Date.now() + 60_000, permissions: ["dashboard"] };
+      }
+      if (operation === "listAdmins") {
+        return [{ _id: "admin-2", username: "admin-two", label: "Admin Two", createdAt: 1 }];
+      }
+      if (operation === "updateMyAdminProfile") {
+        return { updated: true, username: "admin-renamed", displayName: "Admin Renamed" };
+      }
+      return null;
+    });
+    await loginAdminWithPassword("admin", "password");
+
+    await expect(createAdminInvite(["dashboard"])).resolves.toMatchObject({
+      code: "PLP-ABCD-EFGH",
+      permissions: ["dashboard"],
+    });
+    await expect(listAdmins()).resolves.toMatchObject([{ username: "admin-two" }]);
+    await expect(updateMyAdminProfile("admin-renamed", "Admin Renamed")).resolves.toMatchObject({
+      updated: true,
+    });
+    await removeAdmin("admin-2");
+
+    expect(mocks.supabaseAdmin.mock.calls.map(([, operation]) => operation)).toEqual([
+      "loginAdmin",
+      "createAdminInvite",
+      "listAdmins",
+      "updateMyAdminProfile",
+      "deleteAdmin",
+    ]);
+    expect(mocks.convexAction).not.toHaveBeenCalled();
+    expect(mocks.convexMutation).not.toHaveBeenCalled();
+    expect(mocks.convexQuery).not.toHaveBeenCalled();
   });
 });

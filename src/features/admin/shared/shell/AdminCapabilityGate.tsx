@@ -4,13 +4,8 @@ import { useQuery as useTanstackQuery } from "@tanstack/react-query";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access-state";
 import { getCurrentAdminAccess, getSupabaseAdminToken } from "@/lib/admin-auth";
-import {
-  getSupabaseDevRoomsEnvFromVite,
-  isSupabaseDevMemberDatabaseEnabled,
-  isSupabaseDevProfileUpdatesEnabled,
-  isSupabaseDevAnalyticsEnabled,
-  isSupabaseDevPublicReviewsEnabled,
-} from "@/lib/plp-supabase-dev-config";
+import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
+import { isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
 
 export function AdminCapabilityGate({
   capability,
@@ -20,11 +15,7 @@ export function AdminCapabilityGate({
   children: React.ReactNode;
 }) {
   const env = getSupabaseDevRoomsEnvFromVite();
-  const supabaseMode =
-    isSupabaseDevMemberDatabaseEnabled(env) ||
-    (capability === "member_review" && isSupabaseDevProfileUpdatesEnabled(env)) ||
-    (capability === "dashboard" && isSupabaseDevAnalyticsEnabled(env)) ||
-    (capability === "review_approval" && isSupabaseDevPublicReviewsEnabled(env));
+  const supabaseMode = isSupabaseAdminRuntime(env);
   return supabaseMode ? (
     <SupabaseAdminCapabilityGate capability={capability}>{children}</SupabaseAdminCapabilityGate>
   ) : (

@@ -1,0 +1,7170 @@
+{
+  "scope": "current production/plp-canonical source worktree; static scan only",
+  "method": "TypeScript syntax for API references/aliases/indexed calls and registrations; conservative text counts for runtime primitives; excludes test/fixture/generated sources",
+  "totals": {
+    "frontend": {
+      "affectedFiles": 115,
+      "matches": {
+        "convexImport": 190,
+        "reactiveQuery": 166,
+        "reactiveMutation": 77,
+        "reactiveAction": 3,
+        "convexClient": 54,
+        "convexProvider": 6,
+        "convexApiRef": 427
+      }
+    },
+    "backend": {
+      "affectedFiles": 186,
+      "matches": {
+        "convexBackendModule": 277,
+        "convexDatabase": 992,
+        "convexScheduler": 9,
+        "convexStorage": 29,
+        "convexRunInternal": 60
+      }
+    },
+    "operations": {
+      "affectedFiles": 8,
+      "matches": {
+        "convexImport": 1,
+        "reactiveQuery": 0,
+        "reactiveMutation": 0,
+        "reactiveAction": 0,
+        "convexClient": 6,
+        "convexProvider": 0,
+        "convexApiRef": 4
+      }
+    }
+  },
+  "clientApiContractInventory": {
+    "distinctModules": 41,
+    "distinctStaticOperations": 332,
+    "referenceOccurrences": 425,
+    "byModule": [
+      {
+        "module": "analytics",
+        "distinctOperations": 1,
+        "references": 1
+      },
+      {
+        "module": "attendance",
+        "distinctOperations": 6,
+        "references": 6
+      },
+      {
+        "module": "auditLogs",
+        "distinctOperations": 2,
+        "references": 2
+      },
+      {
+        "module": "auth",
+        "distinctOperations": 17,
+        "references": 24
+      },
+      {
+        "module": "backups",
+        "distinctOperations": 3,
+        "references": 3
+      },
+      {
+        "module": "brackets",
+        "distinctOperations": 15,
+        "references": 20
+      },
+      {
+        "module": "community",
+        "distinctOperations": 11,
+        "references": 17
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "distinctOperations": 13,
+        "references": 14
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "distinctOperations": 9,
+        "references": 9
+      },
+      {
+        "module": "communityStats",
+        "distinctOperations": 3,
+        "references": 4
+      },
+      {
+        "module": "competitive_selection",
+        "distinctOperations": 10,
+        "references": 10
+      },
+      {
+        "module": "distributionSnapshots",
+        "distinctOperations": 7,
+        "references": 7
+      },
+      {
+        "module": "hermesOps",
+        "distinctOperations": 4,
+        "references": 5
+      },
+      {
+        "module": "landingAssets",
+        "distinctOperations": 15,
+        "references": 17
+      },
+      {
+        "module": "landingStats",
+        "distinctOperations": 1,
+        "references": 1
+      },
+      {
+        "module": "memberDatabase",
+        "distinctOperations": 8,
+        "references": 10
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "distinctOperations": 7,
+        "references": 10
+      },
+      {
+        "module": "memberDirectory",
+        "distinctOperations": 2,
+        "references": 2
+      },
+      {
+        "module": "memberLink",
+        "distinctOperations": 5,
+        "references": 6
+      },
+      {
+        "module": "merch",
+        "distinctOperations": 25,
+        "references": 27
+      },
+      {
+        "module": "merchOrders",
+        "distinctOperations": 5,
+        "references": 5
+      },
+      {
+        "module": "merchVariants",
+        "distinctOperations": 6,
+        "references": 6
+      },
+      {
+        "module": "notifications",
+        "distinctOperations": 10,
+        "references": 15
+      },
+      {
+        "module": "playerHistory",
+        "distinctOperations": 2,
+        "references": 3
+      },
+      {
+        "module": "player_badges",
+        "distinctOperations": 5,
+        "references": 6
+      },
+      {
+        "module": "players",
+        "distinctOperations": 22,
+        "references": 33
+      },
+      {
+        "module": "profiles",
+        "distinctOperations": 15,
+        "references": 26
+      },
+      {
+        "module": "publicContent",
+        "distinctOperations": 1,
+        "references": 1
+      },
+      {
+        "module": "publicReviews",
+        "distinctOperations": 7,
+        "references": 7
+      },
+      {
+        "module": "push",
+        "distinctOperations": 12,
+        "references": 14
+      },
+      {
+        "module": "pushActions",
+        "distinctOperations": 2,
+        "references": 2
+      },
+      {
+        "module": "roomTournamentSummary",
+        "distinctOperations": 1,
+        "references": 2
+      },
+      {
+        "module": "rooms",
+        "distinctOperations": 19,
+        "references": 29
+      },
+      {
+        "module": "settings",
+        "distinctOperations": 4,
+        "references": 11
+      },
+      {
+        "module": "sheetsBackup",
+        "distinctOperations": 1,
+        "references": 1
+      },
+      {
+        "module": "sheetsBackupActions",
+        "distinctOperations": 1,
+        "references": 1
+      },
+      {
+        "module": "signedUsers",
+        "distinctOperations": 1,
+        "references": 1
+      },
+      {
+        "module": "teams",
+        "distinctOperations": 2,
+        "references": 3
+      },
+      {
+        "module": "tournamentParticipation",
+        "distinctOperations": 6,
+        "references": 6
+      },
+      {
+        "module": "tournamentResponses",
+        "distinctOperations": 5,
+        "references": 7
+      },
+      {
+        "module": "tournaments",
+        "distinctOperations": 41,
+        "references": 51
+      }
+    ],
+    "mostReferencedOperations": [
+      {
+        "module": "players",
+        "operation": "listPlayersByRoom",
+        "references": 8,
+        "impactedFiles": 7
+      },
+      {
+        "module": "profiles",
+        "operation": "getMyProfile",
+        "references": 8,
+        "impactedFiles": 8
+      },
+      {
+        "module": "settings",
+        "operation": "getSettings",
+        "references": 7,
+        "impactedFiles": 3
+      },
+      {
+        "module": "auth",
+        "operation": "getCurrentAdminAccess",
+        "references": 6,
+        "impactedFiles": 6
+      },
+      {
+        "module": "brackets",
+        "operation": "getBracketBoard",
+        "references": 6,
+        "impactedFiles": 6
+      },
+      {
+        "module": "community",
+        "operation": "getCommunitySettings",
+        "references": 6,
+        "impactedFiles": 5
+      },
+      {
+        "module": "rooms",
+        "operation": "getRoomByCode",
+        "references": 5,
+        "impactedFiles": 5
+      },
+      {
+        "module": "rooms",
+        "operation": "listRooms",
+        "references": 5,
+        "impactedFiles": 4
+      },
+      {
+        "module": "tournaments",
+        "operation": "list",
+        "references": 5,
+        "impactedFiles": 5
+      },
+      {
+        "module": "players",
+        "operation": "getValidPlayerCountByRoom",
+        "references": 4,
+        "impactedFiles": 3
+      },
+      {
+        "module": "auth",
+        "operation": "getCurrentAdmin",
+        "references": 3,
+        "impactedFiles": 3
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "operation": "listMemberRowsForExport",
+        "references": 3,
+        "impactedFiles": 3
+      },
+      {
+        "module": "notifications",
+        "operation": "markAdminRead",
+        "references": 3,
+        "impactedFiles": 3
+      },
+      {
+        "module": "profiles",
+        "operation": "listMemberVerificationProfiles",
+        "references": 3,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "getAdminCommunitySettings",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "listCampaigns",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "communityStats",
+        "operation": "getLiveCommunityStats",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "hermesOps",
+        "operation": "getOps",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "landingAssets",
+        "operation": "generateUploadUrl",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "landingAssets",
+        "operation": "listUpcomingEventPublic",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "listMemberDatabaseRows",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "listMemberImports",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "operation": "recordCsvExport",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "memberLink",
+        "operation": "getMyMemberLinkStatus",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "merch",
+        "operation": "getProductWithImages",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "merch",
+        "operation": "getPublicLandingSettings",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "notifications",
+        "operation": "listAdminMine",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "listMine",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "unreadSummary",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "player_badges",
+        "operation": "listPlayerBadges",
+        "references": 2,
+        "impactedFiles": 2
+      }
+    ],
+    "operations": [
+      {
+        "module": "players",
+        "operation": "listPlayersByRoom",
+        "references": 8,
+        "impactedFiles": 7
+      },
+      {
+        "module": "profiles",
+        "operation": "getMyProfile",
+        "references": 8,
+        "impactedFiles": 8
+      },
+      {
+        "module": "settings",
+        "operation": "getSettings",
+        "references": 7,
+        "impactedFiles": 3
+      },
+      {
+        "module": "auth",
+        "operation": "getCurrentAdminAccess",
+        "references": 6,
+        "impactedFiles": 6
+      },
+      {
+        "module": "brackets",
+        "operation": "getBracketBoard",
+        "references": 6,
+        "impactedFiles": 6
+      },
+      {
+        "module": "community",
+        "operation": "getCommunitySettings",
+        "references": 6,
+        "impactedFiles": 5
+      },
+      {
+        "module": "rooms",
+        "operation": "getRoomByCode",
+        "references": 5,
+        "impactedFiles": 5
+      },
+      {
+        "module": "rooms",
+        "operation": "listRooms",
+        "references": 5,
+        "impactedFiles": 4
+      },
+      {
+        "module": "tournaments",
+        "operation": "list",
+        "references": 5,
+        "impactedFiles": 5
+      },
+      {
+        "module": "players",
+        "operation": "getValidPlayerCountByRoom",
+        "references": 4,
+        "impactedFiles": 3
+      },
+      {
+        "module": "auth",
+        "operation": "getCurrentAdmin",
+        "references": 3,
+        "impactedFiles": 3
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "operation": "listMemberRowsForExport",
+        "references": 3,
+        "impactedFiles": 3
+      },
+      {
+        "module": "notifications",
+        "operation": "markAdminRead",
+        "references": 3,
+        "impactedFiles": 3
+      },
+      {
+        "module": "profiles",
+        "operation": "listMemberVerificationProfiles",
+        "references": 3,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "getAdminCommunitySettings",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "listCampaigns",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "communityStats",
+        "operation": "getLiveCommunityStats",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "hermesOps",
+        "operation": "getOps",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "landingAssets",
+        "operation": "generateUploadUrl",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "landingAssets",
+        "operation": "listUpcomingEventPublic",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "listMemberDatabaseRows",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "listMemberImports",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "operation": "recordCsvExport",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "memberLink",
+        "operation": "getMyMemberLinkStatus",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "merch",
+        "operation": "getProductWithImages",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "merch",
+        "operation": "getPublicLandingSettings",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "notifications",
+        "operation": "listAdminMine",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "listMine",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "unreadSummary",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "player_badges",
+        "operation": "listPlayerBadges",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "playerHistory",
+        "operation": "getPlayerHistoryPage",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "listPlayers",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "getMemberVerificationCounts",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "submitOnboarding",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "push",
+        "operation": "listLatestAnnouncements",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "push",
+        "operation": "subscribePush",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "rooms",
+        "operation": "generateRoomOgUploadUrl",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "listRoomsWithCounts",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "roomTournamentSummary",
+        "operation": "getForRoom",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "settings",
+        "operation": "ensureDefaultSettings",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "teams",
+        "operation": "getTeamCatalogSettings",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "tournamentResponses",
+        "operation": "getMyResponse",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "tournamentResponses",
+        "operation": "summarizeResponses",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "tournaments",
+        "operation": "getAdmin",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "tournaments",
+        "operation": "getPublic",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "tournaments",
+        "operation": "healthCheck",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewPermanentDelete",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewStage",
+        "references": 2,
+        "impactedFiles": 2
+      },
+      {
+        "module": "tournaments",
+        "operation": "updateMatchResult",
+        "references": 2,
+        "impactedFiles": 1
+      },
+      {
+        "module": "analytics",
+        "operation": "recordEvent",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "attendance",
+        "operation": "adminMarkAttendance",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "attendance",
+        "operation": "clearAttendance",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "attendance",
+        "operation": "getMyAttendance",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "attendance",
+        "operation": "getRoomAttendance",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "attendance",
+        "operation": "selfCheckIn",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "attendance",
+        "operation": "summarizeAttendance",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auditLogs",
+        "operation": "createAuditLog",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auditLogs",
+        "operation": "listAuditLogsByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "activateAdmin",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "changeMyAdminPassword",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "createAdminInvite",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "deleteAdmin",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "disableAdmin",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "grantPermission",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "listAdminAccess",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "listAdminInvites",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "listAdmins",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "loginAdmin",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "registerAdminWithInvite",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "revokeAdminInvite",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "revokeAdminSession",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "revokePermission",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "auth",
+        "operation": "updateMyAdminProfile",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "backups",
+        "operation": "getBackupCounts",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "backups",
+        "operation": "listBackupExports",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "backups",
+        "operation": "recordBackupExport",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "assignTeamToSlot",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "autoAssignTeams",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "createBracketFromGeneratedTeams",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "createTournamentStructure",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "getBracketByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "listBrackets",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "resetBracket",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "resetMatchResult",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "setMatchMvp",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "setMatchTime",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "setMatchTimesBulk",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "startTournament",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "swapMatchTeam",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "brackets",
+        "operation": "updateMatchResult",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "clearHeroImage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "createChampionShowcaseSlide",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "deleteChampionShowcaseSlide",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "generateCommunityImageUploadUrl",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "reorderChampionShowcaseSlides",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "setHeroImage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "toggleChampionShowcaseSlide",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "updateChampionShowcaseSlide",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "community",
+        "operation": "upsertCommunitySettings",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "cancelCampaign",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "createCampaignDraft",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "getCampaignDetail",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "getInviteState",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "getNeedsReviewInviteStatuses",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "prepareCampaign",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "previewNeedsReviewSelection",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "previewReviewNotification",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "queueCampaign",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "recordInviteOpened",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "resolveInvite",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteCampaigns",
+        "operation": "sendReviewNotification",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "operation": "approveMemberFromJoinClaim",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "operation": "confirmJoinClaim",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "operation": "getJoinClaimForAdmin",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "operation": "getJoinClaimSummary",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "operation": "getMyJoinClaim",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "operation": "getNeedsReviewJoinClaimStatuses",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "operation": "listJoinClaims",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "operation": "rejectJoinClaim",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityInviteJoinClaims",
+        "operation": "submitMyJoinClaim",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityStats",
+        "operation": "getAdminAnalyticsStats",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "communityStats",
+        "operation": "getAdminDashboardStats",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "applyBalancedTeamsToSplit",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "generateBalancedTeamsByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "getApplyPreviewByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "getBalancedTeamsByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "getSavedSelectionByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "overridePlayerSelection",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "previewByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "resetBalancedTeamsByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "resetSelectionByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "competitive_selection",
+        "operation": "runSelectionByRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "distributionSnapshots",
+        "operation": "archive",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "distributionSnapshots",
+        "operation": "generate",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "distributionSnapshots",
+        "operation": "getCityMembers",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "distributionSnapshots",
+        "operation": "getLiveCensus",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "distributionSnapshots",
+        "operation": "listAdmin",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "distributionSnapshots",
+        "operation": "listAll",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "distributionSnapshots",
+        "operation": "publishGenerated",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "hermesOps",
+        "operation": "approveLearningPattern",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "hermesOps",
+        "operation": "rejectLearningPattern",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "hermesOps",
+        "operation": "setFeatureEnabled",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "createUpcomingEventSlide",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "deleteUpcomingEventSlide",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "getUpcomingEventInitializationStatus",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "health",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "initializeUpcomingEventSlides",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "listAdmin",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "listPublic",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "removeImage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "reorderUpcomingEventSlides",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "setUpcomingEventSlideActive",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "setUpcomingEventSlideImage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "updateUpcomingEventSlide",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingAssets",
+        "operation": "upsert",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "landingStats",
+        "operation": "getLandingStats",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "addMemberImportRows",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "createMemberImport",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "finalizeMemberImport",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "getMemberDatabaseRowDetail",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "getMemberDatabaseStats",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabase",
+        "operation": "markMemberImportFailed",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "operation": "getMemberImportDetail",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "operation": "listMemberDatabaseAuditLogs",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "operation": "markMemberRowStatus",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "operation": "resolveMemberDuplicate",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDatabaseAdmin",
+        "operation": "updateMemberDatabaseRow",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDirectory",
+        "operation": "getLiveMemberDistribution",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberDirectory",
+        "operation": "searchSafeMemberDatabaseRows",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberLink",
+        "operation": "linkMyMemberRow",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberLink",
+        "operation": "listPendingMemberClaims",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberLink",
+        "operation": "requestMemberClaim",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "memberLink",
+        "operation": "reviewMemberClaim",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "archiveProduct",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "attachImage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "createProduct",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "generateUploadUrl",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "getAdminById",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "getAdminPreview",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "getAdminSettings",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "getCatalogSummary",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "getFeaturedPublic",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "getLandingShowcase",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "getPublicBySlug",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "getSourceMode",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "listAdmin",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "listPublic",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "removeImage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "reorderImages",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "restoreProduct",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "setFeatured",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "setLandingSortOrder",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "setProductOrderable",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "setShowOnLanding",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "setVisibility",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merch",
+        "operation": "updateProduct",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchOrders",
+        "operation": "getCheckoutPreview",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchOrders",
+        "operation": "getMyOrderByNumber",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchOrders",
+        "operation": "getOrderingReadiness",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchOrders",
+        "operation": "setOrderingMode",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchOrders",
+        "operation": "submitOrderRequest",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchVariants",
+        "operation": "createVariant",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchVariants",
+        "operation": "generateVariantsFromSizes",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchVariants",
+        "operation": "getVariantsByProduct",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchVariants",
+        "operation": "reorderVariants",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchVariants",
+        "operation": "setVariantActive",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "merchVariants",
+        "operation": "updateVariant",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "adminUnreadSummary",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "getAdminDetail",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "getMineDetail",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "listAdminUnreadPreview",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "markRead",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "notifications",
+        "operation": "resolveAttachment",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "player_badges",
+        "operation": "addPlayerBadge",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "player_badges",
+        "operation": "autoAwardChampionBadges",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "player_badges",
+        "operation": "getMyBadges",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "player_badges",
+        "operation": "removePlayerBadge",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "playerHistory",
+        "operation": "logCalendarEngagement",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "addManualPlayerToRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "adminSearchManualRoomPlayerCandidates",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "assignRoomPlayerToTeamSlot",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "assignTeamsToPlayers",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "clearTeamAssignmentsForRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "deletePlayer",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "getValidPlayerCount",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "listEligibleSubstitutes",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "markPlayerValid",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "movePlayerToTeam",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "moveRoomPlayerToReserve",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "promotePlayerToTeam",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "removeTeamFromRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "renameRegisteredTeam",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "submitPlayer",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "submitPlayerToRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "submitTeamToRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "substitutePlayer",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "players",
+        "operation": "updatePlayer",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "approveMemberVerificationProfile",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "approveProfileUpdateRequest",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "banMemberVerificationProfile",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "bulkVerifyExistingProfiles",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "getMyPendingProfileUpdate",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "markMemberVerificationNeedsReview",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "rejectMemberVerificationProfile",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "rejectProfileUpdateRequest",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "restoreMemberVerificationPending",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "setMemberDeactivation",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "profiles",
+        "operation": "updateProfile",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "publicContent",
+        "operation": "publicTournamentList",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "publicReviews",
+        "operation": "listForAdmin",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "publicReviews",
+        "operation": "pendingCount",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "publicReviews",
+        "operation": "setReviewerModerationStatus",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "publicReviews",
+        "operation": "setRoleLabel",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "publicReviews",
+        "operation": "setStatus",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "publicReviews",
+        "operation": "setVisibility",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "publicReviews",
+        "operation": "submit",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "deactivatePushSubscriptionByEndpoint",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "deleteAnnouncement",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "generateAnnouncementImageUploadUrl",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "getAnnouncementAudienceStats",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "getAnnouncementImageUrl",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "getMyPushStatus",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "getVapidConfig",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "getVapidPublicKey",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "listAnnouncementHistory",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "push",
+        "operation": "listDeliveriesForAnnouncement",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "pushActions",
+        "operation": "sendAdminTestPushToSelf",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "pushActions",
+        "operation": "sendPushToAllMembers",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "archiveRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "clearRoomOgImage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "clearRoomWinnerPhoto",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "closeRegistration",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "closeRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "createRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "deleteRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "deleteRoomWithCascade",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "finishRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "getLatestActiveRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "openRegistration",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "openRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "setRoomOgImage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "setRoomWinnerPhoto",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "rooms",
+        "operation": "updateRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "settings",
+        "operation": "saveSettings",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "settings",
+        "operation": "setPortalStatus",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "sheetsBackup",
+        "operation": "getGoogleSheetsBackupStatus",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "sheetsBackupActions",
+        "operation": "exportBackupToGoogleSheets",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "signedUsers",
+        "operation": "upsertCurrentUserSeen",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "teams",
+        "operation": "setTeamDisabled",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournamentParticipation",
+        "operation": "getMyTournamentParticipation",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournamentParticipation",
+        "operation": "joinTournamentSolo",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournamentParticipation",
+        "operation": "joinTournamentWithParty",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournamentParticipation",
+        "operation": "leaveTournament",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournamentParticipation",
+        "operation": "listMemberPickerOptions",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournamentParticipation",
+        "operation": "listMyActiveTournamentParticipations",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournamentResponses",
+        "operation": "clearMyResponse",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournamentResponses",
+        "operation": "listResponsesForRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournamentResponses",
+        "operation": "setMyResponse",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "applyCapacityChange",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "applySchedule",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "applyStage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "confirmAdvancement",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "correctMatchResult",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "create",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "createEvent",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "dashboardSummary",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "deletePermanent",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "generateTeams",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "getPublishedBracket",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "getPublishedBracketForRoom",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "getRuntimeCapabilities",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "lockRoster",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewAdvancement",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewCapacityChange",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewMatchCorrection",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewMatchSchedule",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewSchedule",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewSubstitution",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewTeamGeneration",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "previewTeamNameRegeneration",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "promoteWaitlistEntry",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "publishStage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "regenerateTeamNames",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "repairStage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "saveFormat",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "setTournamentMatchSchedule",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "startStage",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "substituteRosterMember",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "syncParticipants",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "transition",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "updateGroupAssignments",
+        "references": 1,
+        "impactedFiles": 1
+      },
+      {
+        "module": "tournaments",
+        "operation": "updateSettings",
+        "references": 1,
+        "impactedFiles": 1
+      }
+    ],
+    "note": "Computed nonliteral references are reported separately and still require manual tracing. No dataflow through function parameters or cross-file aliases is inferred."
+  },
+  "operationalApiContractInventory": {
+    "distinctStaticOperations": 0,
+    "operations": []
+  },
+  "dynamicReferences": [
+    {
+      "namespace": "anyApi",
+      "line": 205,
+      "file": "src/features/admin/backup/BackupCenterPage.tsx",
+      "group": "frontend"
+    }
+  ],
+  "environmentBindings": [
+    {
+      "name": "VITE_CONVEX_URL",
+      "line": 15,
+      "file": "src/lib/convex.ts",
+      "group": "frontend"
+    },
+    {
+      "name": "VITE_CONVEX_URL",
+      "line": 12,
+      "file": "src/routes/__root.tsx",
+      "group": "frontend"
+    },
+    {
+      "name": "PLP_EXPECTED_CONVEX_CLOUD_URL",
+      "line": 90,
+      "file": "convex/lib/runtimeEnvironment.ts",
+      "group": "backend"
+    },
+    {
+      "name": "PLP_EXPECTED_CONVEX_SITE_URL",
+      "line": 91,
+      "file": "convex/lib/runtimeEnvironment.ts",
+      "group": "backend"
+    },
+    {
+      "name": "CONVEX_CLOUD_URL",
+      "line": 92,
+      "file": "convex/lib/runtimeEnvironment.ts",
+      "group": "backend"
+    },
+    {
+      "name": "CONVEX_SITE_URL",
+      "line": 93,
+      "file": "convex/lib/runtimeEnvironment.ts",
+      "group": "backend"
+    },
+    {
+      "name": "CONVEX_CLOUD_URL",
+      "line": 123,
+      "file": "convex/lib/runtimeEnvironment.ts",
+      "group": "backend"
+    },
+    {
+      "name": "CONVEX_SITE_URL",
+      "line": 124,
+      "file": "convex/lib/runtimeEnvironment.ts",
+      "group": "backend"
+    },
+    {
+      "name": "PLP_EXPECTED_CONVEX_CLOUD_URL",
+      "line": 13,
+      "file": "convex/test.setup.ts",
+      "group": "backend"
+    },
+    {
+      "name": "PLP_EXPECTED_CONVEX_SITE_URL",
+      "line": 14,
+      "file": "convex/test.setup.ts",
+      "group": "backend"
+    },
+    {
+      "name": "CONVEX_CLOUD_URL",
+      "line": 15,
+      "file": "convex/test.setup.ts",
+      "group": "backend"
+    },
+    {
+      "name": "CONVEX_SITE_URL",
+      "line": 16,
+      "file": "convex/test.setup.ts",
+      "group": "backend"
+    },
+    {
+      "name": "CONVEX_DEPLOYMENT",
+      "line": 61,
+      "file": "scripts/backend-e2e-isolation.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "CONVEX_DEPLOY_KEY",
+      "line": 64,
+      "file": "scripts/backend-e2e-isolation.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "VITE_CONVEX_URL",
+      "line": 66,
+      "file": "scripts/backend-e2e-isolation.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "VITE_CONVEX_SITE_URL",
+      "line": 71,
+      "file": "scripts/backend-e2e-isolation.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "CONVEX_DEPLOYMENT",
+      "line": 23,
+      "file": "scripts/run-backend-e2e-client.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "VITE_CONVEX_URL",
+      "line": 24,
+      "file": "scripts/run-backend-e2e-client.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "VITE_CONVEX_SITE_URL",
+      "line": 25,
+      "file": "scripts/run-backend-e2e-client.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "CONVEX_DEPLOYMENT",
+      "line": 272,
+      "file": "scripts/run-backend-e2e-isolated.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "VITE_CONVEX_URL",
+      "line": 273,
+      "file": "scripts/run-backend-e2e-isolated.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "VITE_CONVEX_SITE_URL",
+      "line": 274,
+      "file": "scripts/run-backend-e2e-isolated.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "VITE_CONVEX_URL",
+      "line": 32,
+      "file": "scripts/vercel-build-environment.mjs",
+      "group": "operations"
+    },
+    {
+      "name": "VITE_CONVEX_SITE_URL",
+      "line": 33,
+      "file": "scripts/vercel-build-environment.mjs",
+      "group": "operations"
+    }
+  ],
+  "registeredBackendOperations": [
+    {
+      "operation": "recordEvent",
+      "kind": "mutation",
+      "line": 11,
+      "module": "analytics",
+      "file": "convex/analytics.ts"
+    },
+    {
+      "operation": "backfillCounters",
+      "kind": "mutation",
+      "line": 70,
+      "module": "analytics",
+      "file": "convex/analytics.ts"
+    },
+    {
+      "operation": "getMyAttendance",
+      "kind": "query",
+      "line": 23,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "getRoomAttendance",
+      "kind": "query",
+      "line": 45,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "summarizeAttendance",
+      "kind": "query",
+      "line": 68,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "selfCheckIn",
+      "kind": "mutation",
+      "line": 91,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "adminMarkAttendance",
+      "kind": "mutation",
+      "line": 148,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "clearAttendance",
+      "kind": "mutation",
+      "line": 203,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "_internalFindUpcomingRoomsNeedingReminder",
+      "kind": "internalQuery",
+      "line": 231,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "_internalGetRsvpYesSubscribers",
+      "kind": "internalQuery",
+      "line": 266,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "_internalGetRsvpYesRecipients",
+      "kind": "internalQuery",
+      "line": 308,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "_internalMarkReminderSent",
+      "kind": "internalMutation",
+      "line": 328,
+      "module": "attendance",
+      "file": "convex/attendance.ts"
+    },
+    {
+      "operation": "sendMatchReminders",
+      "kind": "internalAction",
+      "line": 14,
+      "module": "attendanceActions",
+      "file": "convex/attendanceActions.ts"
+    },
+    {
+      "operation": "createAuditLog",
+      "kind": "mutation",
+      "line": 42,
+      "module": "auditLogs",
+      "file": "convex/auditLogs.ts"
+    },
+    {
+      "operation": "listAuditLogsByRoom",
+      "kind": "query",
+      "line": 89,
+      "module": "auditLogs",
+      "file": "convex/auditLogs.ts"
+    },
+    {
+      "operation": "_insertAdminSession",
+      "kind": "internalMutation",
+      "line": 41,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "revokeAdminSession",
+      "kind": "mutation",
+      "line": 51,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "_listRecentPinAttempts",
+      "kind": "internalQuery",
+      "line": 56,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "_logPinAttempt",
+      "kind": "internalMutation",
+      "line": 61,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "createAdminInvite",
+      "kind": "action",
+      "line": 66,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "registerAdminWithInvite",
+      "kind": "action",
+      "line": 75,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "loginAdmin",
+      "kind": "action",
+      "line": 85,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "updateMyAdminProfile",
+      "kind": "mutation",
+      "line": 90,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "changeMyAdminPassword",
+      "kind": "action",
+      "line": 99,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "_registerAdminWithInvite",
+      "kind": "internalMutation",
+      "line": 108,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "_getAdminByUsername",
+      "kind": "internalQuery",
+      "line": 120,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "_getCurrentAdminForPassword",
+      "kind": "internalQuery",
+      "line": 125,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "_changeMyAdminPassword",
+      "kind": "internalMutation",
+      "line": 130,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "_assertSuperadmin",
+      "kind": "internalQuery",
+      "line": 140,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "_createAdminInvite",
+      "kind": "internalMutation",
+      "line": 145,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "_touchAdminLogin",
+      "kind": "internalMutation",
+      "line": 156,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "getCurrentAdmin",
+      "kind": "query",
+      "line": 161,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "listAdmins",
+      "kind": "query",
+      "line": 166,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "deleteAdmin",
+      "kind": "mutation",
+      "line": 171,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "getCurrentAdminAccess",
+      "kind": "query",
+      "line": 176,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "listAdminAccess",
+      "kind": "query",
+      "line": 181,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "listAdminInvites",
+      "kind": "query",
+      "line": 206,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "revokeAdminInvite",
+      "kind": "mutation",
+      "line": 211,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "activateAdmin",
+      "kind": "mutation",
+      "line": 219,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "disableAdmin",
+      "kind": "mutation",
+      "line": 227,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "grantPermission",
+      "kind": "mutation",
+      "line": 235,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "revokePermission",
+      "kind": "mutation",
+      "line": 244,
+      "module": "auth",
+      "file": "convex/auth.ts"
+    },
+    {
+      "operation": "getCurrentIdentityDebug",
+      "kind": "query",
+      "line": 13,
+      "module": "authDebug",
+      "file": "convex/authDebug.ts"
+    },
+    {
+      "operation": "exportMemberDatabaseBackup",
+      "kind": "query",
+      "line": 62,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportSignedUsersBackup",
+      "kind": "query",
+      "line": 71,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportProfilesBackup",
+      "kind": "query",
+      "line": 80,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportRoomsBackup",
+      "kind": "query",
+      "line": 89,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportParticipantsBackup",
+      "kind": "query",
+      "line": 119,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportClaimsBackup",
+      "kind": "query",
+      "line": 128,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportAuditLogsBackup",
+      "kind": "query",
+      "line": 137,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportPushSummaryBackup",
+      "kind": "query",
+      "line": 150,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportVerifiedMemberProfilesBackup",
+      "kind": "query",
+      "line": 225,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportMemberLocationReviewBackup",
+      "kind": "query",
+      "line": 258,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "exportAccountProfileCoverageBackup",
+      "kind": "query",
+      "line": 288,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "getBackupCounts",
+      "kind": "query",
+      "line": 313,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "recordBackupExport",
+      "kind": "mutation",
+      "line": 353,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "listBackupExports",
+      "kind": "query",
+      "line": 380,
+      "module": "backups",
+      "file": "convex/backups.ts"
+    },
+    {
+      "operation": "getBracketByRoom",
+      "kind": "query",
+      "line": 36,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "listBracketMatchesByRoom",
+      "kind": "query",
+      "line": 44,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "listBrackets",
+      "kind": "query",
+      "line": 54,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "getBracketBoard",
+      "kind": "query",
+      "line": 65,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "createBracketFromGeneratedTeams",
+      "kind": "mutation",
+      "line": 77,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "resetBracket",
+      "kind": "mutation",
+      "line": 107,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "updateMatchResult",
+      "kind": "mutation",
+      "line": 120,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "resetMatchResult",
+      "kind": "mutation",
+      "line": 134,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "setMatchTimesBulk",
+      "kind": "mutation",
+      "line": 158,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "setMatchTime",
+      "kind": "mutation",
+      "line": 175,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "setMatchMvp",
+      "kind": "mutation",
+      "line": 187,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "swapMatchTeam",
+      "kind": "mutation",
+      "line": 212,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "createTournamentStructure",
+      "kind": "mutation",
+      "line": 225,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "assignTeamToSlot",
+      "kind": "mutation",
+      "line": 254,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "autoAssignTeams",
+      "kind": "mutation",
+      "line": 267,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "startTournament",
+      "kind": "mutation",
+      "line": 280,
+      "module": "brackets",
+      "file": "convex/brackets.ts"
+    },
+    {
+      "operation": "getCommunitySettings",
+      "kind": "query",
+      "line": 40,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "getAdminCommunitySettings",
+      "kind": "query",
+      "line": 45,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "upsertCommunitySettings",
+      "kind": "mutation",
+      "line": 54,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "generateCommunityImageUploadUrl",
+      "kind": "mutation",
+      "line": 75,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "setHeroImage",
+      "kind": "mutation",
+      "line": 80,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "clearHeroImage",
+      "kind": "mutation",
+      "line": 88,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "setChampionPhoto",
+      "kind": "mutation",
+      "line": 93,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "clearChampionPhoto",
+      "kind": "mutation",
+      "line": 101,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "createUpcomingEventSlide",
+      "kind": "mutation",
+      "line": 106,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "updateUpcomingEventSlide",
+      "kind": "mutation",
+      "line": 124,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "deleteUpcomingEventSlide",
+      "kind": "mutation",
+      "line": 143,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "reorderUpcomingEventSlides",
+      "kind": "mutation",
+      "line": 151,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "toggleUpcomingEventSlide",
+      "kind": "mutation",
+      "line": 159,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "createChampionShowcaseSlide",
+      "kind": "mutation",
+      "line": 168,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "updateChampionShowcaseSlide",
+      "kind": "mutation",
+      "line": 185,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "deleteChampionShowcaseSlide",
+      "kind": "mutation",
+      "line": 203,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "reorderChampionShowcaseSlides",
+      "kind": "mutation",
+      "line": 211,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "toggleChampionShowcaseSlide",
+      "kind": "mutation",
+      "line": 219,
+      "module": "community",
+      "file": "convex/community.ts"
+    },
+    {
+      "operation": "setCommunityInviteSettings",
+      "kind": "mutation",
+      "line": 35,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "getCommunityInviteSettings",
+      "kind": "query",
+      "line": 53,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "previewNeedsReviewSelection",
+      "kind": "query",
+      "line": 61,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "previewReviewNotification",
+      "kind": "query",
+      "line": 72,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "sendReviewNotification",
+      "kind": "mutation",
+      "line": 80,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "createCampaignDraft",
+      "kind": "mutation",
+      "line": 95,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "updateCampaignDraft",
+      "kind": "mutation",
+      "line": 115,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "previewCampaign",
+      "kind": "query",
+      "line": 135,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "prepareCampaign",
+      "kind": "mutation",
+      "line": 143,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "queueCampaign",
+      "kind": "mutation",
+      "line": 151,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "runNoonInvitationJob",
+      "kind": "internalMutation",
+      "line": 159,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "processCampaignBatch",
+      "kind": "internalMutation",
+      "line": 166,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "resumeCampaign",
+      "kind": "mutation",
+      "line": 173,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "cancelCampaign",
+      "kind": "mutation",
+      "line": 181,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "expireCampaign",
+      "kind": "internalMutation",
+      "line": 189,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "listCampaigns",
+      "kind": "query",
+      "line": 196,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "getCampaignDetail",
+      "kind": "query",
+      "line": 204,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "getNeedsReviewInviteStatuses",
+      "kind": "query",
+      "line": 216,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "getInviteState",
+      "kind": "query",
+      "line": 256,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "recordInviteOpened",
+      "kind": "mutation",
+      "line": 273,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "resolveInvite",
+      "kind": "mutation",
+      "line": 286,
+      "module": "communityInviteCampaigns",
+      "file": "convex/communityInviteCampaigns.ts"
+    },
+    {
+      "operation": "getMyJoinClaim",
+      "kind": "query",
+      "line": 213,
+      "module": "communityInviteJoinClaims",
+      "file": "convex/communityInviteJoinClaims.ts"
+    },
+    {
+      "operation": "submitMyJoinClaim",
+      "kind": "mutation",
+      "line": 252,
+      "module": "communityInviteJoinClaims",
+      "file": "convex/communityInviteJoinClaims.ts"
+    },
+    {
+      "operation": "listJoinClaims",
+      "kind": "query",
+      "line": 403,
+      "module": "communityInviteJoinClaims",
+      "file": "convex/communityInviteJoinClaims.ts"
+    },
+    {
+      "operation": "getJoinClaimSummary",
+      "kind": "query",
+      "line": 454,
+      "module": "communityInviteJoinClaims",
+      "file": "convex/communityInviteJoinClaims.ts"
+    },
+    {
+      "operation": "getNeedsReviewJoinClaimStatuses",
+      "kind": "query",
+      "line": 467,
+      "module": "communityInviteJoinClaims",
+      "file": "convex/communityInviteJoinClaims.ts"
+    },
+    {
+      "operation": "getJoinClaimForAdmin",
+      "kind": "query",
+      "line": 486,
+      "module": "communityInviteJoinClaims",
+      "file": "convex/communityInviteJoinClaims.ts"
+    },
+    {
+      "operation": "confirmJoinClaim",
+      "kind": "mutation",
+      "line": 517,
+      "module": "communityInviteJoinClaims",
+      "file": "convex/communityInviteJoinClaims.ts"
+    },
+    {
+      "operation": "rejectJoinClaim",
+      "kind": "mutation",
+      "line": 556,
+      "module": "communityInviteJoinClaims",
+      "file": "convex/communityInviteJoinClaims.ts"
+    },
+    {
+      "operation": "approveMemberFromJoinClaim",
+      "kind": "mutation",
+      "line": 590,
+      "module": "communityInviteJoinClaims",
+      "file": "convex/communityInviteJoinClaims.ts"
+    },
+    {
+      "operation": "getLiveCommunityStats",
+      "kind": "query",
+      "line": 91,
+      "module": "communityStats",
+      "file": "convex/communityStats.ts"
+    },
+    {
+      "operation": "getAdminDashboardStats",
+      "kind": "query",
+      "line": 150,
+      "module": "communityStats",
+      "file": "convex/communityStats.ts"
+    },
+    {
+      "operation": "getAdminAnalyticsStats",
+      "kind": "query",
+      "line": 326,
+      "module": "communityStats",
+      "file": "convex/communityStats.ts"
+    },
+    {
+      "operation": "previewByRoom",
+      "kind": "query",
+      "line": 32,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "runSelectionByRoom",
+      "kind": "mutation",
+      "line": 81,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "getSavedSelectionByRoom",
+      "kind": "query",
+      "line": 125,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "resetSelectionByRoom",
+      "kind": "mutation",
+      "line": 153,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "overridePlayerSelection",
+      "kind": "mutation",
+      "line": 171,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "generateBalancedTeamsByRoom",
+      "kind": "mutation",
+      "line": 250,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "getBalancedTeamsByRoom",
+      "kind": "query",
+      "line": 403,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "getApplyPreviewByRoom",
+      "kind": "query",
+      "line": 421,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "applyBalancedTeamsToSplit",
+      "kind": "mutation",
+      "line": 484,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "resetBalancedTeamsByRoom",
+      "kind": "mutation",
+      "line": 584,
+      "module": "competitive_selection",
+      "file": "convex/competitive_selection.ts"
+    },
+    {
+      "operation": "findTestEventByRoomCode",
+      "kind": "query",
+      "line": 57,
+      "module": "devE2EFixtures",
+      "file": "convex/devE2EFixtures.ts"
+    },
+    {
+      "operation": "seedRosterParticipants",
+      "kind": "mutation",
+      "line": 108,
+      "module": "devE2EFixtures",
+      "file": "convex/devE2EFixtures.ts"
+    },
+    {
+      "operation": "grantTestMembershipFixture",
+      "kind": "mutation",
+      "line": 203,
+      "module": "devE2EFixtures",
+      "file": "convex/devE2EFixtures.ts"
+    },
+    {
+      "operation": "expireTestAdminSessions",
+      "kind": "mutation",
+      "line": 275,
+      "module": "devE2EFixtures",
+      "file": "convex/devE2EFixtures.ts"
+    },
+    {
+      "operation": "cleanupDevE2EFixtures",
+      "kind": "mutation",
+      "line": 314,
+      "module": "devE2EFixtures",
+      "file": "convex/devE2EFixtures.ts"
+    },
+    {
+      "operation": "getActive",
+      "kind": "query",
+      "line": 87,
+      "module": "distributionSnapshots",
+      "file": "convex/distributionSnapshots.ts"
+    },
+    {
+      "operation": "listAll",
+      "kind": "query",
+      "line": 101,
+      "module": "distributionSnapshots",
+      "file": "convex/distributionSnapshots.ts"
+    },
+    {
+      "operation": "listAdmin",
+      "kind": "query",
+      "line": 112,
+      "module": "distributionSnapshots",
+      "file": "convex/distributionSnapshots.ts"
+    },
+    {
+      "operation": "getLiveCensus",
+      "kind": "query",
+      "line": 155,
+      "module": "distributionSnapshots",
+      "file": "convex/distributionSnapshots.ts"
+    },
+    {
+      "operation": "getCityMembers",
+      "kind": "query",
+      "line": 164,
+      "module": "distributionSnapshots",
+      "file": "convex/distributionSnapshots.ts"
+    },
+    {
+      "operation": "generate",
+      "kind": "mutation",
+      "line": 336,
+      "module": "distributionSnapshots",
+      "file": "convex/distributionSnapshots.ts"
+    },
+    {
+      "operation": "repairActiveSnapshotMembers",
+      "kind": "mutation",
+      "line": 421,
+      "module": "distributionSnapshots",
+      "file": "convex/distributionSnapshots.ts"
+    },
+    {
+      "operation": "publishGenerated",
+      "kind": "mutation",
+      "line": 454,
+      "module": "distributionSnapshots",
+      "file": "convex/distributionSnapshots.ts"
+    },
+    {
+      "operation": "archive",
+      "kind": "mutation",
+      "line": 518,
+      "module": "distributionSnapshots",
+      "file": "convex/distributionSnapshots.ts"
+    },
+    {
+      "operation": "syncCases",
+      "kind": "internalMutation",
+      "line": 15,
+      "module": "hermesHygiene",
+      "file": "convex/hermesHygiene.ts"
+    },
+    {
+      "operation": "listCases",
+      "kind": "internalQuery",
+      "line": 35,
+      "module": "hermesHygiene",
+      "file": "convex/hermesHygiene.ts"
+    },
+    {
+      "operation": "_claim",
+      "kind": "internalMutation",
+      "line": 20,
+      "module": "hermesInvitations",
+      "file": "convex/hermesInvitations.ts"
+    },
+    {
+      "operation": "_validate",
+      "kind": "internalQuery",
+      "line": 46,
+      "module": "hermesInvitations",
+      "file": "convex/hermesInvitations.ts"
+    },
+    {
+      "operation": "_ack",
+      "kind": "internalMutation",
+      "line": 62,
+      "module": "hermesInvitations",
+      "file": "convex/hermesInvitations.ts"
+    },
+    {
+      "operation": "_recordDelivery",
+      "kind": "internalMutation",
+      "line": 87,
+      "module": "hermesInvitations",
+      "file": "convex/hermesInvitations.ts"
+    },
+    {
+      "operation": "claim",
+      "kind": "action",
+      "line": 104,
+      "module": "hermesInvitations",
+      "file": "convex/hermesInvitations.ts"
+    },
+    {
+      "operation": "validate",
+      "kind": "action",
+      "line": 113,
+      "module": "hermesInvitations",
+      "file": "convex/hermesInvitations.ts"
+    },
+    {
+      "operation": "ack",
+      "kind": "action",
+      "line": 121,
+      "module": "hermesInvitations",
+      "file": "convex/hermesInvitations.ts"
+    },
+    {
+      "operation": "recordDelivery",
+      "kind": "action",
+      "line": 129,
+      "module": "hermesInvitations",
+      "file": "convex/hermesInvitations.ts"
+    },
+    {
+      "operation": "_lookupMember",
+      "kind": "internalQuery",
+      "line": 125,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "lookupMember",
+      "kind": "action",
+      "line": 149,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "_listInvitationCandidates",
+      "kind": "internalQuery",
+      "line": 159,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "listInvitationCandidates",
+      "kind": "action",
+      "line": 208,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "_inspectWhatsAppData",
+      "kind": "internalQuery",
+      "line": 216,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "inspectWhatsAppData",
+      "kind": "action",
+      "line": 234,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "consolidateDeterministicDuplicates",
+      "kind": "action",
+      "line": 246,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "syncMembershipHygieneCases",
+      "kind": "action",
+      "line": 264,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "listMembershipHygieneCases",
+      "kind": "action",
+      "line": 278,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "evaluateJoinRequest",
+      "kind": "action",
+      "line": 297,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "_recordEligibility",
+      "kind": "internalMutation",
+      "line": 314,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "recordEligibility",
+      "kind": "action",
+      "line": 370,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "_syncApproved",
+      "kind": "internalMutation",
+      "line": 410,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "syncApproved",
+      "kind": "action",
+      "line": 423,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "_syncJoined",
+      "kind": "internalMutation",
+      "line": 437,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "syncJoined",
+      "kind": "action",
+      "line": 494,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "_syncNeedsReview",
+      "kind": "internalMutation",
+      "line": 509,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "syncNeedsReview",
+      "kind": "action",
+      "line": 566,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "_recordAudit",
+      "kind": "internalMutation",
+      "line": 612,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "recordAudit",
+      "kind": "action",
+      "line": 637,
+      "module": "hermesOnboarding",
+      "file": "convex/hermesOnboarding.ts"
+    },
+    {
+      "operation": "_getFeatureState",
+      "kind": "internalQuery",
+      "line": 53,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "getFeatureState",
+      "kind": "action",
+      "line": 54,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_recordHeartbeat",
+      "kind": "internalMutation",
+      "line": 176,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "heartbeat",
+      "kind": "action",
+      "line": 276,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_enqueueTournamentEvent",
+      "kind": "internalMutation",
+      "line": 322,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "enqueueTournamentEvent",
+      "kind": "action",
+      "line": 336,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_enqueueControlledTest",
+      "kind": "internalMutation",
+      "line": 367,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "enqueueControlledTest",
+      "kind": "action",
+      "line": 372,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "getOps",
+      "kind": "query",
+      "line": 384,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_recordInteraction",
+      "kind": "internalMutation",
+      "line": 421,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "recordInteraction",
+      "kind": "action",
+      "line": 426,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_reconcileHumanReply",
+      "kind": "internalMutation",
+      "line": 456,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "reconcileHumanReply",
+      "kind": "action",
+      "line": 464,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_listActivePatterns",
+      "kind": "internalQuery",
+      "line": 479,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "listActivePatterns",
+      "kind": "action",
+      "line": 491,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "approveLearningPattern",
+      "kind": "mutation",
+      "line": 510,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "rejectLearningPattern",
+      "kind": "mutation",
+      "line": 544,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_getOpsReport",
+      "kind": "internalQuery",
+      "line": 571,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "getOpsReport",
+      "kind": "action",
+      "line": 576,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_recordReportDelivery",
+      "kind": "internalMutation",
+      "line": 584,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "recordReportDelivery",
+      "kind": "action",
+      "line": 589,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "setFeatureEnabled",
+      "kind": "mutation",
+      "line": 600,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_claimOutbound",
+      "kind": "internalMutation",
+      "line": 613,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_ackOutbound",
+      "kind": "internalMutation",
+      "line": 622,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "claimOutbound",
+      "kind": "action",
+      "line": 637,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "ackOutbound",
+      "kind": "action",
+      "line": 654,
+      "module": "hermesOps",
+      "file": "convex/hermesOps.ts"
+    },
+    {
+      "operation": "_getState",
+      "kind": "internalQuery",
+      "line": 148,
+      "module": "hermesTournamentOps",
+      "file": "convex/hermesTournamentOps.ts"
+    },
+    {
+      "operation": "getState",
+      "kind": "action",
+      "line": 249,
+      "module": "hermesTournamentOps",
+      "file": "convex/hermesTournamentOps.ts"
+    },
+    {
+      "operation": "listPublic",
+      "kind": "query",
+      "line": 56,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "listAdmin",
+      "kind": "query",
+      "line": 89,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "health",
+      "kind": "query",
+      "line": 134,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "generateUploadUrl",
+      "kind": "mutation",
+      "line": 143,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "getUpcomingEventInitializationStatus",
+      "kind": "query",
+      "line": 151,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "initializeUpcomingEventSlides",
+      "kind": "mutation",
+      "line": 163,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "listUpcomingEventAdmin",
+      "kind": "query",
+      "line": 240,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "listUpcomingEventPublic",
+      "kind": "query",
+      "line": 252,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "createUpcomingEventSlide",
+      "kind": "mutation",
+      "line": 285,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "updateUpcomingEventSlide",
+      "kind": "mutation",
+      "line": 317,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "setUpcomingEventSlideImage",
+      "kind": "mutation",
+      "line": 341,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "setUpcomingEventSlideActive",
+      "kind": "mutation",
+      "line": 374,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "deleteUpcomingEventSlide",
+      "kind": "mutation",
+      "line": 404,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "reorderUpcomingEventSlides",
+      "kind": "mutation",
+      "line": 416,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "upsert",
+      "kind": "mutation",
+      "line": 462,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "removeImage",
+      "kind": "mutation",
+      "line": 550,
+      "module": "landingAssets",
+      "file": "convex/landingAssets.ts"
+    },
+    {
+      "operation": "getLandingStats",
+      "kind": "query",
+      "line": 6,
+      "module": "landingStats",
+      "file": "convex/landingStats.ts"
+    },
+    {
+      "operation": "generateMemberImportUploadUrl",
+      "kind": "mutation",
+      "line": 66,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "createMemberImport",
+      "kind": "mutation",
+      "line": 78,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "addMemberImportRows",
+      "kind": "mutation",
+      "line": 106,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "finalizeMemberImport",
+      "kind": "mutation",
+      "line": 155,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "markMemberImportFailed",
+      "kind": "mutation",
+      "line": 199,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "deleteMemberImport",
+      "kind": "mutation",
+      "line": 223,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "listMemberImports",
+      "kind": "query",
+      "line": 245,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "getMemberDatabaseStats",
+      "kind": "query",
+      "line": 270,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "listMemberDatabaseRows",
+      "kind": "query",
+      "line": 337,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "getMemberDatabaseRowDetail",
+      "kind": "query",
+      "line": 448,
+      "module": "memberDatabase",
+      "file": "convex/memberDatabase.ts"
+    },
+    {
+      "operation": "getMemberImportDetail",
+      "kind": "query",
+      "line": 208,
+      "module": "memberDatabaseAdmin",
+      "file": "convex/memberDatabaseAdmin.ts"
+    },
+    {
+      "operation": "listMemberRowsForExport",
+      "kind": "query",
+      "line": 239,
+      "module": "memberDatabaseAdmin",
+      "file": "convex/memberDatabaseAdmin.ts"
+    },
+    {
+      "operation": "listDuplicateMemberGroups",
+      "kind": "query",
+      "line": 303,
+      "module": "memberDatabaseAdmin",
+      "file": "convex/memberDatabaseAdmin.ts"
+    },
+    {
+      "operation": "updateMemberDatabaseRow",
+      "kind": "mutation",
+      "line": 340,
+      "module": "memberDatabaseAdmin",
+      "file": "convex/memberDatabaseAdmin.ts"
+    },
+    {
+      "operation": "markMemberRowStatus",
+      "kind": "mutation",
+      "line": 424,
+      "module": "memberDatabaseAdmin",
+      "file": "convex/memberDatabaseAdmin.ts"
+    },
+    {
+      "operation": "resolveMemberDuplicate",
+      "kind": "mutation",
+      "line": 460,
+      "module": "memberDatabaseAdmin",
+      "file": "convex/memberDatabaseAdmin.ts"
+    },
+    {
+      "operation": "recordCsvExport",
+      "kind": "mutation",
+      "line": 534,
+      "module": "memberDatabaseAdmin",
+      "file": "convex/memberDatabaseAdmin.ts"
+    },
+    {
+      "operation": "listMemberDatabaseAuditLogs",
+      "kind": "query",
+      "line": 555,
+      "module": "memberDatabaseAdmin",
+      "file": "convex/memberDatabaseAdmin.ts"
+    },
+    {
+      "operation": "getMemberDistributionFromDatabase",
+      "kind": "query",
+      "line": 64,
+      "module": "memberDirectory",
+      "file": "convex/memberDirectory.ts"
+    },
+    {
+      "operation": "getLiveMemberDistribution",
+      "kind": "query",
+      "line": 71,
+      "module": "memberDirectory",
+      "file": "convex/memberDirectory.ts"
+    },
+    {
+      "operation": "searchSafeMemberDatabaseRows",
+      "kind": "query",
+      "line": 99,
+      "module": "memberDirectory",
+      "file": "convex/memberDirectory.ts"
+    },
+    {
+      "operation": "adminSearchMemberDatabaseForAssignment",
+      "kind": "query",
+      "line": 136,
+      "module": "memberDirectory",
+      "file": "convex/memberDirectory.ts"
+    },
+    {
+      "operation": "getMyMemberLinkStatus",
+      "kind": "query",
+      "line": 228,
+      "module": "memberLink",
+      "file": "convex/memberLink.ts"
+    },
+    {
+      "operation": "linkMyMemberRow",
+      "kind": "mutation",
+      "line": 352,
+      "module": "memberLink",
+      "file": "convex/memberLink.ts"
+    },
+    {
+      "operation": "requestMemberClaim",
+      "kind": "mutation",
+      "line": 434,
+      "module": "memberLink",
+      "file": "convex/memberLink.ts"
+    },
+    {
+      "operation": "listPendingMemberClaims",
+      "kind": "query",
+      "line": 484,
+      "module": "memberLink",
+      "file": "convex/memberLink.ts"
+    },
+    {
+      "operation": "listClaimedMemberRows",
+      "kind": "query",
+      "line": 517,
+      "module": "memberLink",
+      "file": "convex/memberLink.ts"
+    },
+    {
+      "operation": "listRejectedMemberClaims",
+      "kind": "query",
+      "line": 574,
+      "module": "memberLink",
+      "file": "convex/memberLink.ts"
+    },
+    {
+      "operation": "reviewMemberClaim",
+      "kind": "mutation",
+      "line": 618,
+      "module": "memberLink",
+      "file": "convex/memberLink.ts"
+    },
+    {
+      "operation": "listPublic",
+      "kind": "query",
+      "line": 11,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getPublicBySlug",
+      "kind": "query",
+      "line": 19,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getFeaturedPublic",
+      "kind": "query",
+      "line": 27,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getSourceMode",
+      "kind": "query",
+      "line": 35,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getPublicLandingSettings",
+      "kind": "query",
+      "line": 43,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "listAdmin",
+      "kind": "query",
+      "line": 54,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getAdminById",
+      "kind": "query",
+      "line": 62,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getCatalogSummary",
+      "kind": "query",
+      "line": 70,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "generateUploadUrl",
+      "kind": "mutation",
+      "line": 82,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "createProduct",
+      "kind": "mutation",
+      "line": 90,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "updateProduct",
+      "kind": "mutation",
+      "line": 117,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "setVisibility",
+      "kind": "mutation",
+      "line": 145,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "setFeatured",
+      "kind": "mutation",
+      "line": 157,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "reorderProducts",
+      "kind": "mutation",
+      "line": 169,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "archiveProduct",
+      "kind": "mutation",
+      "line": 180,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "restoreProduct",
+      "kind": "mutation",
+      "line": 191,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "attachImage",
+      "kind": "mutation",
+      "line": 206,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "updateImageAlt",
+      "kind": "mutation",
+      "line": 220,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "reorderImages",
+      "kind": "mutation",
+      "line": 232,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "removeImage",
+      "kind": "mutation",
+      "line": 244,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "setProductOrderable",
+      "kind": "mutation",
+      "line": 259,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getLandingShowcase",
+      "kind": "query",
+      "line": 276,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "setShowOnLanding",
+      "kind": "mutation",
+      "line": 283,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "setLandingSortOrder",
+      "kind": "mutation",
+      "line": 295,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "reorderLandingProducts",
+      "kind": "mutation",
+      "line": 307,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "updateLandingAutoplaySettings",
+      "kind": "mutation",
+      "line": 318,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getAdminSettings",
+      "kind": "query",
+      "line": 334,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "activateManagedCatalog",
+      "kind": "mutation",
+      "line": 342,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "setSourceMode",
+      "kind": "mutation",
+      "line": 350,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getProductWithImages",
+      "kind": "query",
+      "line": 361,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getAdminPreview",
+      "kind": "query",
+      "line": 369,
+      "module": "merch",
+      "file": "convex/merch.ts"
+    },
+    {
+      "operation": "getCheckoutPreview",
+      "kind": "query",
+      "line": 18,
+      "module": "merchOrders",
+      "file": "convex/merchOrders.ts"
+    },
+    {
+      "operation": "submitOrderRequest",
+      "kind": "mutation",
+      "line": 211,
+      "module": "merchOrders",
+      "file": "convex/merchOrders.ts"
+    },
+    {
+      "operation": "getMyOrderByNumber",
+      "kind": "query",
+      "line": 448,
+      "module": "merchOrders",
+      "file": "convex/merchOrders.ts"
+    },
+    {
+      "operation": "setOrderingMode",
+      "kind": "mutation",
+      "line": 512,
+      "module": "merchOrders",
+      "file": "convex/merchOrders.ts"
+    },
+    {
+      "operation": "getOrderingReadiness",
+      "kind": "query",
+      "line": 595,
+      "module": "merchOrders",
+      "file": "convex/merchOrders.ts"
+    },
+    {
+      "operation": "getRecentOrders",
+      "kind": "query",
+      "line": 663,
+      "module": "merchOrders",
+      "file": "convex/merchOrders.ts"
+    },
+    {
+      "operation": "createVariant",
+      "kind": "mutation",
+      "line": 42,
+      "module": "merchVariants",
+      "file": "convex/merchVariants.ts"
+    },
+    {
+      "operation": "updateVariant",
+      "kind": "mutation",
+      "line": 99,
+      "module": "merchVariants",
+      "file": "convex/merchVariants.ts"
+    },
+    {
+      "operation": "setVariantActive",
+      "kind": "mutation",
+      "line": 151,
+      "module": "merchVariants",
+      "file": "convex/merchVariants.ts"
+    },
+    {
+      "operation": "reorderVariants",
+      "kind": "mutation",
+      "line": 188,
+      "module": "merchVariants",
+      "file": "convex/merchVariants.ts"
+    },
+    {
+      "operation": "generateVariantsFromSizes",
+      "kind": "mutation",
+      "line": 221,
+      "module": "merchVariants",
+      "file": "convex/merchVariants.ts"
+    },
+    {
+      "operation": "getVariantsByProduct",
+      "kind": "query",
+      "line": 291,
+      "module": "merchVariants",
+      "file": "convex/merchVariants.ts"
+    },
+    {
+      "operation": "deliverNotification",
+      "kind": "internalAction",
+      "line": 61,
+      "module": "notificationActions",
+      "file": "convex/notificationActions.ts"
+    },
+    {
+      "operation": "_internalReconcileAdminOperationalNotifications",
+      "kind": "internalMutation",
+      "line": 66,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalCreate",
+      "kind": "internalMutation",
+      "line": 71,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "createAdminTestNotification",
+      "kind": "mutation",
+      "line": 76,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalCreateAdminTestNotification",
+      "kind": "internalMutation",
+      "line": 94,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "listAdminMine",
+      "kind": "query",
+      "line": 112,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "listAdminUnreadPreview",
+      "kind": "query",
+      "line": 169,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "adminUnreadSummary",
+      "kind": "query",
+      "line": 175,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "markAdminRead",
+      "kind": "mutation",
+      "line": 208,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalCreateAnnouncement",
+      "kind": "internalMutation",
+      "line": 233,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "listMine",
+      "kind": "query",
+      "line": 246,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "getMine",
+      "kind": "query",
+      "line": 276,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "getMineDetail",
+      "kind": "query",
+      "line": 288,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "getAdminDetail",
+      "kind": "query",
+      "line": 302,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "resolveAttachment",
+      "kind": "query",
+      "line": 322,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "unreadSummary",
+      "kind": "query",
+      "line": 366,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "markRead",
+      "kind": "mutation",
+      "line": 392,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalListEligibleRecipients",
+      "kind": "internalQuery",
+      "line": 407,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalGetForDelivery",
+      "kind": "internalQuery",
+      "line": 420,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalPurgeExpired",
+      "kind": "internalMutation",
+      "line": 467,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalGetSubscriptionsForRecipient",
+      "kind": "internalQuery",
+      "line": 526,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalBeginDelivery",
+      "kind": "internalMutation",
+      "line": 555,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalCompleteDelivery",
+      "kind": "internalMutation",
+      "line": 612,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "_internalRefreshDispatchSummary",
+      "kind": "internalMutation",
+      "line": 650,
+      "module": "notifications",
+      "file": "convex/notifications.ts"
+    },
+    {
+      "operation": "logCalendarEngagement",
+      "kind": "mutation",
+      "line": 19,
+      "module": "playerHistory",
+      "file": "convex/playerHistory.ts"
+    },
+    {
+      "operation": "getCalendarEngagementSummary",
+      "kind": "query",
+      "line": 27,
+      "module": "playerHistory",
+      "file": "convex/playerHistory.ts"
+    },
+    {
+      "operation": "getPlayerHistory",
+      "kind": "query",
+      "line": 32,
+      "module": "playerHistory",
+      "file": "convex/playerHistory.ts"
+    },
+    {
+      "operation": "getPlayerHistoryPage",
+      "kind": "query",
+      "line": 37,
+      "module": "playerHistory",
+      "file": "convex/playerHistory.ts"
+    },
+    {
+      "operation": "adminBackfillTournamentHistory",
+      "kind": "mutation",
+      "line": 47,
+      "module": "playerHistory",
+      "file": "convex/playerHistory.ts"
+    },
+    {
+      "operation": "getUnmatchedPlayers",
+      "kind": "query",
+      "line": 56,
+      "module": "playerHistory",
+      "file": "convex/playerHistory.ts"
+    },
+    {
+      "operation": "linkUnmatchedPlayer",
+      "kind": "mutation",
+      "line": 61,
+      "module": "playerHistory",
+      "file": "convex/playerHistory.ts"
+    },
+    {
+      "operation": "ignoreUnmatchedPlayer",
+      "kind": "mutation",
+      "line": 70,
+      "module": "playerHistory",
+      "file": "convex/playerHistory.ts"
+    },
+    {
+      "operation": "listPlayerBadges",
+      "kind": "query",
+      "line": 14,
+      "module": "player_badges",
+      "file": "convex/player_badges.ts"
+    },
+    {
+      "operation": "addPlayerBadge",
+      "kind": "mutation",
+      "line": 21,
+      "module": "player_badges",
+      "file": "convex/player_badges.ts"
+    },
+    {
+      "operation": "removePlayerBadge",
+      "kind": "mutation",
+      "line": 48,
+      "module": "player_badges",
+      "file": "convex/player_badges.ts"
+    },
+    {
+      "operation": "getMyBadges",
+      "kind": "query",
+      "line": 62,
+      "module": "player_badges",
+      "file": "convex/player_badges.ts"
+    },
+    {
+      "operation": "listBadgesForNicknames",
+      "kind": "query",
+      "line": 92,
+      "module": "player_badges",
+      "file": "convex/player_badges.ts"
+    },
+    {
+      "operation": "autoAwardChampionBadges",
+      "kind": "mutation",
+      "line": 124,
+      "module": "player_badges",
+      "file": "convex/player_badges.ts"
+    },
+    {
+      "operation": "listPlayers",
+      "kind": "query",
+      "line": 43,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "listPlayersByRoom",
+      "kind": "query",
+      "line": 55,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "listEligibleSubstitutes",
+      "kind": "query",
+      "line": 78,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "getValidPlayerCount",
+      "kind": "query",
+      "line": 84,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "getValidPlayerCountByRoom",
+      "kind": "query",
+      "line": 90,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "adminSearchManualRoomPlayerCandidates",
+      "kind": "query",
+      "line": 95,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "addManualPlayerToRoom",
+      "kind": "mutation",
+      "line": 122,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "submitPlayer",
+      "kind": "mutation",
+      "line": 151,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "submitPlayerToRoom",
+      "kind": "mutation",
+      "line": 158,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "updatePlayer",
+      "kind": "mutation",
+      "line": 166,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "deletePlayer",
+      "kind": "mutation",
+      "line": 184,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "promotePlayerToTeam",
+      "kind": "mutation",
+      "line": 209,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "markPlayerValid",
+      "kind": "mutation",
+      "line": 220,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "substitutePlayer",
+      "kind": "mutation",
+      "line": 239,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "assignTeamsToPlayers",
+      "kind": "mutation",
+      "line": 259,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "clearTeamAssignmentsForRoom",
+      "kind": "mutation",
+      "line": 283,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "movePlayerToTeam",
+      "kind": "mutation",
+      "line": 300,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "assignRoomPlayerToTeamSlot",
+      "kind": "mutation",
+      "line": 310,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "moveRoomPlayerToReserve",
+      "kind": "mutation",
+      "line": 322,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "submitTeamToRoom",
+      "kind": "mutation",
+      "line": 350,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "removeTeamFromRoom",
+      "kind": "mutation",
+      "line": 362,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "renameRegisteredTeam",
+      "kind": "mutation",
+      "line": 375,
+      "module": "players",
+      "file": "convex/players.ts"
+    },
+    {
+      "operation": "getMyProfile",
+      "kind": "query",
+      "line": 38,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "listMemberVerificationProfiles",
+      "kind": "query",
+      "line": 54,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "getMemberVerificationCounts",
+      "kind": "query",
+      "line": 80,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "getExistingUserImpactReport",
+      "kind": "query",
+      "line": 88,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "listMapAggregateExportRows",
+      "kind": "query",
+      "line": 96,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "listMemberDetailExportRows",
+      "kind": "query",
+      "line": 107,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "listPublicMapAggregate",
+      "kind": "query",
+      "line": 115,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "checkNicknameAvailable",
+      "kind": "query",
+      "line": 126,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "createProfile",
+      "kind": "mutation",
+      "line": 143,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "submitOnboarding",
+      "kind": "mutation",
+      "line": 190,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "updateProfile",
+      "kind": "mutation",
+      "line": 237,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "getMyPendingProfileUpdate",
+      "kind": "query",
+      "line": 278,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "approveProfileUpdateRequest",
+      "kind": "mutation",
+      "line": 286,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "rejectProfileUpdateRequest",
+      "kind": "mutation",
+      "line": 297,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "updateMemberVerificationStatus",
+      "kind": "mutation",
+      "line": 309,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "approveMemberVerificationProfile",
+      "kind": "mutation",
+      "line": 322,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "setMemberDeactivation",
+      "kind": "mutation",
+      "line": 333,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "markMemberVerificationNeedsReview",
+      "kind": "mutation",
+      "line": 341,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "rejectMemberVerificationProfile",
+      "kind": "mutation",
+      "line": 352,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "banMemberVerificationProfile",
+      "kind": "mutation",
+      "line": 363,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "restoreMemberVerificationPending",
+      "kind": "mutation",
+      "line": 374,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "bulkVerifyExistingProfiles",
+      "kind": "mutation",
+      "line": 385,
+      "module": "profiles",
+      "file": "convex/profiles.ts"
+    },
+    {
+      "operation": "publicTournamentList",
+      "kind": "query",
+      "line": 21,
+      "module": "publicContent",
+      "file": "convex/publicContent.ts"
+    },
+    {
+      "operation": "listApproved",
+      "kind": "query",
+      "line": 67,
+      "module": "publicReviews",
+      "file": "convex/publicReviews.ts"
+    },
+    {
+      "operation": "pendingCount",
+      "kind": "query",
+      "line": 105,
+      "module": "publicReviews",
+      "file": "convex/publicReviews.ts"
+    },
+    {
+      "operation": "listForAdmin",
+      "kind": "query",
+      "line": 126,
+      "module": "publicReviews",
+      "file": "convex/publicReviews.ts"
+    },
+    {
+      "operation": "setStatus",
+      "kind": "mutation",
+      "line": 158,
+      "module": "publicReviews",
+      "file": "convex/publicReviews.ts"
+    },
+    {
+      "operation": "setVisibility",
+      "kind": "mutation",
+      "line": 262,
+      "module": "publicReviews",
+      "file": "convex/publicReviews.ts"
+    },
+    {
+      "operation": "setRoleLabel",
+      "kind": "mutation",
+      "line": 287,
+      "module": "publicReviews",
+      "file": "convex/publicReviews.ts"
+    },
+    {
+      "operation": "setReviewerModerationStatus",
+      "kind": "mutation",
+      "line": 324,
+      "module": "publicReviews",
+      "file": "convex/publicReviews.ts"
+    },
+    {
+      "operation": "submit",
+      "kind": "mutation",
+      "line": 410,
+      "module": "publicReviews",
+      "file": "convex/publicReviews.ts"
+    },
+    {
+      "operation": "getVapidPublicKey",
+      "kind": "query",
+      "line": 43,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "getVapidConfig",
+      "kind": "query",
+      "line": 50,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "getMySubscriptions",
+      "kind": "query",
+      "line": 60,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "getMyPushStatus",
+      "kind": "query",
+      "line": 79,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "subscribePush",
+      "kind": "mutation",
+      "line": 115,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "unsubscribePush",
+      "kind": "mutation",
+      "line": 242,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "deactivatePushSubscriptionByEndpoint",
+      "kind": "mutation",
+      "line": 266,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "listAllSubscriptions",
+      "kind": "query",
+      "line": 293,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "getPushDebugStatus",
+      "kind": "query",
+      "line": 309,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "getAnnouncementAudienceStats",
+      "kind": "query",
+      "line": 333,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "listAnnouncementHistory",
+      "kind": "query",
+      "line": 341,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "listLatestAnnouncements",
+      "kind": "query",
+      "line": 349,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalGetMySubscriptions",
+      "kind": "internalQuery",
+      "line": 370,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalListAllSubscriptions",
+      "kind": "internalQuery",
+      "line": 388,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalGetAnnouncementAudienceStats",
+      "kind": "internalQuery",
+      "line": 420,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalDeleteSubscription",
+      "kind": "internalMutation",
+      "line": 427,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalMarkSubscriptionDelivery",
+      "kind": "internalMutation",
+      "line": 439,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalLogAnnouncement",
+      "kind": "internalMutation",
+      "line": 481,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalUpdateAnnouncementDelivery",
+      "kind": "internalMutation",
+      "line": 500,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalValidateAdminToken",
+      "kind": "internalQuery",
+      "line": 518,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "generateAnnouncementImageUploadUrl",
+      "kind": "mutation",
+      "line": 543,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "getAnnouncementImageUrl",
+      "kind": "query",
+      "line": 551,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalLogDelivery",
+      "kind": "internalMutation",
+      "line": 579,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "listDeliveriesForAnnouncement",
+      "kind": "query",
+      "line": 599,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "_internalBackfillAnnouncementDeliveryIds",
+      "kind": "internalMutation",
+      "line": 610,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "deleteAnnouncement",
+      "kind": "mutation",
+      "line": 652,
+      "module": "push",
+      "file": "convex/push.ts"
+    },
+    {
+      "operation": "sendPushToSelf",
+      "kind": "action",
+      "line": 235,
+      "module": "pushActions",
+      "file": "convex/pushActions.ts"
+    },
+    {
+      "operation": "sendAdminTestPushToSelf",
+      "kind": "action",
+      "line": 322,
+      "module": "pushActions",
+      "file": "convex/pushActions.ts"
+    },
+    {
+      "operation": "sendPushToAllMembers",
+      "kind": "action",
+      "line": 378,
+      "module": "pushActions",
+      "file": "convex/pushActions.ts"
+    },
+    {
+      "operation": "getForRoom",
+      "kind": "query",
+      "line": 5,
+      "module": "roomTournamentSummary",
+      "file": "convex/roomTournamentSummary.ts"
+    },
+    {
+      "operation": "listRooms",
+      "kind": "query",
+      "line": 34,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "listRoomsWithCounts",
+      "kind": "query",
+      "line": 39,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "getActiveRooms",
+      "kind": "query",
+      "line": 44,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "getLatestActiveRoom",
+      "kind": "query",
+      "line": 49,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "getRoomByCode",
+      "kind": "query",
+      "line": 54,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "createRoom",
+      "kind": "mutation",
+      "line": 61,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "updateRoom",
+      "kind": "mutation",
+      "line": 79,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "openRoom",
+      "kind": "mutation",
+      "line": 100,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "closeRoom",
+      "kind": "mutation",
+      "line": 108,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "openRegistration",
+      "kind": "mutation",
+      "line": 116,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "closeRegistration",
+      "kind": "mutation",
+      "line": 121,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "autoCloseRegistrations",
+      "kind": "internalMutation",
+      "line": 126,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "archiveRoom",
+      "kind": "mutation",
+      "line": 131,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "finishRoom",
+      "kind": "mutation",
+      "line": 139,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "deleteRoom",
+      "kind": "mutation",
+      "line": 147,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "deleteRoomWithCascade",
+      "kind": "mutation",
+      "line": 153,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "generateRoomOgUploadUrl",
+      "kind": "mutation",
+      "line": 160,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "setRoomOgImage",
+      "kind": "mutation",
+      "line": 165,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "clearRoomOgImage",
+      "kind": "mutation",
+      "line": 174,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "setRoomWinnerPhoto",
+      "kind": "mutation",
+      "line": 182,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "clearRoomWinnerPhoto",
+      "kind": "mutation",
+      "line": 192,
+      "module": "rooms",
+      "file": "convex/rooms.ts"
+    },
+    {
+      "operation": "getSettings",
+      "kind": "query",
+      "line": 20,
+      "module": "settings",
+      "file": "convex/settings.ts"
+    },
+    {
+      "operation": "ensureDefaultSettings",
+      "kind": "mutation",
+      "line": 37,
+      "module": "settings",
+      "file": "convex/settings.ts"
+    },
+    {
+      "operation": "saveSettings",
+      "kind": "mutation",
+      "line": 54,
+      "module": "settings",
+      "file": "convex/settings.ts"
+    },
+    {
+      "operation": "openRegistration",
+      "kind": "mutation",
+      "line": 99,
+      "module": "settings",
+      "file": "convex/settings.ts"
+    },
+    {
+      "operation": "closeRegistration",
+      "kind": "mutation",
+      "line": 111,
+      "module": "settings",
+      "file": "convex/settings.ts"
+    },
+    {
+      "operation": "setPortalStatus",
+      "kind": "mutation",
+      "line": 137,
+      "module": "settings",
+      "file": "convex/settings.ts"
+    },
+    {
+      "operation": "getGoogleSheetsBackupStatus",
+      "kind": "query",
+      "line": 30,
+      "module": "sheetsBackup",
+      "file": "convex/sheetsBackup.ts"
+    },
+    {
+      "operation": "recordSheetsBackupExport",
+      "kind": "mutation",
+      "line": 46,
+      "module": "sheetsBackup",
+      "file": "convex/sheetsBackup.ts"
+    },
+    {
+      "operation": "exportBackupToGoogleSheets",
+      "kind": "action",
+      "line": 199,
+      "module": "sheetsBackupActions",
+      "file": "convex/sheetsBackupActions.ts"
+    },
+    {
+      "operation": "upsertCurrentUserSeen",
+      "kind": "mutation",
+      "line": 12,
+      "module": "signedUsers",
+      "file": "convex/signedUsers.ts"
+    },
+    {
+      "operation": "listForAdmin",
+      "kind": "query",
+      "line": 65,
+      "module": "signedUsers",
+      "file": "convex/signedUsers.ts"
+    },
+    {
+      "operation": "getTeamCatalogSettings",
+      "kind": "query",
+      "line": 125,
+      "module": "teams",
+      "file": "convex/teams.ts"
+    },
+    {
+      "operation": "syncTeamCatalog",
+      "kind": "mutation",
+      "line": 137,
+      "module": "teams",
+      "file": "convex/teams.ts"
+    },
+    {
+      "operation": "setTeamDisabled",
+      "kind": "mutation",
+      "line": 163,
+      "module": "teams",
+      "file": "convex/teams.ts"
+    },
+    {
+      "operation": "getMyTournamentParticipation",
+      "kind": "query",
+      "line": 47,
+      "module": "tournamentParticipation",
+      "file": "convex/tournamentParticipation.ts"
+    },
+    {
+      "operation": "listMyActiveTournamentParticipations",
+      "kind": "query",
+      "line": 140,
+      "module": "tournamentParticipation",
+      "file": "convex/tournamentParticipation.ts"
+    },
+    {
+      "operation": "listMemberPickerOptions",
+      "kind": "query",
+      "line": 342,
+      "module": "tournamentParticipation",
+      "file": "convex/tournamentParticipation.ts"
+    },
+    {
+      "operation": "joinTournamentSolo",
+      "kind": "mutation",
+      "line": 386,
+      "module": "tournamentParticipation",
+      "file": "convex/tournamentParticipation.ts"
+    },
+    {
+      "operation": "joinTournamentWithParty",
+      "kind": "mutation",
+      "line": 395,
+      "module": "tournamentParticipation",
+      "file": "convex/tournamentParticipation.ts"
+    },
+    {
+      "operation": "leaveTournament",
+      "kind": "mutation",
+      "line": 479,
+      "module": "tournamentParticipation",
+      "file": "convex/tournamentParticipation.ts"
+    },
+    {
+      "operation": "getMyResponse",
+      "kind": "query",
+      "line": 27,
+      "module": "tournamentResponses",
+      "file": "convex/tournamentResponses.ts"
+    },
+    {
+      "operation": "summarizeResponses",
+      "kind": "query",
+      "line": 47,
+      "module": "tournamentResponses",
+      "file": "convex/tournamentResponses.ts"
+    },
+    {
+      "operation": "listResponsesForRoom",
+      "kind": "query",
+      "line": 66,
+      "module": "tournamentResponses",
+      "file": "convex/tournamentResponses.ts"
+    },
+    {
+      "operation": "setMyResponse",
+      "kind": "mutation",
+      "line": 94,
+      "module": "tournamentResponses",
+      "file": "convex/tournamentResponses.ts"
+    },
+    {
+      "operation": "clearMyResponse",
+      "kind": "mutation",
+      "line": 142,
+      "module": "tournamentResponses",
+      "file": "convex/tournamentResponses.ts"
+    },
+    {
+      "operation": "list",
+      "kind": "query",
+      "line": 111,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "dashboardSummary",
+      "kind": "query",
+      "line": 116,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "roomOptions",
+      "kind": "query",
+      "line": 121,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "getAdmin",
+      "kind": "query",
+      "line": 126,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "getRuntimeCapabilities",
+      "kind": "query",
+      "line": 131,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewPermanentDelete",
+      "kind": "query",
+      "line": 153,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "deletePermanent",
+      "kind": "mutation",
+      "line": 158,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "updateSettings",
+      "kind": "mutation",
+      "line": 163,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "repairFutureArchivedRoom",
+      "kind": "mutation",
+      "line": 168,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewTeamNameRegeneration",
+      "kind": "query",
+      "line": 173,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "regenerateTeamNames",
+      "kind": "mutation",
+      "line": 178,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "repairParticipantIdentities",
+      "kind": "mutation",
+      "line": 183,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "getPublic",
+      "kind": "query",
+      "line": 188,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "create",
+      "kind": "mutation",
+      "line": 193,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewCapacityChange",
+      "kind": "query",
+      "line": 198,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "applyCapacityChange",
+      "kind": "mutation",
+      "line": 202,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "createEvent",
+      "kind": "mutation",
+      "line": 207,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "promoteWaitlistEntry",
+      "kind": "mutation",
+      "line": 219,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "syncParticipants",
+      "kind": "mutation",
+      "line": 224,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "generateTeams",
+      "kind": "mutation",
+      "line": 229,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewTeamGeneration",
+      "kind": "query",
+      "line": 234,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "lockRoster",
+      "kind": "mutation",
+      "line": 239,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewSubstitution",
+      "kind": "query",
+      "line": 244,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "substituteRosterMember",
+      "kind": "mutation",
+      "line": 248,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "saveFormat",
+      "kind": "mutation",
+      "line": 253,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewStage",
+      "kind": "query",
+      "line": 258,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "updateGroupAssignments",
+      "kind": "mutation",
+      "line": 263,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "applyStage",
+      "kind": "mutation",
+      "line": 268,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "transition",
+      "kind": "mutation",
+      "line": 273,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "startStage",
+      "kind": "mutation",
+      "line": 278,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "updateMatchResult",
+      "kind": "mutation",
+      "line": 283,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "setTournamentMatchSchedule",
+      "kind": "mutation",
+      "line": 288,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewMatchSchedule",
+      "kind": "query",
+      "line": 293,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewSchedule",
+      "kind": "query",
+      "line": 298,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "applySchedule",
+      "kind": "mutation",
+      "line": 302,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewMatchCorrection",
+      "kind": "query",
+      "line": 304,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "correctMatchResult",
+      "kind": "mutation",
+      "line": 309,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "previewAdvancement",
+      "kind": "query",
+      "line": 314,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "confirmAdvancement",
+      "kind": "mutation",
+      "line": 319,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "publishStage",
+      "kind": "mutation",
+      "line": 324,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "getPublishedBracket",
+      "kind": "query",
+      "line": 329,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "getPublishedBracketForRoom",
+      "kind": "query",
+      "line": 334,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "listTournamentBracketsForRoom",
+      "kind": "query",
+      "line": 339,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "healthCheck",
+      "kind": "query",
+      "line": 344,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    },
+    {
+      "operation": "repairStage",
+      "kind": "mutation",
+      "line": 349,
+      "module": "tournaments",
+      "file": "convex/tournaments.ts"
+    }
+  ],
+  "collectionUsageInventory": [
+    {
+      "collection": "adminAccess",
+      "references": 3,
+      "files": [
+        "convex/authAccessHandlers.ts",
+        "convex/authCredentialHandlers.ts",
+        "convex/hermesOnboarding.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "adminAuditLogs",
+      "references": 10,
+      "files": [
+        "convex/authAccessHandlers.ts",
+        "convex/authAccountHandlers.ts",
+        "convex/authCredentialHandlers.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "adminInvites",
+      "references": 2,
+      "files": [
+        "convex/authAccessHandlers.ts",
+        "convex/authCredentialHandlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "admins",
+      "references": 5,
+      "files": [
+        "convex/authAccessHandlers.ts",
+        "convex/authAccountHandlers.ts",
+        "convex/authCredentialHandlers.ts",
+        "convex/notificationAdminOps.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "adminSessions",
+      "references": 4,
+      "files": [
+        "convex/authAccountHandlers.ts",
+        "convex/authCredentialHandlers.ts",
+        "convex/authSessionHandlers.ts",
+        "convex/devE2EFixtures.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "analyticsCounters",
+      "references": 2,
+      "files": [
+        "convex/analytics.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "analyticsEvents",
+      "references": 2,
+      "files": [
+        "convex/analytics.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "announcementDeliveries",
+      "references": 1,
+      "files": [
+        "convex/push.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "auditLogs",
+      "references": 13,
+      "files": [
+        "convex/auditLogs.ts",
+        "convex/competitive_selection.ts",
+        "convex/playersManualHandlers.ts",
+        "convex/playersRegistrationHandlers.ts",
+        "convex/playersRosterAssignmentHandlers.ts",
+        "convex/roomLifecycleHandlers.ts",
+        "convex/tournament_api_db.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "backupExports",
+      "references": 3,
+      "files": [
+        "convex/backups.ts",
+        "convex/sheetsBackup.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "bracketMatches",
+      "references": 2,
+      "files": [
+        "convex/lib/legacyBracketBuilder.ts",
+        "convex/lib/legacyBracketLifecycle.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "brackets",
+      "references": 7,
+      "files": [
+        "convex/communityStats.ts",
+        "convex/devE2EFixtures.ts",
+        "convex/hermesTournamentOps.ts",
+        "convex/lib/legacyBracketBuilder.ts",
+        "convex/lib/legacyBracketLifecycle.ts",
+        "convex/lib/legacyBracketQueries.ts",
+        "convex/tournament_admin_query_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "calendarEngagement",
+      "references": 2,
+      "files": [
+        "convex/playerHistoryMemberHandlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "communityInviteAuditLogs",
+      "references": 1,
+      "files": [
+        "convex/lib/communityInviteCampaignCore.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "communityInviteJoinClaimAuditLogs",
+      "references": 1,
+      "files": [
+        "convex/communityInviteJoinClaims.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "communityInviteJoinClaims",
+      "references": 1,
+      "files": [
+        "convex/communityInviteJoinClaims.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "communityInviteSettings",
+      "references": 2,
+      "files": [
+        "convex/lib/communityInviteCampaignAdmin.ts",
+        "convex/lib/communityInviteCampaignDelivery.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "communitySettings",
+      "references": 3,
+      "files": [
+        "convex/communityShared.ts",
+        "convex/landingAssets.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "distributionSnapshots",
+      "references": 3,
+      "files": [
+        "convex/distributionSnapshots.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesAgents",
+      "references": 2,
+      "files": [
+        "convex/hermesOps.ts",
+        "convex/hermesOpsLedgerMetrics.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesChatInteractions",
+      "references": 1,
+      "files": [
+        "convex/hermesOpsLearning.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "hermesEventLog",
+      "references": 2,
+      "files": [
+        "convex/hermesOnboarding.ts",
+        "convex/hermesOpsUtils.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "hermesFeatureFlags",
+      "references": 1,
+      "files": [
+        "convex/hermesOpsFeatureControl.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "hermesInvitationAttempts",
+      "references": 5,
+      "files": [
+        "convex/hermesInvitations.ts",
+        "convex/hermesOpsLedgerMetrics.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesInvitationOutbox",
+      "references": 7,
+      "files": [
+        "convex/hermesInvitations.ts",
+        "convex/hermesOpsLedgerMetrics.ts",
+        "convex/lib/hermesInvitationProducer.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesLearningPatterns",
+      "references": 1,
+      "files": [
+        "convex/hermesOpsLearning.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "hermesMembershipHygieneCases",
+      "references": 5,
+      "files": [
+        "convex/hermesHygiene.ts",
+        "convex/hermesOpsLedgerMetrics.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "hermesOutboundEvents",
+      "references": 3,
+      "files": [
+        "convex/hermesOpsOutbound.ts",
+        "convex/hermesOpsTournamentEvents.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "landingAssetMigrations",
+      "references": 1,
+      "files": [
+        "convex/landingAssets.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "landingImageAssets",
+      "references": 13,
+      "files": [
+        "convex/landingAssets.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "mabarSettings",
+      "references": 4,
+      "files": [
+        "convex/playersRegistrationHandlers.ts",
+        "convex/settings.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "matchAttendance",
+      "references": 3,
+      "files": [
+        "convex/attendance.ts",
+        "convex/devE2EFixtures.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "memberClaims",
+      "references": 4,
+      "files": [
+        "convex/backups.ts",
+        "convex/memberLink.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "memberDatabaseAuditLogs",
+      "references": 2,
+      "files": [
+        "convex/backups.ts",
+        "convex/memberDatabaseAdmin.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "memberDatabaseRows",
+      "references": 6,
+      "files": [
+        "convex/backups.ts",
+        "convex/communityCensus.ts",
+        "convex/memberDatabase.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "memberImports",
+      "references": 1,
+      "files": [
+        "convex/memberDatabase.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchOrderEvents",
+      "references": 2,
+      "files": [
+        "convex/merchOrders.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchOrderItems",
+      "references": 1,
+      "files": [
+        "convex/merchOrders.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchOrders",
+      "references": 2,
+      "files": [
+        "convex/merchOrders.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "merchProductImages",
+      "references": 1,
+      "files": [
+        "convex/lib/merchMediaMutations.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchProducts",
+      "references": 3,
+      "files": [
+        "convex/lib/merchAdminQueries.ts",
+        "convex/lib/merchCatalogMutations.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "merchProductVariants",
+      "references": 2,
+      "files": [
+        "convex/merchVariants.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "merchSettings",
+      "references": 20,
+      "files": [
+        "convex/lib/merchAdminQueries.ts",
+        "convex/lib/merchLandingSettings.ts",
+        "convex/lib/merchPublicCatalog.ts",
+        "convex/merchOrders.ts",
+        "convex/merchVariants.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "notificationCampaignRecipients",
+      "references": 3,
+      "files": [
+        "convex/lib/communityInviteCampaignDelivery.ts",
+        "convex/lib/hermesInvitationProducer.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "notificationCampaigns",
+      "references": 2,
+      "files": [
+        "convex/lib/communityInviteCampaignAdmin.ts",
+        "convex/lib/communityInviteCampaignDelivery.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "notificationDeliveries",
+      "references": 2,
+      "files": [
+        "convex/notifications.ts",
+        "convex/push.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "pinAttempts",
+      "references": 1,
+      "files": [
+        "convex/authSessionHandlers.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "playerBadges",
+      "references": 4,
+      "files": [
+        "convex/player_badges.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "playerMatchHistory",
+      "references": 2,
+      "files": [
+        "convex/playerHistoryAdminHandlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "players",
+      "references": 15,
+      "files": [
+        "convex/backups.ts",
+        "convex/devE2EFixtureCleanupHelpers.ts",
+        "convex/devE2EFixtures.ts",
+        "convex/playersManualHandlers.ts",
+        "convex/playersQueryHandlers.ts",
+        "convex/playersRegistrationHandlers.ts",
+        "convex/playersSharedHandlers.ts",
+        "convex/tournamentParticipation.ts",
+        "convex/tournament_admin_query_handlers.ts",
+        "convex/tournament_participation_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "playerTournamentHistory",
+      "references": 1,
+      "files": [
+        "convex/playerHistoryAdminHandlers.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "profiles",
+      "references": 33,
+      "files": [
+        "convex/authz.ts",
+        "convex/backups.ts",
+        "convex/communityCensus.ts",
+        "convex/communityStats.ts",
+        "convex/hermesInvitations.ts",
+        "convex/hermesOnboarding.ts",
+        "convex/hermesOpsLedgerMetrics.ts",
+        "convex/hermesOpsReadModel.ts",
+        "convex/lib/communityInviteCampaignDelivery.ts",
+        "convex/lib/hermesInvitationProducer.ts",
+        "convex/lib/profileMapExports.ts",
+        "convex/lib/profileOnboarding.ts",
+        "convex/lib/profileVerificationActions.ts",
+        "convex/lib/profileVerificationQueries.ts",
+        "convex/memberDistributionProjection.ts",
+        "convex/notificationAnnouncement.ts",
+        "convex/notifications.ts",
+        "convex/playerHistoryAdminHandlers.ts",
+        "convex/playersManualHandlers.ts",
+        "convex/pushAnnouncementQueries.ts",
+        "convex/pushAudience.ts",
+        "convex/tournamentParticipation.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "profileUpdateRequests",
+      "references": 1,
+      "files": [
+        "convex/lib/profileUpdateReview.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "profileVerificationAuditLogs",
+      "references": 12,
+      "files": [
+        "convex/devE2EFixtures.ts",
+        "convex/hermesOpsLedgerMetrics.ts",
+        "convex/lib/profileMemberEditing.ts",
+        "convex/lib/profileMembershipLifecycle.ts",
+        "convex/lib/profileOnboarding.ts",
+        "convex/lib/profileUpdateReview.ts",
+        "convex/lib/profileVerificationActions.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "publicReviews",
+      "references": 3,
+      "files": [
+        "convex/publicReviews.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "pushAnnouncements",
+      "references": 2,
+      "files": [
+        "convex/notificationAnnouncement.ts",
+        "convex/push.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "pushSubscriptions",
+      "references": 8,
+      "files": [
+        "convex/backups.ts",
+        "convex/notificationAnnouncement.ts",
+        "convex/push.ts",
+        "convex/pushAudience.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "roomCompetitiveSelections",
+      "references": 1,
+      "files": [
+        "convex/competitive_selection.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "roomCompetitiveTeamGenerations",
+      "references": 1,
+      "files": [
+        "convex/competitive_selection.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "rooms",
+      "references": 12,
+      "files": [
+        "convex/attendance.ts",
+        "convex/backups.ts",
+        "convex/communityStats.ts",
+        "convex/landingStats.ts",
+        "convex/push.ts",
+        "convex/roomLifecycleHandlers.ts",
+        "convex/roomQueryHandlers.ts",
+        "convex/tournament_admin_query_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "signedUsers",
+      "references": 11,
+      "files": [
+        "convex/backups.ts",
+        "convex/communityCensus.ts",
+        "convex/lib/communityInviteSelection.ts",
+        "convex/lib/profileVerificationQueries.ts",
+        "convex/signedUsers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "teamCatalog",
+      "references": 7,
+      "files": [
+        "convex/playersRegistrationHandlers.ts",
+        "convex/teams.ts",
+        "convex/tournament_delete_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "teamCatalogSettings",
+      "references": 5,
+      "files": [
+        "convex/teams.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "tournamentMatches",
+      "references": 2,
+      "files": [
+        "convex/hermesTournamentOps.ts",
+        "convex/tournament_stage_management_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "tournamentParticipants",
+      "references": 6,
+      "files": [
+        "convex/hermesTournamentOps.ts",
+        "convex/tournament_admin_query_handlers.ts",
+        "convex/tournament_participation_handlers.ts",
+        "convex/tournament_registration_handlers.ts",
+        "convex/tournament_team_generation_handler.ts",
+        "convex/tournament_waitlist_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "tournamentResponses",
+      "references": 1,
+      "files": [
+        "convex/tournamentResponses.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    },
+    {
+      "collection": "tournaments",
+      "references": 4,
+      "files": [
+        "convex/hermesTournamentOps.ts",
+        "convex/tournament_admin_query_handlers.ts",
+        "convex/tournament_registration_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "tournamentStages",
+      "references": 3,
+      "files": [
+        "convex/hermesTournamentOps.ts",
+        "convex/tournament_registration_handlers.ts",
+        "convex/tournament_stage_management_handlers.ts"
+      ],
+      "operations": [
+        "insert",
+        "query"
+      ]
+    },
+    {
+      "collection": "userNotifications",
+      "references": 2,
+      "files": [
+        "convex/notificationAdminOps.ts",
+        "convex/notificationModel.ts"
+      ],
+      "operations": [
+        "insert"
+      ]
+    }
+  ],
+  "parseFailures": [],
+  "productionSupabaseCutoverReadyByDependencyCheck": false,
+  "samples": {
+    "frontend": [
+      "src/components/AttendanceCheckInCard.tsx",
+      "src/components/HomeTab.tsx",
+      "src/components/MobileShell.tsx",
+      "src/components/PortalGate.tsx",
+      "src/components/PushOptInBanner.tsx",
+      "src/components/PushSubscriptionLifecycle.tsx",
+      "src/components/RoomAddToCalendarButton.tsx",
+      "src/components/RsvpCard.tsx",
+      "src/components/admin/AttendanceRosterAdmin.tsx",
+      "src/components/admin/HermesOpsCard.tsx",
+      "src/components/admin/RsvpSummaryAdmin.tsx",
+      "src/components/distribution-map/RegionDrawer.tsx",
+      "src/components/home/HomeSupportingSections.tsx",
+      "src/components/root/RootApp.tsx",
+      "src/components/root/SignedInWithProfileGate.tsx",
+      "src/components/ui/player-badges-provider.tsx",
+      "src/features/admin/analytics/CommunityAnalytics.tsx",
+      "src/features/admin/announcements/AdminAnnouncementsSection.tsx",
+      "src/features/admin/announcements/AnnouncementHistoryItem.tsx",
+      "src/features/admin/announcements/AnnouncementsPanel.tsx",
+      "src/features/admin/backup/BackupCenterPage.tsx",
+      "src/features/admin/bracket/BracketAdminSection.tsx",
+      "src/features/admin/bracket/BracketMatchSection.tsx",
+      "src/features/admin/bracket/BracketRoomShell.tsx",
+      "src/features/admin/bracket/TournamentBracketPanel.tsx",
+      "src/features/admin/community/CommunityForm.tsx",
+      "src/features/admin/community/CommunitySettingsAccessGate.tsx",
+      "src/features/admin/competitive/CompetitiveRoomWorkflow.ts",
+      "src/features/admin/dashboard/DashboardPage.tsx",
+      "src/features/admin/dashboard/RoomHealthPanel.tsx"
+    ],
+    "backend": [
+      "convex/admin_auth.ts",
+      "convex/analytics.ts",
+      "convex/attendance.ts",
+      "convex/attendanceActions.ts",
+      "convex/auditLogs.ts",
+      "convex/auth.ts",
+      "convex/authAccessHandlers.ts",
+      "convex/authAccountHandlers.ts",
+      "convex/authCredentialHandlers.ts",
+      "convex/authCrypto.ts",
+      "convex/authDebug.ts",
+      "convex/authSessionHandlers.ts",
+      "convex/authz.ts",
+      "convex/backups.ts",
+      "convex/brackets.ts",
+      "convex/community.ts",
+      "convex/communityCensus.ts",
+      "convex/communityInviteCampaigns.ts",
+      "convex/communityInviteJoinClaims.ts",
+      "convex/communityReadHandlers.ts",
+      "convex/communitySettingsHandlers.ts",
+      "convex/communityShared.ts",
+      "convex/communityShowcaseHandlers.ts",
+      "convex/communityStats.ts",
+      "convex/communityUpcomingHandlers.ts",
+      "convex/competitiveSelectionPreview.ts",
+      "convex/competitiveTeamApply.ts",
+      "convex/competitiveTeamGeneration.ts",
+      "convex/competitive_selection.ts",
+      "convex/crons.ts"
+    ],
+    "operations": [
+      "scripts/backend-e2e-isolation.mjs",
+      "scripts/check-convex-contract.mjs",
+      "scripts/e2e/dev-convex-client.ts",
+      "scripts/migrations/plp_convex_dependency_inventory.mjs",
+      "scripts/release-guard-lib.mjs",
+      "scripts/run-backend-e2e-client.mjs",
+      "scripts/run-backend-e2e-isolated.mjs",
+      "scripts/vercel-build-environment.mjs"
+    ]
+  },
+  "generatedAt": "2026-11-23T10:24:34.860Z",
+  "sourceCommit": "80c59f6f3ef902ea76ce10666b4ec862a372cbd3",
+  "dynamicOperationExpansions": [
+    {
+      "namespace": "anyApi.backups",
+      "caller": "src/features/admin/backup/BackupCenterPage.tsx:205",
+      "mappingSource": "EXPORT_FN literal mapping in BackupCenterPage.tsx",
+      "operations": [
+        {
+          "operation": "exportMemberDatabaseBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportSignedUsersBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportProfilesBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportRoomsBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportParticipantsBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportClaimsBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportAuditLogsBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportPushSummaryBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportVerifiedMemberProfilesBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportMemberLocationReviewBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        },
+        {
+          "operation": "exportAccountProfileCoverageBackup",
+          "migrationStatus": "CONVEX_RUNTIME_REMAINS",
+          "supabaseContract": "NOT_MAPPED",
+          "authorization": "Convex admin-token query; Supabase equivalent unverified",
+          "realtime": "Snapshot export; no realtime behavior identified",
+          "tests": "UNMAPPED"
+        }
+      ]
+    }
+  ],
+  "expandedFrontendOperationCount": 343,
+  "sourceSnapshotSummary": {
+    "runId": "9285d269-f05e-41c3-92d7-353559a62d1f",
+    "deployment": "mellow-ermine-742",
+    "totalCollections": 71,
+    "totalDocuments": 63571,
+    "typedCollections": 10,
+    "rawOnlyCollections": 61,
+    "snapshotDate": "2026-11-17"
+  },
+  "sourceWorktreeState": "Generated from canonical source with uncommitted inventory-helper changes; sourceCommit records the pre-helper HEAD."
+}

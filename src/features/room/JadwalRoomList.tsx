@@ -17,7 +17,7 @@ import { useSlowLoading } from "@/lib/use-slow-loading";
 import {
   listSupabaseDevRooms,
   subscribeToSupabaseDevRooms,
-  useSupabaseDevRooms,
+  isSupabaseDevRoomsEnabled,
 } from "@/lib/plp-supabase-public-rooms";
 
 const SORT_BAND: Record<RoomCardStatus["kind"], number> = {
@@ -30,6 +30,14 @@ const SORT_BAND: Record<RoomCardStatus["kind"], number> = {
 };
 const SUPABASE_ROOM_QUERY_KEY = ["plp", "staging", "supabase-dev", "publicRooms"] as const;
 
+const supabaseEnv = {
+  VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+  VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
+  VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+  VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
+    string | undefined,
+};
+
 type RoomCardData = {
   room: Room;
   count: number;
@@ -37,54 +45,68 @@ type RoomCardData = {
   effective: EffectiveStatus;
 };
 
-export function JadwalRoomList({
-  tab,
-  setTab,
-  tabAutoPicked,
-}: {
+export function JadwalRoomList({ tab, setTab, tabAutoPicked }: JadwalRoomListProps) {
+  if (isSupabaseDevRoomsEnabled(supabaseEnv)) {
+    return <SupabaseDevRoomList tab={tab} setTab={setTab} tabAutoPicked={tabAutoPicked} />;
+  }
+  return <ConvexRoomList tab={tab} setTab={setTab} tabAutoPicked={tabAutoPicked} />;
+}
+
+type JadwalRoomListProps = {
   tab: RoomFilterTab;
   setTab: (tab: RoomFilterTab) => void;
   tabAutoPicked: RefObject<boolean>;
-}) {
-  const supabaseEnv = {
-    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
-    VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
-  };
-  const stagingSupabase = useSupabaseDevRooms(supabaseEnv);
+};
+
+function ConvexRoomList({ tab, setTab, tabAutoPicked }: JadwalRoomListProps) {
+  const rows = useConvexQuery(anyApi.rooms.listRoomsWithCounts, {}) as
+    ConvexRoomWithCountRow[] | undefined;
+  return (
+    <RoomListContent
+      tab={tab}
+      setTab={setTab}
+      tabAutoPicked={tabAutoPicked}
+      rows={rows}
+      loading={rows === undefined}
+    />
+  );
+}
+
+function SupabaseDevRoomList({ tab, setTab, tabAutoPicked }: JadwalRoomListProps) {
   const queryClient = useQueryClient();
-  const convexRows = useConvexQuery(
-    anyApi.rooms.listRoomsWithCounts,
-    stagingSupabase ? "skip" : {},
-  ) as ConvexRoomWithCountRow[] | undefined;
   const supabaseRooms = useTanstackQuery({
     queryKey: SUPABASE_ROOM_QUERY_KEY,
     queryFn: () => listSupabaseDevRooms(supabaseEnv),
-    enabled: stagingSupabase,
     retry: false,
     staleTime: 30_000,
   });
-  const rows = (stagingSupabase ? supabaseRooms.data : convexRows) as
-    | ConvexRoomWithCountRow[]
-    | undefined;
-  const [now, setNow] = useState(() => new Date());
-
   useEffect(() => {
-    if (!stagingSupabase) return;
     return subscribeToSupabaseDevRooms(supabaseEnv, () => {
       void queryClient.invalidateQueries({ queryKey: SUPABASE_ROOM_QUERY_KEY });
     });
-  }, [
-    queryClient,
-    stagingSupabase,
-    supabaseEnv.VITE_SUPABASE_URL,
-    supabaseEnv.VITE_SUPABASE_PUBLISHABLE_KEY,
-  ]);
+  }, [queryClient]);
 
   // Keep staging Supabase failures visible; never fall back to another backend.
-  if (stagingSupabase && supabaseRooms.isError) throw supabaseRooms.error;
-  const loading = stagingSupabase ? supabaseRooms.isPending : rows === undefined;
+  if (supabaseRooms.isError) throw supabaseRooms.error;
+  return (
+    <RoomListContent
+      tab={tab}
+      setTab={setTab}
+      tabAutoPicked={tabAutoPicked}
+      rows={supabaseRooms.data as ConvexRoomWithCountRow[] | undefined}
+      loading={supabaseRooms.isPending}
+    />
+  );
+}
+
+function RoomListContent({
+  tab,
+  setTab,
+  tabAutoPicked,
+  rows,
+  loading,
+}: JadwalRoomListProps & { rows: ConvexRoomWithCountRow[] | undefined; loading: boolean }) {
+  const [now, setNow] = useState(() => new Date());
   const slowLoading = useSlowLoading(loading);
 
   useEffect(() => {
@@ -116,7 +138,7 @@ export function JadwalRoomList({
     if (!sorted || tabAutoPicked.current) return;
     setTab(pickInitialTab(sorted));
     tabAutoPicked.current = true;
-  }, [sorted]);
+  }, [setTab, sorted, tabAutoPicked]);
 
   const visible = useMemo(() => {
     if (!sorted) return null;

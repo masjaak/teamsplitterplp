@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const realtime = vi.hoisted(() => ({ createClient: vi.fn() }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: realtime.createClient }));
 import {
+  callSupabaseAdmin,
   callSupabaseDevPortalAdmin,
+  isSupabaseAdminRuntime,
   subscribeToSupabaseDevProfileUpdateAdminSignal,
 } from "./plp-supabase-admin";
 import {
@@ -19,6 +21,49 @@ const env = {
   VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co",
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_testfixture",
 };
+
+describe("canonical Admin Supabase runtime", () => {
+  it("pins production username/password calls to the PROD Edge Function and public key", async () => {
+    const production = {
+      VITE_PLP_RUNTIME_ENVIRONMENT: "production",
+      VITE_PLP_BACKEND_SOURCE: "supabase_prod_core",
+      VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_production_fixture",
+    };
+    const fetcher = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: { token: "a".repeat(64), expiresAt: 123, label: "Admin" } }),
+    })) as unknown as typeof fetch;
+
+    expect(isSupabaseAdminRuntime(production)).toBe(true);
+    await expect(
+      callSupabaseAdmin(production, "loginAdmin", { username: "admin", password: "secret" }, fetcher),
+    ).resolves.toMatchObject({ token: "a".repeat(64), label: "Admin" });
+    expect(fetcher).toHaveBeenCalledWith(
+      "https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-admin",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ apikey: production.VITE_SUPABASE_PUBLISHABLE_KEY }),
+        body: JSON.stringify({ operation: "loginAdmin", args: { username: "admin", password: "secret" } }),
+      }),
+    );
+    expect(JSON.stringify(vi.mocked(fetcher).mock.calls)).not.toContain("service_role");
+  });
+
+  it("rejects a cross-environment Supabase URL before making a request", async () => {
+    const production = {
+      VITE_PLP_RUNTIME_ENVIRONMENT: "production",
+      VITE_PLP_BACKEND_SOURCE: "supabase_prod_core",
+      VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_production_fixture",
+    };
+    const fetcher = vi.fn();
+    expect(isSupabaseAdminRuntime(production)).toBe(false);
+    await expect(callSupabaseAdmin(production, "loginAdmin", {}, fetcher)).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});
 
 describe("Supabase DEV portal admin edge adapter", () => {
   afterEach(() => realtime.createClient.mockReset());

@@ -10,7 +10,7 @@ import {
   listSupabaseDevRooms,
   getLatestActiveSupabaseDevRoom,
   getSupabaseDevRoomByCode,
-  useSupabaseDevRooms,
+  isSupabaseDevRoomsEnabled,
 } from "./plp-supabase-public-rooms";
 
 const api = anyApi;
@@ -119,16 +119,18 @@ function httpClient() {
 
 function supabaseRoomStagingEnv() {
   return {
-    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as string | undefined,
+    VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
+      string | undefined,
     VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
+      string | undefined,
   };
 }
 
 export async function listRooms(): Promise<Room[]> {
   const env = supabaseRoomStagingEnv();
-  if (useSupabaseDevRooms(env)) {
+  if (isSupabaseDevRoomsEnabled(env)) {
     const rows = await listSupabaseDevRooms(env);
     return rows.map(rowToRoom);
   }
@@ -139,7 +141,7 @@ export async function listRooms(): Promise<Room[]> {
 export async function listRoomsHttp(): Promise<Room[]> {
   // Staging-only public-read pilot. Production never reads stale DEV data.
   const env = supabaseRoomStagingEnv();
-  if (useSupabaseDevRooms(env)) {
+  if (isSupabaseDevRoomsEnabled(env)) {
     const rows = await listSupabaseDevRooms(env);
     return rows.map(rowToRoom);
   }
@@ -149,7 +151,7 @@ export async function listRoomsHttp(): Promise<Room[]> {
 
 export async function getRoomByCode(roomCode: string): Promise<Room | null> {
   const env = supabaseRoomStagingEnv();
-  if (useSupabaseDevRooms(env)) {
+  if (isSupabaseDevRoomsEnabled(env)) {
     const row = await getSupabaseDevRoomByCode(env, roomCode);
     return row ? rowToRoom(row) : null;
   }
@@ -159,7 +161,7 @@ export async function getRoomByCode(roomCode: string): Promise<Room | null> {
 
 export async function getLatestActiveRoom(): Promise<Room | null> {
   const env = supabaseRoomStagingEnv();
-  if (useSupabaseDevRooms(env)) {
+  if (isSupabaseDevRoomsEnabled(env)) {
     const row = await getLatestActiveSupabaseDevRoom(env);
     return row ? rowToRoom(row) : null;
   }
@@ -295,12 +297,7 @@ export function buildRoomLeagueUrl(roomCode: string): string {
 export type RoomEffectiveState = {
   effectiveStatus: "Open" | "Closed";
   reason:
-    | "open"
-    | "manual_closed"
-    | "archived"
-    | "quota_full"
-    | "deadline_passed"
-    | "match_started";
+    "open" | "manual_closed" | "archived" | "quota_full" | "deadline_passed" | "match_started";
   message: string;
 };
 

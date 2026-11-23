@@ -11,11 +11,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { JadwalRoomList } from "@/features/room/JadwalRoomList";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import {
-  DEFAULT_ROOM_FILTER_TAB,
-  ROOM_FILTER_TABS,
-  type RoomFilterTab,
-} from "@/lib/room-filter";
+import { DEFAULT_ROOM_FILTER_TAB, ROOM_FILTER_TABS, type RoomFilterTab } from "@/lib/room-filter";
 
 export const Route = createFileRoute("/jadwal")({
   head: () => ({

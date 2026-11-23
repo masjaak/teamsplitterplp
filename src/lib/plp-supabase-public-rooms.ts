@@ -17,6 +17,7 @@ import {
 } from "./plp-supabase-dev-config";
 
 export {
+  useSupabaseDevRooms as isSupabaseDevRoomsEnabled,
   useSupabaseDevRooms,
   useSupabaseDevRoomRegistration,
   useSupabaseDevPortalStatus,

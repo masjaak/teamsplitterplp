@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  isSupabaseDevRoomsEnabled,
   listSupabaseDevRooms,
   listActiveSupabaseDevRooms,
   getLatestActiveSupabaseDevRoom,
@@ -12,6 +13,7 @@ import {
   useSupabaseDevRooms,
   validatedDevConfig,
 } from "./plp-supabase-public-rooms";
+import { isSupabaseDevRoomsRoute } from "./plp-supabase-public-rooms-config";
 
 const config = {
   VITE_PLP_RUNTIME_ENVIRONMENT: "staging",
@@ -60,6 +62,18 @@ const row = {
 };
 
 describe("PLP Supabase DEV public room read adapter", () => {
+  it("owns only /jadwal for the explicit DEV runtime", () => {
+    expect(isSupabaseDevRoomsEnabled(config)).toBe(true);
+    expect(isSupabaseDevRoomsRoute(config, "/jadwal")).toBe(true);
+    expect(isSupabaseDevRoomsRoute(config, "/profile")).toBe(false);
+    expect(
+      isSupabaseDevRoomsRoute({ ...config, VITE_PLP_RUNTIME_ENVIRONMENT: "production" }, "/jadwal"),
+    ).toBe(false);
+    expect(
+      isSupabaseDevRoomsRoute({ ...config, VITE_PLP_BACKEND_SOURCE: "supabase_dev_admin" }, "/jadwal"),
+    ).toBe(false);
+  });
+
   it("rejects production, unscoped or Convex fallback modes", () => {
     expect(useSupabaseDevRooms(config)).toBe(true);
     expect(useSupabaseDevRooms({ ...config, VITE_PLP_RUNTIME_ENVIRONMENT: "production" })).toBe(false);

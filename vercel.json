@@ -1,12 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then VITE_PLP_RUNTIME_ENVIRONMENT=production VITE_CONVEX_URL=https://mellow-ermine-742.convex.cloud VITE_CONVEX_SITE_URL=https://mellow-ermine-742.convex.site npm run build; else npm run build; fi",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist/client",
   "framework": "vite",
   "redirects": [
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "www.pakloginpak.web.id" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.pakloginpak.web.id"
+        }
+      ],
       "destination": "https://pakloginpak.web.id/:path*",
       "permanent": true
     },
@@ -17,8 +22,14 @@
     }
   ],
   "rewrites": [
-    { "source": "/", "destination": "/index.html" },
-    { "source": "/(.*)", "destination": "/_shell.html" }
+    {
+      "source": "/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/_shell.html"
+    }
   ],
   "headers": [
     {

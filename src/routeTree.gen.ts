@@ -54,6 +54,7 @@ import { Route as AdminLandingAssetsRouteImport } from './routes/admin_.landing-
 import { Route as AdminMemberVerificationRouteImport } from './routes/admin_.member-verification'
 import { Route as AdminMerchRouteImport } from './routes/admin_.merch'
 import { Route as AdminPlayerBadgesRouteImport } from './routes/admin_.player-badges'
+import { Route as AdminRecoveryRouteImport } from './routes/admin_.recovery'
 import { Route as AdminReviewApprovalRouteImport } from './routes/admin_.review-approval'
 import { Route as AdminTeamManagementRouteImport } from './routes/admin_.team-management'
 import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
@@ -303,6 +304,11 @@ const AdminPlayerBadgesRoute = AdminPlayerBadgesRouteImport.update({
   path: '/admin/player-badges',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRecoveryRoute = AdminRecoveryRouteImport.update({
+  id: '/admin_/recovery',
+  path: '/admin/recovery',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminReviewApprovalRoute = AdminReviewApprovalRouteImport.update({
   id: '/admin_/review-approval',
   path: '/admin/review-approval',
@@ -465,6 +471,7 @@ export interface FileRoutesByFullPath {
   '/admin/member-verification': typeof AdminMemberVerificationRoute
   '/admin/merch': typeof AdminMerchRoute
   '/admin/player-badges': typeof AdminPlayerBadgesRoute
+  '/admin/recovery': typeof AdminRecoveryRoute
   '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
@@ -534,6 +541,7 @@ export interface FileRoutesByTo {
   '/admin/member-verification': typeof AdminMemberVerificationRoute
   '/admin/merch': typeof AdminMerchRoute
   '/admin/player-badges': typeof AdminPlayerBadgesRoute
+  '/admin/recovery': typeof AdminRecoveryRoute
   '/admin/review-approval': typeof AdminReviewApprovalRoute
   '/admin/team-management': typeof AdminTeamManagementRoute
   '/admin/teams': typeof AdminTeamsRoute
@@ -603,6 +611,7 @@ export interface FileRoutesById {
   '/admin_/member-verification': typeof AdminMemberVerificationRoute
   '/admin_/merch': typeof AdminMerchRoute
   '/admin_/player-badges': typeof AdminPlayerBadgesRoute
+  '/admin_/recovery': typeof AdminRecoveryRoute
   '/admin_/review-approval': typeof AdminReviewApprovalRoute
   '/admin_/team-management': typeof AdminTeamManagementRoute
   '/admin_/teams': typeof AdminTeamsRoute
@@ -674,6 +683,7 @@ export interface FileRouteTypes {
     | '/admin/member-verification'
     | '/admin/merch'
     | '/admin/player-badges'
+    | '/admin/recovery'
     | '/admin/review-approval'
     | '/admin/team-management'
     | '/admin/teams'
@@ -743,6 +753,7 @@ export interface FileRouteTypes {
     | '/admin/member-verification'
     | '/admin/merch'
     | '/admin/player-badges'
+    | '/admin/recovery'
     | '/admin/review-approval'
     | '/admin/team-management'
     | '/admin/teams'
@@ -811,6 +822,7 @@ export interface FileRouteTypes {
     | '/admin_/member-verification'
     | '/admin_/merch'
     | '/admin_/player-badges'
+    | '/admin_/recovery'
     | '/admin_/review-approval'
     | '/admin_/team-management'
     | '/admin_/teams'
@@ -881,6 +893,7 @@ export interface RootRouteChildren {
   AdminMemberVerificationRoute: typeof AdminMemberVerificationRoute
   AdminMerchRoute: typeof AdminMerchRoute
   AdminPlayerBadgesRoute: typeof AdminPlayerBadgesRoute
+  AdminRecoveryRoute: typeof AdminRecoveryRoute
   AdminReviewApprovalRoute: typeof AdminReviewApprovalRoute
   AdminTeamManagementRoute: typeof AdminTeamManagementRoute
   AdminTeamsRoute: typeof AdminTeamsRoute
@@ -1210,6 +1223,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPlayerBadgesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/recovery': {
+      id: '/admin_/recovery'
+      path: '/admin/recovery'
+      fullPath: '/admin/recovery'
+      preLoaderRoute: typeof AdminRecoveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/review-approval': {
       id: '/admin_/review-approval'
       path: '/admin/review-approval'
@@ -1486,6 +1506,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminMemberVerificationRoute: AdminMemberVerificationRoute,
   AdminMerchRoute: AdminMerchRoute,
   AdminPlayerBadgesRoute: AdminPlayerBadgesRoute,
+  AdminRecoveryRoute: AdminRecoveryRoute,
   AdminReviewApprovalRoute: AdminReviewApprovalRoute,
   AdminTeamManagementRoute: AdminTeamManagementRoute,
   AdminTeamsRoute: AdminTeamsRoute,

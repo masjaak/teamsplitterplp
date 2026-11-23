@@ -35,6 +35,7 @@ const BACKEND_PATTERNS = {
   convexStorage: /\bctx\.storage\./g,
   convexRunInternal: /\bctx\.run(?:Query|Mutation|Action)\s*\(/g,
 };
+const COLLECTION_ACCESS = /\bctx\.db\.(query|insert|replace)\s*\(\s*["']([A-Za-z0-9_]+)["']/g;
 
 export function shouldIgnoreFile(name) {
   if (
@@ -213,6 +214,7 @@ export async function inventory(root) {
   const registeredBackendOperations = [];
   const environmentBindings = [];
   const parseFailures = [];
+  const collectionUses = new Map();
   for (const [group, dirname, patterns] of [
     ["frontend", "src", SOURCE_PATTERNS],
     ["backend", "convex", BACKEND_PATTERNS],
@@ -239,6 +241,21 @@ export async function inventory(root) {
             file: relative(root, file),
           })),
         );
+      if (group === "backend") {
+        for (const match of body.matchAll(COLLECTION_ACCESS)) {
+          const [, operation, collection] = match;
+          const entry = collectionUses.get(collection) ?? {
+            collection,
+            references: 0,
+            files: new Set(),
+            operations: new Set(),
+          };
+          entry.references += 1;
+          entry.files.add(relative(root, file));
+          entry.operations.add(operation);
+          collectionUses.set(collection, entry);
+        }
+      }
       if (group !== "backend") {
         const contractMap = group === "frontend" ? clientApiContracts : operationalApiContracts;
         for (const ref of references.static) {
@@ -292,7 +309,7 @@ export async function inventory(root) {
   const operationalContracts = contractRows(operationalApiContracts);
   const modules = [...new Set(contracts.map((x) => x.module))].sort();
   return {
-    scope: "production/plp-canonical source baseline plus migration branch changes",
+    scope: "current production/plp-canonical source worktree; static scan only",
     method:
       "TypeScript syntax for API references/aliases/indexed calls and registrations; conservative text counts for runtime primitives; excludes test/fixture/generated sources",
     totals,
@@ -318,6 +335,14 @@ export async function inventory(root) {
     dynamicReferences,
     environmentBindings,
     registeredBackendOperations,
+    collectionUsageInventory: [...collectionUses.values()]
+      .map((entry) => ({
+        collection: entry.collection,
+        references: entry.references,
+        files: [...entry.files].sort(),
+        operations: [...entry.operations].sort(),
+      }))
+      .sort((a, b) => a.collection.localeCompare(b.collection)),
     parseFailures,
     productionSupabaseCutoverReadyByDependencyCheck:
       parseFailures.length === 0 &&

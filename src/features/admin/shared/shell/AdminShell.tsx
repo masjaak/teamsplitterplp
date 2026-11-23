@@ -15,11 +15,9 @@ import { AdminCapabilityGate } from "./AdminCapabilityGate";
 import { getSupabaseAdminToken } from "@/lib/admin-auth";
 import {
   getSupabaseDevRoomsEnvFromVite,
-  isSupabaseDevMemberDatabaseEnabled,
-  isSupabaseDevProfileUpdatesEnabled,
-  isSupabaseDevAnalyticsEnabled,
   isSupabaseDevPublicReviewsEnabled,
 } from "@/lib/plp-supabase-dev-config";
+import { isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
 import {
   getSupabaseDevPendingPublicReviewCount,
   subscribeToSupabaseDevPublicReviewsSignal,
@@ -147,12 +145,7 @@ function AdminShellFrame({
   const capability = getAdminRouteCapability(currentPath);
   const [notifications, setNotifications] = useState<AdminNotificationCounts>({});
   const stagingEnv = getSupabaseDevRoomsEnvFromVite();
-  const supabaseAdminPageMode =
-    (currentPath === "/admin" && isSupabaseDevAnalyticsEnabled(stagingEnv)) ||
-    (currentPath === "/admin/review-approval" && isSupabaseDevPublicReviewsEnabled(stagingEnv)) ||
-    (currentPath === "/admin/database-member" && isSupabaseDevMemberDatabaseEnabled(stagingEnv)) ||
-    (currentPath === "/admin/member-verification" &&
-      isSupabaseDevProfileUpdatesEnabled(stagingEnv));
+  const supabaseAdminPageMode = isSupabaseAdminRuntime(stagingEnv);
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
@@ -254,6 +247,19 @@ export function AdminNav({
   adminName?: string;
 }) {
   const { revision } = useAdminSessionLifecycle();
+  const env = getSupabaseDevRoomsEnvFromVite();
+  if (isSupabaseAdminRuntime(env)) {
+    return (
+      <AdminHeaderBoundary
+        currentPath={currentPath}
+        selectedRoomCode={selectedRoomCode}
+        adminName={adminName}
+        title={PAGE_COPY[currentPath]?.title ?? "Admin"}
+        subtitle={PAGE_COPY[currentPath]?.subtitle ?? "Pak Login Pak admin tools."}
+        notifications={{}}
+      />
+    );
+  }
   return (
     <AdminNavWithNotifications
       key={revision}

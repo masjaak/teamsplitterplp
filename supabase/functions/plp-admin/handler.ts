@@ -1,9 +1,38 @@
 import { ADMIN_CAPABILITIES } from "../../../src/lib/admin-capabilities.ts";
 type Rpc = (name: string, args: Record<string, unknown>) => Promise<unknown>;
+export type AdminRuntime = "development" | "production";
+type AdminInfrastructureFailure = {
+  event: "plp-admin-upstream-failure";
+  correlationId: string;
+  operation: string;
+};
+type AdminFailureLogger = (failure: AdminInfrastructureFailure) => void;
+const DEV_SUPABASE_URL = "https://rlbyswuwtbhssbicgeao.supabase.co";
+const PROD_SUPABASE_URL = "https://suvtgnqkjbafvaqcnpes.supabase.co";
+
+export function runtimeForSupabaseUrl(url: string | undefined): AdminRuntime {
+  if (url === DEV_SUPABASE_URL) return "development";
+  if (url === PROD_SUPABASE_URL) return "production";
+  throw new Error("Unsupported PLP Supabase project binding.");
+}
+
+const productionEnabledOperations = new Set([
+  "loginAdmin",
+  "getCurrentAdmin",
+  "getCurrentAdminAccess",
+  "revokeAdminSession",
+  "listMemberVerificationQueue",
+  "manualApproveMember",
+  "listPendingProfileUpdateRequests",
+  "reviewProfileUpdateRequest",
+  "dashboardSummary",
+]);
 const required: Record<string, string[]> = {
   loginAdmin: ["username", "password"],
   getCurrentAdmin: ["adminToken"],
   getCurrentAdminAccess: ["adminToken"],
+  listMemberVerificationQueue: ["adminToken"],
+  manualApproveMember: ["adminToken", "profileId", "expectedUpdatedAt", "reason"],
   revokeAdminSession: ["token"],
   createAdminInvite: ["adminToken", "permissions"],
   registerAdminWithInvite: ["inviteCode", "username", "password"],
@@ -23,6 +52,7 @@ const required: Record<string, string[]> = {
   reviewMemberClaim: ["adminToken", "claimId", "decision"],
   listPendingProfileUpdateRequests: ["adminToken"],
   reviewProfileUpdateRequest: ["adminToken", "requestId", "decision"],
+  dashboardSummary: ["adminToken"],
   getAdminAnalyticsStats: ["adminToken"],
   getMerchOrderingReadiness: ["adminToken"],
   setMerchOrderingMode: ["adminToken", "orderingMode"],
@@ -45,6 +75,7 @@ const optional: Record<string, string[]> = {
   setPortalStatus: ["message", "subtext"],
   reviewMemberClaim: ["adminNote"],
   listPendingProfileUpdateRequests: ["search", "limit", "cursor"],
+  listMemberVerificationQueue: ["limit", "cursor"],
   reviewProfileUpdateRequest: ["reason"],
 };
 const memberDatabaseOperations = new Set([
@@ -80,11 +111,6 @@ const capabilities = new Set<string>(ADMIN_CAPABILITIES.map((item) => item.id));
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function requiredStringArg(args: Record<string, unknown>, key: string): string {
-  const value = args[key];
-  if (typeof value !== "string") throw new Error("Invalid admin argument.");
-  return value;
-}
 export class AdminRpcError extends Error {
   constructor(
     public data: { code?: string; message: string },
@@ -102,6 +128,10 @@ function randomHex() {
     b.toString(16).padStart(2, "0"),
   ).join("");
 }
+const allowedProductionOrigins = new Set([
+  "https://pakloginpak.web.id",
+  "https://www.pakloginpak.web.id",
+]);
 const previewOrigin = /^https:\/\/teamsplitterplp-[a-z0-9]+-masjaaks-projects\.vercel\.app$/;
 
 export async function passwordHash(password: string, salt: string, iterations: number) {
@@ -120,18 +150,28 @@ export async function passwordHash(password: string, salt: string, iterations: n
   return Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function createAdminHandler(rpc: Rpc) {
+export function createAdminHandler(
+  rpc: Rpc,
+  runtime: AdminRuntime,
+  logFailure: AdminFailureLogger = (failure) => console.error(JSON.stringify(failure)),
+) {
   return async (request: Request): Promise<Response> => {
+    const correlationId = crypto.randomUUID();
     const origin = request.headers.get("Origin");
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
       Vary: "Origin",
+      "X-Correlation-ID": correlationId,
     };
     const reply = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers });
-    // DEV credentials must never be used by the production website.
-    if (origin && !previewOrigin.test(origin) && !/^http:\/\/localhost:\d+$/.test(origin)) {
+    const originAllowed =
+      origin === null ||
+      (runtime === "production"
+        ? allowedProductionOrigins.has(origin)
+        : previewOrigin.test(origin) || /^http:\/\/localhost:\d+$/.test(origin));
+    if (!originAllowed) {
       return reply({ error: { message: "Origin denied." } }, 403);
     }
     if (origin) headers["Access-Control-Allow-Origin"] = origin;
@@ -215,6 +255,8 @@ export function createAdminHandler(rpc: Rpc) {
             throw new Error();
         } else if (key === "expiresInDays") {
           if (![1, 3, 7].includes(value as number)) throw new Error();
+        } else if (key === "expectedUpdatedAt") {
+          if (typeof value !== "number" || !Number.isFinite(value) || value < 0) throw new Error();
         } else if (key === "limit") {
           if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 100)
             throw new Error();
@@ -324,10 +366,9 @@ export function createAdminHandler(rpc: Rpc) {
         if (!args.username) throw new Error();
       }
       if (operation === "setPortalStatus") {
-        const status = args.status;
-        if (typeof status !== "string") throw new Error();
-        args.status = status.trim().toLowerCase();
-        if (!["open", "maintenance"].includes(args.status as string)) throw new Error();
+        if (typeof args.status !== "string") throw new Error();
+        args.status = args.status.trim().toLowerCase();
+        if (!["open", "maintenance"].includes(args.status)) throw new Error();
         for (const field of ["message", "subtext"])
           if (typeof args[field] === "string") args[field] = args[field].trim();
       }
@@ -336,6 +377,29 @@ export function createAdminHandler(rpc: Rpc) {
     }
     try {
       const { operation, args } = input;
+      // Production remains fail-closed; only audited core and profile-review operations are exposed.
+      if (runtime === "production" && !productionEnabledOperations.has(operation)) {
+        return reply({ error: { message: "Admin operation is not enabled yet." } }, 503);
+      }
+      if (operation === "manualApproveMember") {
+        return reply({
+          result: await rpc("plp_admin_manual_approve_member_v1", {
+            p_admin_token: args.adminToken,
+            p_profile_id: args.profileId,
+            p_expected_updated_at: args.expectedUpdatedAt,
+            p_reason: args.reason,
+          }),
+        });
+      }
+      if (operation === "listMemberVerificationQueue") {
+        return reply({
+          result: await rpc("plp_admin_member_review_queue_v1", {
+            p_admin_token: args.adminToken,
+            p_limit: args.limit ?? 25,
+            p_cursor: args.cursor ?? null,
+          }),
+        });
+      }
       if (memberDatabaseOperations.has(operation)) {
         return reply({
           result: await rpc("plp_member_claims_admin_v1", {
@@ -354,19 +418,12 @@ export function createAdminHandler(rpc: Rpc) {
           }),
         });
       }
-      if (operation === "getAdminAnalyticsStats") {
-        return reply({
-          result: await rpc("plp_admin_analytics_stats_v1", { p_admin_token: args.adminToken }),
-        });
-      }
       if (merchOrderingOperations.has(operation)) {
         return reply({
           result: await rpc("plp_merch_ordering_admin_v1", {
             p_admin_token: args.adminToken,
             p_operation: operation,
-            p_args: operation === "setMerchOrderingMode"
-              ? { orderingMode: args.orderingMode }
-              : {},
+            p_args: operation === "setMerchOrderingMode" ? { orderingMode: args.orderingMode } : {},
           }),
         });
       }
@@ -376,6 +433,20 @@ export function createAdminHandler(rpc: Rpc) {
             p_admin_token: args.adminToken,
             p_operation: operation,
             p_args: args,
+          }),
+        });
+      }
+      if (operation === "dashboardSummary") {
+        return reply({
+          result: await rpc("plp_admin_dashboard_summary_v1", {
+            p_admin_token: args.adminToken,
+          }),
+        });
+      }
+      if (operation === "getAdminAnalyticsStats") {
+        return reply({
+          result: await rpc("plp_admin_analytics_stats_v1", {
+            p_admin_token: args.adminToken,
           }),
         });
       }
@@ -400,8 +471,8 @@ export function createAdminHandler(rpc: Rpc) {
           (b) => alphabet[b % alphabet.length],
         ).join("");
         const code = `PLP-${chars.match(/.{4}/g)!.join("-")}`;
-        const permissions = [...new Set(args.permissions as string[])];
-        const expiresAt = Date.now() + ((args.expiresInDays as number | undefined) ?? 7) * 86400000;
+        const permissions = [...new Set(args.permissions)];
+        const expiresAt = Date.now() + (args.expiresInDays ?? 7) * 86400000;
         await command("_createInvite", {
           adminToken: args.adminToken,
           permissions,
@@ -417,10 +488,8 @@ export function createAdminHandler(rpc: Rpc) {
           label: args.label ?? "",
           salt,
           iterations: 600000,
-          passwordHash: await passwordHash(requiredStringArg(args, "password"), salt, 600000),
-          codeHash: await hashText(
-            requiredStringArg(args, "inviteCode").trim().toUpperCase().replace(/\s+/g, ""),
-          ),
+          passwordHash: await passwordHash(args.password, salt, 600000),
+          codeHash: await hashText(args.inviteCode.trim().toUpperCase().replace(/\s+/g, "")),
         })) as { kind: string; username?: string };
         if (result.kind !== "created")
           return reply(
@@ -442,7 +511,7 @@ export function createAdminHandler(rpc: Rpc) {
           iterations: number;
         };
         const currentHash = await passwordHash(
-          requiredStringArg(args, "currentPassword"),
+          args.currentPassword,
           current.salt,
           current.iterations,
         );
@@ -451,7 +520,7 @@ export function createAdminHandler(rpc: Rpc) {
           adminToken: args.adminToken,
           currentHash,
           salt,
-          passwordHash: await passwordHash(requiredStringArg(args, "newPassword"), salt, 600000),
+          passwordHash: await passwordHash(args.newPassword, salt, 600000),
         });
         return reply({ result });
       }
@@ -464,14 +533,8 @@ export function createAdminHandler(rpc: Rpc) {
           attemptId?: string;
         };
         if (attempt.kind === "rate_limited") {
-          const retryAfterMs = attempt.retryAfterMs;
-          if (
-            typeof retryAfterMs !== "number" ||
-            !Number.isFinite(retryAfterMs) ||
-            retryAfterMs < 0
-          )
-            throw new Error();
-          const minutes = Math.max(1, Math.ceil(retryAfterMs / 60000));
+          if (!Number.isFinite(attempt.retryAfterMs) || attempt.retryAfterMs! < 0) throw new Error();
+          const minutes = Math.max(1, Math.ceil(attempt.retryAfterMs / 60000));
           return reply(
             {
               error: {
@@ -481,18 +544,15 @@ export function createAdminHandler(rpc: Rpc) {
             429,
           );
         }
-        const iterations = attempt.iterations;
-        const salt = attempt.salt;
         if (
           attempt.kind !== "challenge" ||
-          typeof iterations !== "number" ||
-          !Number.isInteger(iterations) ||
-          iterations < 1 ||
-          iterations > 1000000 ||
-          typeof salt !== "string"
+          !Number.isInteger(attempt.iterations) ||
+          attempt.iterations < 1 ||
+          attempt.iterations > 1000000 ||
+          typeof attempt.salt !== "string"
         )
           throw new Error();
-        const candidate = await passwordHash(requiredStringArg(args, "password"), salt, iterations);
+        const candidate = await passwordHash(args.password, attempt.salt, attempt.iterations);
         const bytes = crypto.getRandomValues(new Uint8Array(32));
         const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
         const result = (await rpc("plp_admin_login_finish_v1", {
@@ -520,7 +580,15 @@ export function createAdminHandler(rpc: Rpc) {
       return reply({ result: await command(operation) });
     } catch (error) {
       if (error instanceof AdminRpcError) return reply({ error: error.data }, error.status);
-      return reply({ error: { message: "Layanan admin belum tersedia. Coba lagi." } }, 503);
+      logFailure({
+        event: "plp-admin-upstream-failure",
+        correlationId,
+        operation: input.operation,
+      });
+      return reply(
+        { error: { message: "Layanan admin belum tersedia. Coba lagi.", correlationId } },
+        503,
+      );
     }
   };
 }

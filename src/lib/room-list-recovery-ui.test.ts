@@ -25,8 +25,8 @@ describe("/jadwal local recovery", () => {
   it("keeps one active backend query per runtime without polling or N+1 fallback", () => {
     expect(roomList.match(/useConvexQuery\(/g)).toHaveLength(1);
     expect(roomList.match(/useTanstackQuery\(/g)).toHaveLength(1);
-    expect(roomList).toContain('stagingSupabase ? "skip" : {}');
-    expect(roomList).toContain("enabled: stagingSupabase");
+    expect(roomList).toContain("if (isSupabaseDevRoomsEnabled(supabaseEnv))");
+    expect(roomList).not.toContain('stagingSupabase ? "skip" : {}');
     expect(roomList).toContain("subscribeToSupabaseDevRooms");
     expect(roomList).not.toContain("refetchInterval");
     expect(roomList).not.toContain("setInterval(() => listRooms");

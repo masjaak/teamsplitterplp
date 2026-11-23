@@ -7,6 +7,7 @@ const harness = vi.hoisted(() => ({
   access: undefined as { role: string; status: string; permissions: string[] } | undefined,
   calls: [] as Array<[string, unknown]>,
   analyticsEnabled: false,
+  supabaseRuntime: false,
   analytics: undefined as
     | {
         complete: boolean;
@@ -32,15 +33,20 @@ const harness = vi.hoisted(() => ({
 vi.mock("@/lib/admin-auth", () => ({
   ADMIN_ACCESS_CHANGED_EVENT: "plp:admin-access-changed",
   getAdminToken: () => "dashboard-widget-token",
-  getSupabaseAdminToken: () => (harness.analyticsEnabled ? "supabase-admin-token" : null),
+  getSupabaseAdminToken: () =>
+    harness.analyticsEnabled || harness.supabaseRuntime ? "supabase-admin-token" : null,
   getCurrentAdminAccess: async () => harness.access,
 }));
 vi.mock("@/lib/plp-supabase-dev-config", () => ({
-  getSupabaseDevRoomsEnvFromVite: () => ({}),
-  isSupabaseDevAnalyticsEnabled: () => harness.analyticsEnabled,
+  getSupabaseDevRoomsEnvFromVite: () => ({
+    VITE_PLP_SUPABASE_ANALYTICS_EVENTS: harness.analyticsEnabled ? "true" : "false",
+  }),
+}));
+vi.mock("@/lib/plp-supabase-admin", () => ({
+  isSupabaseAdminRuntime: () => harness.analyticsEnabled || harness.supabaseRuntime,
 }));
 vi.mock("@/lib/plp-supabase-admin-analytics", () => ({
-  getSupabaseDevAdminAnalyticsStats: async () => harness.analytics,
+  getSupabaseAdminAnalyticsStats: async () => harness.analytics,
   subscribeToSupabaseDevAdminAnalyticsSignal: (_env: unknown, onChange: () => void) => {
     harness.onAnalyticsSignal = onChange;
     return () => {
@@ -70,6 +76,7 @@ afterEach(() => {
   harness.access = undefined;
   harness.calls = [];
   harness.analyticsEnabled = false;
+  harness.supabaseRuntime = false;
   harness.analytics = undefined;
   harness.onAnalyticsSignal = undefined;
 });
@@ -138,5 +145,13 @@ describe("AdminDashboardWidgets capability admission", () => {
       ),
     ).toBe(false);
     expect(harness.onAnalyticsSignal).toBeTypeOf("function");
+  });
+
+  it("does not query Convex or show fabricated detailed counts in the Supabase runtime", async () => {
+    harness.supabaseRuntime = true;
+    harness.access = { role: "admin", status: "active", permissions: ["dashboard"] };
+    const view = render(<AdminDashboardWidgets />);
+    await waitFor(() => expect(view.getByText(/Rincian analytics belum diaktifkan/)).toBeTruthy());
+    expect(harness.calls.filter(([, args]) => args !== "skip")).toEqual([]);
   });
 });

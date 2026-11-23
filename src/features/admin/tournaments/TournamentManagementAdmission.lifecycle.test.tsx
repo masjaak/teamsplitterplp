@@ -8,7 +8,10 @@ const harness = vi.hoisted(() => ({
   queries: vi.fn(),
   allowUnknown: false,
 }));
-vi.mock("@/lib/admin-auth", () => ({ getAdminToken: () => "tournament-page-token" }));
+vi.mock("@/lib/admin-auth", () => ({
+  getAdminToken: () => "tournament-page-token",
+  getSupabaseAdminToken: () => null,
+}));
 vi.mock("@/lib/admin-session-lifecycle", () => ({
   useAdminSessionLifecycle: () => ({ token: "tournament-page-token" }),
 }));

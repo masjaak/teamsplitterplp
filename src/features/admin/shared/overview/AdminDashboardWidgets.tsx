@@ -27,10 +27,10 @@ import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import {
   getSupabaseDevRoomsEnvFromVite,
-  isSupabaseDevAnalyticsEnabled,
 } from "@/lib/plp-supabase-dev-config";
+import { isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
 import {
-  getSupabaseDevAdminAnalyticsStats,
+  getSupabaseAdminAnalyticsStats,
   subscribeToSupabaseDevAdminAnalyticsSignal,
   type SupabaseDevAdminAnalyticsStats,
 } from "@/lib/plp-supabase-admin-analytics";
@@ -103,57 +103,103 @@ const EMPTY_STATS: DashboardStats = {
 };
 
 export function AdminDashboardWidgets() {
-  const { token: adminToken, revision: sessionRevision } = useAdminSessionLifecycle();
   const analyticsEnv = useMemo(() => getSupabaseDevRoomsEnvFromVite(), []);
-  const supabaseAnalyticsEnabled = isSupabaseDevAnalyticsEnabled(analyticsEnv);
+  return isSupabaseAdminRuntime(analyticsEnv) ? (
+    <SupabaseAdminDashboardWidgets analyticsEnv={analyticsEnv} />
+  ) : (
+    <ConvexAdminDashboardWidgets />
+  );
+}
+
+function SupabaseAdminDashboardWidgets({
+  analyticsEnv,
+}: {
+  analyticsEnv: ReturnType<typeof getSupabaseDevRoomsEnvFromVite>;
+}) {
+  const { token, revision } = useAdminSessionLifecycle();
   const supabaseToken = getSupabaseAdminToken();
-  const [supabaseAccess, setSupabaseAccess] = useState<AdminAccessSnapshot | null | undefined>();
-  const [supabaseAnalytics, setSupabaseAnalytics] = useState<SupabaseDevAdminAnalyticsStats>();
-  const [supabaseAnalyticsError, setSupabaseAnalyticsError] = useState(false);
+  const analyticsEnabled = analyticsEnv.VITE_PLP_SUPABASE_ANALYTICS_EVENTS === "true";
+  const [access, setAccess] = useState<AdminAccessSnapshot | null>();
+  const [analytics, setAnalytics] = useState<SupabaseDevAdminAnalyticsStats>();
+  const [accessError, setAccessError] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(false);
   const [signalRevision, setSignalRevision] = useState(0);
 
   useEffect(() => {
-    if (!supabaseAnalyticsEnabled) return;
     if (!supabaseToken) {
-      setSupabaseAccess(null);
+      setAccess(null);
       return;
     }
     let active = true;
-    setSupabaseAccess(undefined);
+    setAccess(undefined);
+    setAccessError(false);
     void getCurrentAdminAccess()
-      .then((current) => {
-        if (active) setSupabaseAccess(current);
-      })
-      .catch(() => {
-        if (active) setSupabaseAccess(null);
-      });
+      .then((current) => active && setAccess(current))
+      .catch(() => active && setAccessError(true));
     return () => {
       active = false;
     };
-  }, [sessionRevision, supabaseAnalyticsEnabled, supabaseToken]);
+  }, [revision, supabaseToken]);
 
   useEffect(() => {
-    if (!supabaseAnalyticsEnabled) return;
+    if (!analyticsEnabled) return;
     return subscribeToSupabaseDevAdminAnalyticsSignal(analyticsEnv, () => {
-      setSignalRevision((revision) => revision + 1);
+      setSignalRevision((current) => current + 1);
     });
-  }, [analyticsEnv, supabaseAnalyticsEnabled]);
+  }, [analyticsEnabled, analyticsEnv]);
 
+  useEffect(() => {
+    if (!analyticsEnabled || !hasAdminCapability(access, "dashboard") || !supabaseToken) return;
+    let active = true;
+    setAnalyticsError(false);
+    void getSupabaseAdminAnalyticsStats(analyticsEnv, supabaseToken)
+      .then((result) => active && setAnalytics(result))
+      .catch(() => active && setAnalyticsError(true));
+    return () => {
+      active = false;
+    };
+  }, [access, analyticsEnabled, analyticsEnv, signalRevision, supabaseToken]);
+
+  if (!token || !supabaseToken) return null;
+  if (access === undefined && !accessError) {
+    return <p role="status" className="text-sm text-[var(--ink-muted)]">Memeriksa akses dashboard…</p>;
+  }
+  if (accessError || access === null) {
+    return <section role="alert" className="soft-card p-5 text-sm">Sesi admin tidak dapat diverifikasi.</section>;
+  }
+  if (!hasAdminCapability(access, "dashboard")) return null;
+  if (!analyticsEnabled) {
+    return (
+      <section role="status" className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
+        Ringkasan kompetisi memakai data Supabase. Rincian analytics belum diaktifkan untuk runtime ini.
+      </section>
+    );
+  }
+  if (analyticsError) {
+    return <section role="alert" className="soft-card p-5 text-sm">Supabase admin analytics are unavailable.</section>;
+  }
+  if (!analytics) {
+    return <p role="status" className="text-sm text-[var(--ink-muted)]">Loading admin analytics…</p>;
+  }
+  return <SupabaseAnalyticsOverview stats={analytics} />;
+}
+
+function ConvexAdminDashboardWidgets() {
+  const { token: adminToken } = useAdminSessionLifecycle();
   const convexAccess = useConvexQuery(
     anyApi.auth.getCurrentAdminAccess,
-    !supabaseAnalyticsEnabled && adminToken ? { adminToken } : "skip",
+    adminToken ? { adminToken } : "skip",
   ) as AdminAccessSnapshot | null | undefined;
-  const access = supabaseAnalyticsEnabled ? supabaseAccess : convexAccess;
-  const canViewDashboard = hasAdminCapability(access, "dashboard");
+  const canViewDashboard = hasAdminCapability(convexAccess, "dashboard");
   const stats = useConvexQuery(
     anyApi.communityStats.getAdminDashboardStats,
-    canViewDashboard && !supabaseAnalyticsEnabled
+    canViewDashboard
       ? adminDashboardStatsArgs({ adminToken, active: true })
       : "skip",
   ) as DashboardStats | undefined;
   const convexAnalytics = useConvexQuery(
     anyApi.communityStats.getAdminAnalyticsStats,
-    canViewDashboard && !supabaseAnalyticsEnabled
+    canViewDashboard
       ? adminDashboardStatsArgs({ adminToken, active: true })
       : "skip",
   ) as
@@ -163,23 +209,7 @@ export function AdminDashboardWidgets() {
         appOpens: DashboardStats["appOpens"];
       }
     | undefined;
-  useEffect(() => {
-    if (!supabaseAnalyticsEnabled || !canViewDashboard || !supabaseToken) return;
-    let active = true;
-    setSupabaseAnalyticsError(false);
-    void getSupabaseDevAdminAnalyticsStats(analyticsEnv, supabaseToken)
-      .then((result) => {
-        if (active) setSupabaseAnalytics(result);
-      })
-      .catch(() => {
-        if (active) setSupabaseAnalyticsError(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [analyticsEnv, canViewDashboard, signalRevision, supabaseAnalyticsEnabled, supabaseToken]);
-
-  const analytics = supabaseAnalyticsEnabled ? supabaseAnalytics : convexAnalytics;
+  const analytics = convexAnalytics;
   const displayedStats = useMemo<DashboardStats>(
     () => ({
       ...(stats ?? EMPTY_STATS),
@@ -195,24 +225,6 @@ export function AdminDashboardWidgets() {
   );
 
   if (!adminToken || !canViewDashboard) return null;
-  if (supabaseAnalyticsEnabled) {
-    if (supabaseAnalyticsError) {
-      return (
-        <section role="alert" className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
-          Supabase DEV analytics are unavailable. The admin session and event history were not
-          changed.
-        </section>
-      );
-    }
-    if (!supabaseAnalytics) {
-      return (
-        <p role="status" className="text-sm text-[var(--ink-muted)]">
-          Loading admin analytics…
-        </p>
-      );
-    }
-    return <SupabaseAnalyticsOverview stats={supabaseAnalytics} />;
-  }
 
   // Loading skeleton — same shape as full render so layout doesn't jump.
   const lastSentRel = displayedStats.lastAnnouncement
@@ -455,7 +467,7 @@ export function AdminDashboardWidgets() {
           )}
         </Link>
 
-        {hasAdminCapability(access, "hermes_ops") ? <HermesOpsCard /> : null}
+        {hasAdminCapability(convexAccess, "hermes_ops") ? <HermesOpsCard /> : null}
       </div>
     </section>
   );

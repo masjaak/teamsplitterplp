@@ -6,14 +6,14 @@ const landing = [
   read("src/features/landing/LandingPage.tsx"),
   read("src/features/landing/LandingPageContent.tsx"),
   read("src/features/landing/LandingSections.tsx"),
-  read("src/features/landing/LandingEventSection.tsx"),
-  read("src/features/landing/LandingReviews.tsx"),
+  read("src/features/landing/EditorialReviews.tsx"),
   read("src/features/landing/LandingMerchShowcase.tsx"),
 ].join("\n");
 const about = read("src/routes/about.tsx");
 const aboutData = read("src/features/landing/useAboutPublicData.ts");
 const chrome = read("src/features/landing/PublicChrome.tsx");
 const styles = read("src/features/landing/publicLanding.css");
+const editorialStyles = read("src/features/landing/landingEditorial.css");
 
 describe("PLP V3 compositional redesign contract", () => {
   it("removes the prior V2 public silhouette", () => {
@@ -66,7 +66,8 @@ describe("PLP V3 compositional redesign contract", () => {
     ]) {
       expect(styles).toContain(token);
     }
-    expect(styles).toContain(".plp-apps-matrix");
+    expect(editorialStyles).toContain(".plp-photo-stage");
+    expect(editorialStyles).toContain('.portal-track[data-enabled="true"]');
     expect(styles).toContain(".plp-hero-team-loop");
     expect(styles).toContain("@media (max-width: 767px)");
     expect(styles).toContain("@media (prefers-reduced-motion: reduce)");

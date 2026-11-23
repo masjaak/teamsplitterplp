@@ -10,6 +10,9 @@ import {
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
 
+const PROD_SUPABASE_HOST = "https://suvtgnqkjbafvaqcnpes.supabase.co";
+const PUBLIC_SUPABASE_KEY = /^(?:sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)$/;
+
 export type SupabasePortalAdminOperation =
   | "loginAdmin"
   | "revokeAdminSession"
@@ -30,7 +33,22 @@ export type SupabasePortalAdminOperation =
   | "setPublicReviewStatus"
   | "setPublicReviewVisibility"
   | "setPublicReviewRoleLabel"
-  | "setPublicReviewerModerationStatus";
+  | "setPublicReviewerModerationStatus"
+  | "createAdminInvite"
+  | "registerAdminWithInvite"
+  | "updateMyAdminProfile"
+  | "changeMyAdminPassword"
+  | "listAdmins"
+  | "deleteAdmin"
+  | "listAdminInvites"
+  | "revokeAdminInvite"
+  | "listAdminAccess"
+  | "activateAdmin"
+  | "disableAdmin"
+  | "grantPermission"
+  | "revokePermission"
+  | "dashboardSummary"
+  | "getAdminAnalyticsStats";
 
 const memberDatabaseOperations = new Set<SupabasePortalAdminOperation>([
   "listPendingMemberClaims",
@@ -60,6 +78,21 @@ const adminSessionOperations = new Set<SupabasePortalAdminOperation>([
   "getCurrentAdmin",
   "getCurrentAdminAccess",
 ]);
+const adminManagementOperations = new Set<SupabasePortalAdminOperation>([
+  "createAdminInvite",
+  "registerAdminWithInvite",
+  "updateMyAdminProfile",
+  "changeMyAdminPassword",
+  "listAdmins",
+  "deleteAdmin",
+  "listAdminInvites",
+  "revokeAdminInvite",
+  "listAdminAccess",
+  "activateAdmin",
+  "disableAdmin",
+  "grantPermission",
+  "revokePermission",
+]);
 
 const adminModes = [
   isSupabaseDevPortalStatusEnabled,
@@ -80,6 +113,72 @@ export class SupabasePortalAdminError extends Error {
     super(data.message);
     this.data = data;
   }
+}
+
+export function isSupabaseAdminRuntime(env: SupabaseDevRoomsEnv): boolean {
+  const origin = env.VITE_SUPABASE_URL?.replace(/\/$/, "");
+  if (env.VITE_PLP_RUNTIME_ENVIRONMENT === "production") {
+    return env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core" && origin === PROD_SUPABASE_HOST;
+  }
+  return (
+    env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
+    ["supabase_dev_admin", "supabase_dev_rooms", "supabase_dev_self"].includes(
+      env.VITE_PLP_BACKEND_SOURCE ?? "",
+    ) &&
+    origin === DEV_SUPABASE_HOST
+  );
+}
+
+function validatedAdminConfig(env: SupabaseDevRoomsEnv) {
+  if (!isSupabaseAdminRuntime(env)) {
+    throw new Error("PLP Admin requires a signed DEV or PROD Supabase runtime.");
+  }
+  const endpoint = env.VITE_SUPABASE_URL!.replace(/\/$/, "");
+  const publishableKey = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!publishableKey || !PUBLIC_SUPABASE_KEY.test(publishableKey)) {
+    throw new Error("Supabase publishable key is unavailable.");
+  }
+  return { endpoint: `${endpoint}/functions/v1/plp-admin`, publishableKey };
+}
+
+export async function callSupabaseAdmin<T>(
+  env: SupabaseDevRoomsEnv,
+  operation: SupabasePortalAdminOperation,
+  args: Record<string, unknown>,
+  fetcher: typeof fetch = fetch,
+): Promise<T> {
+  const { endpoint, publishableKey } = validatedAdminConfig(env);
+  const response = await fetcher(endpoint, {
+    method: "POST",
+    headers: {
+      apikey: publishableKey,
+      "Content-Type": "application/json",
+      accept: "application/json",
+    },
+    body: JSON.stringify({ operation, args }),
+    cache: "no-store",
+  });
+  let body: { result?: unknown; error?: { code?: unknown; message?: unknown } };
+  try {
+    body = (await response.json()) as typeof body;
+  } catch {
+    throw new SupabasePortalAdminError(
+      { message: "Supabase Admin request failed." },
+      response.status,
+    );
+  }
+  if (!response.ok || body.error) {
+    const message =
+      typeof body.error?.message === "string"
+        ? body.error.message.slice(0, 240)
+        : "Supabase Admin request failed.";
+    const code = typeof body.error?.code === "string" ? body.error.code : undefined;
+    throw new SupabasePortalAdminError({ code, message }, response.status);
+  }
+  if (!("result" in body)) {
+    throw new SupabasePortalAdminError({ message: "Supabase Admin response is invalid." }, response.status);
+  }
+  return body.result as T;
 }
 
 export async function callSupabaseDevPortalAdmin<T>(

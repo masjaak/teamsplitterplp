@@ -1,216 +1,124 @@
-import { useEffect, useMemo } from "react";
-import { useQuery as useReactQuery, useQueryClient } from "@tanstack/react-query";
-import { getFeaturedProduct } from "@/data/merch";
-import {
-  listSupabaseDevPublicReviews,
-  subscribeToSupabaseDevPublicReviews,
-  SUPABASE_DEV_PUBLIC_REVIEWS_QUERY_KEY,
-  isSupabaseDevPublicReviewsReadEnabled,
-} from "@/lib/plp-supabase-public-reviews";
-import {
-  getSupabaseDevPublicLandingStats,
-  subscribeToSupabaseDevPublicLandingStats,
-  SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY,
-  useSupabaseDevPublicLandingStats,
-} from "@/lib/plp-supabase-public-landing-stats";
-import {
-  getSupabaseDevPublicLandingAssets,
-  isSupabaseDevPublicLandingAssetsEnabled,
-  subscribeToSupabaseDevPublicLandingAssets,
-  SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY,
-} from "@/lib/plp-supabase-public-landing-assets";
-import {
-  listSupabaseDevPublicTournamentCards,
-  useSupabaseDevPublicTournamentCards,
-} from "@/lib/plp-supabase-public-tournament-cards";
-import { isSupabaseDevAnalyticsEnabled } from "@/lib/plp-supabase-analytics-events";
-import {
-  getSupabaseDevPublicMerchCatalog,
-  isSupabaseDevPublicMerchEnabled,
-  subscribeToSupabaseDevPublicMerch,
-  SUPABASE_DEV_PUBLIC_MERCH_QUERY_KEY,
-} from "@/lib/plp-supabase-public-merch";
-import { useSupabaseAnalyticsEvent } from "@/features/landing/useSupabaseAnalyticsEvent";
-import { buildLiveDistributionPreview } from "@/features/landing/landingContentData";
-import { PublicLandingWithQueries } from "@/features/landing/PublicLandingWithQueries";
+import { useEffect, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { PublicLandingContent } from "@/features/landing/LandingPageContent";
-import {
-  fetchSupabaseDevPublicDistributionMap,
-  isSupabaseDevPublicDistributionMapEnabled,
-  subscribeToSupabaseDevPublicDistributionMap,
-  SUPABASE_DEV_PUBLIC_DISTRIBUTION_MAP_QUERY_KEY,
-} from "@/lib/plp-supabase-public-distribution";
+import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
+import type { LandingStats, Tournament } from "@/features/landing/landingTypes";
+import type { PublicReview } from "@/features/landing/landingReviewUtils";
+import { publicLandingAssetUrl } from "./publicLandingMedia";
+
+/**
+ * Live production landing is explicitly Convex-free.
+ * Only the seven independently verified, intentionally public landing image
+ * derivatives are readable through the allowlisted R2 Worker. Other R2 files
+ * remain private and cannot be guessed/downloaded through this worker.
+ */
+const assetNames = [
+  ["hero_visual", "Hero PLP"],
+  ["community_visual", "Komunitas PLP"],
+  ["tournament_visual", "Turnamen PLP"],
+  ["mabar_moment_visual", "Momen mabar PLP"],
+  ["app_preview_visual", "PLP Apps"],
+  ["upcoming_event_charity_match", "Charity Match PLP"],
+  ["upcoming_event_perang_bintang", "Perang Bintang PLP"],
+] as const;
+
+export const PUBLIC_LANDING_ASSETS: LandingImageAsset[] = assetNames.map(([slotKey, label]) => ({
+  slotKey,
+  label,
+  altText: label,
+  caption: null,
+  imageUrl: publicLandingAssetUrl(slotKey, import.meta.env.VITE_ROUTE_SMOKE_MODE),
+  images: [
+    {
+      imageUrl: publicLandingAssetUrl(slotKey, import.meta.env.VITE_ROUTE_SMOKE_MODE),
+      altText: label,
+      caption: null,
+      sortOrder: 1,
+      isActive: true,
+    },
+  ],
+}));
+
+type PublicLandingSnapshot = LandingStats & {
+  tournaments?: Tournament[];
+  reviews?: PublicReview[];
+  sourceSnapshotDate?: string;
+};
+
+const PROD_SUPABASE = "https://suvtgnqkjbafvaqcnpes.supabase.co";
+const DEV_SUPABASE = "https://rlbyswuwtbhssbicgeao.supabase.co";
+
+export function landingPublicApiConfig(env: {
+  VITE_SUPABASE_URL?: string;
+  VITE_SUPABASE_PUBLISHABLE_KEY?: string;
+  VITE_PLP_RUNTIME_ENVIRONMENT?: string;
+}) {
+  const target =
+    env.VITE_PLP_RUNTIME_ENVIRONMENT === "production"
+      ? PROD_SUPABASE
+      : env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging"
+        ? DEV_SUPABASE
+        : null;
+  if (!target || env.VITE_SUPABASE_URL?.replace(/\/$/, "") !== target) return null;
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!key || !/^(?:sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)$/.test(key)) return null;
+  return { url: target + "/rest/v1/rpc/plp_public_landing_summary_v1", key };
+}
 
 export function PublicLanding() {
-  const queryClient = useQueryClient();
-  const landingStatsStagingEnv = useMemo(
-    () => ({
-      VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
-        string | undefined,
-      VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,
-      VITE_PLP_SUPABASE_LANDING_STATS: import.meta.env.VITE_PLP_SUPABASE_LANDING_STATS as
-        string | undefined,
-      VITE_PLP_SUPABASE_LANDING_ASSETS: import.meta.env.VITE_PLP_SUPABASE_LANDING_ASSETS as
-        string | undefined,
-      VITE_PLP_SUPABASE_ANALYTICS_EVENTS: import.meta.env.VITE_PLP_SUPABASE_ANALYTICS_EVENTS as
-        string | undefined,
-      VITE_PLP_SUPABASE_PUBLIC_MERCH: import.meta.env.VITE_PLP_SUPABASE_PUBLIC_MERCH as
-        string | undefined,
-      VITE_PLP_SUPABASE_PUBLIC_DISTRIBUTION_MAP: import.meta.env
-        .VITE_PLP_SUPABASE_PUBLIC_DISTRIBUTION_MAP as string | undefined,
-      VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-      VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
-        string | undefined,
-    }),
-    [],
-  );
-  const landingStatsFromSupabase = useSupabaseDevPublicLandingStats(landingStatsStagingEnv);
-  const landingAssetsFromSupabase = isSupabaseDevPublicLandingAssetsEnabled(landingStatsStagingEnv);
-  const analyticsFromSupabase = isSupabaseDevAnalyticsEnabled(landingStatsStagingEnv);
-  const merchFromSupabase = isSupabaseDevPublicMerchEnabled(landingStatsStagingEnv);
-  const distributionFromSupabase =
-    isSupabaseDevPublicDistributionMapEnabled(landingStatsStagingEnv);
-  useSupabaseAnalyticsEvent(analyticsFromSupabase, landingStatsStagingEnv, "landing_view");
-  const tournamentsFromSupabase = useSupabaseDevPublicTournamentCards(landingStatsStagingEnv);
-  const reviewsFromSupabase = isSupabaseDevPublicReviewsReadEnabled(landingStatsStagingEnv);
-  const { data: supabaseLandingStats } = useReactQuery({
-    queryKey: SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY,
-    queryFn: () => getSupabaseDevPublicLandingStats(landingStatsStagingEnv),
-    enabled: landingStatsFromSupabase,
-    staleTime: 60_000,
-    retry: 1,
-  });
-  const { data: supabaseLandingAssets } = useReactQuery({
-    queryKey: SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY,
-    queryFn: () => getSupabaseDevPublicLandingAssets(landingStatsStagingEnv),
-    enabled: landingAssetsFromSupabase,
-    staleTime: 60_000,
-    retry: false,
-  });
-  const { data: supabaseReviews } = useReactQuery({
-    queryKey: SUPABASE_DEV_PUBLIC_REVIEWS_QUERY_KEY,
-    queryFn: () => listSupabaseDevPublicReviews(landingStatsStagingEnv),
-    enabled: reviewsFromSupabase,
-    staleTime: 60_000,
-    retry: 1,
-  });
-  const { data: supabaseMerch } = useReactQuery({
-    queryKey: SUPABASE_DEV_PUBLIC_MERCH_QUERY_KEY,
-    queryFn: () => getSupabaseDevPublicMerchCatalog(landingStatsStagingEnv),
-    enabled: merchFromSupabase,
-    staleTime: 30_000,
-    retry: false,
-  });
-  const { data: supabaseTournaments } = useReactQuery({
-    // The imported card projection has no Realtime publication; it is a staging snapshot.
-    queryKey: ["plp", "staging", "supabase-dev", "publicTournamentList"],
-    queryFn: () => listSupabaseDevPublicTournamentCards(landingStatsStagingEnv),
-    enabled: tournamentsFromSupabase,
-    retry: false,
-    staleTime: 30_000,
-  });
-  const { data: supabasePublicDistribution, isError: supabasePublicDistributionError } =
-    useReactQuery({
-      queryKey: SUPABASE_DEV_PUBLIC_DISTRIBUTION_MAP_QUERY_KEY,
-      queryFn: () => fetchSupabaseDevPublicDistributionMap(landingStatsStagingEnv),
-      enabled: distributionFromSupabase,
-      retry: false,
-      staleTime: 30_000,
-    });
-  const distributionPreview = useMemo(() => {
-    if (!distributionFromSupabase) return undefined;
-    if (supabasePublicDistribution) {
-      return buildLiveDistributionPreview(supabasePublicDistribution.live);
-    }
-    return supabasePublicDistributionError ? null : undefined;
-  }, [distributionFromSupabase, supabasePublicDistribution, supabasePublicDistributionError]);
-  const landingStatsFallback = (
-    <PublicLandingContent
-      stats={landingStatsFromSupabase ? supabaseLandingStats : undefined}
-      distributionPreview={distributionPreview}
-      reviews={reviewsFromSupabase ? supabaseReviews : undefined}
-      tournaments={tournamentsFromSupabase ? supabaseTournaments : undefined}
-      assets={landingAssetsFromSupabase ? supabaseLandingAssets?.assets : undefined}
-      upcomingEventSlides={
-        landingAssetsFromSupabase ? supabaseLandingAssets?.upcomingEventSlides : undefined
-      }
-      featuredProduct={
-        merchFromSupabase && supabaseMerch?.sourceMode === "managed"
-          ? supabaseMerch.featuredProduct
-          : merchFromSupabase
-            ? getFeaturedProduct()
-            : undefined
-      }
-      showcaseProducts={
-        merchFromSupabase ? (supabaseMerch?.landingShowcase ?? undefined) : undefined
-      }
-      showcaseSettings={
-        merchFromSupabase && supabaseMerch
-          ? {
-              autoplayEnabled: supabaseMerch.settings.landingAutoplayEnabled,
-              autoplayIntervalMs: supabaseMerch.settings.landingAutoplayIntervalMs,
-            }
-          : undefined
-      }
-    />
-  );
-
+  const [snapshot, setSnapshot] = useState<PublicLandingSnapshot | null>(null);
   useEffect(() => {
-    if (!landingStatsFromSupabase) return;
-    return subscribeToSupabaseDevPublicLandingStats(landingStatsStagingEnv, () => {
-      void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PUBLIC_LANDING_STATS_QUERY_KEY });
+    const config = landingPublicApiConfig({
+      VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+      VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
     });
-  }, [landingStatsFromSupabase, landingStatsStagingEnv, queryClient]);
-
-  useEffect(() => {
-    if (!landingAssetsFromSupabase) return;
-    return subscribeToSupabaseDevPublicLandingAssets(landingStatsStagingEnv, () => {
-      void queryClient.invalidateQueries({
-        queryKey: SUPABASE_DEV_PUBLIC_LANDING_ASSETS_QUERY_KEY,
+    if (!config) return;
+    const controller = new AbortController();
+    void fetch(config.url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        apikey: config.key,
+      },
+      body: "{}",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Public landing data unavailable");
+        const value: unknown = await response.json();
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
+          throw new Error("Invalid public landing payload");
+        }
+        const result = value as Record<string, unknown>;
+        for (const field of [
+          "signedInMembersCount",
+          "uniqueCitiesCount",
+          "activeRoomCount",
+          "seasonCount",
+        ]) {
+          if (typeof result[field] !== "number" || !Number.isFinite(result[field])) {
+            throw new Error("Invalid public landing aggregates");
+          }
+        }
+        setSnapshot(result as PublicLandingSnapshot);
+      })
+      .catch(() => {
+        // Public fallback remains available when the public stats endpoint is
+        // unreachable. Never fall back to disabled Convex or private member data.
       });
-    });
-  }, [landingAssetsFromSupabase, landingStatsStagingEnv, queryClient]);
-
-  useEffect(() => {
-    if (!reviewsFromSupabase) return;
-    return subscribeToSupabaseDevPublicReviews(landingStatsStagingEnv, () => {
-      void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PUBLIC_REVIEWS_QUERY_KEY });
-    });
-  }, [landingStatsStagingEnv, queryClient, reviewsFromSupabase]);
-
-  useEffect(() => {
-    if (!merchFromSupabase) return;
-    return subscribeToSupabaseDevPublicMerch(landingStatsStagingEnv, () => {
-      void queryClient.invalidateQueries({ queryKey: SUPABASE_DEV_PUBLIC_MERCH_QUERY_KEY });
-    });
-  }, [landingStatsStagingEnv, merchFromSupabase, queryClient]);
-
-  useEffect(() => {
-    if (!distributionFromSupabase) return;
-    return subscribeToSupabaseDevPublicDistributionMap(landingStatsStagingEnv, () => {
-      void queryClient.invalidateQueries({
-        queryKey: SUPABASE_DEV_PUBLIC_DISTRIBUTION_MAP_QUERY_KEY,
-      });
-    });
-  }, [distributionFromSupabase, landingStatsStagingEnv, queryClient]);
-
-  if (landingStatsFromSupabase) return landingStatsFallback;
+    return () => controller.abort();
+  }, []);
 
   return (
-    <RouteErrorBoundary fallback={landingStatsFallback}>
-      <PublicLandingWithQueries
-        landingStatsFromSupabase={landingStatsFromSupabase}
-        supabaseLandingStats={supabaseLandingStats}
-        reviewsFromSupabase={reviewsFromSupabase}
-        supabaseReviews={supabaseReviews}
-        tournamentsFromSupabase={tournamentsFromSupabase}
-        supabaseTournaments={supabaseTournaments}
-        landingAssetsFromSupabase={landingAssetsFromSupabase}
-        supabaseLandingAssets={supabaseLandingAssets}
-        analyticsFromSupabase={analyticsFromSupabase}
-        distributionFromSupabase={distributionFromSupabase}
-        distributionPreview={distributionPreview}
+    <RouteErrorBoundary fallback={<PublicLandingContent assets={PUBLIC_LANDING_ASSETS} />}>
+      <PublicLandingContent
+        assets={PUBLIC_LANDING_ASSETS}
+        activeSnapshot={null}
+        stats={snapshot ?? undefined}
+        tournaments={snapshot?.tournaments ?? []}
+        reviews={snapshot?.reviews ?? []}
+        upcomingEventSlides={[]}
       />
     </RouteErrorBoundary>
   );

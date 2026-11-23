@@ -1,0 +1,50 @@
+name: PLP Supabase Core Production Hotfix
+
+on:
+  pull_request:
+    branches: [production/plp-canonical]
+    paths:
+      - "src/components/root/RootApp.tsx"
+      - "src/lib/plp-supabase-*"
+      - "src/routes/admin_.recovery.tsx"
+      - "src/features/admin/recovery/**"
+      - "src/features/member-recovery/**"
+      - "src/features/room/**"
+      - "src/routes/jadwal.tsx"
+      - "src/lib/rooms.ts"
+      - "src/lib/room-list-*.test.ts"
+      - "supabase/functions/plp-admin/**"
+      - "supabase/migrations/**"
+      - "scripts/migrations/plp-admin-edge-runtime.test.ts"
+      - "scripts/migrations/plp-settings-prod-migration.test.ts"
+      - "scripts/vercel-build-environment*"
+      - ".github/workflows/plp-supabase-core-hotfix.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Jakarta
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Production binding and recovery regression tests
+        run: ./node_modules/.bin/vitest run scripts/vercel-build-environment.test.ts src/lib/plp-supabase-admin-recovery.test.ts src/lib/plp-supabase-member-core.test.ts
+      - name: Generate production route tree and compile
+        run: npm run build
+      - name: TypeScript full integration
+        run: ./node_modules/.bin/tsc --noEmit --pretty false
+      - name: Full unit test suite
+        run: npm test
+# No service-role secret, Supabase customer data, or deployment credentials in CI.

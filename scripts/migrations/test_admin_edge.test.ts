@@ -103,9 +103,9 @@ describe("replacement admin credential boundary", () => {
       request({ operation: "loginAdmin", args: { username: "user", password: "secret" } }),
     );
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
-      error: { message: "Layanan admin belum tersedia. Coba lagi." },
-    });
+    const body = await response.json();
+    expect(body.error.message).toBe("Layanan admin belum tersedia. Coba lagi.");
+    expect(body.error.correlationId).toMatch(/^[0-9a-f-]{36}$/i);
   });
 
   it("masks infrastructure failures and rejects wrong origins", async () => {

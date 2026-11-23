@@ -96,6 +96,16 @@ describe("PWA app-launch route", () => {
     expect(appLaunchRouteSource).not.toContain("location.replace");
   });
 
+  it("uses the Clerk-authenticated Supabase profile read for the migrated member runtime", () => {
+    expect(appLaunchRouteSource).toContain("function SupabaseAppLaunch");
+    expect(appLaunchRouteSource).toContain("readMemberProfile");
+    expect(appLaunchRouteSource).toContain("memberRecordToStatusProfile");
+    expect(rootRouteSource).toContain("isSupabaseMemberAppLaunchRoute");
+    expect(rootRouteSource.indexOf("if (isSupabaseMemberAppLaunchRoute)")).toBeLessThan(
+      rootRouteSource.indexOf("if (!convex)"),
+    );
+  });
+
   it("provides bounded terminal recovery without a forced reload", () => {
     expect(appLaunchRouteSource).toContain("Aplikasi belum berhasil dibuka.");
     expect(appLaunchRouteSource).toContain("Coba lagi atau buka halaman utama Pak Login Pak.");
@@ -174,6 +184,7 @@ describe("app-launch lifecycle state machine", () => {
     ],
     ["timeout", { timedOut: true }, { status: "terminal_error" }],
     ["navigation failure", { navigationFailed: true }, { status: "terminal_error" }],
+    ["member profile read failure", { profileLoadFailed: true }, { status: "terminal_error" }],
   ] as const)("resolves %s", (_name, input, expected) => {
     expect(resolveAppLaunchDecision({ ...base, ...input })).toEqual(expected);
   });

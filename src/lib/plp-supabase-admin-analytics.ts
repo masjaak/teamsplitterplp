@@ -5,7 +5,11 @@ import {
   validatedDevConfig,
   type SupabaseDevRoomsEnv,
 } from "./plp-supabase-dev-config";
-import { callSupabaseDevPortalAdmin } from "./plp-supabase-admin";
+import {
+  callSupabaseAdmin,
+  callSupabaseDevPortalAdmin,
+  isSupabaseAdminRuntime,
+} from "./plp-supabase-admin";
 
 const trend = z.array(z.number().int().nonnegative()).length(7);
 const statsSchema = z
@@ -44,6 +48,23 @@ export async function getSupabaseDevAdminAnalyticsStats(
   }
   return statsSchema.parse(
     await callSupabaseDevPortalAdmin(env, "getAdminAnalyticsStats", { adminToken }, fetcher),
+  );
+}
+
+export async function getSupabaseAdminAnalyticsStats(
+  env: SupabaseDevRoomsEnv,
+  adminToken: string,
+  fetcher: typeof fetch = fetch,
+): Promise<SupabaseDevAdminAnalyticsStats> {
+  if (
+    !adminToken ||
+    !isSupabaseAdminRuntime(env) ||
+    env.VITE_PLP_SUPABASE_ANALYTICS_EVENTS !== "true"
+  ) {
+    throw new Error("Supabase admin analytics are not enabled for this runtime");
+  }
+  return statsSchema.parse(
+    await callSupabaseAdmin(env, "getAdminAnalyticsStats", { adminToken }, fetcher),
   );
 }
 

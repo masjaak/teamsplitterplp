@@ -19,6 +19,7 @@ export const CRITICAL_ROUTES = [
   "/profile",
   "/history",
   "/admin",
+  "/admin/recovery",
   "/admin/hermes",
   "/admin/analytics",
   "/admin/distribution",

@@ -23,12 +23,15 @@ describe("analytics client identity", () => {
     expect(analyticsCall).not.toContain("user.id");
   });
 
-  it("uses the same anonymous session helper on public and member callers", () => {
+  it("keeps the public snapshot free of Clerk identity and uses anonymous IDs for event callers", () => {
     expect(home).toContain("getAnalyticsSessionId(window.sessionStorage)");
     expect(home).toContain("useSupabaseAnalyticsEvent");
     expect(home).toContain("if (analyticsFromSupabase || !isLoaded || !user");
     expect(landingQueries).toContain("getAnalyticsSessionId(window.sessionStorage)");
     expect(landingAnalytics).toContain("getAnalyticsSessionId(window.sessionStorage)");
-    expect(landing).toContain("useSupabaseAnalyticsEvent");
+    expect(landing).not.toContain("recordEvent");
+    expect(landing).not.toContain("convex/react");
+    expect(landing).not.toContain("user.id");
+    expect(landing).toContain("plp_public_landing_summary_v1");
   });
 });
