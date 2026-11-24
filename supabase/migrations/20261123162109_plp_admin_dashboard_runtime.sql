@@ -6,7 +6,7 @@ BEGIN
     OR pg_catalog.to_regclass('plp_domain.tournaments') IS NULL
     OR pg_catalog.to_regclass('plp_domain.tournament_participants') IS NULL
     OR pg_catalog.to_regclass('plp_migration.cutover_gates') IS NULL
-    OR pg_catalog.to_regclass('plp_runtime') IS NULL
+    OR pg_catalog.to_regnamespace('plp_runtime') IS NULL
     OR pg_catalog.to_regprocedure('public.plp_admin_session_v1(text)') IS NULL THEN
     RAISE EXCEPTION 'Canonical admin dashboard source contract is incomplete';
   END IF;
