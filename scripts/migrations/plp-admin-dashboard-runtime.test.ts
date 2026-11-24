@@ -19,6 +19,11 @@ describe("canonical admin dashboard database contract", () => {
     expect(migration).toContain("tournament.status = 'draft'");
   });
 
+  it("validates the PLP runtime namespace without treating it as a relation", () => {
+    expect(migration).toContain("pg_catalog.to_regnamespace('plp_runtime')");
+    expect(migration).not.toContain("pg_catalog.to_regclass('plp_runtime')");
+  });
+
   it("requires the dashboard capability and grants execution only to the Edge service role", () => {
     expect(migration).toContain("public.plp_admin_session_v1(p_admin_token)");
     expect(migration).toContain("? 'dashboard'");
