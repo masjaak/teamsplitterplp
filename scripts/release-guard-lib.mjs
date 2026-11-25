@@ -106,21 +106,29 @@ export function assertPublicSourceContract({
   const composedComponentSource = [componentSource, ...componentSources].join("\n");
   for (const marker of [
     'data-landing-v3-structure="true"',
-    "plp-opening-frame",
-    "plp-team-strip",
-    "plp-community-section",
-    "plp-map-stage",
-    "plp-public-cta",
-    "Tempat mabar yang santai, rapi, dan solid.",
-    "Sebaran member, tanpa buka data pribadi.",
-    "Yang sering ditanya sebelum login.",
-    "Siap login bareng PLP?",
+    "<HallPortal",
+    "<CommunityEditorial />",
+    "<LandingActivityCards",
+    "<LandingPhotoStories",
+    "<CommunityMap",
+    "<LandingChampions",
+    "<MerchandiseEditorial",
+    "<EditorialReviews",
+    "<FinalCta",
+    "<PublicFooter",
+    "Selesai urusan.",
+    "BESOK SIBUK LAGI.",
   ]) {
     if (!composedComponentSource.includes(marker)) {
       fail(`FAIL CLOSED: missing public marker ${marker}`);
     }
   }
-  for (const marker of [".plp-public", ".plp-team-strip", "@keyframes plp-hero-team-orbit"]) {
+  for (const marker of [
+    ".plp-public",
+    ".plp-hall-portal-hero",
+    ".plp-photo-selectors",
+    ".plp-closing",
+  ]) {
     if (!stylesheet.includes(marker))
       fail(`FAIL CLOSED: missing public stylesheet marker ${marker}`);
   }

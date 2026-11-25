@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { activityFrame } from "./activityFrame";
 import type { EditorialRecord, LandingEditorialCollection } from "./landingEditorialTypes";
@@ -7,10 +8,10 @@ const EMPTY_CARDS: EditorialRecord[] = [];
 
 export function LandingActivityCards({
   collection,
-  preview = false,
+  children,
 }: {
   collection: LandingEditorialCollection<EditorialRecord>;
-  preview?: boolean;
+  children?: ReactNode;
 }) {
   const cards = collection.status === "ready" ? collection.items : EMPTY_CARDS;
 
@@ -120,11 +121,7 @@ export function LandingActivityCards({
               <br />
               Ajakan mabar tetap dekat.
             </p>
-            {preview ? (
-              <p className="plp-editorial-preview-note">
-                Pratinjau lokal. Konten kegiatan berasal dari contoh, bukan data terbit.
-              </p>
-            ) : null}
+            {children}
             <nav aria-label="Tujuan kegiatan PLP" data-empty={!hasCards ? "true" : undefined}>
               {hasCards ? (
                 cards.slice(0, 3).map((card) =>

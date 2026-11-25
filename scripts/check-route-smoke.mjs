@@ -264,12 +264,11 @@ async function inspectRoute(debugPort, previewPort, baseUrl, route) {
         }
       `,
     });
+    const mediaFeatures = [{ name: "prefers-reduced-motion", value: "reduce" }];
     if (route.includes("source=pwa")) {
-      await cdp.send("Emulation.setEmulatedMedia", {
-        media: "screen",
-        features: [{ name: "display-mode", value: "standalone" }],
-      });
+      mediaFeatures.push({ name: "display-mode", value: "standalone" });
     }
+    await cdp.send("Emulation.setEmulatedMedia", { media: "screen", features: mediaFeatures });
     await cdp.send("Page.navigate", { url: new URL(route, baseUrl).toString() });
     const deadline = Date.now() + 20000;
     let state = {

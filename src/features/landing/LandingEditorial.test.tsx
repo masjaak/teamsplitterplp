@@ -89,7 +89,13 @@ describe("published photo stories", () => {
       imageUrl: index === 0 ? "/photo-0.webp" : null,
       objectPosition: index === 0 ? "35% 50%" : undefined,
     }));
-    render(<LandingPhotoStories collection={ready(items)} preview />);
+    render(
+      <LandingPhotoStories collection={ready(items)}>
+        <p className="plp-photo-preview-note">
+          Foto asli belum tersedia. Pratinjau ini memakai placeholder.
+        </p>
+      </LandingPhotoStories>,
+    );
 
     const stage = document.querySelector(".plp-photo-stage");
     const overlay = stage?.querySelector(".plp-photo-overlay") ?? null;
@@ -99,6 +105,7 @@ describe("published photo stories", () => {
     expect(stage?.contains(overlay)).toBe(true);
     expect(overlay?.contains(heading)).toBe(true);
     expect(overlay?.contains(selectors)).toBe(true);
+    expect(overlay?.contains(screen.getByText(/pratinjau ini memakai placeholder/i))).toBe(true);
     expect(heading.compareDocumentPosition(selectors) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
@@ -118,7 +125,8 @@ describe("published photo stories", () => {
 
     expect(stage?.contains(screen.getByRole("heading", { name: "KEGIATAN MEMBER." }))).toBe(true);
     expect(stage?.contains(status)).toBe(true);
-    expect(overlay?.contains(status)).toBe(false);
+    expect(overlay?.contains(status)).toBe(true);
+    expect(overlay?.querySelector(".plp-photo-selectors--empty")).not.toBeNull();
 
     rerender(<LandingPhotoStories collection={{ status: "error" }} />);
     stage = document.querySelector(".plp-photo-stage");
@@ -126,7 +134,8 @@ describe("published photo stories", () => {
     status = screen.getByRole("alert");
     expect(stage?.contains(screen.getByRole("heading", { name: "KEGIATAN MEMBER." }))).toBe(true);
     expect(stage?.contains(status)).toBe(true);
-    expect(overlay?.contains(status)).toBe(false);
+    expect(overlay?.contains(status)).toBe(true);
+    expect(overlay?.querySelector(".plp-photo-selectors--empty")).not.toBeNull();
   });
 
   it("keeps the full-bleed Gallery stage with an honest empty state and community route", () => {
@@ -143,8 +152,15 @@ describe("published photo stories", () => {
       expect(screen.getByRole("link", { name: /kenali komunitas plp/i }).getAttribute("href")).toBe(
         "/about",
       );
-      expect(section?.querySelector("img")).toBeNull();
-      expect(section?.querySelector(".plp-photo-selectors")).toBeNull();
+      expect(section?.querySelector(".plp-photo-empty-emblem")?.getAttribute("src")).toBe(
+        "/plp-logo.png",
+      );
+      expect(section?.querySelector(".plp-photo-story img")).toBeNull();
+      const emptySelector = section?.querySelector(".plp-photo-selectors--empty");
+      expect(emptySelector).not.toBeNull();
+      expect(emptySelector?.querySelector("button")).toBeNull();
+      expect(section?.querySelector(".plp-photo-empty-status")).not.toBeNull();
+      expect(section?.querySelector(".plp-photo-status")).toBeNull();
     }
   });
 

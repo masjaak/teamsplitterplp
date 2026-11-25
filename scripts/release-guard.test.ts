@@ -14,8 +14,19 @@ const contract = {
   remote: "https://github.com/masjaak/teamsplitterplp.git",
   vercel: { orgId: "team", projectId: "project" },
   public: {
-    artifactMarkers: ["data-landing-v3-structure", "plp-public", "Mabar rapi, turnamen jalan."],
-    forbiddenLegacyTokens: ["landing-shell", "SISTEM KOMUNITAS YANG TERASA RAPI."],
+    artifactMarkers: [
+      "data-landing-v3-structure",
+      "plp-public",
+      "Selesai urusan.",
+      "plp-photo-selectors--empty",
+      "BESOK SIBUK LAGI.",
+    ],
+    forbiddenLegacyTokens: [
+      "landing-shell",
+      "SISTEM KOMUNITAS YANG TERASA RAPI.",
+      "Cerita A (pratinjau)",
+      "file:///vercel/path0",
+    ],
   },
 };
 
@@ -127,8 +138,10 @@ describe("PLP release guard", () => {
     expect(() => assertReleaseScope("HERMES_ONLY", ["convex/hermesOps.ts"])).not.toThrow();
     expect(() =>
       assertArtifactContract({
-        indexHtml: '<main data-landing-v3-structure="true">Mabar rapi, turnamen jalan.</main>',
-        artifactText: "data-landing-v3-structure plp-public Mabar rapi, turnamen jalan.",
+        indexHtml:
+          '<main data-landing-v3-structure="true">Selesai urusan. plp-photo-selectors--empty BESOK SIBUK LAGI.</main>',
+        artifactText:
+          "data-landing-v3-structure plp-public Selesai urusan. plp-photo-selectors--empty BESOK SIBUK LAGI.",
         contract,
       }),
     ).not.toThrow();
@@ -168,9 +181,20 @@ describe("PLP release guard", () => {
     expect(() =>
       assertArtifactContract({
         indexHtml:
-          '<main data-landing-v3-structure="true">Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.</main>',
+          '<main data-landing-v3-structure="true">Selesai urusan. plp-photo-selectors--empty BESOK SIBUK LAGI. SISTEM KOMUNITAS YANG TERASA RAPI.</main>',
         artifactText:
-          "data-landing-v3-structure plp-public Mabar rapi, turnamen jalan. SISTEM KOMUNITAS YANG TERASA RAPI.",
+          "data-landing-v3-structure plp-public Selesai urusan. plp-photo-selectors--empty BESOK SIBUK LAGI. SISTEM KOMUNITAS YANG TERASA RAPI.",
+        contract,
+      }),
+    ).toThrow("legacy homepage token");
+  });
+
+  it("rejects QA stories or server filesystem image URLs in the production artifact", () => {
+    const artifact = [...contract.public.artifactMarkers, "Cerita A (pratinjau)"].join(" ");
+    expect(() =>
+      assertArtifactContract({
+        indexHtml: '<main data-landing-v3-structure="true"></main>',
+        artifactText: artifact,
         contract,
       }),
     ).toThrow("legacy homepage token");
@@ -193,12 +217,11 @@ describe("PLP release guard", () => {
         routeSource:
           'import { PublicLanding } from "@/components/PublicLanding"; return <PublicLanding />',
         componentSource:
-          'data-landing-v3-structure="true" plp-opening-frame plp-team-strip plp-community-section',
+          'data-landing-v3-structure="true" <HallPortal heroContent={<LandingHeroIntro />} navigation={nav} /> <CommunityEditorial /> <LandingActivityCards collection={activity} /> <LandingPhotoStories collection={photos} /> <CommunityMap preview={map} />',
         componentSources: [
-          'plp-map-stage plp-public-cta "Tempat mabar yang santai, rapi, dan solid."',
-          '"Sebaran member, tanpa buka data pribadi." "Yang sering ditanya sebelum login." "Siap login bareng PLP?"',
+          "<LandingChampions slides={slides} /> <MerchandiseEditorial products={products} /> <EditorialReviews reviews={reviews} /> <FinalCta /> <PublicFooter /> Selesai urusan. BESOK SIBUK LAGI.",
         ],
-        stylesheet: ".plp-public .plp-team-strip @keyframes plp-hero-team-orbit {}",
+        stylesheet: ".plp-public .plp-hall-portal-hero .plp-photo-selectors .plp-closing {}",
         legacyPaths: [],
       }),
     ).not.toThrow();

@@ -345,7 +345,9 @@
 .plp-photo-heading {
   max-width: 8ch;
   color: #f5f4f0;
-  font: 700 clamp(52px, 7vw, 96px) / 0.94 "PLP A Bricolage", sans-serif;
+  font:
+    700 clamp(52px, 7vw, 96px) / 0.94 "PLP A Bricolage",
+    sans-serif;
   letter-spacing: -0.045em;
   text-wrap: balance;
 }
@@ -415,6 +417,44 @@
   color: #f5f4f0;
   text-align: left;
   cursor: pointer;
+}
+
+.plp-photo-selectors--empty {
+  width: min(100%, 420px);
+  min-height: 72px;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.plp-photo-empty-selector-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.plp-photo-empty-status {
+  margin: 0;
+  color: #f5f4f0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.plp-photo-empty-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  width: fit-content;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.plp-photo-empty-link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid #f5f4f0;
+  outline-offset: 2px;
 }
 
 .plp-photo-selectors button[aria-pressed="true"] {
@@ -581,8 +621,14 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  height: 100svh;
+  height: 310svh;
   background: #f5f4f0;
+}
+
+@media (max-width: 760px) {
+  .plp-hall-portal-hero {
+    height: 210svh;
+  }
 }
 
 .plp-hall-portal-hero > .plp-public-nav {
@@ -601,6 +647,7 @@
   position: sticky;
   top: 0;
   height: 100svh;
+  height: 100dvh;
   overflow: hidden;
   isolation: isolate;
   background: #f5f4f0;
@@ -972,11 +1019,11 @@
   }
 }
 
-.plp-hall-portal-hero[data-scene-state="reduced"] {
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"]) {
   height: auto;
 }
 
-.plp-hall-portal-hero[data-scene-state="reduced"] .hero-sticky {
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"]) .hero-sticky {
   position: relative;
   height: auto;
   min-height: 0;
@@ -984,12 +1031,14 @@
   padding-block-start: 144px;
 }
 
-.plp-hall-portal-hero[data-scene-state="reduced"] .plp-hall-hero-copy {
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+  .plp-hall-hero-copy {
   position: relative;
   inset: auto;
 }
 
-.plp-hall-portal-hero[data-scene-state="reduced"] .plp-hall-hero-stage {
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+  .plp-hall-hero-stage {
   position: relative;
   inset: auto;
   width: 100%;
@@ -998,7 +1047,8 @@
   margin-block-start: 32px;
 }
 
-.plp-hall-portal-hero[data-scene-state="reduced"] .plp-v063-hero-intro {
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+  .plp-v063-hero-intro {
   position: relative;
   inset: auto;
   padding-inline: 20px;
@@ -1006,26 +1056,155 @@
   opacity: 1;
 }
 
-.plp-hall-portal-hero[data-scene-state="reduced"] .plp-hall-hero-background,
-.plp-hall-portal-hero[data-scene-state="reduced"] .plp-hall-hero-props,
-.plp-hall-portal-hero[data-scene-state="reduced"] .plp-hall-world {
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+  .plp-hall-hero-background,
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+  .plp-hall-hero-props,
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+  .plp-hall-world {
   clip-path: inset(0);
 }
 
-.plp-hall-portal-hero[data-scene-state="reduced"] .plp-hall-hero-cards {
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+  .plp-hall-hero-cards {
   transform: translate(-1.2vw, 7%);
 }
 
-.plp-hall-portal-hero[data-scene-state="reduced"] .plp-hall-hero-ranks {
+.plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+  .plp-hall-hero-ranks {
   transform: translate(0.5vw, 1%);
 }
 
 @media (max-width: 760px) {
-  .plp-hall-portal-hero[data-scene-state="reduced"] .hero-sticky {
+  .plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+    .hero-sticky {
     padding-block-start: 132px;
   }
 
-  .plp-hall-portal-hero[data-scene-state="reduced"] .plp-hall-hero-stage {
+  .plp-hall-portal-hero:is([data-scene-state="reduced"], [data-scene-state="fallback"])
+    .plp-hall-hero-stage {
+    height: 65svh;
+    min-height: 480px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plp-hall-portal-hero[data-scene-state="poster"] {
+    height: auto;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .hero-sticky {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    overflow: clip;
+    padding-block-start: 144px;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-copy {
+    position: relative;
+    inset: auto;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: min(65svh, 600px);
+    min-height: 280px;
+    margin-block-start: 32px;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-v063-hero-intro {
+    position: relative;
+    inset: auto;
+    padding-inline: 20px;
+    transform: none;
+    opacity: 1;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-background,
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-props,
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-world {
+    clip-path: inset(0);
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-cards {
+    transform: translate(-1.2vw, 7%);
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-ranks {
+    transform: translate(0.5vw, 1%);
+  }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .plp-hall-portal-hero[data-scene-state="poster"] .hero-sticky {
+    padding-block-start: 132px;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-stage {
+    height: 65svh;
+    min-height: 480px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plp-hall-portal-hero[data-scene-state="poster"] {
+    height: auto;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .hero-sticky {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    overflow: clip;
+    padding-block-start: 144px;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-copy {
+    position: relative;
+    inset: auto;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: min(65svh, 600px);
+    min-height: 280px;
+    margin-block-start: 32px;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-v063-hero-intro {
+    position: relative;
+    inset: auto;
+    padding-inline: 20px;
+    transform: none;
+    opacity: 1;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-background,
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-props,
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-world {
+    clip-path: inset(0);
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-cards {
+    transform: translate(-1.2vw, 7%);
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-ranks {
+    transform: translate(0.5vw, 1%);
+  }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .plp-hall-portal-hero[data-scene-state="poster"] .hero-sticky {
+    padding-block-start: 132px;
+  }
+
+  .plp-hall-portal-hero[data-scene-state="poster"] .plp-hall-hero-stage {
     height: 65svh;
     min-height: 480px;
   }
@@ -1092,13 +1271,34 @@
 .portal-track {
   position: relative;
   z-index: 2;
+  --portal-vh: 100svh;
+  --portal-travel: 75svh;
   margin-top: 0;
   padding-top: 0;
 }
 
-.portal-track[data-enabled="true"] {
-  margin-top: calc(-1 * var(--portal-vh));
-  padding-top: var(--portal-travel);
+@media (max-width: 959px) {
+  .portal-track {
+    --portal-travel: 65svh;
+  }
+}
+
+@media (max-width: 600px) {
+  .portal-track {
+    --portal-travel: 55svh;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-height: 621px) {
+  .portal-track[data-reserved="true"] {
+    margin-top: calc(-1 * var(--portal-vh));
+    padding-top: var(--portal-travel);
+  }
+
+  .portal-track[data-reserved="true"]
+    .plp-hall-portal-content:not(.portal-revealing):not([data-portal-progress="1.0000"]) {
+    clip-path: inset(50%);
+  }
 }
 
 .plp-hall-portal-content {
@@ -1172,7 +1372,6 @@
     min-height: 180px;
     max-height: 220px;
   }
-
 }
 
 @media (max-width: 767px) {
@@ -1440,6 +1639,9 @@
   position: relative;
   overflow: clip;
 }
+.plp-closing-symbol {
+  display: none;
+}
 .plp-closing-circle {
   display: none;
 }
@@ -1466,6 +1668,7 @@
 .plp-closing[data-enhanced="true"] .plp-closing-circle {
   display: block;
   position: absolute;
+  z-index: 1;
   top: calc(50% - 64px);
   left: calc(50% - 64px);
   width: 128px;
@@ -1473,6 +1676,23 @@
   border-radius: 50%;
   background: #ffde50;
   transform: scale(var(--closing-circle, 0));
+}
+.plp-closing[data-enhanced="true"] .plp-closing-symbol {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.plp-closing[data-enhanced="true"] .plp-closing-symbol img {
+  display: block;
+  width: clamp(96px, 13.9vw, 200px);
+  height: auto;
+  object-fit: contain;
+}
+.plp-closing[data-enhanced="true"] .plp-closing-invitation {
+  z-index: 3;
 }
 
 .plp-editorial-activity-card h3 {
@@ -1533,28 +1753,7 @@
   line-height: 1.25;
 }
 
-/* Screen-recording recovery: no clipped marquee, trapped sticky CTA, or giant
-   260svh black lead-in before the approved yellow Pen footer. */
-.plp-closing,
-.plp-closing-stage { height: auto; min-height: 0; }
-.plp-closing-stage { position: relative; overflow: visible; }
-.plp-closing-invitation {
-  position: relative;
-  inset: auto;
-  min-height: min(82svh, 780px);
-  padding: clamp(72px, 10vh, 128px) 24px clamp(64px, 8vh, 112px);
-  background: #ffde50;
-}
-.plp-closing-invitation h2 {
-  max-width: min(100%, 1080px);
-  text-wrap: balance;
-  overflow-wrap: normal;
-}
-@media (max-width: 767px) {
-  .plp-closing-invitation { min-height: min(78svh, 700px); padding: 64px 24px; }
-}
-/* Production Hall uses the verified PLP poster while the optional 3D engine
-   remains gated behind an explicit preview-only acceptance flag. */
+/* Keep the poster for reduced motion or a genuine WebGL failure. */
 .plp-hall-portal-hero[data-scene-state="poster"] .scene-fallback img {
   object-fit: contain;
 }

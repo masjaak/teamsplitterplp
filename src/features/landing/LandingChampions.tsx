@@ -30,7 +30,6 @@ export function LandingChampions({
         </section>
       );
     }
-    if (!unavailable) return null;
     return (
       <section
         className="plp-release-a plp-champions-section"
@@ -54,7 +53,11 @@ export function LandingChampions({
             JADI CERITA.
           </h2>
           <p>Ada yang bawa pulang trophy. Semua bawa pulang cerita.</p>
-          <p role="status">Arsip Season 2. Data showcase terbaru belum tersedia.</p>
+          <p role="status">
+            {unavailable
+              ? "Arsip Season 2. Riwayat juara tidak tersedia saat ini."
+              : "Arsip Season 2. Riwayat juara terbaru belum tersedia."}
+          </p>
           <a className="plp-a-button" href="/history">
             Lihat riwayat kompetisi
           </a>

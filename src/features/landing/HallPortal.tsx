@@ -4,9 +4,11 @@ import { buildHeroTeamPool } from "./heroTeamAssets";
 import { advanceHeroProgress } from "./hall/heroProgress";
 import { mountHallPortal, type HallPortalRuntime } from "./hall/hallPortalRuntime";
 import {
+  shouldStartHallScene,
   transitionHallScene,
   type HallSceneEvent,
   type HallSceneState,
+  usesStaticHallPresentation,
 } from "./hall/hallSceneState";
 
 type HallScene = {
@@ -43,6 +45,7 @@ type HeroVisualState = {
 };
 
 type HeroMotionModule = {
+  heroProgress: (y: number, top: number, pinnedTravel: number, viewport: number) => number;
   heroState: (progress: number, height: number, width: number, mobile: boolean) => HeroVisualState;
 };
 
@@ -71,14 +74,7 @@ export function HallPortal({
   const sceneRef = useRef<HallScene | undefined>(undefined);
   const heroMotionRef = useRef<HeroMotionModule | undefined>(undefined);
   const [sceneState, setSceneState] = useState<HallSceneState>("poster");
-  // The production 3D runtime has not passed real-device visual acceptance.
-  // Keep a complete, existing PLP Hall render on screen instead of a broken WebGL frame.
-  // WebGL can be re-enabled in an isolated QA preview after actual browser verification.
-  const enableWebgl =
-    import.meta.env.DEV || import.meta.env.VITE_PLP_HALL_WEBGL_ENABLED === "true";
-  const posterView = enableWebgl && sceneState !== "fallback" && sceneState !== "reduced"
-    ? "intro"
-    : "static";
+  const posterView = usesStaticHallPresentation(sceneState, false) ? "static" : "intro";
 
   useEffect(() => {
     // React StrictMode replays effects in development; each mount owns a fresh scene lifecycle.
@@ -139,7 +135,7 @@ export function HallPortal({
     const draw = (time: number) => {
       frame = 0;
       if (disposed) return;
-      const scrollY = window.scrollY;
+      let scrollY = window.scrollY;
       const ready = world.dataset.webgl === "ready";
       if (
         ready &&
@@ -148,11 +144,16 @@ export function HallPortal({
         track.dataset.enabled !== "true"
       ) {
         portal.measure();
+        scrollY = window.scrollY;
         schedule();
       }
       portal.render(scrollY);
-      const rawProgress = portal.progress(scrollY);
-      const target = portal.sceneProgressAtPortal(rawProgress, scrollY);
+      const heroTop = hero.getBoundingClientRect().top + scrollY;
+      const pinnedTravel = Math.max(0, hero.offsetHeight - window.innerHeight);
+      const heroProgress =
+        heroMotionRef.current?.heroProgress(scrollY, heroTop, pinnedTravel, window.innerHeight) ??
+        0;
+      const target = portal.sceneProgressAtPortal(heroProgress, scrollY);
       displayedProgress = advanceHeroProgress(
         displayedProgress,
         target,
@@ -161,11 +162,7 @@ export function HallPortal({
         preference.matches,
       );
       previousTime = time;
-      const staticPresentation =
-        preference.matches ||
-        window.innerHeight <= 620 ||
-        stateRef.current === "fallback" ||
-        world.dataset.webgl === "fallback";
+      const staticPresentation = usesStaticHallPresentation(stateRef.current, preference.matches);
       const visualProgress = staticPresentation ? 0.75 : displayedProgress;
       const heroFrame = heroMotionRef.current?.heroState(
         visualProgress,
@@ -202,10 +199,12 @@ export function HallPortal({
       if (stateRef.current === "loading" && ready) {
         dispatch("ready");
         portal.measure();
+        portal.arrive();
       } else if (stateRef.current === "fallback" && ready) {
         dispatch("context-restored");
         dispatch("ready");
         portal.measure();
+        portal.arrive();
       } else if (stateRef.current === "loading" && world.dataset.webgl === "fallback") {
         dispatch("fail");
         portal.measure();
@@ -214,10 +213,7 @@ export function HallPortal({
     };
 
     const startScene = async () => {
-      if (!enableWebgl || disposed || preference.matches || window.innerHeight <= 620) return;
-      // Do not silently restart 14 MB+ downloads after a failed attempt on every scroll.
-      // The static poster remains the stable fallback until the next page visit.
-      if (stateRef.current !== "poster") return;
+      if (disposed || !shouldStartHallScene(stateRef.current, preference.matches)) return;
       if (!dispatch("load")) return;
       const attempt = ++generation;
       const abort = new AbortController();
@@ -262,8 +258,10 @@ export function HallPortal({
           world,
           schedule,
           () => {
-            const staticPresentation =
-              preference.matches || window.innerHeight <= 620 || stateRef.current === "fallback";
+            const staticPresentation = usesStaticHallPresentation(
+              stateRef.current,
+              preference.matches,
+            );
             return {
               progress: staticPresentation ? 0.75 : displayedProgress,
               reduced: staticPresentation,
@@ -280,11 +278,13 @@ export function HallPortal({
         scene.update(displayedProgress, preference.matches, true, true);
         dispatch("ready");
         portal.measure();
+        portal.arrive();
         schedule();
       } catch (error) {
         if (disposed || attempt !== generation || preference.matches) return;
         // Do not suppress the actual failure: it makes deployed 3D diagnostics impossible.
-        world.dataset.fallbackReason = error instanceof Error ? error.message.slice(0, 160) : "unknown";
+        world.dataset.fallbackReason =
+          error instanceof Error ? error.message.slice(0, 160) : "unknown";
         world.dataset.webgl = "fallback";
         console.warn("[PLP Hall] Static poster fallback", error);
         dispatch("fail");
@@ -307,11 +307,6 @@ export function HallPortal({
     };
 
     const onMotionChange = () => {
-      if (!enableWebgl) {
-        if (stateRef.current !== "reduced") dispatch("reduce");
-        schedule();
-        return;
-      }
       if (preference.matches) {
         generation += 1;
         activeAbort?.abort();
@@ -324,6 +319,7 @@ export function HallPortal({
         dispatch(sceneRef.current ? "restore-ready" : "restore");
         if (!sceneRef.current && visible) void startScene();
         portal.measure();
+        portal.arrive();
         schedule();
       }
     };
@@ -363,10 +359,8 @@ export function HallPortal({
         : undefined;
     observer?.observe(hero);
     maybeStartScene();
-    // Use the existing, visually QA-approved reduced-motion Hall composition
-    // while automatic WebGL is not production-safe. This avoids the broken
-    // partial intro crop without sacrificing the actual PLP artwork.
-    if (preference.matches || !enableWebgl) dispatch("reduce");
+    // Reduced-motion visitors use the approved static Hall composition in normal flow.
+    if (preference.matches) dispatch("reduce");
     portal.measure();
     portal.arrive();
     schedule();
@@ -385,10 +379,13 @@ export function HallPortal({
       heroMotionRef.current = undefined;
       portal.dispose();
     };
-  }, [enableWebgl]);
+  }, []);
 
   return (
     <>
+      <noscript>
+        <style>{`.portal-track[data-reserved="true"]{margin-top:0;padding-top:0}.portal-track[data-reserved="true"] .plp-hall-portal-content{clip-path:none}`}</style>
+      </noscript>
       <section
         id="home"
         ref={heroRef}
@@ -481,7 +478,7 @@ export function HallPortal({
           ) : null}
         </div>
       </section>
-      <div ref={trackRef} className="portal-track" data-enabled="false">
+      <div ref={trackRef} className="portal-track" data-enabled="false" data-reserved="true">
         <div ref={activityRef} id="hall-destination" className="plp-hall-portal-content">
           {children}
         </div>

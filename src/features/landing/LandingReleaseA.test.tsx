@@ -8,11 +8,6 @@ import { buildChampionShowcaseSlide } from "@/lib/homepage-slides";
 import type { DistributionPreview } from "./landingTypes";
 import type { LandingShowcaseProduct } from "@/lib/use-merch";
 
-vi.mock("@/components/distribution-map/DistributionMap", () => ({
-  DistributionMap: ({ data }: { data: Array<{ city: string }> }) => (
-    <div aria-label="Geographic map">{data.map((city) => city.city).join(", ")}</div>
-  ),
-}));
 afterEach(cleanup);
 vi.mock("@/lib/use-merch", () => ({
   useMerchProductBySlug: () => ({ slug: "official", name: "Official Tee", images: [] }),
@@ -73,10 +68,10 @@ describe("Release A editorial selection states", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
   it("handles loading, empty, single and unsafe avatar states without private queries", () => {
-    const { rerender, container } = render(<EditorialReviews reviews={[]} loading />);
+    const { rerender } = render(<EditorialReviews reviews={[]} loading />);
     expect(screen.getByRole("status")).toBeTruthy();
     rerender(<EditorialReviews reviews={[]} loading={false} />);
-    expect(container.childElementCount).toBe(0);
+    expect(screen.getByRole("status").textContent).toMatch(/ulasan member akan tampil/i);
     rerender(
       <EditorialReviews
         reviews={[{ ...reviews[0], avatarUrl: "javascript:alert(1)" }]}
@@ -101,7 +96,7 @@ describe("Release A editorial selection states", () => {
         isActive: i !== 2,
       }),
     );
-    const { rerender, container } = render(<LandingChampions slides={slides} />);
+    const { rerender } = render(<LandingChampions slides={slides} />);
     expect(screen.queryByRole("button", { name: /Team 2/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Team 1/ }));
     expect(screen.getByRole("heading", { name: "Team 1" })).toBeTruthy();
@@ -114,7 +109,8 @@ describe("Release A editorial selection states", () => {
       "/history",
     );
     rerender(<LandingChampions slides={[]} />);
-    expect(container.childElementCount).toBe(0);
+    expect(screen.getByRole("status").textContent).toMatch(/riwayat juara terbaru belum tersedia/i);
+    expect(screen.getByRole("img").getAttribute("src")).toContain("champion-season2-archive");
   });
   it("shows an unavailable state when champion records cannot be read", () => {
     render(<LandingChampions slides={[]} unavailable />);
@@ -170,12 +166,15 @@ describe("Release A canonical content", () => {
         }}
       />,
     );
-    expect(await screen.findByLabelText("Geographic map")).toBeTruthy();
+    const map = screen.getByRole("img", {
+      name: "Peta Indonesia; titik kota ditampilkan bila data publik tersedia",
+    });
+    expect(map.querySelectorAll("circle")).toHaveLength(2);
     fireEvent.change(screen.getByLabelText("Lihat wilayah"), { target: { value: "Jawa Barat" } });
-    expect(screen.getByLabelText("Geographic map").textContent).toContain("Bandung");
-    expect(screen.getByLabelText("Geographic map").querySelectorAll("circle")).toHaveLength(1);
+    expect(map.querySelectorAll("circle")).toHaveLength(1);
+    expect(map.textContent).toContain("Bandung");
     expect(screen.getByText("3")).toBeTruthy();
-    expect(screen.getByText(/Data belum diperbarui/)).toBeTruthy();
+    expect(screen.getAllByText(/Data belum diperbarui/)).toHaveLength(2);
     expect(document.body.textContent).not.toContain("PRIVATE MEMBER");
     expect(screen.getByRole("link").getAttribute("href")).toBe("/distribution-map");
   });
@@ -214,7 +213,7 @@ describe("Release A canonical content", () => {
     expect(screen.getByRole("img").getAttribute("src")).toBe("/white.webp");
     expect(screen.getByText("Official Tee / Kaos putih")).toBeTruthy();
     expect(screen.getByRole("link").getAttribute("href")).toBe("/merch");
-    fireEvent.click(screen.getByRole("button", { name: "Lihat detail" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lihat detail Official Tee" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tutup detail" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -225,6 +224,7 @@ describe("Release A canonical content", () => {
   it("distinguishes a failed catalog read from an empty catalog", () => {
     render(<MerchandiseEditorial products={[]} unavailable />);
     expect(screen.getByRole("alert").textContent).toMatch(/katalog merch tidak dapat dimuat/i);
+    expect(screen.getByRole("img").getAttribute("src")).toContain("merch-shirt-black-archive");
   });
   it("shows loading feedback while the featured product has not resolved", () => {
     render(<MerchandiseEditorial loading />);

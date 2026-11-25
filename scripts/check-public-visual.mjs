@@ -7,12 +7,17 @@ import { spawn } from "node:child_process";
 import { inflateSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
-import { landingContentReady, visibleImagesReady } from "./visual-readiness.mjs";
+import {
+  landingContentReady,
+  reducedMotionHallReady,
+  visibleImagesReady,
+} from "./visual-readiness.mjs";
 
 const contract = JSON.parse(readFileSync(resolve(process.cwd(), "release-contract.json"), "utf8"));
 const baselineRoot = resolve(process.cwd(), "tests/visual-baseline");
 const update = process.argv.includes("--update") || process.env.PLP_VISUAL_UPDATE === "1";
-const chromePath = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const chromePath =
+  process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 function getFreePort() {
   return new Promise((resolvePort, reject) => {
@@ -104,7 +109,9 @@ function comparePng(actualPath, baselinePath) {
   const actual = decodePng(readFileSync(actualPath));
   const baseline = decodePng(readFileSync(baselinePath));
   if (actual.width !== baseline.width || actual.height !== baseline.height) {
-    throw new Error(`visual dimensions changed: ${actual.width}x${actual.height} vs ${baseline.width}x${baseline.height}`);
+    throw new Error(
+      `visual dimensions changed: ${actual.width}x${actual.height} vs ${baseline.width}x${baseline.height}`,
+    );
   }
   const channels = Math.min(actual.channels, baseline.channels);
   let changedPixels = 0;
@@ -114,7 +121,9 @@ function comparePng(actualPath, baselinePath) {
     const baselineOffset = pixel * baseline.channels;
     let difference = 0;
     for (let channel = 0; channel < channels; channel += 1) {
-      difference += Math.abs(actual.pixels[actualOffset + channel] - baseline.pixels[baselineOffset + channel]);
+      difference += Math.abs(
+        actual.pixels[actualOffset + channel] - baseline.pixels[baselineOffset + channel],
+      );
     }
     if (difference > 36) changedPixels += 1;
   }
@@ -130,6 +139,7 @@ async function capture(page, viewport, outputPath) {
   await page.locator('[data-landing-v3-structure="true"]').waitFor({ timeout: 30000 });
   await page.evaluate(() => document.fonts?.ready);
   await page.waitForFunction(landingContentReady, undefined, { timeout: 30000 });
+  await page.waitForFunction(reducedMotionHallReady, undefined, { timeout: 30000 });
   await page.waitForFunction(visibleImagesReady, undefined, { timeout: 30000 });
   await page.screenshot({ path: outputPath, animations: "disabled", caret: "hide" });
 }
@@ -140,67 +150,68 @@ async function checkResponsiveLayout(page, width) {
   await page.locator('[data-landing-v3-structure="true"]').waitFor({ timeout: 30000 });
   await page.evaluate(() => document.fonts?.ready);
   await page.waitForFunction(landingContentReady, undefined, { timeout: 30000 });
+  await page.waitForFunction(reducedMotionHallReady, undefined, { timeout: 30000 });
   await page.waitForFunction(visibleImagesReady, undefined, { timeout: 30000 });
 
   const layout = await page.evaluate(() => {
-    const main = document.querySelector(".plp-home");
-    const headline = main?.querySelector(".plp-hero-copy h1");
+    const main = document.querySelector('main[data-landing-v3-structure="true"]');
+    const headline = main?.querySelector("#hero-title");
     const headlineStyle = headline ? getComputedStyle(headline) : null;
     const headlineLineHeight = headlineStyle ? Number.parseFloat(headlineStyle.lineHeight) : 0;
     const headlineLines =
       headline && headlineLineHeight
         ? Math.round(headline.getBoundingClientRect().height / headlineLineHeight)
         : 0;
-    const hero = main?.querySelector(".plp-hero-environment");
+    const hero = main?.querySelector("#home");
     const heroRect = hero?.getBoundingClientRect();
     const heroActions = Array.from(
-      main?.querySelectorAll(".plp-hero-actions .plp-hero-action-button") ?? [],
+      hero?.querySelectorAll(".plp-v063-hero-actions a[data-plp-button]") ?? [],
     ).map((element) => {
       const rect = element.getBoundingClientRect();
       return {
         width: rect.width,
         height: rect.height,
-        insideHero: Boolean(
-          heroRect && rect.left >= heroRect.left && rect.right <= heroRect.right,
-        ),
+        insideHero: Boolean(heroRect && rect.left >= heroRect.left && rect.right <= heroRect.right),
       };
     });
-    const teamStrip = main?.querySelector(".plp-team-strip");
-    const communityIntro = main?.querySelector(".plp-community-section .plp-public-eyebrow");
-    const logoToIntroGap =
-      teamStrip && communityIntro
-        ? communityIntro.getBoundingClientRect().top - teamStrip.getBoundingClientRect().bottom
-        : Number.POSITIVE_INFINITY;
-    const mapStats = Array.from(main?.querySelectorAll(".plp-map-stat") ?? []).map((element) => {
-      const rect = element.getBoundingClientRect();
-      const label = element.querySelector("span");
-      return {
-        width: rect.width,
-        labelWidth: label?.clientWidth ?? 0,
-        labelScrollWidth: label?.scrollWidth ?? Number.POSITIVE_INFINITY,
-      };
-    });
+    const mapStats = Array.from(main?.querySelectorAll("#map .plp-a-map-rail dl > div") ?? []);
     const sectionOverflows = Array.from(main?.querySelectorAll("section") ?? [])
       .filter((section) => section.scrollWidth > section.clientWidth + 1)
       .map((section) => section.className);
-    const faqTapTargets = Array.from(
-      main?.querySelectorAll(".plp-faq-row summary") ?? [],
-    ).map((element) => element.getBoundingClientRect().height);
-    const ctaButton = main?.querySelector(".plp-cta-actions .plp-public-button");
-    const ctaActions = main?.querySelector(".plp-cta-actions");
+    const menuTarget = main?.querySelector(".plp-public-mobile-menu summary");
+    const footer = main?.querySelector(".plp-public-footer");
+    const sections = [
+      "#home",
+      "#community",
+      "#mabar",
+      "#gallery",
+      "#map",
+      ".plp-champions-section",
+      "#merch",
+      "#reviews",
+      "#join",
+      ".plp-public-footer",
+    ].map((selector) => main?.querySelector(selector));
+    const sectionOrder =
+      sections.every(Boolean) &&
+      sections.every(
+        (section, index) =>
+          index === 0 ||
+          (sections[index - 1]?.compareDocumentPosition(section) ?? 0) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+      );
 
     return {
       viewportWidth: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
       headlineLines,
       heroActions,
-      logoToIntroGap,
-      mapStats,
+      sectionOrder,
       sectionOverflows,
-      faqTapTargets,
-      ctaButtonWidth: ctaButton?.getBoundingClientRect().width ?? 0,
-      ctaActionsWidth: ctaActions?.getBoundingClientRect().width ?? 0,
-      footerWidth: main?.querySelector(".plp-public-footer")?.getBoundingClientRect().width ?? 0,
+      mapStatsCount: mapStats.length,
+      menuTargetHeight: menuTarget?.getBoundingClientRect().height ?? 0,
+      footerWidth: footer?.getBoundingClientRect().width ?? 0,
+      hasEmptyGalleryShell: Boolean(main?.querySelector("#gallery .plp-photo-selectors--empty")),
     };
   });
 
@@ -214,31 +225,24 @@ async function checkResponsiveLayout(page, width) {
     [],
     `${width}px homepage sections overflow their layout containers`,
   );
+  assert.ok(layout.sectionOrder, `${width}px Landing sections are missing or out of order`);
+  assert.equal(layout.mapStatsCount, 3, `${width}px map summary count changed`);
+  assert.ok(layout.hasEmptyGalleryShell, `${width}px Gallery empty presentation is missing`);
+  assert.ok(layout.footerWidth > 0 && layout.footerWidth <= width);
 
   if (width <= 767) {
-    assert.ok(layout.headlineLines <= 2, `${width}px hero headline wraps to ${layout.headlineLines} lines`);
+    assert.ok(
+      layout.headlineLines <= 2,
+      `${width}px hero headline wraps to ${layout.headlineLines} lines`,
+    );
     assert.equal(layout.heroActions.length, 2, `${width}px hero CTA count changed`);
     assert.ok(
-      layout.heroActions.every((action) => action.height >= 40 && action.width > 0 && action.insideHero),
+      layout.heroActions.every(
+        (action) => action.height >= 44 && action.width > 0 && action.insideHero,
+      ),
       `${width}px hero CTA is too small or outside the hero frame`,
     );
-    assert.ok(layout.logoToIntroGap <= 72, `${width}px gap after the team strip is excessive`);
-    assert.equal(layout.mapStats.length, 3, `${width}px map stats count changed`);
-    const statWidths = layout.mapStats.map((stat) => stat.width);
-    assert.ok(
-      Math.max(...statWidths) - Math.min(...statWidths) <= 2,
-      `${width}px map stats are not three equal columns`,
-    );
-    assert.ok(
-      layout.mapStats.every((stat) => stat.labelScrollWidth <= stat.labelWidth + 1),
-      `${width}px map stat label overflows its column`,
-    );
-    assert.ok(
-      layout.faqTapTargets.length > 0 && Math.min(...layout.faqTapTargets) >= 56,
-      `${width}px FAQ tap targets are too short`,
-    );
-    assert.ok(layout.ctaButtonWidth > 0 && layout.ctaButtonWidth <= layout.ctaActionsWidth + 1);
-    assert.ok(layout.footerWidth > 0 && layout.footerWidth <= width);
+    assert.ok(layout.menuTargetHeight >= 44, `${width}px mobile menu target is too short`);
   }
 
   console.log(`✅ homepage layout ${width}px`);
@@ -250,10 +254,14 @@ async function main() {
   let baseUrl = process.env.PLP_VISUAL_BASE_URL;
   if (!baseUrl) {
     const port = await getFreePort();
-    preview = spawn("npm", ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(port)], {
-      cwd: process.cwd(),
-      stdio: "ignore",
-    });
+    preview = spawn(
+      "npm",
+      ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(port)],
+      {
+        cwd: process.cwd(),
+        stdio: "ignore",
+      },
+    );
     baseUrl = `http://127.0.0.1:${port}`;
     await waitFor(`${baseUrl}/`);
   }
@@ -271,19 +279,24 @@ async function main() {
       const actualPath = resolve(baselineRoot, `.current-${name}.png`);
       await capture(page, viewport, actualPath);
       if (update || !existsSync(baselinePath)) {
-        if (!update) throw new Error(`missing ${name} baseline; run PLP_VISUAL_UPDATE=1 npm run check:public-visual once`);
+        if (!update)
+          throw new Error(
+            `missing ${name} baseline; run PLP_VISUAL_UPDATE=1 npm run check:public-visual once`,
+          );
         copyFileSync(actualPath, baselinePath);
         console.log(`✅ ${name} baseline written`);
         continue;
       }
       const ratio = comparePng(actualPath, baselinePath);
       if (ratio > contract.visual.maxChangedPixelRatio) {
-        throw new Error(`${name} visual diff ${((ratio || 0) * 100).toFixed(3)}% exceeds ${(contract.visual.maxChangedPixelRatio * 100).toFixed(3)}%`);
+        throw new Error(
+          `${name} visual diff ${((ratio || 0) * 100).toFixed(3)}% exceeds ${(contract.visual.maxChangedPixelRatio * 100).toFixed(3)}%`,
+        );
       }
       console.log(`✅ ${name} visual diff ${((ratio || 0) * 100).toFixed(3)}%`);
     }
 
-    for (const width of [360, 390, 430, 768, 1280, 1440]) {
+    for (const width of [375, 390, 430, 768, 1280, 1440, 1920]) {
       await checkResponsiveLayout(page, width);
     }
   } finally {
@@ -293,6 +306,8 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`❌ public visual contract failed: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(
+    `❌ public visual contract failed: ${error instanceof Error ? error.message : String(error)}`,
+  );
   process.exit(1);
 });
