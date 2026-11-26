@@ -104,7 +104,7 @@ export function isPublicMarketingPath(pathname: string): boolean {
 
 /** Routes with no data reads or writes can render without a Convex client. */
 export function isConvexFreeRoute(pathname: string): boolean {
-  return pathname === "/faq" || pathname === "/upcoming-event" || pathname === "/spa-shell";
+  return ["/faq", "/upcoming-event", "/spa-shell", "/about", "/turnamen"].includes(pathname);
 }
 
 /** One validator for every internal post-auth destination. */

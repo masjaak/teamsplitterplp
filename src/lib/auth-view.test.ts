@@ -517,7 +517,10 @@ describe("isConvexFreeRoute", () => {
     expect(isConvexFreeRoute("/faq")).toBe(true);
     expect(isConvexFreeRoute("/upcoming-event")).toBe(true);
     expect(isConvexFreeRoute("/spa-shell")).toBe(true);
-    for (const path of ["/", "/about", "/turnamen", "/distribution-map", "/merch", "/faq/nested"]) {
+    // Served by sanitized Supabase public RPCs.
+    expect(isConvexFreeRoute("/about")).toBe(true);
+    expect(isConvexFreeRoute("/turnamen")).toBe(true);
+    for (const path of ["/", "/distribution-map", "/merch", "/faq/nested", "/turnamen/x"]) {
       expect(isConvexFreeRoute(path)).toBe(false);
     }
   });

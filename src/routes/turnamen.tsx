@@ -3,10 +3,9 @@
 // no member or admin data). Empty state when no tournaments exist.
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
 import { Trophy } from "lucide-react";
 import { useSlowLoading } from "@/lib/use-slow-loading";
+import { usePublicRpc } from "@/features/landing/landingPublicApi";
 
 export const Route = createFileRoute("/turnamen")({
   head: () => ({
@@ -37,8 +36,8 @@ type Tournament = {
 };
 
 function TurnamenPage() {
-  const list = useQuery(anyApi.publicContent.publicTournamentList, {}) as Tournament[] | undefined;
-  const loading = list === undefined;
+  const { data: list, error } = usePublicRpc<Tournament[]>("plp_public_tournament_list_v1");
+  const loading = list === undefined && !error;
   const slowLoading = useSlowLoading(loading);
   const items = list ?? [];
 
@@ -54,7 +53,16 @@ function TurnamenPage() {
           <p className="text-sm text-[var(--ink-muted)]">Memuat turnamen…</p>
         )}
 
-        {!loading && items.length === 0 && (
+        {error && (
+          <div
+            role="alert"
+            className="soft-card p-8 text-center text-sm text-[var(--ink-secondary)]"
+          >
+            Data turnamen belum bisa dimuat. Coba lagi sebentar, pak.
+          </div>
+        )}
+
+        {!loading && !error && items.length === 0 && (
           <div className="soft-card p-8 text-center text-sm text-[var(--ink-secondary)]">
             Belum ada turnamen yang bisa ditampilkan. Pantau terus, pak.
           </div>

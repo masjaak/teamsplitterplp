@@ -19,10 +19,10 @@ describe("public About route contract", () => {
     expect(source).not.toContain("soft-card");
   });
 
-  it("reads public Admin-owned settings and landing assets", () => {
-    expect(source).toContain("community.getCommunitySettings");
-    expect(source).toContain("landingStats.getLandingStats");
-    expect(source).toContain("landingAssets.listPublic");
+  it("reads the landing's sanitized public stats and allowlisted assets without Convex", () => {
+    expect(source).toContain('usePublicRpc<LandingStats>("plp_public_landing_summary_v1")');
+    expect(source).toContain("PUBLIC_LANDING_ASSETS");
     expect(source).toContain("community_visual");
+    expect(source).not.toContain("convex/");
   });
 });
