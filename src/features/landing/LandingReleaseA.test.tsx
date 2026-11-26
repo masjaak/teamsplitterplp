@@ -72,7 +72,7 @@ describe("Release A editorial selection states", () => {
     );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
-  it("bounds review pagination while retaining all twenty reviews and manual controls", () => {
+  it("bounds pagination to three dots while keeping twenty reviews manually reachable", () => {
     const manyReviews = Array.from({ length: 20 }, (_, index) => ({
       displayName: `Member ${index + 1}`,
       roleLabel: "Member PLP",
@@ -80,12 +80,20 @@ describe("Release A editorial selection states", () => {
     }));
     render(<EditorialReviews reviews={manyReviews} loading={false} />);
 
-    expect(screen.getByText("01 / 20")).toBeTruthy();
     expect(document.querySelectorAll(".plp-editorial-dots button")).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Jeda putar ulasan" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Ulasan sebelumnya" }));
-    expect(screen.getByText("Ulasan 20")).toBeTruthy();
-    expect(screen.getByText("20 / 20")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ulasan sebelumnya" })).toBeNull();
+    expect(screen.queryByText("01 / 20")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ulasan Member 3" }));
+    expect(screen.getByText("Ulasan 3")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Ulasan Member 3" }), {
+      key: "ArrowRight",
+    });
+    expect(screen.getByText("Ulasan 4")).toBeTruthy();
+    expect(document.querySelectorAll('.plp-editorial-dots button[aria-setsize="20"]')).toHaveLength(
+      3,
+    );
+    expect(screen.queryByRole("button", { name: "Ulasan Member 20" })).toBeNull();
     expect(document.querySelectorAll(".plp-editorial-dots button")).toHaveLength(3);
   });
   it("handles loading, empty, single and unsafe avatar states without private queries", () => {

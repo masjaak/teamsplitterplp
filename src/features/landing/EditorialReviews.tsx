@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { getInitialsSafe } from "@/lib/securityText";
 import {
   transitionReviewMotion,
@@ -146,14 +146,6 @@ export function EditorialReviews({
     selectReview(reviews[(index + offset + reviews.length) % reviews.length]);
   };
 
-  const moveReview = (offset: number) => {
-    const index = Math.max(
-      0,
-      reviews.findIndex((item) => reviewKey(item) === selectedKey),
-    );
-    selectReview(reviews[(index + offset + reviews.length) % reviews.length]);
-  };
-
   if (!review) {
     if (loading) return <p role="status">Memuat ulasan member…</p>;
     if (error) return <p role="alert">Ulasan tidak dapat dimuat saat ini.</p>;
@@ -210,31 +202,6 @@ export function EditorialReviews({
       </div>
       {reviews.length > 1 ? (
         <div className="plp-editorial-review-controls">
-          <span className="plp-editorial-review-context">Suara asli anggota PLP</span>
-          <span
-            className="plp-editorial-review-count"
-            aria-label={`Ulasan ${selectedIndex + 1} dari ${reviews.length}`}
-          >
-            {String(selectedIndex + 1).padStart(2, "0")} / {String(reviews.length).padStart(2, "0")}
-          </span>
-          <button
-            className="plp-editorial-review-nav plp-editorial-review-nav--previous"
-            type="button"
-            aria-label="Ulasan sebelumnya"
-            onClick={() => moveReview(-1)}
-          >
-            <ChevronLeft aria-hidden="true" />
-            <span>Sebelumnya</span>
-          </button>
-          <button
-            className="plp-editorial-review-nav plp-editorial-review-nav--next"
-            type="button"
-            aria-label="Ulasan berikutnya"
-            onClick={() => moveReview(1)}
-          >
-            <ChevronRight aria-hidden="true" />
-            <span>Berikutnya</span>
-          </button>
           {motionState !== "reduced" ? (
             <button
               className="plp-editorial-rotation"
