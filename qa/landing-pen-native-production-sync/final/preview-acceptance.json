@@ -1,0 +1,64 @@
+{
+  "preview": {
+    "commit": "3afd713178452c3838a8c7a577cf1d671ceb3786",
+    "deployment": "dpl_B2y1DzCbEFaX5ruxLiPeqni2wJPv",
+    "url": "https://teamsplitterplp-git-fix-plp-pen-native-c9c110-masjaaks-projects.vercel.app"
+  },
+  "nativeReferences": {
+    "activityDocument": "PLP-Landing-Middle-Sections-V02.pen",
+    "activityFrames": ["HIGPr", "i4lYo", "gfmMP"],
+    "championsFrames": ["SiKbc", "l064k", "Yx7Cl", "lxozK", "xK47E"],
+    "reviewsFrames": ["pUI0r", "z71lwW", "MrDJt", "JG1mR"],
+    "revisionCheck": "Checked PLP REDESIGN WEB V02/V03 and New Mobile Design.pen. V03 is a different proposal and does not replace the approved V02 landing copy/composition."
+  },
+  "viewports": [
+    { "width": 375, "height": 844, "horizontalOverflow": false, "activityEnhanced": true, "visibleReviewDots": 3, "reviews": 20 },
+    { "width": 390, "height": 844, "horizontalOverflow": false, "activityEnhanced": true, "visibleReviewDots": 3, "reviews": 20 },
+    { "width": 430, "height": 844, "horizontalOverflow": false, "activityEnhanced": true, "visibleReviewDots": 3, "reviews": 20 },
+    { "width": 768, "height": 844, "horizontalOverflow": false, "activityEnhanced": true, "visibleReviewDots": 3, "reviews": 20 },
+    { "width": 1440, "height": 960, "horizontalOverflow": false, "activityEnhanced": true, "visibleReviewDots": 3, "reviews": 20 },
+    { "width": 1920, "height": 1080, "horizontalOverflow": false, "activityEnhanced": true, "visibleReviewDots": 3, "reviews": 20 }
+  ],
+  "activityMotion": {
+    "screenshotViewport": 390,
+    "states": ["start", "middle", "end", "reverse"],
+    "result": "Sticky mobile stack stayed in view, all three real Preview cards remained layered, the last card was interactive, the section released after it, and reverse scroll restored the middle state.",
+    "screenshots": [
+      "recordings-local/preview-activity-mobile-start-390.png",
+      "recordings-local/preview-activity-mobile-middle-390.png",
+      "recordings-local/preview-activity-mobile-end-390.png",
+      "recordings-local/preview-activity-mobile-reverse-390.png"
+    ]
+  },
+  "champions": {
+    "result": "The Season 3 Kerja Bakti Turtle image remains the live fallback; the approved 16:9 stage, dark surface, heading, hierarchy, and spacing match Pen at desktop and mobile. The unavailable message is screen-reader-only.",
+    "screenshots": [
+      "recordings-local/preview-champions-desktop-1440.png",
+      "recordings-local/preview-champions-mobile-390.png"
+    ]
+  },
+  "reviews": {
+    "publishedRecords": 20,
+    "visibleDotWindow": 3,
+    "ariaSetSize": 20,
+    "sameNativeReview": "@omoiyari · MIDLANER NGOPI; quote content matches the pUI0r reference.",
+    "autoplay": "PASS: advanced through the 20-item collection and wrapped from item 20 to item 1 after the configured interval.",
+    "pause": "PASS: pause control stopped rotation; keyboard arrows and the moving dot window manually reach reviews outside the visible dots.",
+    "variableHeight": { "shortQuotePx": 297, "longQuotePx": 702, "inlineMinHeight": "none" },
+    "screenshots": [
+      "recordings-local/preview-reviews-native-quote-desktop-1440.png",
+      "recordings-local/preview-reviews-native-quote-mobile-390.png",
+      "recordings-local/preview-reviews-long-mobile-390.png",
+      "recordings-local/preview-reviews-short-mobile-390.png"
+    ]
+  },
+  "protectedMotion": {
+    "hall": "PASS: normal-motion Preview reached webgl=ready with one canvas and the Hall-to-Community portal enabled.",
+    "gallery": "PASS: zero published stories rendered the empty state without pinning or trapping scroll.",
+    "closing": "PASS: C0, C1, C2, C3, C4, C5 and reverse back to C3 were observed; footer remained present."
+  },
+  "previewOnlyErrors": [
+    "Vercel Live feedback script blocked by the existing strict CSP.",
+    "The Preview request for manifest.webmanifest failed; the file exists in public/ and the deployed production-domain check remains pending."
+  ]
+}
