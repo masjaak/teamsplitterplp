@@ -1,0 +1,16 @@
+import type { Kind } from "./invoke.ts";
+import type { Value } from "./database.ts";
+
+/** Native body `{kind, path, args}` or Convex HTTP API `/api/<kind>` with `{path, args: [args]}`. */
+export function parseRuntimeRequest(
+  pathname: string,
+  body: { kind?: unknown; path?: unknown; args?: unknown },
+): { kind: Kind; path: string; args: Record<string, Value> } | null {
+  const api = /\/api\/([a-z]+)$/.exec(pathname)?.[1];
+  const kind = api ?? body.kind;
+  if (kind !== "query" && kind !== "mutation" && kind !== "action") return null;
+  if (typeof body.path !== "string") return null;
+  const args = Array.isArray(body.args) ? (body.args[0] ?? {}) : (body.args ?? {});
+  if (typeof args !== "object" || args === null || Array.isArray(args)) return null;
+  return { kind, path: body.path, args: args as Record<string, Value> };
+}

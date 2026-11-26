@@ -37,7 +37,7 @@ await build({
   target: "es2022",
   mainFields: ["module", "main"],
   conditions: ["import", "module", "default"],
-  alias: { postgres: "npm:postgres@3.4.5", jose: "npm:jose@5.9.6" },
+  alias: { postgres: "npm:postgres@3.4.5", jose: "npm:jose@5.9.6", "web-push": "npm:web-push@3.6.7" },
   external: ["npm:*", "node:*"],
   banner: {
     js: [

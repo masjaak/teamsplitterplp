@@ -146,4 +146,22 @@ describe("runtime scheduler tick", () => {
     expect(report.pruned).toBe(1);
     expect(report.enqueuedCrons).toBe(1);
   });
+
+  it("reports a job claimed by a concurrent tick as skipped, not succeeded", async () => {
+    const { store, deps, registry } = setup();
+    store.load("_scheduled_functions", job("jobs:bump", 0));
+    // Simulate another tick committing first: the job is no longer pending inside the transaction.
+    const racing = {
+      ...deps,
+      transaction: async <T>(fn: (s: MemoryStore) => Promise<T>) => {
+        const [j] = await store.scan("_scheduled_functions");
+        if ((j.state as { kind: string }).kind === "pending")
+          store.load("_scheduled_functions", { ...j, state: { kind: "success" } });
+        return fn(store);
+      },
+    };
+    const report = await runTick(registry, racing, [], 1_000);
+    expect(report).toMatchObject({ succeeded: 0, skipped: 1 });
+    expect(await store.scan("auditLogs")).toHaveLength(0);
+  });
 });

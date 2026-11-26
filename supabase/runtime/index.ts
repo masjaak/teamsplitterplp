@@ -8,6 +8,7 @@ import { PostgresStore, storeStats } from "./postgres_store.ts";
 import { verifyIdentity } from "./auth.ts";
 import { createStorage, registerUpload } from "./storage.ts";
 import { runTick, type CronSpec } from "./scheduler.ts";
+import { parseRuntimeRequest } from "./http_api.ts";
 import crons from "../../convex/crons.ts";
 import type { Indexes, Value } from "./database.ts";
 
@@ -62,7 +63,9 @@ async function serializable<T>(fn: (store: PostgresStore) => Promise<T>): Promis
         fn(new PostgresStore(tx)),
       )) as T;
     } catch (error) {
-      if ((error as { code?: string }).code !== "40001" || attempt >= 5) throw error;
+      if ((error as { code?: string }).code !== "40001" || attempt >= 12) throw error;
+      // Jittered, growing backoff so contending transactions stop colliding in lockstep.
+      await new Promise((resolve) => setTimeout(resolve, Math.random() * 25 * attempt));
     }
   }
 }
@@ -111,10 +114,9 @@ Deno.serve(async (request) => {
         return reply({ status: "error", errorMessage: "Upload rejected." }, 403);
       }
     }
-    if (!["query", "mutation", "action"].includes(body.kind) || typeof body.path !== "string")
-      throw new Error();
-    ({ kind, path } = body);
-    args = body.args ?? {};
+    const parsed = parseRuntimeRequest(new URL(request.url).pathname, body);
+    if (!parsed) throw new Error();
+    ({ kind, path, args } = parsed);
   } catch {
     return reply({ status: "error", errorMessage: "Invalid request." }, 400);
   }

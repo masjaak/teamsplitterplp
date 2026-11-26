@@ -97,6 +97,7 @@ export async function runTick<S extends Store>(
     retried: 0,
     recovered: 0,
     pruned: 0,
+    skipped: 0,
   };
   report.enqueuedCrons = await enqueueDueCrons(deps, crons, now);
 
@@ -150,14 +151,16 @@ export async function runTick<S extends Store>(
     }
     if (kind === "mutation") {
       try {
-        await deps.transaction(async (store) => {
+        const ran = await deps.transaction(async (store) => {
           const fresh = await store.get("_scheduled_functions", candidate._id);
-          if ((fresh?.state as JobState | undefined)?.kind !== "pending") return; // claimed elsewhere
+          if ((fresh?.state as JobState | undefined)?.kind !== "pending") return false; // claimed elsewhere
           const bound = { ...deps, store, transaction: <T>(fn: (s: S) => Promise<T>) => fn(store) };
           await invoke(registry, bound, "mutation", path, args, true);
           await finish(store, fresh!, { state: { kind: "success" }, attempts, completedTime: now });
+          return true;
         });
-        report.succeeded++;
+        if (ran) report.succeeded++;
+        else report.skipped++;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const exhausted = attempts >= MAX_ATTEMPTS;
@@ -186,7 +189,10 @@ export async function runTick<S extends Store>(
       });
       return fresh;
     });
-    if (!claimed) continue;
+    if (!claimed) {
+      report.skipped++;
+      continue;
+    }
     try {
       await invoke(registry, deps, "action", path, args, true);
       await deps.transaction((store) =>
