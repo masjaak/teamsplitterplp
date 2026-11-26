@@ -6,6 +6,13 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Hermes connected to Supabase (2026-11-27 ~15:47Z, Claude Code)
+
+- Owner authorized: MasJak admin account for E2E (password via secure local input only), Hermes→Supabase, admin-group alerts resume.
+- PROD runtime secrets set (values never printed): HERMES_HEARTBEAT_SECRET, PLP_HERMES_INVENTORY_ENABLED, PLP_HERMES_NGOBROL_JID (copied from Convex env), PLP_SIDE_EFFECTS_MODE=production, PLP_RUNTIME_ENVIRONMENT=production, APP_ORIGIN/PLP_EXPECTED_APP_ORIGIN, CLERK_JWT_ISSUER_DOMAIN/PLP_EXPECTED_CLERK_JWT_ISSUER_DOMAIN, and identity labels CONVEX_CLOUD_URL/CONVEX_SITE_URL/PLP_EXPECTED_CONVEX_* (runtimeEnvironment.ts recognizes production only by these deployment-URL strings; they are compared, never fetched). PLP_CRON_MODE, PLP_WHATSAPP_INVITATIONS_ENABLED and VAPID keys deliberately unset → no noon job, reminders, member invitations or push.
+- Bridge (owner machine): `plp_ops_bridge.js` `convexEndpoint()` accepts exactly the PROD runtime URL (backup `.bak-20261127`); `~/.hermes/config.yaml` hermes_ops.convex_url = PROD runtime (backup `config.yaml.bak-20261127-supabase`); bridge tests 17/17. Note: the gateway reuses a healthy bridge, so env changes need bridge kill + `launchctl kickstart -k gui/$UID/ai.hermes.gateway` (a bridge-only kill leaves WhatsApp down until the gateway restarts — happened once, ~2 min).
+- Evidence: hermesAgents.lastHeartbeatAt advances every minute from 15:47Z (WhatsApp connected, queue 0); bridge log clean after redeploy; `enqueueControlledTest` returned the existing August test event (created=false, delivered) → dedupe/idempotency, no replay; outbound history unchanged 427/103/61. Pending for the gate: one fresh delivery acknowledged through Supabase.
+
 ## Hermes controlled-connection preparation (2026-11-27, Claude Code)
 
 - Hermes connection plan that keeps real-member delivery off: set PROD runtime env `PLP_SIDE_EFFECTS_MODE=production` (+ APP_ORIGIN, PLP_RUNTIME_ENVIRONMENT=production, CLERK_JWT_ISSUER_DOMAIN = PLP_EXPECTED_CLERK_JWT_ISSUER_DOMAIN = https://clerk.pakloginpak.web.id, HERMES_HEARTBEAT_SECRET copied from Convex env), leave `PLP_CRON_MODE`, `PLP_WHATSAPP_INVITATIONS_ENABLED` and VAPID keys unset (no noon job, no reminders, no invitations, no push), then allow the runtime URL in the bridge's `convexEndpoint()` and restore `hermes_ops.convex_url`.
