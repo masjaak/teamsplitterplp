@@ -6,6 +6,36 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Hermes controlled-connection preparation (2026-11-27, Claude Code)
+
+- Hermes connection plan that keeps real-member delivery off: set PROD runtime env `PLP_SIDE_EFFECTS_MODE=production` (+ APP_ORIGIN, PLP_RUNTIME_ENVIRONMENT=production, CLERK_JWT_ISSUER_DOMAIN = PLP_EXPECTED_CLERK_JWT_ISSUER_DOMAIN = https://clerk.pakloginpak.web.id, HERMES_HEARTBEAT_SECRET copied from Convex env), leave `PLP_CRON_MODE`, `PLP_WHATSAPP_INVITATIONS_ENABLED` and VAPID keys unset (no noon job, no reminders, no invitations, no push), then allow the runtime URL in the bridge's `convexEndpoint()` and restore `hermes_ops.convex_url`.
+- Live producer on connect: `hermesFeatureFlags.admin_bridge` is enabled → new app events would go to the admin WhatsApp group. Pausing it by direct DB write was blocked by the permission system; the owner can switch it off in /admin/hermes (Hermes Ops feature control) or approve admin-group alerts. Not connected yet.
+- Queues safe: hermesOutboundEvents 0 claimable; hermesInvitationOutbox 30/30 sent; hermesRuntimeControl plp-hermes desiredState ON.
+- Next phase baseline: `docs/BASELINE-member-redesign.md` (contracts, auth boundaries, member route → function inventory, reusable UI, redesign rules).
+
+## Owner confirmations and verification (2026-11-27, Claude Code)
+
+- Owner confirmed: production admin dashboard works, admin login tested manually, Hermes running, Worker deletion approved.
+- `tanstack-start-app` DELETED (account 65fb03db…, only the two accidental 2026-11-26 deployments; no routes/domains/bindings). plp-media-dev/prod and plp-public-landing-assets intact; prod signed media 200 and landing images 200 after deletion.
+- Clerk in production: a real member session passed runtime JWT verification (issuer https://clerk.pakloginpak.web.id, template `convex`) and `signedUsers:upsertCurrentUserSeen` updated that member's existing record (2026-11-26 15:05Z, no duplicate) — token propagation and identity mapping evidence. Member functions bind identity from the token only (`requireCurrentClerkUserId`), not args. PROD negatives: no token → Unauthorized; forged JWT → rejected; plp_runtime/plp_app/plp_domain not exposed via PostgREST (PGRST106).
+- Two-identity cross-member test (`scripts/runtime-member-e2e.mjs`, DEV Clerk test emails) blocked: DEV Clerk bot protection rejects programmatic sign-up ("failed security validations"); not bypassed. Needs two owner-created test member accounts.
+- Production admin E2E: fixture admins via SQL are blocked by the permission system; use the owner invite path (`scripts/e2e/prod-admin-e2e.mjs`, now also supports an RBAC-limited second account).
+- Hermes actual state: WhatsApp bridge connected (queue 0) but PLP Ops not connected to Supabase (no runtime URL, no heartbeat). Connecting requires PLP_SIDE_EFFECTS_MODE=production, which globally enables notification/push/invitation delivery → owner activation decision.
+
+## Pre-activation verification (2026-11-27, Claude Code)
+
+- Live production on `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia`: Convex logs show 0 executions while public, admin, room (incl. server-side OG) and sign-in routes were exercised; only DB cron is `plp-runtime-scheduler` (30/30 ticks HTTP 200 in 30 min).
+- Queues before delivery activation: hermesOutboundEvents has 0 claimable (427 delivered / 103 failed / 61 suppressed). 15 community-invite campaigns are `ready` (2026-07-23..09-14); they are sent only by an explicit admin queue action (`queueCampaignImpl`, rejects expired) — the noon job creates its own per-day campaign by idempotency key and does not release them. 494 push subscriptions are preserved.
+- Still owner-blocked: admin invite (no `/private/tmp/claude-501/invite` yet), member session, controlled recipients + activation approval, `tanstack-start-app` deletion (still present).
+
+## Release 5 — runtime hardening, admin identities, edge OG (2026-11-27, Claude Code)
+
+- PRODUCTION: `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia` from `f38dcdc` (canonical now `5bf455e`, docs after). Rollback target `dpl_J7YvZnvEGm1oWtqRPeWrNeLbZYNu`.
+- Gates 8/11 (DEV+PROD): added `all_collections_modeled`, `app_backend_replaced` with `docs/migration/runtime-cutover-evidence-2026-11-26.md`. Remaining: `clerk_auth_rls_verified`, `full_e2e_regression_verified` (need owner admin invite + member session), `hermes_guardian_jobs_verified` (needs owner-approved activation with controlled recipients).
+- Fixed: 7 Convex admins missing from plp_app (4 active admins could not log in) → migration `20261126150000` (PROD+DEV). Middleware room OG queried Convex (`convex-error` on every shared room link) → runtime. Convex preconnect removed. Serializable retries (12, jittered) after `scripts/runtime-concurrency.mjs` found 2/12 failures under contention. Scheduler reports `skipped` for concurrently claimed jobs.
+- Runtime now bundles notificationActions/pushActions/sheetsBackupActions (web-push verified under Deno) and accepts Convex HTTP API `/api/{kind}` (Hermes bridge compatible); both inert until activation. Attendance modules were always registered (not Node-only).
+- Activation checklist (owner approval): copy VAPID_* and HERMES_HEARTBEAT_SECRET plus PLP_* flags from Convex env to Supabase PROD secrets (set PLP_SIDE_EFFECTS_MODE=production, CLERK_JWT_ISSUER_DOMAIN=PLP_EXPECTED_CLERK_JWT_ISSUER_DOMAIN=https://clerk.pakloginpak.web.id, APP_ORIGIN, PLP_RUNTIME_ENVIRONMENT=production, PLP_CRON_MODE=production); allow `https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime` in `convexEndpoint()` of `~/.hermes/hermes-agent/scripts/whatsapp-bridge/plp_ops_bridge.js` and restore `hermes_ops.convex_url` to that URL; test with the owner's own recipients first.
+
 ## Release 4 — scheduler + hydration fix (2026-11-26 late night, Claude Code)
 
 - PRODUCTION: `dpl_J7YvZnvEGm1oWtqRPeWrNeLbZYNu` from `98d6c77`. Rollback target `dpl_4BEWC6FS1eGr37rXrX8rPKBQ3cJG`.
