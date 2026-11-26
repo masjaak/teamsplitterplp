@@ -133,11 +133,17 @@ export function isSupabaseAdminRuntime(env: SupabaseDevRoomsEnv): boolean {
   );
 }
 
-export function isSupabaseDevAdminDashboardRuntime(
-  env: SupabaseDevRoomsEnv,
-  pathname: string,
-): boolean {
-  return pathname === "/admin" && env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" && isSupabaseAdminRuntime(env);
+export function isSupabaseAdminShellRuntime(env: SupabaseDevRoomsEnv, pathname: string): boolean {
+  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
+  return isAdminPath && pathname !== "/admin/recovery" && isSupabaseAdminRuntime(env);
+}
+
+// Admin modules whose every runtime call is served by plp-admin. Others render a
+// migration notice inside the canonical shell instead of calling disabled Convex.
+const SUPABASE_READY_ADMIN_PATHS = new Set(["/admin", "/admin/admins", "/admin/team-management", "/admin/teams"]);
+
+export function isSupabaseReadyAdminPath(pathname: string): boolean {
+  return SUPABASE_READY_ADMIN_PATHS.has(pathname.replace(/\/+$/, "") || "/admin");
 }
 
 function validatedAdminConfig(env: SupabaseDevRoomsEnv) {

@@ -93,7 +93,9 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : "Layanan admin tidak tersedia.";
 }
 
-export function AdminRecoveryPage() {
+// `adminToken` embeds the Supabase member-review operations in the canonical admin shell,
+// which already owns login, logout and the page header.
+export function AdminRecoveryPage({ adminToken }: { adminToken?: string } = {}) {
   const [session, setSession] = useState<Session | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -113,8 +115,11 @@ export function AdminRecoveryPage() {
   }
 
   useEffect(() => {
-    if (configured) setSession(readSession());
-  }, [configured]);
+    if (!configured) return;
+    setSession(
+      adminToken ? { token: adminToken, expiresAt: Number.MAX_SAFE_INTEGER } : readSession(),
+    );
+  }, [configured, adminToken]);
 
   async function refresh(token: string, cursor?: string) {
     const [verifiedAccess, pendingClaims, reviewQueue] = await Promise.all([
@@ -288,19 +293,22 @@ export function AdminRecoveryPage() {
       </main>
     );
 
+  const Root = adminToken ? "div" : "main";
   return (
-    <main className="page-shell calm mx-auto max-w-5xl px-5 py-10">
-      <header className="mb-6">
-        <p className="eyebrow">
-          {isProdRuntime ? "Pak Login Pak / Production" : "Pak Login Pak / Staging"}
-        </p>
-        <h1 className="hero-display-md">Admin Recovery</h1>
-        <p className="mt-2 text-sm">
-          {isProdRuntime
-            ? "Dashboard operasional Supabase PROD tanpa Convex."
-            : "Pengujian Supabase DEV, tidak mengubah data production."}
-        </p>
-      </header>
+    <Root className={adminToken ? undefined : "page-shell calm mx-auto max-w-5xl px-5 py-10"}>
+      {!adminToken && (
+        <header className="mb-6">
+          <p className="eyebrow">
+            {isProdRuntime ? "Pak Login Pak / Production" : "Pak Login Pak / Staging"}
+          </p>
+          <h1 className="hero-display-md">Admin Recovery</h1>
+          <p className="mt-2 text-sm">
+            {isProdRuntime
+              ? "Dashboard operasional Supabase PROD tanpa Convex."
+              : "Pengujian Supabase DEV, tidak mengubah data production."}
+          </p>
+        </header>
+      )}
       {error && (
         <p role="alert" className="soft-card mb-5 p-4 text-sm text-destructive">
           {error}
@@ -356,9 +364,15 @@ export function AdminRecoveryPage() {
               >
                 Muat ulang
               </button>
-              <button className="soft-button-secondary" type="button" onClick={() => void logout()}>
-                Logout
-              </button>
+              {!adminToken && (
+                <button
+                  className="soft-button-secondary"
+                  type="button"
+                  onClick={() => void logout()}
+                >
+                  Logout
+                </button>
+              )}
             </div>
           </div>
           {!isProdRuntime && <PortalSettingsRecoverySection adminToken={session.token} />}
@@ -478,6 +492,6 @@ export function AdminRecoveryPage() {
           )}
         </section>
       )}
-    </main>
+    </Root>
   );
 }

@@ -5,7 +5,7 @@ import { getCurrentAdminAccess } from "@/lib/admin-auth";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access-state";
 import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
-import { isSupabaseDevAdminDashboardRuntime } from "@/lib/plp-supabase-admin";
+import { isSupabaseAdminShellRuntime } from "@/lib/plp-supabase-admin";
 
 export function AdminCapabilityGate({
   capability,
@@ -16,7 +16,7 @@ export function AdminCapabilityGate({
   currentPath?: string;
   children: React.ReactNode;
 }) {
-  if (isSupabaseDevAdminDashboardRuntime(getSupabaseDevRoomsEnvFromVite(), currentPath ?? "")) {
+  if (isSupabaseAdminShellRuntime(getSupabaseDevRoomsEnvFromVite(), currentPath ?? "")) {
     return <SupabaseAdminCapabilityGate capability={capability}>{children}</SupabaseAdminCapabilityGate>;
   }
   return <ConvexAdminCapabilityGate capability={capability}>{children}</ConvexAdminCapabilityGate>;

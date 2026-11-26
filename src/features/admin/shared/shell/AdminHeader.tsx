@@ -29,7 +29,7 @@ import {
 import { SidebarContent } from "./AdminSidebar";
 import { AdminSearch, AdminSearchUnavailable } from "./AdminSearch";
 import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
-import { isSupabaseDevAdminDashboardRuntime } from "@/lib/plp-supabase-admin";
+import { isSupabaseAdminShellRuntime } from "@/lib/plp-supabase-admin";
 
 type AdminHeaderProps = {
   currentPath: string;
@@ -42,7 +42,7 @@ type AdminHeaderProps = {
 };
 
 export function AdminHeaderBoundary(props: AdminHeaderProps) {
-  if (isSupabaseDevAdminDashboardRuntime(getSupabaseDevRoomsEnvFromVite(), props.currentPath)) {
+  if (isSupabaseAdminShellRuntime(getSupabaseDevRoomsEnvFromVite(), props.currentPath)) {
     return (
       <RouteErrorBoundary label="Header Admin">
         <SupabaseAdminHeader {...props} />

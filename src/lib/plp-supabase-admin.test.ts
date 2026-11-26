@@ -4,7 +4,8 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: realtime.createClient })
 import {
   callSupabaseAdmin,
   callSupabaseDevPortalAdmin,
-  isSupabaseDevAdminDashboardRuntime,
+  isSupabaseAdminShellRuntime,
+  isSupabaseReadyAdminPath,
   isSupabaseAdminRuntime,
   subscribeToSupabaseDevProfileUpdateAdminSignal,
 } from "./plp-supabase-admin";
@@ -24,21 +25,31 @@ const env = {
 };
 
 describe("canonical Admin Supabase runtime", () => {
-  it("opts only the exact DEV dashboard route into the Supabase-only shell", () => {
-    expect(isSupabaseDevAdminDashboardRuntime(env, "/admin")).toBe(true);
-    expect(isSupabaseDevAdminDashboardRuntime(env, "/admin/merch")).toBe(false);
+  it("mounts every canonical admin path on DEV and PROD Supabase runtimes, never recovery", () => {
+    const production = {
+      ...env,
+      VITE_PLP_RUNTIME_ENVIRONMENT: "production",
+      VITE_PLP_BACKEND_SOURCE: "supabase_prod_core",
+      VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co",
+    };
+    for (const runtime of [env, production]) {
+      expect(isSupabaseAdminShellRuntime(runtime, "/admin")).toBe(true);
+      expect(isSupabaseAdminShellRuntime(runtime, "/admin/merch")).toBe(true);
+      expect(isSupabaseAdminShellRuntime(runtime, "/admin/recovery")).toBe(false);
+      expect(isSupabaseAdminShellRuntime(runtime, "/administrator")).toBe(false);
+      expect(isSupabaseAdminShellRuntime(runtime, "/")).toBe(false);
+    }
+    // Mismatched project bindings stay off the Supabase shell.
     expect(
-      isSupabaseDevAdminDashboardRuntime(
-        { ...env, VITE_PLP_RUNTIME_ENVIRONMENT: "production", VITE_PLP_BACKEND_SOURCE: "supabase_prod_core" },
-        "/admin",
-      ),
+      isSupabaseAdminShellRuntime({ ...env, VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co" }, "/admin"),
     ).toBe(false);
-    expect(
-      isSupabaseDevAdminDashboardRuntime(
-        { ...env, VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co" },
-        "/admin",
-      ),
-    ).toBe(false);
+    expect(isSupabaseAdminShellRuntime({ ...production, VITE_SUPABASE_URL: env.VITE_SUPABASE_URL }, "/admin")).toBe(false);
+  });
+
+  it("lists only migrated admin modules as Supabase-ready", () => {
+    expect(isSupabaseReadyAdminPath("/admin")).toBe(true);
+    expect(isSupabaseReadyAdminPath("/admin/team-management")).toBe(true);
+    expect(isSupabaseReadyAdminPath("/admin/tournaments/rooms")).toBe(false);
   });
 
   it("pins production username/password calls to the PROD Edge Function and public key", async () => {
