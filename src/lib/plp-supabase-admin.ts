@@ -19,6 +19,8 @@ export type SupabasePortalAdminOperation =
   | "getCurrentAdmin"
   | "getCurrentAdminAccess"
   | "getSettings"
+  | "ensureDefaultSettings"
+  | "saveSettings"
   | "setPortalStatus"
   | "getAdminSettings"
   | "saveAdminSettings"

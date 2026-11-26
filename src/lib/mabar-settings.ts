@@ -2,7 +2,9 @@ import { getConvexClient, getConvexHttpClient } from "./convex";
 // `anyApi` is Convex's untyped function-reference proxy. Avoids depending
 // on `convex/_generated/api` (which only exists after `npx convex dev`).
 import { anyApi } from "convex/server";
-import { adminMutation } from "./admin-auth";
+import { adminMutation, getAdminToken } from "./admin-auth";
+import { callSupabaseAdmin, isSupabaseAdminRuntime } from "./plp-supabase-admin";
+import { getSupabaseDevRoomsEnvFromVite } from "./plp-supabase-dev-config";
 const api = anyApi;
 
 export const FORM_STATUSES = ["Open", "Closed"] as const;
@@ -99,7 +101,26 @@ function httpClient() {
 // Public API (same shape as before so routes keep working)
 // ---------------------------------------------------------------------------
 
+function supabaseAdminEnv() {
+  const env = getSupabaseDevRoomsEnvFromVite();
+  return isSupabaseAdminRuntime(env) ? env : null;
+}
+
+async function fetchSupabaseMabarSettings(
+  env: NonNullable<ReturnType<typeof supabaseAdminEnv>>,
+): Promise<MabarSettings> {
+  let row = await callSupabaseAdmin<ConvexSettingsRow | null>(env, "getSettings", {});
+  if (!row) {
+    await callSupabaseAdmin(env, "ensureDefaultSettings", {});
+    row = await callSupabaseAdmin<ConvexSettingsRow | null>(env, "getSettings", {});
+    if (!row) throw new Error("Gagal init mabar settings.");
+  }
+  return rowToSettings(row);
+}
+
 export async function fetchMabarSettings(): Promise<MabarSettings> {
+  const env = supabaseAdminEnv();
+  if (env) return fetchSupabaseMabarSettings(env);
   const c = client();
   let row = (await c.query(api.settings.getSettings, {})) as
     | ConvexSettingsRow
@@ -116,6 +137,8 @@ export async function fetchMabarSettings(): Promise<MabarSettings> {
 }
 
 export async function fetchMabarSettingsHttp(): Promise<MabarSettings> {
+  const env = supabaseAdminEnv();
+  if (env) return fetchSupabaseMabarSettings(env);
   const c = httpClient();
   let row = (await c.query(api.settings.getSettings, {})) as
     | ConvexSettingsRow
@@ -128,6 +151,13 @@ export async function fetchMabarSettingsHttp(): Promise<MabarSettings> {
     if (!row) throw new Error("Gagal init mabar settings.");
   }
   return rowToSettings(row);
+}
+
+// Raw row including portal fields, for admin panels that cannot subscribe to Convex.
+export async function fetchMabarSettingsRow(): Promise<Record<string, unknown> | null> {
+  const env = supabaseAdminEnv();
+  if (env) return callSupabaseAdmin<Record<string, unknown> | null>(env, "getSettings", {});
+  return (await httpClient().query(api.settings.getSettings, {})) as Record<string, unknown> | null;
 }
 
 export async function updateMabarSettings(
@@ -148,6 +178,11 @@ export async function updateMabarSettings(
 
   if (Object.keys(next).length === 0) return;
 
+  const env = supabaseAdminEnv();
+  if (env) {
+    await callSupabaseAdmin(env, "saveSettings", { adminToken: getAdminToken(), id, patch: next });
+    return;
+  }
   await adminMutation(api.settings.saveSettings, { id, patch: next });
 }
 
@@ -173,6 +208,11 @@ export async function setPortalStatus(input: {
   message?: string;
   subtext?: string;
 }): Promise<void> {
+  const env = supabaseAdminEnv();
+  if (env) {
+    await callSupabaseAdmin(env, "setPortalStatus", { adminToken: getAdminToken(), ...input });
+    return;
+  }
   await adminMutation(api.settings.setPortalStatus, {
     id: input.id,
     status: input.status,
