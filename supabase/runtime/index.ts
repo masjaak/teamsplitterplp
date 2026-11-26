@@ -1,0 +1,109 @@
+// plp-runtime: runs the original convex/*.ts functions on Supabase Postgres.
+import postgres from "postgres";
+import { ConvexError } from "convex/values";
+import schema from "../../convex/schema.ts";
+import { MODULES } from "./modules.ts";
+import { buildRegistry, invoke, type Kind } from "./invoke.ts";
+import { PostgresStore } from "./postgres_store.ts";
+import { verifyIdentity } from "./auth.ts";
+import { createStorage, registerUpload } from "./storage.ts";
+import type { Indexes, Value } from "./database.ts";
+
+const registry = buildRegistry(MODULES);
+const indexes: Indexes = Object.fromEntries(
+  // deno-lint-ignore no-explicit-any
+  Object.entries((schema as any).tables).map(([name, table]: [string, any]) => [name, table.indexes]),
+);
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 4 });
+const issuer = Deno.env.get("PLP_CLERK_JWT_ISSUER")!;
+const production = Deno.env.get("SUPABASE_URL") === "https://suvtgnqkjbafvaqcnpes.supabase.co";
+const media = {
+  mediaUrl: Deno.env.get("PLP_MEDIA_URL")!,
+  signingKey: Deno.env.get("PLP_MEDIA_SIGNING_KEY")!,
+};
+
+const allowedOrigin = (origin: string | null) =>
+  origin === null ||
+  origin === "https://pakloginpak.web.id" ||
+  origin === "https://www.pakloginpak.web.id" ||
+  (!production &&
+    (/^https:\/\/teamsplitterplp-[a-z0-9]+-masjaaks-projects\.vercel\.app$/.test(origin) ||
+      /^http:\/\/localhost:\d+$/.test(origin)));
+
+async function serializable<T>(fn: (store: PostgresStore) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      // deno-lint-ignore no-explicit-any
+      return (await sql.begin("isolation level serializable", (tx: any) => fn(new PostgresStore(tx)))) as T;
+    } catch (error) {
+      if ((error as { code?: string }).code !== "40001" || attempt >= 5) throw error;
+    }
+  }
+}
+
+Deno.serve(async (request) => {
+  const origin = request.headers.get("Origin");
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    Vary: "Origin",
+  };
+  if (!allowedOrigin(origin)) return new Response(null, { status: 403 });
+  if (origin) headers["Access-Control-Allow-Origin"] = origin;
+  if (request.method === "OPTIONS") return new Response(null, { headers });
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
+
+  let kind: Kind, path: string, args: Record<string, Value>;
+  try {
+    const body = await request.json();
+    if (body.kind === "registerUpload") {
+      try {
+        await registerUpload(new PostgresStore(sql), media, body);
+        return reply({ status: "success" });
+      } catch {
+        return reply({ status: "error", errorMessage: "Upload rejected." }, 403);
+      }
+    }
+    if (!["query", "mutation", "action"].includes(body.kind) || typeof body.path !== "string") throw new Error();
+    ({ kind, path } = body);
+    args = body.args ?? {};
+  } catch {
+    return reply({ status: "error", errorMessage: "Invalid request." }, 400);
+  }
+
+  const correlationId = crypto.randomUUID();
+  try {
+    const identity = await verifyIdentity(request.headers.get("Authorization"), issuer).catch(() => {
+      throw new ConvexError("Sesi login tidak valid. Silakan login ulang.");
+    });
+    const deps = {
+      store: new PostgresStore(sql),
+      indexes,
+      identity,
+      transaction: serializable,
+      storage: (store: PostgresStore) => createStorage(store, media),
+    };
+    const value =
+      kind === "query"
+        ? // Consistent snapshot for multi-read queries.
+          // deno-lint-ignore no-explicit-any
+          await sql.begin("isolation level repeatable read read only", (tx: any) =>
+            invoke(registry, { ...deps, store: new PostgresStore(tx) }, kind, path, args),
+          )
+        : await invoke(registry, deps, kind, path, args);
+    return reply({ status: "success", value: value ?? null });
+  } catch (error) {
+    if (error instanceof ConvexError) {
+      return reply({ status: "error", errorMessage: String(error.message), errorData: error.data });
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(JSON.stringify({ correlationId, path, kind, message: message.slice(0, 500) }));
+    const notFound = /not found|ArgumentValidationError/.test(message);
+    return reply(
+      // DEV returns the internal message to speed up parity work; PROD only the correlation id.
+      { status: "error", errorMessage: notFound || !production ? message : `Server Error [${correlationId}]` },
+      notFound ? 400 : 500,
+    );
+  }
+});

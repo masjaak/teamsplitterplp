@@ -1,0 +1,15 @@
+name = "plp-media-dev"
+main = "worker.mjs"
+compatibility_date = "2026-11-01"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "plp-media-dev"
+
+[vars]
+RUNTIME_URL = "https://rlbyswuwtbhssbicgeao.supabase.co/functions/v1/plp-runtime"
+
+[env.production]
+name = "plp-media-prod"
+r2_buckets = [{ binding = "MEDIA", bucket_name = "plp-media-prod" }]
+vars = { RUNTIME_URL = "https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime" }
