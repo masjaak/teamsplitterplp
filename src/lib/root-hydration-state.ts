@@ -59,7 +59,7 @@ export function getRootRenderPath(input: {
   return input.shellDocument && !input.clientMounted ? "/spa-shell" : input.pathname;
 }
 
-/** The built shell is the only document that preloads the spa-shell route chunk. */
+/** Only the prerendered /spa-shell document carries this head marker (postbuild strips preloads). */
 export function isSpaShellDocument(): boolean {
-  return typeof document !== "undefined" && !!document.querySelector('link[href*="/spa-shell-"]');
+  return typeof document !== "undefined" && !!document.querySelector('meta[name="plp-spa-shell"]');
 }
