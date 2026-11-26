@@ -1,11 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { getInitialsSafe } from "@/lib/securityText";
 import {
   transitionReviewMotion,
@@ -38,13 +32,14 @@ export function EditorialReviews({
   const [previous, setPrevious] = useState<PublicReview>();
   const [userPaused, setUserPaused] = useState(false);
   const [motionState, setMotionState] = useState<ReviewMotionState>("auto");
-  const [quoteStageHeight, setQuoteStageHeight] = useState<number>();
-  const [viewportRevision, setViewportRevision] = useState(0);
   const review = reviews.find((item) => reviewKey(item) === selected) ?? reviews[0];
   const selectedKey = review ? reviewKey(review) : null;
-  const reviewLayoutKey = review
-    ? `${review.reviewText}\u0000${review.displayName}\u0000${review.roleLabel}\u0000${review.username ?? ""}`
-    : null;
+  const selectedIndex = Math.max(
+    0,
+    reviews.findIndex((item) => reviewKey(item) === selectedKey),
+  );
+  const firstDotIndex = Math.min(Math.max(selectedIndex - 1, 0), Math.max(reviews.length - 3, 0));
+  const visibleReviews = reviews.slice(firstDotIndex, firstDotIndex + 3);
 
   const syncMotion = useCallback(() => {
     setMotionState((state) => {
@@ -135,24 +130,6 @@ export function EditorialReviews({
     [],
   );
 
-  useEffect(() => {
-    const onResize = () => {
-      setQuoteStageHeight(undefined);
-      setViewportRevision((revision) => revision + 1);
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!reviewLayoutKey) {
-      setQuoteStageHeight(undefined);
-      return;
-    }
-    const height = root.current?.getBoundingClientRect().height;
-    if (height) setQuoteStageHeight((current) => Math.max(current ?? 0, height));
-  }, [previous, reviewLayoutKey, selectedKey, viewportRevision]);
-
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (
       (event.key !== "ArrowLeft" && event.key !== "ArrowRight") ||
@@ -166,6 +143,14 @@ export function EditorialReviews({
       reviews.findIndex((item) => reviewKey(item) === selectedKey),
     );
     const offset = event.key === "ArrowRight" ? 1 : -1;
+    selectReview(reviews[(index + offset + reviews.length) % reviews.length]);
+  };
+
+  const moveReview = (offset: number) => {
+    const index = Math.max(
+      0,
+      reviews.findIndex((item) => reviewKey(item) === selectedKey),
+    );
     selectReview(reviews[(index + offset + reviews.length) % reviews.length]);
   };
 
@@ -186,7 +171,6 @@ export function EditorialReviews({
     <div
       ref={root}
       className="plp-editorial-review"
-      style={{ minHeight: quoteStageHeight }}
       role="region"
       aria-label="Ulasan member PLP"
       aria-roledescription="carousel"
@@ -226,6 +210,31 @@ export function EditorialReviews({
       </div>
       {reviews.length > 1 ? (
         <div className="plp-editorial-review-controls">
+          <span className="plp-editorial-review-context">Suara asli anggota PLP</span>
+          <span
+            className="plp-editorial-review-count"
+            aria-label={`Ulasan ${selectedIndex + 1} dari ${reviews.length}`}
+          >
+            {String(selectedIndex + 1).padStart(2, "0")} / {String(reviews.length).padStart(2, "0")}
+          </span>
+          <button
+            className="plp-editorial-review-nav plp-editorial-review-nav--previous"
+            type="button"
+            aria-label="Ulasan sebelumnya"
+            onClick={() => moveReview(-1)}
+          >
+            <ChevronLeft aria-hidden="true" />
+            <span>Sebelumnya</span>
+          </button>
+          <button
+            className="plp-editorial-review-nav plp-editorial-review-nav--next"
+            type="button"
+            aria-label="Ulasan berikutnya"
+            onClick={() => moveReview(1)}
+          >
+            <ChevronRight aria-hidden="true" />
+            <span>Berikutnya</span>
+          </button>
           {motionState !== "reduced" ? (
             <button
               className="plp-editorial-rotation"
@@ -239,15 +248,17 @@ export function EditorialReviews({
                 setPauseReason("manual", next);
               }}
             >
-              {userPaused ? "Lanjutkan" : "Jeda"}
+              {userPaused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
             </button>
           ) : null}
           <div className="plp-editorial-dots" role="group" aria-label="Pilih ulasan">
-            {reviews.map((item) => (
+            {visibleReviews.map((item, index) => (
               <button
                 key={reviewKey(item)}
                 type="button"
                 aria-label={`Ulasan ${item.displayName}`}
+                aria-posinset={firstDotIndex + index + 1}
+                aria-setsize={reviews.length}
                 aria-pressed={reviewKey(item) === reviewKey(review)}
                 onClick={() => selectReview(item)}
               >

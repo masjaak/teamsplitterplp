@@ -57,7 +57,7 @@ export function LandingChampions({
             <h3>Kerja Bakti Turtle</h3>
             <p>Season 3 · Juara turnamen PLP.</p>
           </div>
-          <p role="status">
+          <p className="sr-only" role="status">
             {unavailable
               ? "Riwayat juara tidak tersedia saat ini. Menampilkan juara Season 3."
               : "Riwayat juara terbaru belum tersedia."}

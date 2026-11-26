@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LandingActivityCards } from "./LandingActivityCards";
@@ -79,6 +79,78 @@ describe("published activity cards", () => {
         .every((link) => link.getAttribute("href") === "/jadwal"),
     ).toBe(true);
     expect(screen.queryByRole("link", { name: /cerita 1/i })).toBeNull();
+  });
+
+  it("returns every card to normal flow when keyboard focus enters the active link", () => {
+    const original = {
+      width: Object.getOwnPropertyDescriptor(window, "innerWidth"),
+      height: Object.getOwnPropertyDescriptor(window, "innerHeight"),
+      offsetHeight: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight"),
+      matchMedia: Object.getOwnPropertyDescriptor(window, "matchMedia"),
+      requestAnimationFrame: Object.getOwnPropertyDescriptor(window, "requestAnimationFrame"),
+      cancelAnimationFrame: Object.getOwnPropertyDescriptor(window, "cancelAnimationFrame"),
+      scrollBy: Object.getOwnPropertyDescriptor(window, "scrollBy"),
+    };
+    Object.defineProperties(window, {
+      innerWidth: { configurable: true, value: 390 },
+      innerHeight: { configurable: true, value: 844 },
+      matchMedia: {
+        configurable: true,
+        value: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+      },
+      requestAnimationFrame: {
+        configurable: true,
+        value: (callback: FrameRequestCallback) => {
+          callback(0);
+          return 1;
+        },
+      },
+      cancelAnimationFrame: { configurable: true, value: vi.fn() },
+      scrollBy: { configurable: true, value: vi.fn() },
+    });
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get() {
+        return this.classList.contains("plp-editorial-activity-card") ? 480 : 0;
+      },
+    });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      const { container } = render(<LandingActivityCards collection={ready(records(3))} />);
+      const section = container.querySelector<HTMLElement>(".plp-activity-section");
+      const cards = Array.from(
+        container.querySelectorAll<HTMLElement>(".plp-editorial-activity-card"),
+      );
+      expect(section?.dataset.enhanced).toBe("true");
+
+      act(() => cards[0].focus());
+
+      expect(document.activeElement).toBe(cards[0]);
+      expect(section?.dataset.enhanced).toBe("false");
+      expect(cards.every((card) => !card.inert)).toBe(true);
+    } finally {
+      if (original.width) Object.defineProperty(window, "innerWidth", original.width);
+      if (original.height) Object.defineProperty(window, "innerHeight", original.height);
+      if (original.offsetHeight)
+        Object.defineProperty(HTMLElement.prototype, "offsetHeight", original.offsetHeight);
+      for (const property of [
+        "matchMedia",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "scrollBy",
+      ] as const) {
+        const descriptor = original[property];
+        if (descriptor) Object.defineProperty(window, property, descriptor);
+        else Reflect.deleteProperty(window, property);
+      }
+      vi.unstubAllGlobals();
+    }
   });
 });
 

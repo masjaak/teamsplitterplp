@@ -60,7 +60,7 @@ describe("Release A editorial selection states", () => {
     expect(
       screen.getByRole("button", { name: "Ulasan Member B" }).getAttribute("aria-pressed"),
     ).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(3);
+    expect(document.querySelectorAll(".plp-editorial-dots button")).toHaveLength(2);
     rerender(
       <EditorialReviews
         reviews={[{ ...reviews[0], avatarUrl: "https://example.com/new.webp" }]}
@@ -71,6 +71,22 @@ describe("Release A editorial selection states", () => {
       "new.webp",
     );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+  it("bounds review pagination while retaining all twenty reviews and manual controls", () => {
+    const manyReviews = Array.from({ length: 20 }, (_, index) => ({
+      displayName: `Member ${index + 1}`,
+      roleLabel: "Member PLP",
+      reviewText: `Ulasan ${index + 1}`,
+    }));
+    render(<EditorialReviews reviews={manyReviews} loading={false} />);
+
+    expect(screen.getByText("01 / 20")).toBeTruthy();
+    expect(document.querySelectorAll(".plp-editorial-dots button")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Jeda putar ulasan" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ulasan sebelumnya" }));
+    expect(screen.getByText("Ulasan 20")).toBeTruthy();
+    expect(screen.getByText("20 / 20")).toBeTruthy();
+    expect(document.querySelectorAll(".plp-editorial-dots button")).toHaveLength(3);
   });
   it("handles loading, empty, single and unsafe avatar states without private queries", () => {
     const { rerender } = render(<EditorialReviews reviews={[]} loading />);
@@ -102,40 +118,8 @@ describe("Release A editorial selection states", () => {
     );
     expect(document.querySelector(".plp-editorial-avatar")?.textContent).toBe("O");
   });
-  it("keeps the editorial quote stage at its tallest measured card height", () => {
+  it("lets the review surface return to the selected quote's natural height", () => {
     vi.useFakeTimers();
-    const bounds = vi
-      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockImplementation(function (this: HTMLElement) {
-        if (this.classList.contains("plp-editorial-review")) {
-          const quotes = Array.from(this.querySelectorAll("blockquote")).map(
-            (node) => node.textContent,
-          );
-          const height = quotes.includes("Long approved quote") ? 533 : 469;
-          return {
-            top: 0,
-            left: 0,
-            right: 1280,
-            bottom: height,
-            width: 1280,
-            height,
-            x: 0,
-            y: 0,
-            toJSON() {},
-          };
-        }
-        return {
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          width: 0,
-          height: 0,
-          x: 0,
-          y: 0,
-          toJSON() {},
-        };
-      });
     try {
       const longReview = { ...reviews[0], reviewText: "Long approved quote" };
       const shortReview = { ...reviews[1], reviewText: "Short approved quote" };
@@ -143,12 +127,14 @@ describe("Release A editorial selection states", () => {
         <EditorialReviews reviews={[longReview, shortReview]} loading={false} />,
       );
       const card = container.querySelector<HTMLElement>(".plp-editorial-review");
-      expect(card?.style.minHeight).toBe("533px");
+      expect(card?.style.minHeight).toBe("");
       fireEvent.click(screen.getByRole("button", { name: "Ulasan Member B" }));
+      expect(container.querySelectorAll(".plp-editorial-review-story")).toHaveLength(2);
       act(() => vi.advanceTimersByTime(180));
-      expect(card?.style.minHeight).toBe("533px");
+      expect(card?.style.minHeight).toBe("");
+      expect(container.querySelectorAll(".plp-editorial-review-story")).toHaveLength(1);
+      expect(screen.getByText("Short approved quote")).toBeTruthy();
     } finally {
-      bounds.mockRestore();
       vi.clearAllTimers();
       vi.useRealTimers();
     }
@@ -293,7 +279,9 @@ describe("Release A editorial selection states", () => {
   });
   it("shows an unavailable state when champion records cannot be read", () => {
     render(<LandingChampions slides={[]} unavailable />);
-    expect(screen.getByRole("status").textContent).toMatch(/riwayat juara tidak tersedia/i);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toMatch(/riwayat juara tidak tersedia/i);
+    expect(status.classList.contains("sr-only")).toBe(true);
   });
   it("shows a loading state while champion records are being read", () => {
     render(<LandingChampions slides={[]} loading />);

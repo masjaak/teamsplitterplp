@@ -1,0 +1,22 @@
+{
+  "sourceFrames": ["HIGPr", "i4lYo", "gfmMP"],
+  "environment": "Local Vite development page. Activity cards are existing development preview archive cards, not production CMS records.",
+  "viewports": [
+    { "width": 375, "height": 844, "enhanced": true, "horizontalOverflow": false, "cardWidth": 327, "stackHeight": 581 },
+    { "width": 390, "height": 844, "enhanced": true, "horizontalOverflow": false, "cardWidth": 342, "stackHeight": 581 },
+    { "width": 430, "height": 844, "enhanced": true, "horizontalOverflow": false, "cardWidth": 382, "stackHeight": 581 },
+    { "width": 768, "height": 844, "enhanced": true, "horizontalOverflow": false, "cardWidth": 688, "stackHeight": 581 },
+    { "width": 1440, "height": 960, "enhanced": true, "horizontalOverflow": false, "compositionHeight": 760, "cardWidth": 520 },
+    { "width": 1920, "height": 1080, "enhanced": true, "horizontalOverflow": false, "compositionHeight": 760, "cardWidth": 520 }
+  ],
+  "motion": [
+    { "progress": 0, "activeCard": 0, "screenshot": "activity-mobile-start-390.png" },
+    { "progress": 0.6, "activeCard": null, "visibleCards": [0, 1, 2], "screenshot": "activity-mobile-middle-390.png" },
+    { "progress": 1, "activeCard": 2, "releasedAfterFinalCard": true, "screenshot": "activity-mobile-end-390.png" },
+    { "progress": 0.6, "direction": "reverse", "activeCard": null, "screenshot": "activity-mobile-reverse-390.png" }
+  ],
+  "accessibility": {
+    "reducedMotion": "PASS: enhancement disabled; all cards visible and non-inert",
+    "keyboardFocus": "PASS: focusing the active card link restores normal flow and keeps focus"
+  }
+}

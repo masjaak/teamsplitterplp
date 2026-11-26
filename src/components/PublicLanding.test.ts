@@ -273,11 +273,13 @@ describe("PublicLanding V3 product contract", () => {
     expect(seoSource).not.toContain("FAQPage");
   });
 
-  it("uses manual accessible review pagination with no autoplay", () => {
-    expect(reviewsSource).toContain("reviews.map");
+  it("uses bounded accessible review pagination and preserves autoplay", () => {
+    expect(reviewsSource).toContain("visibleReviews.map");
     expect(reviewsSource).toContain("aria-pressed");
+    expect(reviewsSource).toContain("firstDotIndex + 3");
+    expect(reviewsSource).toContain("REVIEW_AUTOPLAY_MS");
+    expect(reviewsSource).toContain("setTimeout(");
     expect(reviewsSource).not.toContain("setInterval");
-    expect(reviewsSource).not.toContain(".slice(");
   });
 
   it("keeps public motion autonomous after vertical scroll and recoverable after input", () => {
