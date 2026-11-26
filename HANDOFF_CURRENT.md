@@ -6,6 +6,13 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## P0 fixes released (2026-11-27, Claude Code)
+
+- PRODUCTION: `dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH` built from `85620dc` (= deployed f38dcdc lineage + fixes; no landing changes). Rollback `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia`.
+- Member app: signed-out /home, /profile, /complete-profile showed an empty "Daftar dulu Pak" card (Clerk <SignUp routing=path path=/sign-up> renders nothing off /sign-up; latent since pre-migration). Now redirect to /sign-up?redirectTo=<target>. Live: all member entry paths show working sign-in/sign-up forms.
+- Admin dashboard: DashboardPage/AdminDashboardWidgets used the Supabase-only summary branch ("Rincian analytics belum diaktifkan"). With VITE_PLP_CONVEX_RUNTIME=enabled the original dashboard + widgets run through plp-runtime (verified on DEV in a browser: signed-in users, landing views, app opens, activity overview, review queue, user activity, landing health, room status, bracket pipeline, RSVP, last announcement; 0 errors). Production dashboard check needs an admin login (owner password via secure input).
+- RELEASE COORDINATION: canonical worktree holds the visual workstream's unreleased landing work (bc34fc0, feb69ee incl. 20da920). The P0 release deliberately excluded it; canonical was left at their feb69ee. Visual workstream: merge branch `migration/hermes-supabase-20261127` (contains 85620dc) before your next release so it does not regress these fixes.
+
 ## Hermes connected to Supabase (2026-11-27 ~15:47Z, Claude Code)
 
 - Owner authorized: MasJak admin account for E2E (password via secure local input only), Hermes→Supabase, admin-group alerts resume.
