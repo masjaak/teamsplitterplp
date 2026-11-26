@@ -6,6 +6,11 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Member registration check (2026-11-27, Claude Code)
+
+- No new profile since cutover. Signed-in user "Salman" (existing Clerk user user_3ISg0…, pre-cutover record) signed in 23:18Z and has no profile → onboarding (complete-profile) not finished yet. Owner admin ran membership_reactivated on deleted profile kx77vt… 23:19Z: only updatedAt changed — deleted (anonymized) profiles stay deleted per original rules; reactivation applies to deactivated ones.
+- Hermes job execution through Supabase: member.reconciliation_scan every ~15 min writes hermesEventLog (websitePending 232, whatsappPendingRequests 0); WhatsApp connect/disconnect events logged.
+
 ## Production admin E2E PASSED (2026-11-27, Claude Code)
 
 - Owner account `masjak` (password via owner-local file, deleted before the run, never printed) on dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH: session restoration PASS; R2 upload → save → refresh → signed readback → restore PASS; tampered upload token rejected PASS; 26/26 admin routes rendered with 0 Convex requests, 0 runtime errors, 0 page errors (dashboard 22 runtime calls = original widgets live). Test sessions revoked; owner sessions untouched.
