@@ -41,9 +41,17 @@ describe("canonical Admin Supabase runtime", () => {
     }
     // Mismatched project bindings stay off the Supabase shell.
     expect(
-      isSupabaseAdminShellRuntime({ ...env, VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co" }, "/admin"),
+      isSupabaseAdminShellRuntime(
+        { ...env, VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co" },
+        "/admin",
+      ),
     ).toBe(false);
-    expect(isSupabaseAdminShellRuntime({ ...production, VITE_SUPABASE_URL: env.VITE_SUPABASE_URL }, "/admin")).toBe(false);
+    expect(
+      isSupabaseAdminShellRuntime(
+        { ...production, VITE_SUPABASE_URL: env.VITE_SUPABASE_URL },
+        "/admin",
+      ),
+    ).toBe(false);
   });
 
   it("lists only migrated admin modules as Supabase-ready", () => {
@@ -67,14 +75,22 @@ describe("canonical Admin Supabase runtime", () => {
 
     expect(isSupabaseAdminRuntime(production)).toBe(true);
     await expect(
-      callSupabaseAdmin(production, "loginAdmin", { username: "admin", password: "secret" }, fetcher),
+      callSupabaseAdmin(
+        production,
+        "loginAdmin",
+        { username: "admin", password: "secret" },
+        fetcher,
+      ),
     ).resolves.toMatchObject({ token: "a".repeat(64), label: "Admin" });
     expect(fetcher).toHaveBeenCalledWith(
       "https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-admin",
       expect.objectContaining({
         method: "POST",
         headers: expect.objectContaining({ apikey: production.VITE_SUPABASE_PUBLISHABLE_KEY }),
-        body: JSON.stringify({ operation: "loginAdmin", args: { username: "admin", password: "secret" } }),
+        body: JSON.stringify({
+          operation: "loginAdmin",
+          args: { username: "admin", password: "secret" },
+        }),
       }),
     );
     expect(JSON.stringify(vi.mocked(fetcher).mock.calls)).not.toContain("service_role");

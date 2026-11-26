@@ -8,12 +8,21 @@ import { readdirSync } from "node:fs";
 const base = process.env.PLP_BASE_URL ?? "http://localhost:5199";
 const username = process.env.PLP_ADMIN_USERNAME;
 const password = process.env.PLP_ADMIN_PASSWORD;
-if (!username || !password) throw new Error("PLP_ADMIN_USERNAME and PLP_ADMIN_PASSWORD are required");
+if (!username || !password)
+  throw new Error("PLP_ADMIN_USERNAME and PLP_ADMIN_PASSWORD are required");
 
 // Static admin routes from the file router; parameterised routes are skipped.
 const routes = readdirSync(new URL("../../src/routes/", import.meta.url))
   .filter((f) => /^admin(_\.|\.tsx$)/.test(f) && !f.includes("$") && !f.includes("recovery"))
-  .map((f) => (f === "admin.tsx" ? "/admin" : "/admin/" + f.slice("admin_.".length, -".tsx".length).replace(/\.index$/, "").replaceAll(".", "/")))
+  .map((f) =>
+    f === "admin.tsx"
+      ? "/admin"
+      : "/admin/" +
+        f
+          .slice("admin_.".length, -".tsx".length)
+          .replace(/\.index$/, "")
+          .replaceAll(".", "/"),
+  )
   .sort();
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -43,9 +52,16 @@ for (const route of routes) {
       : /Masuk Dashboard/.test(text) && !/MAIN MENU/.test(text)
         ? "LOGIN_FORM"
         : "RENDERED";
-  rows.push({ route, state, convex: convexRequests.length, errors: pageErrors.slice(0, 2).join(" | ").slice(0, 160) });
+  rows.push({
+    route,
+    state,
+    convex: convexRequests.length,
+    errors: pageErrors.slice(0, 2).join(" | ").slice(0, 160),
+  });
 }
 await browser.close();
 console.table(rows);
-const bad = rows.filter((r) => r.convex > 0 || r.state === "ERROR_BOUNDARY" || r.state === "LOGIN_FORM" || r.errors);
+const bad = rows.filter(
+  (r) => r.convex > 0 || r.state === "ERROR_BOUNDARY" || r.state === "LOGIN_FORM" || r.errors,
+);
 process.exit(bad.length ? 1 : 0);

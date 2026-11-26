@@ -176,7 +176,13 @@ function AdminHeader({
   );
 }
 
-function SupabaseAdminHeader({ currentPath, adminName, title, subtitle, onLogout }: AdminHeaderProps) {
+function SupabaseAdminHeader({
+  currentPath,
+  adminName,
+  title,
+  subtitle,
+  onLogout,
+}: AdminHeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [identity, setIdentity] = useState<{
     admin: { _id: string; username: string; label: string } | null;

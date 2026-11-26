@@ -319,7 +319,11 @@ export function createAdminHandler(
       }
       if (operation === "saveAdminSettings" && !isRecord(args.patch)) throw new Error();
       // Ordering activation must pass merch catalog readiness; it has no generic settings path.
-      if (operation === "saveAdminSettings" && args.collection === "merchSettings" && "orderingMode" in args.patch)
+      if (
+        operation === "saveAdminSettings" &&
+        args.collection === "merchSettings" &&
+        "orderingMode" in args.patch
+      )
         throw new Error();
     } catch {
       return reply({ error: { message: "Invalid request." } }, 400);

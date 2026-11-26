@@ -17,12 +17,20 @@ export function AdminCapabilityGate({
   children: React.ReactNode;
 }) {
   if (isSupabaseAdminShellRuntime(getSupabaseDevRoomsEnvFromVite(), currentPath ?? "")) {
-    return <SupabaseAdminCapabilityGate capability={capability}>{children}</SupabaseAdminCapabilityGate>;
+    return (
+      <SupabaseAdminCapabilityGate capability={capability}>{children}</SupabaseAdminCapabilityGate>
+    );
   }
   return <ConvexAdminCapabilityGate capability={capability}>{children}</ConvexAdminCapabilityGate>;
 }
 
-function ConvexAdminCapabilityGate({ capability, children }: { capability: string; children: React.ReactNode }) {
+function ConvexAdminCapabilityGate({
+  capability,
+  children,
+}: {
+  capability: string;
+  children: React.ReactNode;
+}) {
   const { token } = useAdminSessionLifecycle();
   const access = useQuery(
     anyApi.auth.getCurrentAdminAccess,
@@ -30,7 +38,11 @@ function ConvexAdminCapabilityGate({ capability, children }: { capability: strin
   ) as AdminAccessSnapshot | null | undefined;
 
   if (!token || access === undefined) {
-    return <p role="status" className="text-sm text-[var(--ink-muted)]">Memeriksa akses admin…</p>;
+    return (
+      <p role="status" className="text-sm text-[var(--ink-muted)]">
+        Memeriksa akses admin…
+      </p>
+    );
   }
   if (!hasAdminCapability(access, capability)) {
     return (
@@ -45,7 +57,13 @@ function ConvexAdminCapabilityGate({ capability, children }: { capability: strin
   return children;
 }
 
-function SupabaseAdminCapabilityGate({ capability, children }: { capability: string; children: React.ReactNode }) {
+function SupabaseAdminCapabilityGate({
+  capability,
+  children,
+}: {
+  capability: string;
+  children: React.ReactNode;
+}) {
   const { token, revision } = useAdminSessionLifecycle();
   const [access, setAccess] = useState<AdminAccessSnapshot | null>();
 
@@ -65,7 +83,11 @@ function SupabaseAdminCapabilityGate({ capability, children }: { capability: str
   }, [revision, token]);
 
   if (!token || access === undefined) {
-    return <p role="status" className="text-sm text-[var(--ink-muted)]">Memeriksa akses admin…</p>;
+    return (
+      <p role="status" className="text-sm text-[var(--ink-muted)]">
+        Memeriksa akses admin…
+      </p>
+    );
   }
   if (!hasAdminCapability(access, capability)) {
     return (

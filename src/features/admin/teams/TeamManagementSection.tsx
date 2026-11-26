@@ -12,7 +12,10 @@ import { getAdminToken } from "@/lib/admin-auth";
 import { callSupabaseAdmin, isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
 import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
 
-type CatalogSettings = { disabledCodes: string[]; catalog: Array<BrandedTeam & { active: boolean }> };
+type CatalogSettings = {
+  disabledCodes: string[];
+  catalog: Array<BrandedTeam & { active: boolean }>;
+};
 type TeamCatalogDocument = { _id: string; disabledCodes?: string[] } | null;
 type ToggleTeam = (code: string, disabled: boolean) => Promise<unknown>;
 
@@ -59,7 +62,10 @@ function SupabaseTeamManagement() {
       ? undefined
       : {
           disabledCodes,
-          catalog: BRANDED_TEAMS.map((team) => ({ ...team, active: !disabledCodes.includes(team.code) })),
+          catalog: BRANDED_TEAMS.map((team) => ({
+            ...team,
+            active: !disabledCodes.includes(team.code),
+          })),
         };
   const toggleTeam: ToggleTeam = async (code, disabled) => {
     if (!document) throw new Error("Setting katalog tim belum tersedia.");
@@ -120,9 +126,9 @@ function TeamManagementView({
         <p className="eyebrow">Team Management</p>
         <h1 className="hero-display-md">Katalog Identitas Tim</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-          {catalog.length} identitas tim permanen. Nonaktifkan identitas untuk
-          menyembunyikannya dari picker registrasi (data & logo tetap aman). Kepemilikan identitas
-          dikelola per-room di panel tim masing-masing.
+          {catalog.length} identitas tim permanen. Nonaktifkan identitas untuk menyembunyikannya
+          dari picker registrasi (data & logo tetap aman). Kepemilikan identitas dikelola per-room
+          di panel tim masing-masing.
         </p>
         <p className="mt-1 text-xs text-[var(--ink-muted)]">
           {activeCount} aktif · {inactiveCount} nonaktif
@@ -180,9 +186,9 @@ function TeamManagementView({
       </div>
 
       <p className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-muted)]">
-        Tambah / edit nama, warna, atau upload logo tim baru belum tersedia di UI — katalog
-        dikurasi di kode (<code>src/lib/branded-teams.ts</code>) biar rendering logo di seluruh app
-        tetap stabil.
+        Tambah / edit nama, warna, atau upload logo tim baru belum tersedia di UI — katalog dikurasi
+        di kode (<code>src/lib/branded-teams.ts</code>) biar rendering logo di seluruh app tetap
+        stabil.
       </p>
     </div>
   );

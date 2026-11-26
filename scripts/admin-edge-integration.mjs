@@ -14,11 +14,15 @@ const SB = process.env.SUPABASE_BIN ?? "supabase";
 const run = `it${Date.now()}`;
 
 function sql(query) {
-  const out = execFileSync(SB, ["db", "query", `--remote=${REF}`, "--yes", "--agent", "no", "-o", "json", query], {
-    cwd: "/tmp",
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const out = execFileSync(
+    SB,
+    ["db", "query", `--remote=${REF}`, "--yes", "--agent", "no", "-o", "json", query],
+    {
+      cwd: "/tmp",
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
   const json = out.slice(out.indexOf("["));
   return JSON.parse(json.slice(0, json.lastIndexOf("]") + 1));
 }
@@ -30,7 +34,10 @@ function publishableKey() {
     stdio: ["ignore", "pipe", "pipe"],
   });
   const keys = JSON.parse(out.slice(out.indexOf("[")));
-  return keys.find((k) => k.type === "publishable")?.api_key ?? keys.find((k) => k.name === "anon").api_key;
+  return (
+    keys.find((k) => k.type === "publishable")?.api_key ??
+    keys.find((k) => k.name === "anon").api_key
+  );
 }
 
 const key = publishableKey();
@@ -47,7 +54,9 @@ function createAdmin(suffix, permissions, role = "admin") {
   const password = randomBytes(18).toString("base64url");
   const salt = randomBytes(16).toString("hex");
   const iterations = 210000;
-  const hash = pbkdf2Sync(password, Buffer.from(salt, "hex"), iterations, 32, "sha256").toString("hex");
+  const hash = pbkdf2Sync(password, Buffer.from(salt, "hex"), iterations, 32, "sha256").toString(
+    "hex",
+  );
   const username = `${run}_${suffix}`;
   const perms = `ARRAY[${permissions.map((p) => `'${p}'`).join(",")}]::text[]`;
   sql(`with a as (insert into plp_app.admins(username,password_hash,salt,iterations,label)
@@ -88,32 +97,68 @@ try {
     assert.equal(read.status, 200, JSON.stringify(read.body));
     const doc = read.body.result;
     const original = doc.disabledCodes ?? [];
-    const next = PROD ? original : original.includes("KHM") ? original.filter((c) => c !== "KHM") : [...original, "KHM"];
-    const save = await edge("saveAdminSettings", { adminToken, collection: "teamCatalogSettings", id: doc._id, patch: { disabledCodes: next } });
+    const next = PROD
+      ? original
+      : original.includes("KHM")
+        ? original.filter((c) => c !== "KHM")
+        : [...original, "KHM"];
+    const save = await edge("saveAdminSettings", {
+      adminToken,
+      collection: "teamCatalogSettings",
+      id: doc._id,
+      patch: { disabledCodes: next },
+    });
     assert.equal(save.status, 200, JSON.stringify(save.body));
-    const [row] = sql(`select payload->'disabledCodes' codes from plp_app.team_catalog_settings where id='${doc._id}'`);
+    const [row] = sql(
+      `select payload->'disabledCodes' codes from plp_app.team_catalog_settings where id='${doc._id}'`,
+    );
     assert.deepEqual([...row.codes].sort(), [...next].sort());
-    const reread = await edge("getAdminSettings", { adminToken, collection: "teamCatalogSettings" });
+    const reread = await edge("getAdminSettings", {
+      adminToken,
+      collection: "teamCatalogSettings",
+    });
     assert.deepEqual([...reread.body.result.disabledCodes].sort(), [...next].sort());
-    await edge("saveAdminSettings", { adminToken, collection: "teamCatalogSettings", id: doc._id, patch: { disabledCodes: original } });
+    await edge("saveAdminSettings", {
+      adminToken,
+      collection: "teamCatalogSettings",
+      id: doc._id,
+      patch: { disabledCodes: original },
+    });
   });
 
   await check("team catalog: RBAC denies an admin without team_management", async () => {
-    const r = await edge("getAdminSettings", { adminToken: roToken, collection: "teamCatalogSettings" });
+    const r = await edge("getAdminSettings", {
+      adminToken: roToken,
+      collection: "teamCatalogSettings",
+    });
     assert.equal(r.status, 403, JSON.stringify(r.body));
   });
 
   const suLogin = await edge("loginAdmin", superadmin);
   const suToken = suLogin.body.result.token ?? suLogin.body.result.adminToken;
 
-  await check("merch orderingMode cannot bypass catalog readiness through generic settings", async () => {
-    const read = await edge("getAdminSettings", { adminToken: suToken, collection: "merchSettings" });
-    const r = await edge("saveAdminSettings", { adminToken: suToken, collection: "merchSettings", id: read.body.result._id, patch: { orderingMode: "request_order" } });
-    assert.equal(r.status, 400, JSON.stringify(r.body));
-  });
+  await check(
+    "merch orderingMode cannot bypass catalog readiness through generic settings",
+    async () => {
+      const read = await edge("getAdminSettings", {
+        adminToken: suToken,
+        collection: "merchSettings",
+      });
+      const r = await edge("saveAdminSettings", {
+        adminToken: suToken,
+        collection: "merchSettings",
+        id: read.body.result._id,
+        patch: { orderingMode: "request_order" },
+      });
+      assert.equal(r.status, 400, JSON.stringify(r.body));
+    },
+  );
 
   await check("admin management: invite create -> list -> revoke (superadmin)", async () => {
-    const created = await edge("createAdminInvite", { adminToken: suToken, permissions: ["analytics"] });
+    const created = await edge("createAdminInvite", {
+      adminToken: suToken,
+      permissions: ["analytics"],
+    });
     assert.equal(created.status, 200, JSON.stringify(created.body));
     const invites = (await edge("listAdminInvites", { adminToken: suToken })).body.result;
     const invite = invites.find((i) => i.expiresAt === created.body.result.expiresAt) ?? invites[0];
@@ -131,13 +176,23 @@ try {
   // Only touches the temporary restricted admin's own access row.
   await check("admin management: grant -> readback -> revoke permission", async () => {
     const access = (await edge("listAdminAccess", { adminToken: suToken })).body.result;
-    const target = access.find((a) => (a.username ?? a.admin?.username ?? "").endsWith("_ro")) ?? access.find((a) => JSON.stringify(a).includes(`${run}_ro`));
+    const target =
+      access.find((a) => (a.username ?? a.admin?.username ?? "").endsWith("_ro")) ??
+      access.find((a) => JSON.stringify(a).includes(`${run}_ro`));
     assert.ok(target, "restricted admin missing from access list");
     const accessId = target.accessId ?? target.id ?? target._id;
-    assert.equal((await edge("grantPermission", { adminToken: suToken, accessId, capability: "merch" })).status, 200);
+    assert.equal(
+      (await edge("grantPermission", { adminToken: suToken, accessId, capability: "merch" }))
+        .status,
+      200,
+    );
     const [row] = sql(`select permissions from plp_app.admin_access where id='${accessId}'`);
     assert.ok(row.permissions.includes("merch"));
-    assert.equal((await edge("revokePermission", { adminToken: suToken, accessId, capability: "merch" })).status, 200);
+    assert.equal(
+      (await edge("revokePermission", { adminToken: suToken, accessId, capability: "merch" }))
+        .status,
+      200,
+    );
   });
 
   await check("mabar: read -> save maxPlayers -> DB -> readback -> restore", async () => {
@@ -145,9 +200,15 @@ try {
     assert.equal(read.status, 200, JSON.stringify(read.body));
     const row = read.body.result;
     const next = PROD ? row.maxPlayers : row.maxPlayers === 49 ? 48 : 49;
-    const save = await edge("saveSettings", { adminToken, id: row._id, patch: { maxPlayers: next } });
+    const save = await edge("saveSettings", {
+      adminToken,
+      id: row._id,
+      patch: { maxPlayers: next },
+    });
     assert.equal(save.status, 200, JSON.stringify(save.body));
-    const [db] = sql(`select (payload->>'maxPlayers')::int n from plp_app.mabar_settings where id='${row._id}'`);
+    const [db] = sql(
+      `select (payload->>'maxPlayers')::int n from plp_app.mabar_settings where id='${row._id}'`,
+    );
     assert.equal(db.n, next);
     assert.equal((await edge("getSettings", {})).body.result.maxPlayers, next);
     await edge("saveSettings", { adminToken, id: row._id, patch: { maxPlayers: row.maxPlayers } });
@@ -155,22 +216,35 @@ try {
 
   await check("mabar: invalid session is rejected", async () => {
     const row = (await edge("getSettings", {})).body.result;
-    const r = await edge("saveSettings", { adminToken: "0".repeat(64), id: row._id, patch: { maxPlayers: 40 } });
+    const r = await edge("saveSettings", {
+      adminToken: "0".repeat(64),
+      id: row._id,
+      patch: { maxPlayers: 40 },
+    });
     assert.ok(r.status === 401 || r.status === 403, JSON.stringify(r));
   });
 
-  if (!PROD) await check("portal status: maintenance -> readback -> restore", async () => {
-    const row = (await edge("getSettings", {})).body.result;
-    const original = row.portalStatus ?? "open";
-    const target = original === "maintenance" ? "open" : "maintenance";
-    const r = await edge("setPortalStatus", { adminToken, id: row._id, status: target, message: "Integration test", subtext: "auto" });
-    assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal((await edge("getSettings", {})).body.result.portalStatus, target);
-    await edge("setPortalStatus", { adminToken, id: row._id, status: original });
-    assert.equal((await edge("getSettings", {})).body.result.portalStatus, original);
-  });
+  if (!PROD)
+    await check("portal status: maintenance -> readback -> restore", async () => {
+      const row = (await edge("getSettings", {})).body.result;
+      const original = row.portalStatus ?? "open";
+      const target = original === "maintenance" ? "open" : "maintenance";
+      const r = await edge("setPortalStatus", {
+        adminToken,
+        id: row._id,
+        status: target,
+        message: "Integration test",
+        subtext: "auto",
+      });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal((await edge("getSettings", {})).body.result.portalStatus, target);
+      await edge("setPortalStatus", { adminToken, id: row._id, status: original });
+      assert.equal((await edge("getSettings", {})).body.result.portalStatus, original);
+    });
 } finally {
-  sql(`delete from plp_app.admin_invites where created_by_admin_id in (select id from plp_app.admins where username like '${run}_%');`) ;
+  sql(
+    `delete from plp_app.admin_invites where created_by_admin_id in (select id from plp_app.admins where username like '${run}_%');`,
+  );
   sql(`delete from plp_app.admin_sessions where admin_id in (select id from plp_app.admins where username like '${run}_%');
        delete from plp_app.admin_login_attempts where username like '${run}_%';
        delete from plp_app.admin_access where admin_id in (select id from plp_app.admins where username like '${run}_%');

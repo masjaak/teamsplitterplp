@@ -124,7 +124,10 @@ describe("plp-admin runtime binding and production operation gate", () => {
       ),
     );
     expect(allowed.status).toBe(200);
-    expect(prodRpc).toHaveBeenCalledWith("plp_settings_v1", expect.objectContaining({ p_operation: "setPortalStatus" }));
+    expect(prodRpc).toHaveBeenCalledWith(
+      "plp_settings_v1",
+      expect.objectContaining({ p_operation: "setPortalStatus" }),
+    );
   });
 
   it("routes scoped settings reads and writes through the guarded admin RPC", async () => {
@@ -186,7 +189,10 @@ describe("plp-admin runtime binding and production operation gate", () => {
     for (const [operation, args] of [
       ["openRegistration", { adminToken: "synthetic-admin-token", id: "x" }],
       ["listPendingMemberClaims", { adminToken: "synthetic-admin-token" }],
-      ["reviewMemberClaim", { adminToken: "synthetic-admin-token", claimId: "x", decision: "approved" }],
+      [
+        "reviewMemberClaim",
+        { adminToken: "synthetic-admin-token", claimId: "x", decision: "approved" },
+      ],
     ] as const) {
       const response = await prod(request(operation, args, "https://pakloginpak.web.id"));
       expect(response.status, operation).toBe(503);
@@ -225,7 +231,9 @@ describe("plp-admin runtime binding and production operation gate", () => {
       request("dashboardSummary", { adminToken }, "https://pakloginpak.web.id"),
     );
     expect(allowed.status).toBe(200);
-    expect(prodRpc).toHaveBeenCalledWith("plp_admin_dashboard_summary_v1", { p_admin_token: adminToken });
+    expect(prodRpc).toHaveBeenCalledWith("plp_admin_dashboard_summary_v1", {
+      p_admin_token: adminToken,
+    });
   });
 
   it("returns a correlation ID and logs upstream failures without request secrets", async () => {

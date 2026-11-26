@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { AdminSessionExpiredCard, RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
-import { AdminNotificationDataBridge, AdminNotificationUnavailable, type AdminNotificationCounts, useAdminNotificationCounts } from "./AdminNotifications";
+import {
+  AdminNotificationDataBridge,
+  AdminNotificationUnavailable,
+  type AdminNotificationCounts,
+  useAdminNotificationCounts,
+} from "./AdminNotifications";
 import { SidebarContent } from "./AdminSidebar";
 import { AdminHeaderBoundary } from "./AdminHeader";
 import { getAdminRouteCapability } from "@/lib/admin-nav";
@@ -136,7 +141,10 @@ function AdminShellFrame({
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
-      <RouteErrorBoundary key={revision} fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}>
+      <RouteErrorBoundary
+        key={revision}
+        fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}
+      >
         {!isSupabaseAdminShell && (
           <AdminNotificationDataBridge currentPath={currentPath} onChange={setNotifications} />
         )}
@@ -166,14 +174,14 @@ function AdminShellFrame({
           <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
             {notifications.adminSessionState === "expired" ? (
               <AdminSessionExpiredCard onRetry={() => setNotifications({})} />
+            ) : capability ? (
+              <RouteErrorBoundary resetKey={revision} label="Verifikasi kapabilitas admin">
+                <AdminCapabilityGate capability={capability} currentPath={currentPath}>
+                  {children}
+                </AdminCapabilityGate>
+              </RouteErrorBoundary>
             ) : (
-              capability ? (
-                <RouteErrorBoundary resetKey={revision} label="Verifikasi kapabilitas admin">
-                  <AdminCapabilityGate capability={capability} currentPath={currentPath}>
-                    {children}
-                  </AdminCapabilityGate>
-                </RouteErrorBoundary>
-              ) : children
+              children
             )}
           </div>
         </section>
@@ -223,4 +231,3 @@ function AdminNavWithNotifications({
     />
   );
 }
-

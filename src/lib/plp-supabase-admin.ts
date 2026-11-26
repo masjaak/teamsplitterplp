@@ -140,7 +140,12 @@ export function isSupabaseAdminShellRuntime(env: SupabaseDevRoomsEnv, pathname: 
 
 // Admin modules whose every runtime call is served by plp-admin. Others render a
 // migration notice inside the canonical shell instead of calling disabled Convex.
-const SUPABASE_READY_ADMIN_PATHS = new Set(["/admin", "/admin/admins", "/admin/team-management", "/admin/teams"]);
+const SUPABASE_READY_ADMIN_PATHS = new Set([
+  "/admin",
+  "/admin/admins",
+  "/admin/team-management",
+  "/admin/teams",
+]);
 
 export function isSupabaseReadyAdminPath(pathname: string): boolean {
   return SUPABASE_READY_ADMIN_PATHS.has(pathname.replace(/\/+$/, "") || "/admin");
@@ -193,7 +198,10 @@ export async function callSupabaseAdmin<T>(
     throw new SupabasePortalAdminError({ code, message }, response.status);
   }
   if (!("result" in body)) {
-    throw new SupabasePortalAdminError({ message: "Supabase Admin response is invalid." }, response.status);
+    throw new SupabasePortalAdminError(
+      { message: "Supabase Admin response is invalid." },
+      response.status,
+    );
   }
   return body.result as T;
 }
@@ -208,15 +216,15 @@ export async function callSupabaseDevPortalAdmin<T>(
     ? isSupabaseDevAnalyticsEnabled(env)
     : merchOrderingOperations.has(operation)
       ? isSupabaseDevMerchOrdersEnabled(env)
-    : publicReviewOperations.has(operation)
-      ? isSupabaseDevPublicReviewsEnabled(env)
-      : memberDatabaseOperations.has(operation)
-        ? isSupabaseDevMemberDatabaseEnabled(env)
-        : profileUpdateOperations.has(operation)
-          ? isSupabaseDevProfileUpdatesEnabled(env)
-          : adminSessionOperations.has(operation)
-            ? adminModes.some((isEnabled) => isEnabled(env))
-            : isSupabaseDevPortalStatusEnabled(env);
+      : publicReviewOperations.has(operation)
+        ? isSupabaseDevPublicReviewsEnabled(env)
+        : memberDatabaseOperations.has(operation)
+          ? isSupabaseDevMemberDatabaseEnabled(env)
+          : profileUpdateOperations.has(operation)
+            ? isSupabaseDevProfileUpdatesEnabled(env)
+            : adminSessionOperations.has(operation)
+              ? adminModes.some((isEnabled) => isEnabled(env))
+              : isSupabaseDevPortalStatusEnabled(env);
   if (!enabled) {
     throw new Error("Supabase DEV portal administration is not enabled for this runtime");
   }
