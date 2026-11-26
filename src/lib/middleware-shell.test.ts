@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import middleware from "../../middleware";
 
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock("convex/browser", () => ({
-  ConvexHttpClient: class { query = query; },
+const { query, endpoints } = vi.hoisted(() => ({ query: vi.fn(), endpoints: [] as string[] }));
+vi.mock("./plp-runtime-client", () => ({
+  PlpRuntimeClient: class {
+    query = query;
+    constructor(endpoint: string) { endpoints.push(endpoint); }
+  },
 }));
 
 const shell = '<html><head><title>PLP</title><meta property="og:title" content="PLP"/><meta property="og:image" content="/og-image.png"/></head><body><div data-spa-startup="true">Loading</div></body></html>';
@@ -12,7 +15,9 @@ let requestedPaths: string[];
 
 beforeEach(() => {
   requestedPaths = [];
-  vi.stubEnv("CONVEX_URL", "https://mellow-ermine-742.convex.cloud");
+  vi.stubEnv("VITE_SUPABASE_URL", "https://suvtgnqkjbafvaqcnpes.supabase.co");
+  vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_fixture");
+  endpoints.length = 0;
   query.mockReset();
   query.mockResolvedValue(null);
   vi.stubGlobal("fetch", vi.fn(async (url: URL) => {
@@ -46,11 +51,12 @@ describe("Edge metadata preserves the route hydration shell", () => {
     expect(response!.headers.get("x-plp-og")).toBe("room");
   });
 
-  it("keeps the hydration shell when Convex lookup fails", async () => {
+  it("keeps the hydration shell when the runtime lookup fails", async () => {
     query.mockRejectedValue(new Error("isolated lookup failure"));
     const response = await middleware(new Request("https://pakloginpak.web.id/room/example"));
     expect(await response!.text()).toContain('data-spa-startup="true"');
-    expect(response!.headers.get("x-plp-og-reason")).toBe("convex-error");
+    expect(response!.headers.get("x-plp-og-reason")).toBe("runtime-error");
+    expect(endpoints).toEqual(["https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime"]);
   });
 
   it("falls through to the platform rewrite if the shell is unavailable", async () => {

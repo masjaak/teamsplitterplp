@@ -9,7 +9,11 @@ import appCss from "../styles.css?url";
 const routeSmokeMode = import.meta.env.VITE_ROUTE_SMOKE_MODE as string | undefined;
 const rootResourceHints = getRootResourceHints({
   routeSmokeMode,
-  convexUrl: import.meta.env.VITE_CONVEX_URL as string | undefined,
+  // No preconnect to the retired Convex host once the Supabase runtime serves the app.
+  convexUrl:
+    import.meta.env.VITE_PLP_CONVEX_RUNTIME === "enabled"
+      ? undefined
+      : (import.meta.env.VITE_CONVEX_URL as string | undefined),
   clerkPublishableKey: import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined,
 });
 
