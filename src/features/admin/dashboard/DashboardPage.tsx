@@ -18,7 +18,11 @@ import { AdminDashboardWidgets } from "@/features/admin/shared/overview/AdminDas
 import { getSupabaseAdminToken } from "@/lib/admin-auth";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
-import { callSupabaseAdmin, isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
+import {
+  callSupabaseAdmin,
+  isCanonicalRuntimeEnabled,
+  isSupabaseAdminRuntime,
+} from "@/lib/plp-supabase-admin";
 
 type TournamentSummary = {
   activeRooms: number;
@@ -30,7 +34,8 @@ type TournamentSummary = {
 
 export function DashboardPage({ adminToken }: { adminToken: string }) {
   const env = getSupabaseDevRoomsEnvFromVite();
-  return isSupabaseAdminRuntime(env) ? (
+  // With the canonical runtime the original dashboard (all widgets) runs on Supabase via plp-runtime.
+  return isSupabaseAdminRuntime(env) && !isCanonicalRuntimeEnabled(env) ? (
     <SupabaseDashboardPage />
   ) : (
     <ConvexDashboardPage adminToken={adminToken} />
