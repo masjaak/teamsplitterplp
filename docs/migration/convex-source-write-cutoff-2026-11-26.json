@@ -47,5 +47,38 @@
   },
   "baselineComparison": "convex-source-delta-2026-11-26.json: 04:33Z export equals the 2026-11-18 baseline (0 inserts/updates/deletes, 137/137 storage records)",
   "conclusion": "Effective write cutoff: source content unchanged from 2026-11-18 baseline through 2026-11-26T07:22:21Z, and the platform rejects all function execution (queries, mutations, actions, schedules) since at least 07:20:29Z. Re-enabling requires a paid plan upgrade, which the owner has ruled out. Residual risk: an owner dashboard edit or CLI import would bypass functions; none is planned.",
-  "gate": "source_deltas_synced"
+  "gate": "source_deltas_synced",
+  "ownerAuthorization": {
+    "recordedAt": "2026-11-26T08:35:00Z",
+    "scope": "Permanent cessation of application and manual writes to Convex mellow-ermine-742; verified source_deltas_synced gate update authorized in DEV and PROD."
+  },
+  "finalCutoff": {
+    "cutoffAt": "2026-11-26T08:29:55.220Z",
+    "documentExport": {
+      "exportTimestampNs": 1795681760506924578,
+      "exportedAt": "2026-11-26T08:29:20.506Z",
+      "sha256": "b09c0098447b83949fbeba1cf4fc94a9c27bff9af8163be64b4d7209732fd880",
+      "jsonlFiles": 143,
+      "differingFromPrevious": 0
+    },
+    "storageExport": {
+      "exportTimestampNs": 1795681795220121839,
+      "records": 137,
+      "bytes": 166028343,
+      "metadataMismatchesVsPriorStorageExport": 0
+    },
+    "result": "Final document export is byte-identical (same zip SHA-256) to the 07:22Z export; storage metadata identical."
+  },
+  "writeProducersDisabled": [
+    {
+      "producer": "Hermes WhatsApp bridge PLP Ops (scripts/whatsapp-bridge/plp_ops_bridge.js) on the owner's Mac, launched by launchd ai.hermes.gateway",
+      "change": "Removed whatsapp.extra.hermes_ops.convex_url from ~/.hermes/config.yaml (backup config.yaml.bak-20261126-convex-cutoff); restarted gateway and bridge. New bridge env has no HERMES_CONVEX_URL so the bridge reports configured=false and skips heartbeat/claim/poll.",
+      "queuePreserved": "No queue or session files were removed; WhatsApp reconnected."
+    }
+  ],
+  "supabaseRuntimeWrites": "Writes already made in Supabase (member self-service, admin sessions, manual approvals, DEV mabar portal timestamps) are preserved; source has zero deltas so there is no conflict to merge. Settings import keeps newer runtime fields (settings-field-reconciliation.md).",
+  "sourceWriteCutoff": {
+    "status": "verified",
+    "writeFreezeAttested": true
+  }
 }
