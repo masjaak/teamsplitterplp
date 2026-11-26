@@ -6,6 +6,14 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Release 5 — runtime hardening, admin identities, edge OG (2026-11-27, Claude Code)
+
+- PRODUCTION: `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia` from `f38dcdc` (canonical now `5bf455e`, docs after). Rollback target `dpl_J7YvZnvEGm1oWtqRPeWrNeLbZYNu`.
+- Gates 8/11 (DEV+PROD): added `all_collections_modeled`, `app_backend_replaced` with `docs/migration/runtime-cutover-evidence-2026-11-26.md`. Remaining: `clerk_auth_rls_verified`, `full_e2e_regression_verified` (need owner admin invite + member session), `hermes_guardian_jobs_verified` (needs owner-approved activation with controlled recipients).
+- Fixed: 7 Convex admins missing from plp_app (4 active admins could not log in) → migration `20261126150000` (PROD+DEV). Middleware room OG queried Convex (`convex-error` on every shared room link) → runtime. Convex preconnect removed. Serializable retries (12, jittered) after `scripts/runtime-concurrency.mjs` found 2/12 failures under contention. Scheduler reports `skipped` for concurrently claimed jobs.
+- Runtime now bundles notificationActions/pushActions/sheetsBackupActions (web-push verified under Deno) and accepts Convex HTTP API `/api/{kind}` (Hermes bridge compatible); both inert until activation. Attendance modules were always registered (not Node-only).
+- Activation checklist (owner approval): copy VAPID_* and HERMES_HEARTBEAT_SECRET plus PLP_* flags from Convex env to Supabase PROD secrets (set PLP_SIDE_EFFECTS_MODE=production, CLERK_JWT_ISSUER_DOMAIN=PLP_EXPECTED_CLERK_JWT_ISSUER_DOMAIN=https://clerk.pakloginpak.web.id, APP_ORIGIN, PLP_RUNTIME_ENVIRONMENT=production, PLP_CRON_MODE=production); allow `https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime` in `convexEndpoint()` of `~/.hermes/hermes-agent/scripts/whatsapp-bridge/plp_ops_bridge.js` and restore `hermes_ops.convex_url` to that URL; test with the owner's own recipients first.
+
 ## Release 4 — scheduler + hydration fix (2026-11-26 late night, Claude Code)
 
 - PRODUCTION: `dpl_J7YvZnvEGm1oWtqRPeWrNeLbZYNu` from `98d6c77`. Rollback target `dpl_4BEWC6FS1eGr37rXrX8rPKBQ3cJG`.
