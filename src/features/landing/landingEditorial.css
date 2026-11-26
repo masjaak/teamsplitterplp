@@ -243,7 +243,8 @@
 .plp-editorial-section.plp-photo-section {
   position: relative;
   width: 100%;
-  min-height: max(640px, 100svh);
+  min-height: 100vh;
+  min-height: 100svh;
   padding: 0;
   overflow: clip;
   background: #171815;
@@ -251,14 +252,16 @@
 }
 
 .plp-photo-track[data-scroll-driven="true"] {
-  height: calc(var(--plp-story-stage-height, 100svh) + var(--plp-story-travel, 150vh));
+  height: calc(var(--plp-story-stage-height, 100svh) + var(--plp-story-travel, 0px));
 }
 
 .plp-photo-stage {
   position: relative;
   isolation: isolate;
-  height: max(640px, 100svh);
-  min-height: max(640px, 100svh);
+  height: 100vh;
+  height: 100svh;
+  min-height: 100vh;
+  min-height: 100svh;
   overflow: hidden;
   background: #252623;
 }
@@ -275,7 +278,8 @@
 .plp-photo-track[data-scroll-driven="true"] .plp-photo-stage {
   position: sticky;
   top: 0;
-  height: max(640px, 100svh);
+  height: 100vh;
+  height: 100svh;
   min-height: 0;
 }
 
@@ -1639,6 +1643,26 @@
   position: relative;
   overflow: clip;
 }
+.plp-closing-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px max(24px, calc((100% - 1280px) / 2));
+  background: #ffde50;
+  color: #171815;
+  font:
+    400 13px/1.5 "PLP A DM Sans",
+    sans-serif;
+}
+.plp-closing-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #171815;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .plp-closing-symbol {
   display: none;
 }
@@ -1693,6 +1717,22 @@
 }
 .plp-closing[data-enhanced="true"] .plp-closing-invitation {
   z-index: 3;
+}
+.plp-closing[data-enhanced="true"] .plp-closing-footer {
+  position: absolute;
+  z-index: 4;
+  right: max(24px, calc((100% - 1280px) / 2));
+  bottom: 8px;
+  left: max(24px, calc((100% - 1280px) / 2));
+  background: transparent;
+  padding: 12px 0;
+}
+@media (max-width: 767px) {
+  .plp-closing-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
 }
 
 .plp-editorial-activity-card h3 {

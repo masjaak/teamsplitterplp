@@ -24,4 +24,6 @@ it("renders the approved closing invitation with native signup and login destina
   );
   expect(document.querySelector(".plp-closing-circle")).not.toBeNull();
   expect(document.querySelector(".plp-cta-background")).toBeNull();
+  expect(screen.getByText("Urusan beres. Room siap.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Kembali ke atas" }).getAttribute("href")).toBe("#home");
 });

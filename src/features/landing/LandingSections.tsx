@@ -10,6 +10,8 @@ type ClosingMotionState = {
   circleScale: number;
   finalOpacity: number;
   finalY: number;
+  footerOpacity: number;
+  footerY: number;
 };
 
 type ClosingMotion = (
@@ -95,7 +97,8 @@ export function FinalCta() {
     const text = section.querySelector<HTMLElement>(".plp-closing-prelude p");
     const symbol = section.querySelector<HTMLElement>(".plp-closing-symbol img");
     const circle = section.querySelector<HTMLElement>(".plp-closing-circle");
-    if (!invitation || !text || !symbol || !circle) return;
+    const footer = section.querySelector<HTMLElement>(".plp-closing-footer");
+    if (!invitation || !text || !symbol || !circle || !footer) return;
 
     let request = 0;
     let disposed = false;
@@ -116,6 +119,9 @@ export function FinalCta() {
         symbol.style.removeProperty("transform");
         symbol.style.removeProperty("opacity");
         circle.style.removeProperty("transform");
+        footer.style.removeProperty("opacity");
+        footer.style.removeProperty("transform");
+        footer.style.removeProperty("visibility");
         return;
       }
 
@@ -133,6 +139,9 @@ export function FinalCta() {
       invitation.style.opacity = String(state.finalOpacity);
       invitation.style.transform = `translateY(${state.finalY}px)`;
       invitation.style.visibility = state.finalOpacity > 0.9 ? "visible" : "hidden";
+      footer.style.opacity = String(state.footerOpacity);
+      footer.style.transform = `translateY(${state.footerY}px)`;
+      footer.style.visibility = state.footerOpacity > 0 ? "visible" : "hidden";
     };
     const schedule = () => {
       if (!disposed && !request) request = requestAnimationFrame(draw);
@@ -209,6 +218,11 @@ export function FinalCta() {
           <Link to="/sign-in" className="plp-closing-login">
             Masuk PLP Apps
           </Link>
+        </div>
+        <div className="plp-closing-footer">
+          <span>PAK LOGIN PAK © 2026</span>
+          <span>Urusan beres. Room siap.</span>
+          <a href="#home">Kembali ke atas</a>
         </div>
       </div>
     </section>

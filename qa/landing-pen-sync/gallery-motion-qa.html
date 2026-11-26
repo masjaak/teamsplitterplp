@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QA ONLY · Gallery Motion</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+
+      .qa-gallery-boundary {
+        display: grid;
+        min-height: 100svh;
+        place-items: center;
+        padding: 24px;
+        background: #f5f4f0;
+        color: #171815;
+        font:
+          600 14px/1.5 "PLP A DM Sans",
+          sans-serif;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="plp-public plp-home">
+      <section class="qa-gallery-boundary">QA ONLY · before the synthetic Gallery stories</section>
+      <div id="qa-gallery-root"></div>
+      <section class="qa-gallery-boundary" id="qa-gallery-next">
+        QA ONLY · next section after all five stories
+      </section>
+    </main>
+    <script type="module" src="./gallery-motion-qa.tsx"></script>
+  </body>
+</html>

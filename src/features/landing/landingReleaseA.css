@@ -349,9 +349,23 @@
   background: #ecebe6;
 }
 .plp-editorial-review-story {
+  grid-area: 1 / 1;
   margin: 0;
 }
+.plp-editorial-review-quotes {
+  display: grid;
+}
+.plp-editorial-review-story.is-entering {
+  animation: plp-review-in 180ms ease-out both;
+}
+.plp-editorial-review-story.is-leaving {
+  animation: plp-review-out 180ms ease-out both;
+  pointer-events: none;
+}
 .plp-editorial-review blockquote {
+  max-width: 920px;
+  min-height: 3.45em;
+  margin: 0;
   font: 700 clamp(28px, 3.89vw, 56px)/1.15 var(--plp-a-display);
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
@@ -365,8 +379,7 @@
 }
 .plp-editorial-review figcaption {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
   margin-top: 32px;
 }
@@ -398,13 +411,41 @@
   flex-wrap: wrap;
   justify-content: end;
   gap: 4px;
+}
+.plp-editorial-review-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
   margin-top: 32px;
+}
+.plp-editorial-rotation {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #73756a;
+  border-radius: 8px;
+  background: transparent;
+  color: #171815;
+  font:
+    600 13px/1.2 "PLP A DM Sans",
+    sans-serif;
+  cursor: pointer;
+}
+.plp-editorial-rotation:focus-visible,
+.plp-editorial-dots button:focus-visible {
+  outline: 2px solid #171815;
+  outline-offset: 3px;
 }
 .plp-editorial-dots button {
   width: 44px;
   height: 44px;
   display: grid;
   place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 .plp-editorial-dots span {
   width: 8px;
@@ -416,6 +457,28 @@
   width: 10px;
   height: 10px;
   background: #171815;
+}
+@keyframes plp-review-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes plp-review-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plp-editorial-review-story.is-entering,
+  .plp-editorial-review-story.is-leaving {
+    animation: none;
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .plp-release-a :is(a, button):hover {
@@ -535,6 +598,7 @@
   }
   .plp-editorial-review blockquote {
     font-size: 32px;
+    min-height: 4.6em;
   }
   .plp-editorial-dots {
     gap: 0;
@@ -572,7 +636,9 @@
 }
 
 /* Pen V02 mobile: map metrics precede the snapshot/privacy caption. */
-.plp-a-map-note-mobile { display: none; }
+.plp-a-map-note-mobile {
+  display: none;
+}
 .plp-a-merch-image-trigger {
   display: block;
   width: 100%;
@@ -588,13 +654,19 @@
   outline-offset: 4px;
 }
 @media (max-width: 767px) {
-  .plp-a-map-note-desktop { display: none; }
-  .plp-a-map-note-mobile { display: block; }
+  .plp-a-map-note-desktop {
+    display: none;
+  }
+  .plp-a-map-note-mobile {
+    display: block;
+  }
 }
 
 /* Keep the native Indonesia base and authentic PLP archive visuals visible
    even when the public CMS collection has not been published. */
-.plp-a-map-plane { position: relative; }
+.plp-a-map-plane {
+  position: relative;
+}
 .plp-a-map-unavailable-note {
   position: absolute;
   inset-inline: 16px;

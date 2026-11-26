@@ -1,0 +1,50 @@
+{
+  "captured": "2026-11-26",
+  "scope": "local normal-motion browser QA; not field/device telemetry",
+  "browserEnvironment": {
+    "viewport": [1440, 900],
+    "devicePixelRatio": 1,
+    "networkEffectiveType": "4g",
+    "networkDownlinkMbps": 0.4,
+    "hallVariantSelected": "mobile because constrained downlink"
+  },
+  "webgl": {
+    "state": "ready",
+    "canvasCount": 1,
+    "context": "WebGL2",
+    "maxTextureSize": 16384,
+    "gpuTimerQuery": "not available from this browser tool"
+  },
+  "scrollFrameIntervalsMs": {
+    "sampleWindowMs": 1800,
+    "desktopPhases": [
+      { "phase": "intro", "frames": 29, "p50": 16.6, "p95": 18.3, "over33ms": 2 },
+      { "phase": "expansion", "frames": 29, "p50": 17.1, "p95": 51.6, "over33ms": 5 },
+      { "phase": "full-stage", "frames": 22, "p50": 17.1, "p95": 33.9, "over33ms": 8 },
+      { "phase": "hold", "frames": 31, "p50": 16.8, "p95": 33.9, "over33ms": 5 },
+      { "phase": "portal", "frames": 39, "p50": 16.7, "p95": 33.4, "over33ms": 3 },
+      { "phase": "reverse", "frames": 51, "p50": 16.9, "p95": 34.4, "over33ms": 6 },
+      { "phase": "reverse-end", "frames": 42, "p50": 17.1, "p95": 32.5, "over33ms": 3 }
+    ],
+    "mobileFull-stageSample": { "frames": 105, "p50": 16.7, "p95": 17.6, "over33ms": 4 }
+  },
+  "mainThread": {
+    "longTasksOver50msDuringMeasuredScroll": 0
+  },
+  "assetBytes": {
+    "mobileHallGlb": 3707896,
+    "desktopHallGlb": 8930400,
+    "trophyGlb": 3654724,
+    "flagGlb": 1138024,
+    "dracoWrapperJs": 58456,
+    "dracoDecoderWasm": 192420,
+    "optimizedTeamLogoWebpsCount": 40,
+    "optimizedTeamLogoWebpsTotal": 2067422,
+    "season3ChampionLosslessWebp": 2218816
+  },
+  "limitations": [
+    "Frame pacing varies by scroll phase; one desktop expansion sample exceeded 50ms p95.",
+    "The browser is constrained to 0.4Mbps and DPR 1, so the asset policy selected the complete mobile Hall on a 1440px viewport.",
+    "No hardware GPU timer or physical-device profile was available."
+  ]
+}

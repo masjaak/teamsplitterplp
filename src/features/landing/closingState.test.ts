@@ -49,4 +49,15 @@ describe("approved V06.1 closing timeline", () => {
     expect(finish.finalOpacity).toBe(1);
     expect(finish.finalY).toBe(0);
   });
+
+  it("reveals the compact Footer only after the final invitation arrives", () => {
+    const invitation = closingState(0.9, 1440, 900, 2200);
+    const footer = closingState(0.96, 1440, 900, 2200);
+    const finish = closingState(1, 1440, 900, 2200);
+
+    expect(invitation.footerOpacity).toBe(0);
+    expect(footer.footerOpacity).toBeGreaterThan(0);
+    expect(finish.footerOpacity).toBe(1);
+    expect(finish.footerY).toBe(0);
+  });
 });

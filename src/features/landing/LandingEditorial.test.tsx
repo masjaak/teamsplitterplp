@@ -146,6 +146,7 @@ describe("published photo stories", () => {
       const section = document.querySelector<HTMLElement>("#gallery");
       const stage = section?.querySelector<HTMLElement>(".plp-photo-stage--status");
       expect(section).not.toBeNull();
+      expect(section?.querySelector(".plp-photo-track")).toBeNull();
       expect(stage?.getAttribute("data-gallery-state")).toBe("empty");
       expect(stage?.contains(screen.getByRole("heading", { name: "KEGIATAN MEMBER." }))).toBe(true);
       expect(screen.getByRole("status").textContent).toMatch(/belum tersedia/i);
@@ -161,6 +162,55 @@ describe("published photo stories", () => {
       expect(emptySelector?.querySelector("button")).toBeNull();
       expect(section?.querySelector(".plp-photo-empty-status")).not.toBeNull();
       expect(section?.querySelector(".plp-photo-status")).toBeNull();
+    }
+  });
+
+  it.each([
+    [1440, 900],
+    [768, 844],
+    [390, 844],
+  ])("pins all five stories for their full viewport sequence at %i×%i", async (width, height) => {
+    const originalWidth = window.innerWidth;
+    const originalHeight = window.innerHeight;
+    Object.defineProperty(window, "innerWidth", { value: width, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: height, configurable: true });
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        const stageHeight = window.innerHeight;
+        return {
+          top: this.classList.contains("plp-photo-track") ? 0 : 0,
+          height: stageHeight,
+          width: window.innerWidth,
+          x: 0,
+          y: 0,
+          left: 0,
+          right: window.innerWidth,
+          bottom: stageHeight,
+          toJSON() {},
+        };
+      });
+    try {
+      const { container, unmount } = render(
+        <LandingPhotoStories
+          collection={ready(records(5).map((item) => ({ ...item, imageUrl: null })))}
+        />,
+      );
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      const track = container.querySelector<HTMLElement>(".plp-photo-track");
+      expect(track?.dataset.scrollDriven).toBe("true");
+      expect(track?.style.getPropertyValue("--plp-story-stage-height")).toBe(`${height}px`);
+      expect(track?.style.getPropertyValue("--plp-story-travel")).toBe(`${height * 5}px`);
+      expect(container.querySelectorAll(".plp-photo-selectors button")).toHaveLength(4);
+      fireEvent.click(screen.getByRole("button", { name: "Semua cerita (5)" }));
+      expect(container.querySelectorAll(".plp-photo-selectors button")).toHaveLength(6);
+      unmount();
+    } finally {
+      bounds.mockRestore();
+      Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+      Object.defineProperty(window, "innerHeight", { value: originalHeight, configurable: true });
     }
   });
 
