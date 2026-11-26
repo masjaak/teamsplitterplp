@@ -47,8 +47,8 @@ export function PublicLandingContent({
     !dataUnavailable &&
     (activeSnapshot === undefined || (activeSnapshot === null && dist === undefined));
   const mapUnavailable = dataUnavailable && dist === undefined && activeSnapshot == null;
-  const championsLoading = settings === undefined && !dataUnavailable;
-  const championsUnavailable = dataUnavailable && settings === undefined;
+  const championsLoading = settings === undefined && reviews === undefined && !dataUnavailable;
+  const championsUnavailable = settings === undefined && !championsLoading;
   const merchLoading =
     featuredProduct === undefined && showcaseProducts === undefined && !dataUnavailable;
   const merchUnavailable =

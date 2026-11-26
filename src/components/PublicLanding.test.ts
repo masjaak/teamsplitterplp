@@ -169,6 +169,20 @@ describe("PublicLanding V3 product contract", () => {
     );
   });
 
+  it("shows the approved Champion fallback after the public summary resolves without CMS slides", () => {
+    expect(contentSource).toContain(
+      "const championsLoading = settings === undefined && reviews === undefined && !dataUnavailable",
+    );
+    expect(contentSource).toContain(
+      "const championsUnavailable = settings === undefined && !championsLoading",
+    );
+    expect(championsSource).toContain("Kerja Bakti Turtle");
+    expect(championsSource).toContain(
+      "/images/landing-a/season-3-champion-kerja-bakti-turtle.webp",
+    );
+    expect(championsSource).toContain('href="/history"');
+  });
+
   it("does not fabricate a merch catalog when the public summary omits it", () => {
     expect(pageSource).not.toContain("showcaseProducts={");
     expect(pageSource).not.toContain("featuredProduct={");
