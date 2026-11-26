@@ -6,6 +6,12 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Pre-activation verification (2026-11-27, Claude Code)
+
+- Live production on `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia`: Convex logs show 0 executions while public, admin, room (incl. server-side OG) and sign-in routes were exercised; only DB cron is `plp-runtime-scheduler` (30/30 ticks HTTP 200 in 30 min).
+- Queues before delivery activation: hermesOutboundEvents has 0 claimable (427 delivered / 103 failed / 61 suppressed). 15 community-invite campaigns are `ready` (2026-07-23..09-14); they are sent only by an explicit admin queue action (`queueCampaignImpl`, rejects expired) — the noon job creates its own per-day campaign by idempotency key and does not release them. 494 push subscriptions are preserved.
+- Still owner-blocked: admin invite (no `/private/tmp/claude-501/invite` yet), member session, controlled recipients + activation approval, `tanstack-start-app` deletion (still present).
+
 ## Release 5 — runtime hardening, admin identities, edge OG (2026-11-27, Claude Code)
 
 - PRODUCTION: `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia` from `f38dcdc` (canonical now `5bf455e`, docs after). Rollback target `dpl_J7YvZnvEGm1oWtqRPeWrNeLbZYNu`.
