@@ -6,6 +6,16 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Release 4 — scheduler + hydration fix (2026-11-26 late night, Claude Code)
+
+- PRODUCTION: `dpl_J7YvZnvEGm1oWtqRPeWrNeLbZYNu` from `98d6c77`. Rollback target `dpl_4BEWC6FS1eGr37rXrX8rPKBQ3cJG`.
+- React #418 root cause: vercel.json serves the prerendered `/spa-shell` document for every non-root URL; RootApp branched on the real pathname during hydration. Fix: shell documents (marked by `<meta name="plp-spa-shell">`, which survives postbuild) hydrate with the masked path, then the real path after mount. Live: 0 page errors on /, /admin, /merch, /sign-in; staged: 0 on 11 routes.
+- Scheduler: `supabase/runtime/scheduler.ts` (outbox `_scheduled_functions`, crons, leases, retries, retention) driven by pg_cron every minute (`plp_runtime.scheduler_tick_v1`, Vault secrets `plp_scheduler_secret` / `plp_runtime_url`, Edge secret `PLP_SCHEDULER_SECRET`). DEV+PROD: `rooms:autoCloseRegistrations` runs every minute (HTTP 200 reports in `net._http_response`). External side effects remain OFF (`PLP_SIDE_EFFECTS_MODE` unset in Supabase), so crons.ts registers nothing else; notification delivery, invitation batches, match reminders and Hermes stay inactive until the owner approves activation with controlled recipients.
+- Hermes safety: all 591 historical `hermesOutboundEvents` are delivered/failed/suppressed; `claimOutbound` only claims pending/retry/expired-processing, so connecting Hermes cannot replay them.
+- Convex prod env inventory: no Google Sheets credentials were ever configured (Sheets backup had nothing to carry over). VAPID keys and HERMES_HEARTBEAT_SECRET exist on Convex and are needed for push/Hermes activation.
+- Owner-run harness: `scripts/e2e/prod-admin-e2e.mjs` (invite code via a private file, deleted on read, never printed).
+- Cloudflare: `tanstack-start-app` verified to have no routes, domains, workers.dev subdomain or bindings except the rotated SIGNING_KEY; media Workers independent. Deletion still blocked by the permission system (owner runs it).
+
 ## Release 3 — Convex-compatible Supabase runtime live (2026-11-26 night, Claude Code)
 
 - PRODUCTION: `dpl_4BEWC6FS1eGr37rXrX8rPKBQ3cJG` from `27f2fc0` with Vercel production env `VITE_PLP_CONVEX_RUNTIME=enabled`. Rollback target `dpl_DFhxdvCYLWmnqMnXNGAbkYiNMjoc` (see docs/RELEASE-ROLLBACK.md); removing the env flag and rebuilding also returns to the previous routing.
