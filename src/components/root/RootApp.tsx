@@ -53,6 +53,19 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
     setClientMounted(true);
   }, []);
 
+  // A tab or PWA still running an older release requests chunks that no longer exist:
+  // reload once to pick up the current build instead of failing to open.
+  useEffect(() => {
+    const onPreloadError = (event: Event) => {
+      if (sessionStorage.getItem("plp-preload-reload") === "1") return;
+      sessionStorage.setItem("plp-preload-reload", "1");
+      event.preventDefault();
+      window.location.reload();
+    };
+    window.addEventListener("vite:preloadError", onPreloadError);
+    return () => window.removeEventListener("vite:preloadError", onPreloadError);
+  }, []);
+
   useEffect(() => {
     if (typeof document === "undefined") return;
     if (!clientMounted) return;

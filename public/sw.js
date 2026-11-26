@@ -19,7 +19,7 @@
 //
 // Bumping CACHE_VERSION below forces a SW update on next page load.
 
-const CACHE_VERSION = "v20";
+const CACHE_VERSION = "v2026-11-27-asset-html-guard";
 const CACHE_NAME = `plp-${CACHE_VERSION}`;
 const DEFAULT_NOTIFICATION_ICON = "/icons/plp-icon-192-v3.png";
 const DEFAULT_NOTIFICATION_BADGE = "/icons/plp-badge-96.png";
@@ -78,12 +78,18 @@ function isNavigationRequest(req) {
   );
 }
 
+function isHtmlResponse(res) {
+  return (res.headers.get("content-type") || "").includes("text/html");
+}
+
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(req);
   if (cached) return cached;
   const fresh = await fetch(req);
-  if (fresh && fresh.status === 200 && fresh.type === "basic") {
+  // A hashed asset answered with HTML is the SPA shell for a removed chunk; caching it would break
+  // the app permanently for this install.
+  if (fresh && fresh.status === 200 && fresh.type === "basic" && !isHtmlResponse(fresh)) {
     cache.put(req, fresh.clone());
   }
   return fresh;

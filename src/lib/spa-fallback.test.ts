@@ -19,7 +19,9 @@ describe("production SPA fallback", () => {
     expect(viteConfig).toContain('outputPath: "/index.html"');
     expect(existsSync(shellRoutePath)).toBe(true);
     expect(vercelConfig.rewrites).toContainEqual({ source: "/", destination: "/index.html" });
-    expect(vercelConfig.rewrites).toContainEqual({ source: "/(.*)", destination: "/_shell.html" });
+    // Missing hashed assets must 404, never fall back to HTML (stale chunks would load the shell as JS).
+    expect(vercelConfig.rewrites).toContainEqual({ source: "/((?!assets/).*)", destination: "/_shell.html" });
+    expect(vercelConfig.rewrites).not.toContainEqual({ source: "/(.*)", destination: "/_shell.html" });
   });
 
   it("keeps TanStack's standard SPA hydration for the masked shell", () => {

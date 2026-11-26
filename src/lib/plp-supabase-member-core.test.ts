@@ -204,3 +204,12 @@ describe("PLP Supabase production member bridge", () => {
     expect(root).toContain("<MemberRecoveryPage />");
   });
 });
+
+describe("member runtime selection with the canonical runtime", () => {
+  it("routes members through plp-runtime when VITE_PLP_CONVEX_RUNTIME is enabled", async () => {
+    const { isSupabaseMemberRuntime } = await import("./plp-supabase-member-core");
+    const prod = { VITE_PLP_RUNTIME_ENVIRONMENT: "production", VITE_PLP_BACKEND_SOURCE: "supabase_prod_core" };
+    expect(isSupabaseMemberRuntime(prod)).toBe(true);
+    expect(isSupabaseMemberRuntime({ ...prod, VITE_PLP_CONVEX_RUNTIME: "enabled" })).toBe(false);
+  });
+});
