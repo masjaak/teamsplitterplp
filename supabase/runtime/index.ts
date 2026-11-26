@@ -7,9 +7,31 @@ import { buildRegistry, invoke, type Kind } from "./invoke.ts";
 import { PostgresStore, storeStats } from "./postgres_store.ts";
 import { verifyIdentity } from "./auth.ts";
 import { createStorage, registerUpload } from "./storage.ts";
+import { runTick, type CronSpec } from "./scheduler.ts";
+import { parseRuntimeRequest } from "./http_api.ts";
+import crons from "../../convex/crons.ts";
 import type { Indexes, Value } from "./database.ts";
 
 const registry = buildRegistry(MODULES);
+// deno-lint-ignore no-explicit-any
+const cronSpecs: CronSpec[] = Object.entries((crons as any).crons).map(
+  ([name, c]: [string, any]) => ({
+    name,
+    path: c.name,
+    args: c.args?.[0] ?? {},
+    schedule: c.schedule,
+  }),
+);
+// crons.ts registers nothing while external side effects are off; room auto-close is internal-only
+// and must keep running, so mirror its crons.ts entry here.
+if (!cronSpecs.some((c) => c.name === "auto-close-room-registration")) {
+  cronSpecs.push({
+    name: "auto-close-room-registration",
+    path: "rooms:autoCloseRegistrations",
+    args: {},
+    schedule: { type: "interval", minutes: 1 },
+  });
+}
 const indexes: Indexes = Object.fromEntries(
   // deno-lint-ignore no-explicit-any
   Object.entries((schema as any).tables).map(([name, table]: [string, any]) => [
@@ -41,7 +63,9 @@ async function serializable<T>(fn: (store: PostgresStore) => Promise<T>): Promis
         fn(new PostgresStore(tx)),
       )) as T;
     } catch (error) {
-      if ((error as { code?: string }).code !== "40001" || attempt >= 5) throw error;
+      if ((error as { code?: string }).code !== "40001" || attempt >= 12) throw error;
+      // Jittered, growing backoff so contending transactions stop colliding in lockstep.
+      await new Promise((resolve) => setTimeout(resolve, Math.random() * 25 * attempt));
     }
   }
 }
@@ -63,6 +87,25 @@ Deno.serve(async (request) => {
   let kind: Kind, path: string, args: Record<string, Value>;
   try {
     const body = await request.json();
+    if (body.kind === "runScheduled") {
+      // Invoked every minute by pg_cron with the scheduler secret.
+      const secret = Deno.env.get("PLP_SCHEDULER_SECRET");
+      if (!secret || request.headers.get("x-plp-scheduler-secret") !== secret)
+        return reply({ status: "error" }, 403);
+      const report = await runTick(
+        registry,
+        {
+          store: new PostgresStore(sql),
+          indexes,
+          identity: null,
+          transaction: serializable,
+          storage: (s: PostgresStore) => createStorage(s, media),
+        },
+        cronSpecs,
+      );
+      console.log(JSON.stringify({ scheduler: report, crons: cronSpecs.map((c) => c.name) }));
+      return reply({ status: "success", value: report });
+    }
     if (body.kind === "registerUpload") {
       try {
         await registerUpload(new PostgresStore(sql), media, body);
@@ -71,10 +114,9 @@ Deno.serve(async (request) => {
         return reply({ status: "error", errorMessage: "Upload rejected." }, 403);
       }
     }
-    if (!["query", "mutation", "action"].includes(body.kind) || typeof body.path !== "string")
-      throw new Error();
-    ({ kind, path } = body);
-    args = body.args ?? {};
+    const parsed = parseRuntimeRequest(new URL(request.url).pathname, body);
+    if (!parsed) throw new Error();
+    ({ kind, path, args } = parsed);
   } catch {
     return reply({ status: "error", errorMessage: "Invalid request." }, 400);
   }

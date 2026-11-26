@@ -34,7 +34,7 @@
 // won't refresh the preview until cache expiry. Acceptable for
 // internal mabar use.
 
-import { ConvexHttpClient } from "convex/browser";
+import { PlpRuntimeClient } from "./src/lib/plp-runtime-client";
 import { api } from "./convex/_generated/api";
 
 export const config = {
@@ -299,11 +299,13 @@ export default async function middleware(request: Request) {
   // over the hardcoded ROOM_OG_OVERRIDES fallback.
   let room: RoomLike | null = null;
   try {
-    const convexUrl = process.env.CONVEX_URL;
-    if (!convexUrl) {
+    // Room metadata comes from the Supabase runtime (Convex is retired).
+    const supabaseUrl = process.env.VITE_SUPABASE_URL?.replace(/\/$/, "");
+    const publishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!supabaseUrl || !publishableKey) {
       ogReason = "missing-env";
     } else {
-      const convex = new ConvexHttpClient(convexUrl);
+      const convex = new PlpRuntimeClient(`${supabaseUrl}/functions/v1/plp-runtime`, publishableKey);
       const [roomRow, bracketBoard, validCount] = await Promise.all([
         convex.query(api.rooms.getRoomByCode, { roomCode }),
         convex
@@ -326,7 +328,7 @@ export default async function middleware(request: Request) {
       );
     }
   } catch {
-    ogReason = "convex-error";
+    ogReason = "runtime-error";
   }
 
   // 2.5) Apply per-room OG override (if any). Resolution precedence:

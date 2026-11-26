@@ -77,17 +77,20 @@ await context.addInitScript(() => {
       draws: probe.draws, canvas: world?.querySelectorAll("canvas").length });
   }, 100);
 });
-const page = await context.newPage();
-const errors = [], consoleErrors = [], requests = [], states = [];
-page.on("pageerror", error => errors.push(error.message));
-page.on("console", message => {
-  if (message.type() === "error") consoleErrors.push(message.text());
-});
-page.on("response", response => {
-  const url = new URL(response.url());
-  requests.push({ url: url.origin + url.pathname, status: response.status() });
-});
-page.on("requestfailed", request => requests.push({ url: new URL(request.url()).pathname, failure: request.failure()?.errorText }));
+let page = await context.newPage();
+let errors = [], consoleErrors = [], requests = [];
+const states = [];
+let warmupDiagnostics;
+function observe(target, errorList, consoleList, requestList) {
+  target.on("pageerror", error => errorList.push(error.message));
+  target.on("console", message => { if (message.type() === "error") consoleList.push(message.text()); });
+  target.on("response", response => {
+    const url = new URL(response.url());
+    requestList.push({ url: url.origin + url.pathname, status: response.status() });
+  });
+  target.on("requestfailed", request => requestList.push({ url: new URL(request.url()).pathname, failure: request.failure()?.errorText }));
+}
+observe(page, errors, consoleErrors, requests);
 async function state(label) {
   const value = await page.evaluate(() => {
     const hero = document.querySelector("#home"), world = document.querySelector(".plp-hall-world");
@@ -108,7 +111,13 @@ try {
   if (scenario === "warm") {
     await page.waitForFunction(() => ["ready", "fallback"].includes(document.querySelector(".plp-hall-world")?.dataset.webgl), undefined, { timeout: 60_000 });
     await page.waitForLoadState("networkidle");
-    await page.reload({ waitUntil: "domcontentloaded" });
+    warmupDiagnostics = { errors, consoleErrors, requests };
+    const warmupPage = page;
+    errors = []; consoleErrors = []; requests = [];
+    page = await context.newPage();
+    observe(page, errors, consoleErrors, requests);
+    await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+    await warmupPage.close();
   }
   await state("initial");
   if (scenario === "delayed") {
@@ -203,7 +212,7 @@ try {
     resources: performance.getEntriesByType("resource").filter(e => /plp-hall|team-logos/.test(e.name)).map(e => ({ path: new URL(e.name).pathname, start: e.startTime, duration: e.duration, bytes: e.transferSize })) }));
   const platformLimitations = new URL(baseURL).hostname.endsWith(".vercel.app") && requests.some(r => r.url.includes("/manifest.webmanifest") && r.failure)
     ? ["Protected Preview anonymous manifest fetch failed; authenticated Preview and public Production return 200. All original errors retained."] : [];
-  await writeFile(resolve(output, "audit.json"), JSON.stringify({ baseURL, engine, scenario, viewport, states, audit, requests, errors, consoleErrors, platformLimitations }, null, 2));
+  await writeFile(resolve(output, "audit.json"), JSON.stringify({ baseURL, engine, scenario, viewport, states, audit, requests, errors, consoleErrors, platformLimitations, warmupDiagnostics }, null, 2));
   await context.close();
   await browser.close();
   console.log(JSON.stringify({ engine, scenario, states, errors, failed: requests.filter(r => r.failure || r.status >= 400), output }, null, 2));

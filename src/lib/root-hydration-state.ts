@@ -46,3 +46,20 @@ export function getRootBootState({
   if (slowElapsed) return "clerk_slow";
   return "clerk_loading";
 }
+
+/**
+ * Vercel serves the prerendered /spa-shell document for every non-root URL (vercel.json).
+ * Its first client render must match that markup, so it uses the masked path until mounted.
+ */
+export function getRootRenderPath(input: {
+  pathname: string;
+  clientMounted: boolean;
+  shellDocument: boolean;
+}): string {
+  return input.shellDocument && !input.clientMounted ? "/spa-shell" : input.pathname;
+}
+
+/** Only the prerendered /spa-shell document carries this head marker (postbuild strips preloads). */
+export function isSpaShellDocument(): boolean {
+  return typeof document !== "undefined" && !!document.querySelector('meta[name="plp-spa-shell"]');
+}

@@ -93,3 +93,13 @@ describe("root Clerk boot state", () => {
     }
   });
 });
+
+describe("SPA shell hydration path", () => {
+  it("hydrates the Vercel /_shell.html document with the masked /spa-shell path, then the real path", async () => {
+    const { getRootRenderPath } = await import("./root-hydration-state");
+    expect(getRootRenderPath({ pathname: "/admin", clientMounted: false, shellDocument: true })).toBe("/spa-shell");
+    expect(getRootRenderPath({ pathname: "/admin", clientMounted: true, shellDocument: true })).toBe("/admin");
+    // Real SSR (dev server, prerendered "/") already rendered the actual path.
+    expect(getRootRenderPath({ pathname: "/admin", clientMounted: false, shellDocument: false })).toBe("/admin");
+  });
+});

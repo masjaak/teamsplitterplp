@@ -21,7 +21,12 @@ import {
 } from "@/lib/auth-view";
 import { registerPlpServiceWorker } from "@/lib/pwa-update-manager";
 import { readStandaloneRootLaunchTarget } from "@/lib/pwa-launch";
-import { getRootBootState, getRootHydrationPhase } from "@/lib/root-hydration-state";
+import {
+  getRootBootState,
+  getRootHydrationPhase,
+  getRootRenderPath,
+  isSpaShellDocument,
+} from "@/lib/root-hydration-state";
 import { GlobalPortalGate } from "../PortalGate";
 import { RouteErrorBoundary } from "../RouteErrorBoundary";
 import { PushSubscriptionLifecycle } from "../PushSubscriptionLifecycle";
@@ -68,7 +73,11 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   // <SignIn />. Both components run in the same auth-gated container
   // — only the visible Clerk card differs.
   const router = useRouter();
-  const pathname = router.state.location.pathname;
+  const pathname = getRootRenderPath({
+    pathname: router.state.location.pathname,
+    clientMounted,
+    shellDocument: isSpaShellDocument(),
+  });
   // Isolated DEV admin recovery must never mount Convex hooks or PushSubscriptionLifecycle.
   const prodCoreCutover =
     import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
