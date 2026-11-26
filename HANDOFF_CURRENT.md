@@ -6,6 +6,15 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Owner confirmations and verification (2026-11-27, Claude Code)
+
+- Owner confirmed: production admin dashboard works, admin login tested manually, Hermes running, Worker deletion approved.
+- `tanstack-start-app` DELETED (account 65fb03db…, only the two accidental 2026-11-26 deployments; no routes/domains/bindings). plp-media-dev/prod and plp-public-landing-assets intact; prod signed media 200 and landing images 200 after deletion.
+- Clerk in production: a real member session passed runtime JWT verification (issuer https://clerk.pakloginpak.web.id, template `convex`) and `signedUsers:upsertCurrentUserSeen` updated that member's existing record (2026-11-26 15:05Z, no duplicate) — token propagation and identity mapping evidence. Member functions bind identity from the token only (`requireCurrentClerkUserId`), not args. PROD negatives: no token → Unauthorized; forged JWT → rejected; plp_runtime/plp_app/plp_domain not exposed via PostgREST (PGRST106).
+- Two-identity cross-member test (`scripts/runtime-member-e2e.mjs`, DEV Clerk test emails) blocked: DEV Clerk bot protection rejects programmatic sign-up ("failed security validations"); not bypassed. Needs two owner-created test member accounts.
+- Production admin E2E: fixture admins via SQL are blocked by the permission system; use the owner invite path (`scripts/e2e/prod-admin-e2e.mjs`, now also supports an RBAC-limited second account).
+- Hermes actual state: WhatsApp bridge connected (queue 0) but PLP Ops not connected to Supabase (no runtime URL, no heartbeat). Connecting requires PLP_SIDE_EFFECTS_MODE=production, which globally enables notification/push/invitation delivery → owner activation decision.
+
 ## Pre-activation verification (2026-11-27, Claude Code)
 
 - Live production on `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia`: Convex logs show 0 executions while public, admin, room (incl. server-side OG) and sign-in routes were exercised; only DB cron is `plp-runtime-scheduler` (30/30 ticks HTTP 200 in 30 min).
