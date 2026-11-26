@@ -27,6 +27,7 @@ export default defineConfig({
             "src/**/*.test.{ts,tsx}",
             "convex/**/*.test.ts",
             "scripts/**/*.test.ts",
+            "cloudflare/**/*.test.ts",
           ],
           exclude: ["node_modules", "dist", "convex/_generated", "convex/integration/**"],
           // Keep tests fast and deterministic.

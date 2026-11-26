@@ -7,6 +7,38 @@
 //    blowing up the whole React tree.
 import { ConvexReactClient } from "convex/react";
 import { ConvexHttpClient } from "convex/browser";
+import { PlpRuntimeClient } from "./plp-runtime-client";
+
+const SUPABASE_PROJECTS = new Set([
+  "https://rlbyswuwtbhssbicgeao.supabase.co",
+  "https://suvtgnqkjbafvaqcnpes.supabase.co",
+]);
+let _runtime: PlpRuntimeClient | null | undefined;
+
+/** The Convex-compatible Supabase runtime client, when this build is bound to a PLP Supabase project. */
+export function getRuntimeClient(): PlpRuntimeClient | null {
+  if (_runtime !== undefined) return _runtime;
+  const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, "");
+  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+  if (!url || !key || !SUPABASE_PROJECTS.has(url)) return (_runtime = null);
+  const client = new PlpRuntimeClient(`${url}/functions/v1/plp-runtime`, key);
+  if (typeof window !== "undefined") {
+    window.addEventListener("focus", () => client.invalidate());
+    // Fallback when the realtime channel is unavailable.
+    window.setInterval(() => client.invalidate(), 30_000);
+    void import("@supabase/supabase-js").then(({ createClient }) => {
+      createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+        .channel("plp-runtime-table-versions")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "plp_runtime_table_versions_v1" },
+          () => client.invalidate(),
+        )
+        .subscribe();
+    });
+  }
+  return (_runtime = client);
+}
 
 let _client: ConvexReactClient | null | undefined;
 let _httpClient: ConvexHttpClient | null | undefined;
@@ -21,6 +53,8 @@ export function getConvexUrl(): string | undefined {
  */
 export function getConvexClient(): ConvexReactClient | null {
   if (_client !== undefined) return _client;
+  const runtime = getRuntimeClient();
+  if (runtime) return (_client = runtime as unknown as ConvexReactClient);
   const url = getConvexUrl();
   if (!url) {
     _client = null;
@@ -37,6 +71,8 @@ export function getConvexClient(): ConvexReactClient | null {
  */
 export function getConvexHttpClient(): ConvexHttpClient | null {
   if (_httpClient !== undefined) return _httpClient;
+  const runtime = getRuntimeClient();
+  if (runtime) return (_httpClient = runtime as unknown as ConvexHttpClient);
   const url = getConvexUrl();
   if (!url) {
     _httpClient = null;
@@ -46,5 +82,4 @@ export function getConvexHttpClient(): ConvexHttpClient | null {
   return _httpClient;
 }
 
-export const MISSING_CONVEX_URL_MESSAGE =
-  "Missing Convex environment variable: VITE_CONVEX_URL";
+export const MISSING_CONVEX_URL_MESSAGE = "Missing Convex environment variable: VITE_CONVEX_URL";

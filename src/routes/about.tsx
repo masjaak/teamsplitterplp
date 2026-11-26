@@ -1,8 +1,5 @@
 // /about — public Pak Login Pak identity page.
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
-import { api } from "../../convex/_generated/api";
 import {
   buildLandingAssetMap,
   getLandingAssetImages,
@@ -11,10 +8,8 @@ import {
 import { buildPublicSocialLinks, PublicFooter, PublicNav } from "@/features/landing/PublicChrome";
 import { ArrowUpRight, Camera, Map, Users } from "lucide-react";
 import { useMemo } from "react";
-
-type CommunitySettings = {
-  sosmedLinks: Array<{ platform: string; username: string; url: string }>;
-};
+import { PUBLIC_LANDING_ASSETS } from "@/features/landing/LandingPage";
+import { usePublicRpc } from "@/features/landing/landingPublicApi";
 
 type LandingStats = {
   signedInMembersCount: number;
@@ -42,15 +37,11 @@ export const Route = createFileRoute("/about")({
 });
 
 function AboutPage() {
-  const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | CommunitySettings
-    | null
-    | undefined;
-  const stats = useQuery(anyApi.landingStats.getLandingStats, {}) as LandingStats | undefined;
-  const assets = useQuery(api.landingAssets.listPublic, {}) as LandingImageAsset[] | undefined;
-  const assetMap = useMemo(() => buildLandingAssetMap(assets), [assets]);
-  const socialLinks = buildPublicSocialLinks(settings?.sosmedLinks ?? []);
-  const loading = assets === undefined;
+  // Same sanitized sources as the landing: summary stats and the allowlisted R2 images.
+  const { data: stats } = usePublicRpc<LandingStats>("plp_public_landing_summary_v1");
+  const assetMap = useMemo(() => buildLandingAssetMap(PUBLIC_LANDING_ASSETS), []);
+  const socialLinks = buildPublicSocialLinks([]);
+  const loading = false;
 
   return (
     <main className="plp-public plp-about">

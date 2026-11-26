@@ -5,7 +5,7 @@ import { DRACOLoader } from "../three/examples/jsm/loaders/DRACOLoader.js";
 import { mix, heroState } from "./scene-state.mjs";
 import { contain } from "./team-schedule.mjs";
 import { TeamDisplayController } from "./team-display.mjs";
-import { createHeroAssets } from "./hero-assets.mjs";
+import { createHeroAssets } from "./hero-assets.mjs?v=motion-17";
 import { heroReveal } from "./hero-reveal.mjs";
 
 export async function createClubhouse(
@@ -131,6 +131,7 @@ export async function createClubhouse(
   });
   for (const team of controller.current) controller.texture(team).catch(() => {});
   const modelResults = await modelResultsPromise;
+  signal?.throwIfAborted();
   draco.dispose();
   const failures = modelResults.flatMap((r, i) => r.status === "rejected" ? [["hall", "trophy", "flag"][i]] : []);
   if (failures.length) throw new Error(modelResults.flatMap((result, i) => result.status === "rejected" ? [`${modelFiles[i]}: ${result.reason?.message ?? result.reason}`] : []).join("; "));
@@ -264,6 +265,7 @@ export async function createClubhouse(
     slots.push(emblem);
   }
   await controller.initialize();
+  signal?.throwIfAborted();
   timings.initialLogosReady = performance.now();
   let previous = -1, renderedWidth = 0, renderedHeight = 0;
   const diagnostics = {

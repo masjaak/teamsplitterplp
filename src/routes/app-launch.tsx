@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useAuth, useUser } from "@clerk/tanstack-react-start";
-import { useQuery } from "convex/react";
+import { useQuery as useConvexQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { useQuery as useTanstackQuery } from "@tanstack/react-query";
 
 import { PlpLoadingScreen } from "@/components/PlpLoadingScreen";
 import type { MemberStatusProfile } from "@/lib/member-status";
+import {
+  isSupabaseMemberRuntime,
+  memberRecordToStatusProfile,
+  readMemberProfile,
+  type MemberRuntimeEnv,
+} from "@/lib/plp-supabase-member-core";
 import { resolveAppLaunchDecision, shouldAttemptLaunchRedirect } from "@/lib/pwa-launch";
 
 const LAUNCH_SLOW_MS = 2500;
@@ -27,11 +34,88 @@ export const Route = createFileRoute("/app-launch")({
   component: AppLaunch,
 });
 
+const memberEnv = import.meta.env as MemberRuntimeEnv;
+
 function AppLaunch() {
-  const router = useRouter();
   const { redirectTo } = Route.useSearch();
+  return isSupabaseMemberRuntime(memberEnv) ? (
+    <SupabaseAppLaunch redirectTo={redirectTo} />
+  ) : (
+    <ConvexAppLaunch redirectTo={redirectTo} />
+  );
+}
+
+function ConvexAppLaunch({ redirectTo }: { redirectTo?: string }) {
   const { isLoaded: clerkLoaded, isSignedIn } = useAuth();
   const { user, isLoaded: userLoaded } = useUser();
+  const profile = useConvexQuery(
+    anyApi.profiles.getMyProfile,
+    clerkLoaded && isSignedIn && userLoaded && user ? { clerkUserId: user.id } : "skip",
+  ) as MemberStatusProfile | null | undefined;
+
+  return (
+    <AppLaunchFlow
+      clerkLoaded={clerkLoaded}
+      signedIn={isSignedIn}
+      userLoaded={userLoaded}
+      hasUser={Boolean(user)}
+      profile={profile}
+      profileLoadFailed={false}
+      requestedDestination={redirectTo}
+    />
+  );
+}
+
+function SupabaseAppLaunch({ redirectTo }: { redirectTo?: string }) {
+  const { isLoaded: clerkLoaded, isSignedIn, userId, getToken } = useAuth();
+  const { user, isLoaded: userLoaded } = useUser();
+  const profileQuery = useTanstackQuery({
+    queryKey: ["plp", "supabase-member", "app-launch", userId],
+    queryFn: () => {
+      if (!userId) throw new Error("Clerk user identity missing.");
+      return readMemberProfile(memberEnv, getToken, userId);
+    },
+    enabled: clerkLoaded && isSignedIn === true && userLoaded && Boolean(user && userId),
+    retry: false,
+    staleTime: 0,
+  });
+  const profile =
+    profileQuery.data === undefined ? undefined : memberRecordToStatusProfile(profileQuery.data);
+
+  return (
+    <AppLaunchFlow
+      clerkLoaded={clerkLoaded}
+      signedIn={isSignedIn}
+      userLoaded={userLoaded}
+      hasUser={Boolean(user && userId)}
+      profile={profile}
+      profileLoadFailed={profileQuery.isError}
+      requestedDestination={redirectTo}
+      onRetry={() => void profileQuery.refetch()}
+    />
+  );
+}
+
+function AppLaunchFlow({
+  clerkLoaded,
+  signedIn,
+  userLoaded,
+  hasUser,
+  profile,
+  profileLoadFailed,
+  requestedDestination,
+  onRetry,
+}: {
+  clerkLoaded: boolean;
+  signedIn: boolean | undefined;
+  userLoaded: boolean;
+  hasUser: boolean;
+  profile: MemberStatusProfile | null | undefined;
+  profileLoadFailed: boolean;
+  requestedDestination?: string;
+  onRetry?: () => void;
+}) {
+  const router = useRouter();
   const [clientMounted, setClientMounted] = useState(false);
   const [slowElapsed, setSlowElapsed] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
@@ -52,21 +136,17 @@ function AppLaunch() {
     };
   }, [retryCycle]);
 
-  const profile = useQuery(
-    anyApi.profiles.getMyProfile,
-    clerkLoaded && isSignedIn && userLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as MemberStatusProfile | null | undefined;
-
   const launchState = resolveAppLaunchDecision({
     clientMounted,
     clerkLoaded,
-    signedIn: isSignedIn,
+    signedIn,
     userLoaded,
-    hasUser: Boolean(user),
+    hasUser,
     profile,
-    requestedDestination: redirectTo,
+    requestedDestination,
     timedOut,
     navigationFailed,
+    profileLoadFailed,
   });
 
   useEffect(() => {
@@ -98,6 +178,7 @@ function AppLaunch() {
                 setTimedOut(false);
                 setNavigationFailed(false);
                 setRetryCycle((cycle) => cycle + 1);
+                onRetry?.();
               }}
               className="soft-button-primary"
             >

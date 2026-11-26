@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
 
@@ -20,6 +20,14 @@ const context = await browser.newContext({
   ...(scenario === "mobile" ? { hasTouch: true, isMobile: engine !== "firefox" } : {}),
   recordVideo: { dir: output, size: viewport },
 });
+if (process.env.PLP_QA_PREVIEW_AUTH_FILE) {
+  const { url } = JSON.parse(await readFile(process.env.PLP_QA_PREVIEW_AUTH_FILE, "utf8"));
+  assert.equal(new URL(url).origin, new URL(baseURL).origin, "Preview grant is scoped to this origin");
+  assert.ok(new URL(baseURL).hostname.endsWith(".vercel.app"));
+  const authorization = await context.request.get(url, { maxRedirects: 0 });
+  assert.ok(authorization.status() < 400, "Preview authorization succeeded");
+  assert.ok((await context.cookies()).length > 0, "Preview cookie is available without warming browser assets");
+}
 if (scenario === "delayed") {
   await context.route("**/models/*.glb", async route => {
     await new Promise(resolve => setTimeout(resolve, 15_000));
@@ -70,8 +78,11 @@ await context.addInitScript(() => {
   }, 100);
 });
 const page = await context.newPage();
-const errors = [], requests = [], states = [];
+const errors = [], consoleErrors = [], requests = [], states = [];
 page.on("pageerror", error => errors.push(error.message));
+page.on("console", message => {
+  if (message.type() === "error") consoleErrors.push(message.text());
+});
 page.on("response", response => {
   const url = new URL(response.url());
   requests.push({ url: url.origin + url.pathname, status: response.status() });
@@ -82,6 +93,8 @@ async function state(label) {
     const hero = document.querySelector("#home"), world = document.querySelector(".plp-hall-world");
     return { scrollY, viewport: [innerWidth, innerHeight], heroHeight: hero.offsetHeight,
       scene: hero.dataset.sceneState, webgl: world?.dataset.webgl, fallbackReason: world?.dataset.fallbackReason,
+      canvases: world?.querySelectorAll("canvas").length,
+      posterOpacity: world?.querySelector(".scene-fallback") ? getComputedStyle(world.querySelector(".scene-fallback")).opacity : null,
       portal: document.querySelector(".plp-hall-portal-content")?.dataset.portalProgress,
       hall: world?.__plpHall, draws: window.__hallAudit.draws };
   });
@@ -94,6 +107,7 @@ try {
   await page.locator("#home").waitFor();
   if (scenario === "warm") {
     await page.waitForFunction(() => ["ready", "fallback"].includes(document.querySelector(".plp-hall-world")?.dataset.webgl), undefined, { timeout: 60_000 });
+    await page.waitForLoadState("networkidle");
     await page.reload({ waitUntil: "domcontentloaded" });
   }
   await state("initial");
@@ -103,6 +117,18 @@ try {
     await state("fast-scroll-loading");
   }
   await page.waitForFunction(() => ["ready", "fallback", "reduced"].includes(document.querySelector("#home")?.dataset.sceneState), undefined, { timeout: 60_000 });
+  if (scenario === "motion-toggle") {
+    await state("before-preference-change");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForFunction(() => document.querySelector("#home")?.dataset.sceneState === "reduced");
+    await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".plp-hall-world .scene-fallback")).opacity) > 0.99);
+    await state("reduced-preference");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.waitForFunction(() => document.querySelector("#home")?.dataset.sceneState === "ready" && document.querySelectorAll(".plp-hall-world canvas").length === 1, undefined, { timeout: 20_000 });
+    await state("restored-preference");
+    assert.equal(states.find(s => s.label === "reduced-preference").canvases, 0);
+    assert.equal(Number(states.find(s => s.label === "reduced-preference").posterOpacity), 1);
+  }
   await state("initialized");
   if (scenario === "slow") {
     for (let step = 0; step < 24; step++) {
@@ -120,7 +146,7 @@ try {
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     assert.ok(await page.evaluate(() => scrollY > 0), "native touch swipe moves the viewport");
   }
-  for (const [label, fraction] of [["expanded", 0.6], ["hold", 0.82], ["portal", 0.95], ["reverse", 0.6]]) {
+  for (const [label, fraction] of [["partial", 0.3], ["expanded", 0.6], ["hold", 0.82], ["portal", 0.95], ["reverse", 0.6]]) {
     await page.evaluate(p => {
       const hero = document.querySelector("#home"), height = innerHeight;
       const pinned = hero.offsetHeight - height;
@@ -155,15 +181,29 @@ try {
         assert.ok(hold.hall.diagnostics.ringLight.intensity > 0);
         assert.ok(hold.hall.diagnostics.triangles > 0);
         assert.ok(hold.hall.diagnostics.teamDisplay.transitions > 0);
+        assert.notDeepEqual(states.find(s => s.label === "expanded").hall.diagnostics.camera, hold.hall.diagnostics.camera);
+        assert.notEqual(states.find(s => s.label === "expanded").hall.diagnostics.trophy.scale, hold.hall.diagnostics.trophy.scale);
         assert.ok(hold.hall.timings.assetsStart <= hold.hall.timings.rendererStart);
       }
     }
-    assert.equal(errors.length, 0, "no uncaught application errors");
+    const protectedManifestFailure = new URL(baseURL).hostname.endsWith(".vercel.app") &&
+      requests.some(r => r.url.includes("/manifest.webmanifest") && r.failure) &&
+      errors.some(message => message.includes("/manifest.webmanifest"));
+    const applicationErrors = errors.filter(message => !(protectedManifestFailure &&
+      (message === "TypeError: Load failed" || message.includes("/manifest.webmanifest"))));
+    assert.equal(applicationErrors.length, 0, "no uncaught application errors");
+    const unexpectedConsoleErrors = consoleErrors.filter(message =>
+      !(scenario === "failure" && /503/.test(message)) &&
+      !(new URL(baseURL).hostname.endsWith(".vercel.app") && /vercel\.live/.test(message)) &&
+      !(protectedManifestFailure && message.includes("FetchEvent.respondWith received an error: TypeError: Load failed")));
+    assert.deepEqual(unexpectedConsoleErrors, [], "no application or WebGL console errors");
   }
 } finally {
   const audit = await page.evaluate(() => ({ ...window.__hallAudit, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
     resources: performance.getEntriesByType("resource").filter(e => /plp-hall|team-logos/.test(e.name)).map(e => ({ path: new URL(e.name).pathname, start: e.startTime, duration: e.duration, bytes: e.transferSize })) }));
-  await writeFile(resolve(output, "audit.json"), JSON.stringify({ baseURL, engine, scenario, viewport, states, audit, requests, errors }, null, 2));
+  const platformLimitations = new URL(baseURL).hostname.endsWith(".vercel.app") && requests.some(r => r.url.includes("/manifest.webmanifest") && r.failure)
+    ? ["Protected Preview anonymous manifest fetch failed; authenticated Preview and public Production return 200. All original errors retained."] : [];
+  await writeFile(resolve(output, "audit.json"), JSON.stringify({ baseURL, engine, scenario, viewport, states, audit, requests, errors, consoleErrors, platformLimitations }, null, 2));
   await context.close();
   await browser.close();
   console.log(JSON.stringify({ engine, scenario, states, errors, failed: requests.filter(r => r.failure || r.status >= 400), output }, null, 2));

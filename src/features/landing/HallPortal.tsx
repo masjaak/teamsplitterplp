@@ -209,17 +209,21 @@ export function HallPortal({
       const attempt = ++generation;
       const abort = new AbortController();
       activeAbort = abort;
+      delete world.dataset.fallbackReason;
       world.dataset.scenePhase = "modules";
       try {
         const assetsUrl = new URL(
-          "/assets/plp-hall/runtime/hero-assets.mjs",
+          "/assets/plp-hall/runtime/hero-assets.mjs?v=motion-17",
           window.location.origin,
         ).href;
         const assetsReady = import(/* @vite-ignore */ assetsUrl).then((module) =>
           module.createHeroAssets(abort.signal),
         );
-        const runtimeUrl = new URL("/assets/plp-hall/runtime/hero-3d.mjs", window.location.origin)
-          .href;
+        // A warm service worker must not mix the old runtime with this prefetch contract.
+        const runtimeUrl = new URL(
+          "/assets/plp-hall/runtime/hero-3d.mjs?v=motion-17",
+          window.location.origin,
+        ).href;
         const motionUrl = new URL(
           "/assets/plp-hall/runtime/scene-state.mjs",
           window.location.origin,
@@ -298,6 +302,10 @@ export function HallPortal({
       if (preference.matches) {
         generation += 1;
         activeAbort?.abort();
+        sceneRef.current?.dispose();
+        sceneRef.current = undefined;
+        world.dataset.webgl = "poster";
+        world.dataset.scenePhase = "reduced";
         if (stateRef.current !== "reduced" && stateRef.current !== "disposed") dispatch("reduce");
         portal.measure();
         schedule();

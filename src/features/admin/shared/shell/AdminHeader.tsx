@@ -3,7 +3,7 @@ import { useUser } from "@clerk/tanstack-react-start";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { ChevronDown, LogOut, Menu, UserRound } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import {
   effectiveAdminRoleLabel,
@@ -18,7 +18,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { logoutAdmin } from "@/lib/admin-auth";
+import { getCurrentAdmin, getCurrentAdminAccess, logoutAdmin } from "@/lib/admin-auth";
+import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import {
   AdminNotificationButtonsFallback,
   NotificationButtons,
@@ -27,8 +28,10 @@ import {
 } from "./AdminNotifications";
 import { SidebarContent } from "./AdminSidebar";
 import { AdminSearch, AdminSearchUnavailable } from "./AdminSearch";
+import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
+import { isSupabaseAdminShellRuntime } from "@/lib/plp-supabase-admin";
 
-export function AdminHeaderBoundary(props: {
+type AdminHeaderProps = {
   currentPath: string;
   selectedRoomCode?: string;
   adminName?: string;
@@ -36,7 +39,16 @@ export function AdminHeaderBoundary(props: {
   subtitle: string;
   onLogout?: () => void;
   notifications: AdminNotificationCounts;
-}) {
+};
+
+export function AdminHeaderBoundary(props: AdminHeaderProps) {
+  if (isSupabaseAdminShellRuntime(getSupabaseDevRoomsEnvFromVite(), props.currentPath)) {
+    return (
+      <RouteErrorBoundary label="Header Admin">
+        <SupabaseAdminHeader {...props} />
+      </RouteErrorBoundary>
+    );
+  }
   return (
     <RouteErrorBoundary label="Header Admin">
       <AdminHeader {...props} />
@@ -52,15 +64,7 @@ function AdminHeader({
   subtitle,
   onLogout,
   notifications,
-}: {
-  currentPath: string;
-  selectedRoomCode?: string;
-  adminName?: string;
-  title: string;
-  subtitle: string;
-  onLogout?: () => void;
-  notifications: AdminNotificationCounts;
-}) {
+}: AdminHeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
   const adminToken = useHydratedAdminToken();
@@ -167,6 +171,91 @@ function AdminHeader({
             />
           </div>
         </div>
+      </div>
+    </header>
+  );
+}
+
+function SupabaseAdminHeader({
+  currentPath,
+  adminName,
+  title,
+  subtitle,
+  onLogout,
+}: AdminHeaderProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [identity, setIdentity] = useState<{
+    admin: { _id: string; username: string; label: string } | null;
+    access: AdminAccessSnapshot | null;
+  }>();
+  const navigate = useNavigate();
+  const { token, revision } = useAdminSessionLifecycle();
+  const { user } = useUser();
+
+  useEffect(() => {
+    if (!token) {
+      setIdentity({ admin: null, access: null });
+      return;
+    }
+    let active = true;
+    setIdentity(undefined);
+    void Promise.all([getCurrentAdmin(), getCurrentAdminAccess()])
+      .then(([admin, access]) => active && setIdentity({ admin, access }))
+      .catch(() => active && setIdentity({ admin: null, access: null }));
+    return () => {
+      active = false;
+    };
+  }, [revision, token]);
+
+  const displayName =
+    adminName?.trim() ||
+    identity?.admin?.label?.trim() ||
+    identity?.admin?.username?.trim() ||
+    user?.fullName?.trim() ||
+    user?.username?.trim() ||
+    user?.firstName?.trim() ||
+    "Admin";
+
+  async function signOut() {
+    await logoutAdmin();
+    onLogout?.();
+    if (!onLogout) void navigate({ to: "/admin" });
+  }
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-[1500px] items-center gap-3 px-4 py-4 sm:px-6 lg:px-8 xl:px-10">
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink)] lg:hidden"
+              aria-label="Buka menu admin"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-[300px] max-w-[86vw] bg-[var(--surface)] p-0">
+            <SheetTitle className="sr-only">Admin navigation</SheetTitle>
+            <div className="h-full overflow-y-auto px-5 py-6">
+              <SidebarContent currentPath={currentPath} onNavigate={() => setMobileOpen(false)} />
+            </div>
+          </SheetContent>
+        </Sheet>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[24px] font-bold leading-tight text-[var(--ink)] sm:text-[28px]">
+            {title}
+          </h1>
+          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+            {subtitle}
+          </p>
+        </div>
+        <ProfileDropdown
+          displayName={displayName}
+          roleLabel={effectiveAdminRoleLabel(identity?.access ?? null)}
+          imageUrl={user?.imageUrl}
+          onLogout={signOut}
+        />
       </div>
     </header>
   );

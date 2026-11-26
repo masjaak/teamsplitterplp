@@ -80,6 +80,7 @@ type AppLaunchDecisionInput = {
   requestedDestination: string | undefined;
   timedOut: boolean;
   navigationFailed: boolean;
+  profileLoadFailed?: boolean;
 };
 
 /** Pure launch transition table; the route owns only the navigation side effect. */
@@ -93,9 +94,10 @@ export function resolveAppLaunchDecision({
   requestedDestination,
   timedOut,
   navigationFailed,
+  profileLoadFailed = false,
 }: AppLaunchDecisionInput): AppLaunchDecision {
   if (!clientMounted) return { status: "waiting_for_mount" };
-  if (timedOut || navigationFailed) return { status: "terminal_error" };
+  if (timedOut || navigationFailed || profileLoadFailed) return { status: "terminal_error" };
   if (!clerkLoaded || signedIn === undefined) return { status: "waiting_for_auth" };
   if (!signedIn) {
     return { status: "redirecting", to: buildSignedOutDestination(requestedDestination) };

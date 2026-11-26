@@ -38,9 +38,9 @@ function textContent(node: ReactNode): string {
 describe("RouteErrorBoundary route recovery", () => {
   it("keys every root route boundary by pathname", () => {
     const tags = rootSource.match(/<RouteErrorBoundary(?:\s+key=\{pathname\})?>/g) ?? [];
-    // 11 = existing route/outlet boundaries plus isolated Supabase landing,
-    // admin and member recovery paths. Every one must remain pathname-keyed.
-    expect(tags).toHaveLength(11);
+    // 15 = existing boundaries plus isolated Supabase landing, admin recovery/dashboard,
+    // member recovery, staged public-room, member app-launch, and static public paths.
+    expect(tags).toHaveLength(15);
     expect(tags.every((tag) => tag === "<RouteErrorBoundary key={pathname}>")).toBe(true);
   });
 

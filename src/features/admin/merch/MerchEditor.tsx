@@ -60,12 +60,13 @@ export function MerchEditor({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const createdProductId = useRef<Id<"merchProducts"> | null>(null);
 
   const createProduct = useMutation(api.merch.createProduct);
   const updateProduct = useMutation(api.merch.updateProduct);
 
   useEffect(() => {
-    if (existingProduct && productId) {
+    if (existingProduct && productId && productId !== createdProductId.current) {
       setDraft({
         slug: existingProduct.slug,
         name: existingProduct.name,
@@ -129,6 +130,7 @@ export function MerchEditor({
         showToast(publish ? "Produk dipublikasikan" : "Disimpan");
       } else {
         const result = await createProduct(payload);
+        createdProductId.current = result._id;
         onCreated?.(result._id);
         setDirty(false);
         showToast(publish ? "Produk dipublikasikan" : "Disimpan");

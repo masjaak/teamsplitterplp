@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { validateVercelBuildEnvironment } from "./vercel-build-environment.mjs";
 
 const stagingBuild = {
   VERCEL_ENV: "preview",
   VITE_PLP_RUNTIME_ENVIRONMENT: "staging",
+  VITE_PLP_BACKEND_SOURCE: "supabase_dev_rooms",
+  VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co",
+  VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_preview_fixture",
   VITE_CONVEX_URL: "https://tournament-v2-staging.convex.cloud",
   VITE_CONVEX_SITE_URL: "https://tournament-v2-staging.convex.site",
   VITE_CLERK_PUBLISHABLE_KEY: `pk_test_${Buffer.from("plp-staging.clerk.accounts.example$").toString("base64url")}`,
@@ -13,6 +18,16 @@ const stagingBuild = {
 describe("Vercel build environment contract", () => {
   it("accepts only an explicitly bound non-production Preview backend and Clerk test instance", () => {
     expect(validateVercelBuildEnvironment(stagingBuild)).toEqual({ environment: "staging" });
+  });
+
+  it.each([
+    { VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co" },
+    { VITE_SUPABASE_URL: undefined },
+    { VITE_SUPABASE_PUBLISHABLE_KEY: undefined },
+    { VITE_SUPABASE_PUBLISHABLE_KEY: "sb_secret_preview_fixture" },
+    { VITE_PLP_BACKEND_SOURCE: "supabase_prod_core" },
+  ])("rejects Preview builds with PROD or private Supabase bindings: %o", (overrides) => {
+    expect(() => validateVercelBuildEnvironment({ ...stagingBuild, ...overrides })).toThrow();
   });
 
   it.each([
@@ -30,22 +45,45 @@ describe("Vercel build environment contract", () => {
     expect(() => validateVercelBuildEnvironment({ ...stagingBuild, ...overrides })).toThrow();
   });
 
-  it("requires production builds to state and match the existing production Convex binding", () => {
-    expect(
+  it("rejects production builds without the explicit Supabase core binding", () => {
+    expect(() =>
       validateVercelBuildEnvironment({
         VERCEL_ENV: "production",
         VITE_PLP_RUNTIME_ENVIRONMENT: "production",
         VITE_CONVEX_URL: "https://mellow-ermine-742.convex.cloud",
         VITE_CONVEX_SITE_URL: "https://mellow-ermine-742.convex.site",
       }),
-    ).toEqual({ environment: "production" });
-    expect(() =>
-      validateVercelBuildEnvironment({
-        VERCEL_ENV: "production",
-        VITE_CONVEX_URL: "https://tournament-v2-staging.convex.cloud",
-        VITE_CONVEX_SITE_URL: "https://tournament-v2-staging.convex.site",
-      }),
-    ).toThrow();
+    ).toThrow("Production Vercel builds must use Supabase PROD core.");
+  });
+
+  it("runs the environment contract before production builds", () => {
+    const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(packageJson.scripts.prebuild).toBe("node scripts/vercel-build-environment.mjs");
+    expect(packageJson.scripts["build:production"]).toContain("VERCEL_ENV=production");
+
+    const prod = {
+      ...process.env,
+      VERCEL_ENV: "production",
+      VITE_PLP_RUNTIME_ENVIRONMENT: "production",
+      VITE_PLP_BACKEND_SOURCE: "supabase_prod_core",
+      VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_build_test_key",
+      VITE_CLERK_PUBLISHABLE_KEY: "pk_live_synthetic_build_test_key",
+    };
+    expect(
+      spawnSync(process.execPath, ["scripts/vercel-build-environment.mjs"], {
+        cwd: process.cwd(),
+        env: prod,
+        encoding: "utf8",
+      }).status,
+    ).toBe(0);
+    expect(
+      spawnSync(process.execPath, ["scripts/vercel-build-environment.mjs"], {
+        cwd: process.cwd(),
+        env: { ...prod, VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co" },
+        encoding: "utf8",
+      }).status,
+    ).not.toBe(0);
   });
 
   it("accepts strict Supabase PROD core without requiring a disabled Convex URL", () => {
@@ -58,7 +96,8 @@ describe("Vercel build environment contract", () => {
       VITE_CLERK_PUBLISHABLE_KEY: "pk_live_syntheticfixture",
     };
     expect(validateVercelBuildEnvironment(prod)).toEqual({
-      environment: "production", backend: "supabase_prod_core",
+      environment: "production",
+      backend: "supabase_prod_core",
     });
     for (const broken of [
       { VITE_SUPABASE_URL: "https://rlbyswuwtbhssbicgeao.supabase.co" },

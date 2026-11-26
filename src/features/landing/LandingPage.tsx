@@ -4,6 +4,7 @@ import { PublicLandingContent } from "@/features/landing/LandingPageContent";
 import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
 import type { LandingStats, Tournament } from "@/features/landing/landingTypes";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
+import { publicLandingAssetUrl } from "./publicLandingMedia";
 import { landingPublicApiConfig } from "@/features/landing/landingPublicApi";
 
 /**
@@ -12,7 +13,6 @@ import { landingPublicApiConfig } from "@/features/landing/landingPublicApi";
  * derivatives are readable through the allowlisted R2 Worker. Other R2 files
  * remain private and cannot be guessed/downloaded through this worker.
  */
-const PUBLIC_MEDIA = "https://plp-public-landing-assets.palevvi-bfg.workers.dev";
 const assetNames = [
   ["hero_visual", "Hero PLP"],
   ["community_visual", "Komunitas PLP"],
@@ -28,10 +28,10 @@ export const PUBLIC_LANDING_ASSETS: LandingImageAsset[] = assetNames.map(([slotK
   label,
   altText: label,
   caption: null,
-  imageUrl: PUBLIC_MEDIA + "/" + slotKey + ".webp",
+  imageUrl: publicLandingAssetUrl(slotKey, import.meta.env.VITE_ROUTE_SMOKE_MODE),
   images: [
     {
-      imageUrl: PUBLIC_MEDIA + "/" + slotKey + ".webp",
+      imageUrl: publicLandingAssetUrl(slotKey, import.meta.env.VITE_ROUTE_SMOKE_MODE),
       altText: label,
       caption: null,
       sortOrder: 1,

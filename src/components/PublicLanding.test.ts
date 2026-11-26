@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const pageSource = read("src/features/landing/LandingPage.tsx");
+const publicLandingMediaSource = read("src/features/landing/publicLandingMedia.ts");
 const contentSource = read("src/features/landing/LandingPageContent.tsx");
 const sectionsSource = read("src/features/landing/LandingSections.tsx");
 const activitySource = read("src/features/landing/LandingActivityCards.tsx");
@@ -18,6 +19,7 @@ const revealSource = read("src/features/landing/usePublicReveal.ts");
 const publicApiSource = read("src/features/landing/landingPublicApi.ts");
 const source = [
   pageSource,
+  publicLandingMediaSource,
   contentSource,
   sectionsSource,
   activitySource,
@@ -195,6 +197,10 @@ describe("PublicLanding V3 product contract", () => {
     expect(pageSource).toContain("landingPublicApiConfig");
     expect(pageSource).not.toContain('from "convex/react"');
     expect(publicApiSource).toContain("plp_public_landing_summary_v1");
+    expect(publicLandingMediaSource).toContain("plp-public-landing-assets.palevvi-bfg.workers.dev");
+    expect(read("cloudflare/workers/plp-public-landing-assets/worker.mjs")).toContain(
+      "Object.hasOwn(ASSETS, filename)",
+    );
     for (const collection of ["activityCards", "photoStories", "showcaseProducts"]) {
       expect(contentSource).toContain(collection);
     }

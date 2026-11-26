@@ -6,13 +6,14 @@ import { Outlet, useRouter } from "@tanstack/react-router";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { Toaster } from "sonner";
 import { PlpLoadingScreen, PlpSplash } from "../PlpLoadingScreen";
-import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "@/lib/convex";
+import { getConvexClient, getRuntimeClient, MISSING_CONVEX_URL_MESSAGE } from "@/lib/convex";
 import {
   isAdminPath,
   isAppLaunchPath,
   isAuthCallbackPath,
   isAuthPath,
   isPublicMarketingPath,
+  isConvexFreeRoute,
   captureRedirectTarget,
   buildOnboardingPath,
   getAuthRedirectUrls,
@@ -29,9 +30,17 @@ import { SignedInWithProfileGate } from "./SignedInWithProfileGate";
 import { ClerkBootErrorScreen } from "./RootShell";
 import { AdminRecoveryPage } from "@/features/admin/recovery/AdminRecoveryPage";
 import { MemberRecoveryPage } from "@/features/member-recovery/MemberRecoveryPage";
+import { isSupabaseDevRoomsRoute as ownsStagingSupabaseRoomsRoute } from "@/lib/plp-supabase-public-rooms-config";
+import { isSupabaseMemberRuntime, type MemberRuntimeEnv } from "@/lib/plp-supabase-member-core";
+import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
+import {
+  isCanonicalRuntimeEnabled,
+  isSupabaseAdminShellRuntime,
+  isSupabaseReadyAdminPath,
+} from "@/lib/plp-supabase-admin";
+import { SupabaseAdminPendingRoute } from "@/features/admin/recovery/SupabaseAdminPendingRoute";
 
 export function RootApp({ queryClient }: { queryClient: QueryClient }) {
-  const convex = getConvexClient();
   const [clientMounted, setClientMounted] = useState(false);
 
   useEffect(() => {
@@ -61,22 +70,57 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const router = useRouter();
   const pathname = router.state.location.pathname;
   // Isolated DEV admin recovery must never mount Convex hooks or PushSubscriptionLifecycle.
-  const prodCoreCutover = import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
+  const prodCoreCutover =
+    import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
     import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
-  const devCorePilot = import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
-    import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_admin";
+  // Convex-compatible Supabase runtime: canonical routes use their original Convex code paths.
+  const canonicalRuntime =
+    isCanonicalRuntimeEnabled({
+      VITE_PLP_CONVEX_RUNTIME: import.meta.env.VITE_PLP_CONVEX_RUNTIME,
+    }) && getRuntimeClient() !== null;
+  const supabaseMemberRuntime =
+    !canonicalRuntime && isSupabaseMemberRuntime(import.meta.env as MemberRuntimeEnv);
+  const isSupabaseMemberAppLaunchRoute = supabaseMemberRuntime && isAppLaunchPath(pathname);
+  const isSupabaseDevRoomsRoute =
+    !canonicalRuntime &&
+    ownsStagingSupabaseRoomsRoute(
+      {
+        VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
+        VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE,
+      },
+      pathname,
+    );
+  const isConvexFreeRouteForPath = isConvexFreeRoute(pathname);
+  const isSupabaseAdminShell = isSupabaseAdminShellRuntime(
+    getSupabaseDevRoomsEnvFromVite(),
+    pathname,
+  );
   // The public landing owns only sanitized Supabase data and R2 media.
   // It must never mount disabled Convex subscriptions, including on production.
   const isSupabasePublicLandingRoute = pathname === "/";
-  const isSupabaseAdminRecoveryRoute = pathname === "/admin/recovery" ||
-    (prodCoreCutover && isAdminPath(pathname));
+  const isSupabaseAdminRecoveryRoute =
+    pathname === "/admin/recovery" ||
+    // Recovery only when production admin cannot reach a matching PROD Supabase binding.
+    (prodCoreCutover && isAdminPath(pathname) && !isSupabaseAdminShell && !canonicalRuntime);
   // Recovery scoped to the broken authenticated routes; public landing stays unchanged.
-  const isSupabaseMemberCoreRoute = (prodCoreCutover || devCorePilot) && (
-    pathname === "/profile" || pathname.startsWith("/profile/") ||
-    pathname === "/complete-profile" || pathname === "/home" ||
-    pathname === "/sign-in" || pathname === "/sign-up" ||
-    pathname === "/auth-callback"
-  );
+  const isSupabaseMemberCoreRoute =
+    supabaseMemberRuntime &&
+    (pathname === "/profile" ||
+      pathname.startsWith("/profile/") ||
+      pathname === "/complete-profile" ||
+      pathname === "/home" ||
+      pathname === "/sign-in" ||
+      pathname === "/sign-up" ||
+      pathname === "/auth-callback");
+  const usesConvexRuntime =
+    !isSupabasePublicLandingRoute &&
+    !isSupabaseAdminRecoveryRoute &&
+    !isSupabaseMemberCoreRoute &&
+    !isSupabaseMemberAppLaunchRoute &&
+    !isSupabaseDevRoomsRoute &&
+    !isSupabaseAdminShell &&
+    !isConvexFreeRouteForPath;
+  const convex = usesConvexRuntime ? getConvexClient() : null;
   const clerkAuthPathProps = getClerkAuthPathProps(pathname);
   const authView = clerkAuthPathProps.authView;
   // The exact alias must mount its client-router <Navigate>; running
@@ -213,11 +257,52 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
       </QueryClientProvider>
     );
   }
+  if (isSupabaseAdminShell) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          {isSupabaseReadyAdminPath(pathname) ? (
+            <Outlet />
+          ) : clientMounted ? (
+            // Admin session lives in browser storage; render after mount to match SSR.
+            <SupabaseAdminPendingRoute pathname={pathname} />
+          ) : null}
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
   if (isSupabaseMemberCoreRoute) {
     return (
       <QueryClientProvider client={queryClient}>
         <RouteErrorBoundary key={pathname}>
           <MemberRecoveryPage />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isSupabaseMemberAppLaunchRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isSupabaseDevRoomsRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
+      </QueryClientProvider>
+    );
+  }
+  if (isConvexFreeRouteForPath) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
         </RouteErrorBoundary>
       </QueryClientProvider>
     );

@@ -2,6 +2,8 @@
 
 Source: https://github.com/masjaak/teamsplitterplp/issues/17. The isolated frontend branch starts at the actual production revision `993276f2f76e7e95e50806e7a5f0be6d4ed47d0c`.
 
+Production advanced during verification to runtime release `27f2fc0` (`dpl_4BEWC6FS1eGr37rXrX8rPKBQ3cJG`); canonical `84e1c29` adds release notes only. Uploaded runtime-file hashes and the deployment record corroborate this source. That already-live baseline is carried forward into this hotfix; the PR diff against it remains frontend/QA only. No backend or migration changes are introduced by the hotfix.
+
 ## Authoritative references
 
 Read the actual documents through the authenticated Pen.dev MCP, without changing approved design frames:
@@ -22,6 +24,10 @@ The portal also reserved/enabled scroll geometry based on readiness, scroll posi
 The correction removes the blanket deadline rather than extending it, starts model requests alongside renderer-module imports, records network/decode/shader/texture/first-render phases, and keeps real asset/GPU errors observable. Browsers without bandwidth information use the already approved complete mobile V3 model. This saves 5,222,504 transfer bytes compared with selecting the desktop Hall on an unknown connection. The trophy, flag, team identity pool, and interactive renderer remain present. All existing GLBs and the authentic Season 3 artwork are unchanged; see `asset-preservation.json`.
 
 One scroll timeline now reserves the same scene ranges during loading, readiness, fallback, and short-viewport use. Only reduced motion switches to the approved normal-flow static presentation. No competing controller was introduced.
+
+The changed runtime modules have a release query version so an existing stale-while-revalidate service worker cannot mix an old renderer with the new prefetch contract. Service-worker behavior itself is unchanged.
+
+A browser regression also reproduced a normal→reduced→normal failure: the abort disposed the canvas, but restoration reused its disposed scene reference and the static poster retained ready-state opacity. Preference changes now clear the disposed owner, expose the approved poster, and initialize a fresh scene on restoration. Abort checkpoints prevent superseded model/logo continuations from publishing stale scene data. The browser matrix includes this lifecycle transition.
 
 ## Native middle-section corrections
 
@@ -53,5 +59,7 @@ QA-only story illustrations and native quote specimens are served by the separat
 - Hall assertions require all three loaded models, rendered geometry, visible trophy lighting, flag presence, changing camera/trophy progress, rotating team emblems, a full Hall hold before Community, stable height, and reverse progress. One canvas alone is not a pass condition.
 - Actual recordings and per-case diagnostics are in `matrix/`. The initial stale-preview-server failure is an environment failure: the server held an obsolete shell after rebuilding. It was restarted and the complete matrix rerun.
 - Gallery recordings are in `gallery-matrix/`. A WebKit mobile end-of-document remainder of 0.89px was measured; the final release assertion permits at most one CSS pixel and requires the next section to reach the same viewport boundary.
+- The incoming live runtime added `getRuntimeClient` to RootApp but omitted the corresponding offline fixture export. A one-line alias in the existing frontend fixture restores the current client interface; its regression failed before the alias was added. No runtime/backend implementation was modified for this compatibility fix.
+- The private Preview has a pre-existing anonymous-manifest boundary: authenticated Preview returns 200, anonymous Preview redirects with 302, and public Production returns 200. WebKit can report this as a service-worker manifest load error after reload. The root manifest declaration is unchanged; raw diagnostics retain these protection-only errors separately from Landing/WebGL failures. Public production verification must not apply that Preview-only exception.
 
 Deployed Preview checks, canonical release gates, and actual production checks must pass before final completion. Production rollout preserves the concurrent migration checkout and deploys only this isolated frontend source, as explicitly approved by the owner.

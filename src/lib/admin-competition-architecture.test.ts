@@ -368,7 +368,9 @@ describe("admin competition architecture", () => {
     expect(source).not.toContain("@/routes/");
     expect(source).not.toMatch(/@\/features\/admin\/(?!teams\/|shared\/)/);
     expect(source).toContain("anyApi.teams.getTeamCatalogSettings");
-    expect(source).toContain("await setTeamDisabled(code, makeDisabled)");
+    expect(source).toContain("toggleTeam={setTeamDisabled}");
+    // Supabase runtime owns the same toggle through plp-admin teamCatalogSettings.
+    expect(source).toContain('collection: "teamCatalogSettings"');
   });
 
   it("bounds legacy bracket orchestration and coherent match/format owners", () => {

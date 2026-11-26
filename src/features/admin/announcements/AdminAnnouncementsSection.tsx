@@ -4,18 +4,32 @@ import { anyApi } from "convex/server";
 import { Lock, Unlock, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/errors";
-import { fetchMabarSettingsHttp, setPortalStatus } from "@/lib/mabar-settings";
+import { fetchMabarSettingsRow, setPortalStatus } from "@/lib/mabar-settings";
 import {
   PORTAL_DEFAULT_SUBTITLE,
   PORTAL_DEFAULT_TITLE,
   type PortalSettingsLike,
 } from "@/lib/portal-gate";
+import { isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
+import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
+
+type AnnouncementSettings = (PortalSettingsLike & { _id?: string }) | null | undefined;
 
 export function AdminAnnouncementsSection() {
-  const settings = useQuery(anyApi.settings.getSettings, {}) as
-    | (PortalSettingsLike & { _id?: string })
-    | null
-    | undefined;
+  // Supabase runtime has no Convex provider; the HTTP read below is its only source.
+  return isSupabaseAdminRuntime(getSupabaseDevRoomsEnvFromVite()) ? (
+    <PortalStatusPanel settings={undefined} />
+  ) : (
+    <ConvexAnnouncementsSection />
+  );
+}
+
+function ConvexAnnouncementsSection() {
+  const settings = useQuery(anyApi.settings.getSettings, {}) as AnnouncementSettings;
+  return <PortalStatusPanel settings={settings} />;
+}
+
+function PortalStatusPanel({ settings }: { settings: AnnouncementSettings }) {
   const [manualSettings, setManualSettings] = useState<
     (PortalSettingsLike & { _id?: string }) | null | undefined
   >();
@@ -31,8 +45,8 @@ export function AdminAnnouncementsSection() {
       return;
     }
     const t = window.setTimeout(() => {
-      fetchMabarSettingsHttp()
-        .then((s) => setManualSettings(s as PortalSettingsLike & { _id?: string }))
+      fetchMabarSettingsRow()
+        .then((row) => setManualSettings(row as AnnouncementSettings))
         .catch(() => {
           setManualSettings(null);
         });
@@ -67,6 +81,9 @@ export function AdminAnnouncementsSection() {
           ? "Portal ditutup. Seluruh app PLP nge-block buat member & public."
           : "Portal dibuka. Member & public bisa akses app PLP lagi.",
       );
+      if (settings === undefined) {
+        setManualSettings((await fetchMabarSettingsRow()) as AnnouncementSettings);
+      }
     } catch (err) {
       toast.error(extractErrorMessage(err, "Gagal ubah status portal."));
     } finally {

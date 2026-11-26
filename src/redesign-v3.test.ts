@@ -42,8 +42,9 @@ describe("PLP V3 compositional redesign contract", () => {
     ]) {
       expect(about).toContain(marker);
     }
-    expect(about).toContain("useQuery");
-    expect(about).toContain("landingAssets.listPublic");
+    expect(about).toContain('usePublicRpc<LandingStats>("plp_public_landing_summary_v1")');
+    expect(about).toContain("buildLandingAssetMap(PUBLIC_LANDING_ASSETS)");
+    expect(about).not.toContain("convex/");
     expect(about).toContain("PublicNav");
     expect(about).toContain("PublicFooter");
     expect(about).not.toContain("soft-card");
