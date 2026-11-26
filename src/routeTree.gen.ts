@@ -65,6 +65,8 @@ import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
 import { Route as MerchCheckoutRouteImport } from './routes/merch.checkout'
 import { Route as MerchOrderSuccessRouteImport } from './routes/merch.order-success'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
+import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
+import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
 import { Route as TournamentTournamentIdRouteImport } from './routes/tournament.$tournamentId'
 import { Route as AdminBracketRoomCodeRouteImport } from './routes/admin_.bracket.$roomCode'
 import { Route as AdminTournamentsIndexRouteImport } from './routes/admin_.tournaments.index'
@@ -360,6 +362,16 @@ const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
   path: '/room/$roomCode',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignInSplatRoute = SignInSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => SignInRoute,
+} as any)
+const SignUpSplatRoute = SignUpSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => SignUpRoute,
+} as any)
 const TournamentTournamentIdRoute = TournamentTournamentIdRouteImport.update({
   id: '/tournament/$tournamentId',
   path: '/tournament/$tournamentId',
@@ -447,8 +459,8 @@ export interface FileRoutesByFullPath {
   '/merch': typeof MerchRouteWithChildren
   '/profile': typeof ProfileRoute
   '/room': typeof RoomRoute
-  '/sign-in': typeof SignInRoute
-  '/sign-up': typeof SignUpRoute
+  '/sign-in': typeof SignInRouteWithChildren
+  '/sign-up': typeof SignUpRouteWithChildren
   '/spa-shell': typeof SpaShellRoute
   '/sponsor-komunitas-gaming': typeof SponsorKomunitasGamingRoute
   '/t': typeof TRoute
@@ -482,6 +494,8 @@ export interface FileRoutesByFullPath {
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/sign-in/$': typeof SignInSplatRoute
+  '/sign-up/$': typeof SignUpSplatRoute
   '/tournament/$tournamentId': typeof TournamentTournamentIdRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
@@ -517,8 +531,8 @@ export interface FileRoutesByTo {
   '/merch': typeof MerchRouteWithChildren
   '/profile': typeof ProfileRoute
   '/room': typeof RoomRoute
-  '/sign-in': typeof SignInRoute
-  '/sign-up': typeof SignUpRoute
+  '/sign-in': typeof SignInRouteWithChildren
+  '/sign-up': typeof SignUpRouteWithChildren
   '/spa-shell': typeof SpaShellRoute
   '/sponsor-komunitas-gaming': typeof SponsorKomunitasGamingRoute
   '/t': typeof TRoute
@@ -551,6 +565,8 @@ export interface FileRoutesByTo {
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/sign-in/$': typeof SignInSplatRoute
+  '/sign-up/$': typeof SignUpSplatRoute
   '/tournament/$tournamentId': typeof TournamentTournamentIdRouteWithChildren
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
@@ -587,8 +603,8 @@ export interface FileRoutesById {
   '/merch': typeof MerchRouteWithChildren
   '/profile': typeof ProfileRoute
   '/room_': typeof RoomRoute
-  '/sign-in': typeof SignInRoute
-  '/sign-up': typeof SignUpRoute
+  '/sign-in': typeof SignInRouteWithChildren
+  '/sign-up': typeof SignUpRouteWithChildren
   '/spa-shell': typeof SpaShellRoute
   '/sponsor-komunitas-gaming': typeof SponsorKomunitasGamingRoute
   '/t': typeof TRoute
@@ -622,6 +638,8 @@ export interface FileRoutesById {
   '/merch/checkout': typeof MerchCheckoutRoute
   '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
   '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/sign-in/$': typeof SignInSplatRoute
+  '/sign-up/$': typeof SignUpSplatRoute
   '/tournament/$tournamentId': typeof TournamentTournamentIdRouteWithChildren
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin_/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
@@ -694,6 +712,8 @@ export interface FileRouteTypes {
     | '/merch/checkout'
     | '/merch/order-success'
     | '/room/$roomCode'
+    | '/sign-in/$'
+    | '/sign-up/$'
     | '/tournament/$tournamentId'
     | '/admin/bracket/$roomCode'
     | '/admin/tournaments/$tournamentId'
@@ -763,6 +783,8 @@ export interface FileRouteTypes {
     | '/merch/checkout'
     | '/merch/order-success'
     | '/room/$roomCode'
+    | '/sign-in/$'
+    | '/sign-up/$'
     | '/tournament/$tournamentId'
     | '/admin/bracket/$roomCode'
     | '/admin/tournaments/$tournamentId'
@@ -833,6 +855,8 @@ export interface FileRouteTypes {
     | '/merch/checkout'
     | '/merch/order-success'
     | '/room/$roomCode'
+    | '/sign-in/$'
+    | '/sign-up/$'
     | '/tournament/$tournamentId'
     | '/admin_/bracket/$roomCode'
     | '/admin_/tournaments/$tournamentId'
@@ -869,8 +893,8 @@ export interface RootRouteChildren {
   MerchRoute: typeof MerchRouteWithChildren
   ProfileRoute: typeof ProfileRoute
   RoomRoute: typeof RoomRoute
-  SignInRoute: typeof SignInRoute
-  SignUpRoute: typeof SignUpRoute
+  SignInRoute: typeof SignInRouteWithChildren
+  SignUpRoute: typeof SignUpRouteWithChildren
   SpaShellRoute: typeof SpaShellRoute
   SponsorKomunitasGamingRoute: typeof SponsorKomunitasGamingRoute
   TRoute: typeof TRoute
@@ -1300,6 +1324,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoomRoomCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sign-in/$': {
+      id: '/sign-in/$'
+      path: '/$'
+      fullPath: '/sign-in/$'
+      preLoaderRoute: typeof SignInSplatRouteImport
+      parentRoute: typeof SignInRoute
+    }
+    '/sign-up/$': {
+      id: '/sign-up/$'
+      path: '/$'
+      fullPath: '/sign-up/$'
+      preLoaderRoute: typeof SignUpSplatRouteImport
+      parentRoute: typeof SignUpRoute
+    }
     '/tournament/$tournamentId': {
       id: '/tournament/$tournamentId'
       path: '/tournament/$tournamentId'
@@ -1412,6 +1450,28 @@ const MerchRouteChildren: MerchRouteChildren = {
 
 const MerchRouteWithChildren = MerchRoute._addFileChildren(MerchRouteChildren)
 
+interface SignInRouteChildren {
+  SignInSplatRoute: typeof SignInSplatRoute
+}
+
+const SignInRouteChildren: SignInRouteChildren = {
+  SignInSplatRoute: SignInSplatRoute,
+}
+
+const SignInRouteWithChildren =
+  SignInRoute._addFileChildren(SignInRouteChildren)
+
+interface SignUpRouteChildren {
+  SignUpSplatRoute: typeof SignUpSplatRoute
+}
+
+const SignUpRouteChildren: SignUpRouteChildren = {
+  SignUpSplatRoute: SignUpSplatRoute,
+}
+
+const SignUpRouteWithChildren =
+  SignUpRoute._addFileChildren(SignUpRouteChildren)
+
 interface AdminTournamentsRouteChildren {
   AdminTournamentsTournamentIdRoute: typeof AdminTournamentsTournamentIdRoute
   AdminTournamentsLegacyRoute: typeof AdminTournamentsLegacyRoute
@@ -1482,8 +1542,8 @@ const rootRouteChildren: RootRouteChildren = {
   MerchRoute: MerchRouteWithChildren,
   ProfileRoute: ProfileRoute,
   RoomRoute: RoomRoute,
-  SignInRoute: SignInRoute,
-  SignUpRoute: SignUpRoute,
+  SignInRoute: SignInRouteWithChildren,
+  SignUpRoute: SignUpRouteWithChildren,
   SpaShellRoute: SpaShellRoute,
   SponsorKomunitasGamingRoute: SponsorKomunitasGamingRoute,
   TRoute: TRoute,

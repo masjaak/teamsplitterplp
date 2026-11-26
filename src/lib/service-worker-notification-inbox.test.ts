@@ -51,8 +51,8 @@ async function dispatchClick(listener: Listener, data: Record<string, unknown>) 
 }
 
 describe("service worker Inbox deep links", () => {
-  it("uses v20 without broad cache or registration destruction", () => {
-    expect(serviceWorkerSource).toContain('const CACHE_VERSION = "v20"');
+  it("uses the current cache version without broad cache or registration destruction", () => {
+    expect(serviceWorkerSource).toContain('const CACHE_VERSION = "v2026-11-27-asset-html-guard"');
     expect(serviceWorkerSource).not.toContain("caches.delete()");
     expect(serviceWorkerSource).not.toContain("registration.unregister");
   });
