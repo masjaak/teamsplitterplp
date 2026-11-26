@@ -41,7 +41,7 @@ async function edge(operation, args) {
   return { status: response.status, body: await response.json() };
 }
 
-function createAdmin(suffix, permissions) {
+function createAdmin(suffix, permissions, role = "admin") {
   const password = randomBytes(18).toString("base64url");
   const salt = randomBytes(16).toString("hex");
   const iterations = 210000;
@@ -50,7 +50,7 @@ function createAdmin(suffix, permissions) {
   const perms = `ARRAY[${permissions.map((p) => `'${p}'`).join(",")}]::text[]`;
   sql(`with a as (insert into plp_app.admins(username,password_hash,salt,iterations,label)
        values ('${username}','${hash}','${salt}',${iterations},'integration ${suffix}') returning id)
-       insert into plp_app.admin_access(admin_id,role,status,permissions) select id,'admin','active',${perms} from a`);
+       insert into plp_app.admin_access(admin_id,role,status,permissions) select id,'${role}','active',${perms} from a`);
   return { username, password };
 }
 
@@ -66,6 +66,7 @@ async function check(name, fn) {
 
 const authorized = createAdmin("ops", ["dashboard", "team_management", "announcements"]);
 const restricted = createAdmin("ro", ["analytics"]);
+const superadmin = createAdmin("su", [], "superadmin");
 try {
   const login = await edge("loginAdmin", authorized);
   assert.equal(login.status, 200, JSON.stringify(login.body));
@@ -100,6 +101,42 @@ try {
     assert.equal(r.status, 403, JSON.stringify(r.body));
   });
 
+  const suLogin = await edge("loginAdmin", superadmin);
+  const suToken = suLogin.body.result.token ?? suLogin.body.result.adminToken;
+
+  await check("merch orderingMode cannot bypass catalog readiness through generic settings", async () => {
+    const read = await edge("getAdminSettings", { adminToken: suToken, collection: "merchSettings" });
+    const r = await edge("saveAdminSettings", { adminToken: suToken, collection: "merchSettings", id: read.body.result._id, patch: { orderingMode: "request_order" } });
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+  });
+
+  await check("admin management: invite create -> list -> revoke (superadmin)", async () => {
+    const created = await edge("createAdminInvite", { adminToken: suToken, permissions: ["analytics"] });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const invites = (await edge("listAdminInvites", { adminToken: suToken })).body.result;
+    const invite = invites.find((i) => i.expiresAt === created.body.result.expiresAt) ?? invites[0];
+    assert.ok(invite, "invite missing from list " + JSON.stringify(invites).slice(0, 200));
+    const inviteId = invite.inviteId ?? invite._id ?? invite.id;
+    const revoked = await edge("revokeAdminInvite", { adminToken: suToken, inviteId });
+    assert.equal(revoked.status, 200, JSON.stringify(revoked.body));
+  });
+
+  await check("admin management: non-superadmin cannot create invites", async () => {
+    const r = await edge("createAdminInvite", { adminToken, permissions: ["analytics"] });
+    assert.equal(r.status, 403, JSON.stringify(r.body));
+  });
+
+  await check("admin management: grant -> readback -> revoke permission", async () => {
+    const access = (await edge("listAdminAccess", { adminToken: suToken })).body.result;
+    const target = access.find((a) => (a.username ?? a.admin?.username ?? "").endsWith("_ro")) ?? access.find((a) => JSON.stringify(a).includes(`${run}_ro`));
+    assert.ok(target, "restricted admin missing from access list");
+    const accessId = target.accessId ?? target.id ?? target._id;
+    assert.equal((await edge("grantPermission", { adminToken: suToken, accessId, capability: "merch" })).status, 200);
+    const [row] = sql(`select permissions from plp_app.admin_access where id='${accessId}'`);
+    assert.ok(row.permissions.includes("merch"));
+    assert.equal((await edge("revokePermission", { adminToken: suToken, accessId, capability: "merch" })).status, 200);
+  });
+
   await check("mabar: read -> save maxPlayers -> DB -> readback -> restore", async () => {
     const read = await edge("getSettings", {});
     assert.equal(read.status, 200, JSON.stringify(read.body));
@@ -130,6 +167,7 @@ try {
     assert.equal((await edge("getSettings", {})).body.result.portalStatus, original);
   });
 } finally {
+  sql(`delete from plp_app.admin_invites where created_by_admin_id in (select id from plp_app.admins where username like '${run}_%');`) ;
   sql(`delete from plp_app.admin_sessions where admin_id in (select id from plp_app.admins where username like '${run}_%');
        delete from plp_app.admin_login_attempts where username like '${run}_%';
        delete from plp_app.admin_access where admin_id in (select id from plp_app.admins where username like '${run}_%');

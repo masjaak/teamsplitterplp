@@ -25,6 +25,27 @@ const productionEnabledOperations = new Set([
   "manualApproveMember",
   "listPendingProfileUpdateRequests",
   "reviewProfileUpdateRequest",
+  // PROD RPCs identical to DEV and verified by scripts/dev-admin-edge-integration.mjs.
+  "dashboardSummary",
+  "getSettings",
+  "ensureDefaultSettings",
+  "saveSettings",
+  "setPortalStatus",
+  "getAdminSettings",
+  "saveAdminSettings",
+  "createAdminInvite",
+  "registerAdminWithInvite",
+  "updateMyAdminProfile",
+  "changeMyAdminPassword",
+  "listAdmins",
+  "listAdminAccess",
+  "listAdminInvites",
+  "deleteAdmin",
+  "revokeAdminInvite",
+  "activateAdmin",
+  "disableAdmin",
+  "grantPermission",
+  "revokePermission",
 ]);
 const required: Record<string, string[]> = {
   loginAdmin: ["username", "password"],
@@ -297,6 +318,9 @@ export function createAdminHandler(
           if (typeof args[field] === "string") args[field] = args[field].trim();
       }
       if (operation === "saveAdminSettings" && !isRecord(args.patch)) throw new Error();
+      // Ordering activation must pass merch catalog readiness; it has no generic settings path.
+      if (operation === "saveAdminSettings" && args.collection === "merchSettings" && "orderingMode" in args.patch)
+        throw new Error();
     } catch {
       return reply({ error: { message: "Invalid request." } }, 400);
     }
