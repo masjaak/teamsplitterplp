@@ -6,6 +6,13 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Hermes controlled-connection preparation (2026-11-27, Claude Code)
+
+- Hermes connection plan that keeps real-member delivery off: set PROD runtime env `PLP_SIDE_EFFECTS_MODE=production` (+ APP_ORIGIN, PLP_RUNTIME_ENVIRONMENT=production, CLERK_JWT_ISSUER_DOMAIN = PLP_EXPECTED_CLERK_JWT_ISSUER_DOMAIN = https://clerk.pakloginpak.web.id, HERMES_HEARTBEAT_SECRET copied from Convex env), leave `PLP_CRON_MODE`, `PLP_WHATSAPP_INVITATIONS_ENABLED` and VAPID keys unset (no noon job, no reminders, no invitations, no push), then allow the runtime URL in the bridge's `convexEndpoint()` and restore `hermes_ops.convex_url`.
+- Live producer on connect: `hermesFeatureFlags.admin_bridge` is enabled → new app events would go to the admin WhatsApp group. Pausing it by direct DB write was blocked by the permission system; the owner can switch it off in /admin/hermes (Hermes Ops feature control) or approve admin-group alerts. Not connected yet.
+- Queues safe: hermesOutboundEvents 0 claimable; hermesInvitationOutbox 30/30 sent; hermesRuntimeControl plp-hermes desiredState ON.
+- Next phase baseline: `docs/BASELINE-member-redesign.md` (contracts, auth boundaries, member route → function inventory, reusable UI, redesign rules).
+
 ## Owner confirmations and verification (2026-11-27, Claude Code)
 
 - Owner confirmed: production admin dashboard works, admin login tested manually, Hermes running, Worker deletion approved.
