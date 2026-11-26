@@ -6,6 +6,16 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Continuation — 2026-11-26 (afternoon, Claude Code)
+
+- Candidate branch `release/plp-v02-production-candidate-20261123` (worktree `/private/tmp/plp-v02-release-candidate`), unpushed. New commits on top of `2a925c7`: `1c63ca8` merge of production landing `85dd93b`, `2603da7` cutover evidence, `91b4b23` team catalog, `889d9e4` mabar/portal settings, `92f7559` architecture test.
+- Production serves `85dd93b` (`dpl_5V3B3Z8UqjEsJowR6GmioSDwVhQU`, branch `fix/plp-landing-production-visual-recovery-20261123`, also `origin/production/plp-canonical`). That is the approved visual; it is now merged into the candidate. 12 tests (landing V3/ReleaseA/Editorial + merch QuickView) already fail on `85dd93b` itself; they remain failing and are not regressions.
+- CORRECTION: the candidate RootApp still sends every production `/admin/*` path to `AdminRecoveryPage` (`prodCoreCutover && isAdminPath`). Only exact staging `/admin` mounts the canonical dashboard.
+- Source write cutoff evidence: `docs/migration/convex-source-write-cutoff-2026-11-26.json`. Convex logs (07:20–08:01Z) show 202/202 executions rejected: "exceeded the free plan limits, so your deployments have been disabled" (includes write-capable Hermes actions; an external Hermes worker still polls every minute). A fresh export (07:22:21Z, sha256 `b09c0098…`) is byte-identical to the 04:33Z export across all 143 jsonl files (71 tables / 63,571 docs). DEV/PROD `source_deltas_synced` gate rows were NOT changed: the update was blocked pending owner approval. Settings import `20261126050857` and the dashboard RPC stay gated on it.
+- Settings wiring: team catalog (`getAdminSettings`/`saveAdminSettings`, collection `teamCatalogSettings`) and mabar/portal (`getSettings`/`ensureDefaultSettings`/`saveSettings`/`setPortalStatus`) now use plp-admin when `isSupabaseAdminRuntime`. Merch `orderingMode` stays on Convex: `setOrderingMode` enforces catalog readiness with no Supabase contract yet. CommunityForm needs an R2 upload path that does not exist (no upload worker/presign; wrangler is authenticated). communityInviteSettings has no admin form caller (only campaign ops).
+- Live state: DEV 71 / PROD 58 migrations; PROD lacks `plp_settings_v1`, `plp_admin_settings_v1`, `plp_admin_dashboard_summary_v1`, `plp_public_portal_status_v1`. Gates 4/11 in both.
+- Tools: Supabase CLI 3.2.0 at `~/.npm/_npx/b96a6bd565c470ce/node_modules/.bin/supabase` is authenticated (`db query --remote=<ref> --read-only`). Vercel CLI at `~/.npm/_npx/69f9afb961c37556/node_modules/.bin/vercel`. `npx convex logs/export --deployment mellow-ermine-742` works read-only.
+
 ## Current migration and recovery continuation — 2026-11-26
 
 This section supersedes the 2026-11-23 checkpoint below for current DEV, Preview, and release-candidate status.
