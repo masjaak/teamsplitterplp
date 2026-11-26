@@ -3,15 +3,87 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import type { BrandedTeam } from "@/lib/branded-teams";
+import { useQuery as useTanstackQuery, useQueryClient } from "@tanstack/react-query";
+import { BRANDED_TEAMS, type BrandedTeam } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { setTeamDisabled } from "@/lib/teams";
 import { extractErrorMessage } from "@/lib/errors";
+import { getAdminToken } from "@/lib/admin-auth";
+import { callSupabaseAdmin, isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
+import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
+
+type CatalogSettings = { disabledCodes: string[]; catalog: Array<BrandedTeam & { active: boolean }> };
+type TeamCatalogDocument = { _id: string; disabledCodes?: string[] } | null;
+type ToggleTeam = (code: string, disabled: boolean) => Promise<unknown>;
 
 export function TeamManagement() {
-  const settings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
-    | { disabledCodes: string[]; catalog: Array<BrandedTeam & { active: boolean }> }
-    | undefined;
+  return isSupabaseAdminRuntime(getSupabaseDevRoomsEnvFromVite()) ? (
+    <SupabaseTeamManagement />
+  ) : (
+    <ConvexTeamManagement />
+  );
+}
+
+function ConvexTeamManagement() {
+  const settings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as CatalogSettings | undefined;
+  return <TeamManagementView settings={settings} toggleTeam={setTeamDisabled} />;
+}
+
+// The source teamCatalog collection equals BRANDED_TEAMS (same 40 codes and order);
+// only the admin-editable disabled list lives in teamCatalogSettings.
+function SupabaseTeamManagement() {
+  const env = getSupabaseDevRoomsEnvFromVite();
+  const adminToken = getAdminToken();
+  const queryClient = useQueryClient();
+  const queryKey = ["plp-admin", "teamCatalogSettings"];
+  const query = useTanstackQuery({
+    queryKey,
+    enabled: Boolean(adminToken),
+    queryFn: () =>
+      callSupabaseAdmin<TeamCatalogDocument>(env, "getAdminSettings", {
+        adminToken,
+        collection: "teamCatalogSettings",
+      }),
+  });
+  if (query.isError) {
+    return (
+      <p role="alert" className="rounded-xl border border-[var(--line)] p-4 text-sm">
+        {extractErrorMessage(query.error, "Katalog tim tidak dapat dibaca.")}
+      </p>
+    );
+  }
+  const document = query.data;
+  const disabledCodes = document?.disabledCodes ?? [];
+  const settings: CatalogSettings | undefined =
+    query.data === undefined
+      ? undefined
+      : {
+          disabledCodes,
+          catalog: BRANDED_TEAMS.map((team) => ({ ...team, active: !disabledCodes.includes(team.code) })),
+        };
+  const toggleTeam: ToggleTeam = async (code, disabled) => {
+    if (!document) throw new Error("Setting katalog tim belum tersedia.");
+    const next = disabled
+      ? [...new Set([...disabledCodes, code])]
+      : disabledCodes.filter((item) => item !== code);
+    const saved = await callSupabaseAdmin<TeamCatalogDocument>(env, "saveAdminSettings", {
+      adminToken,
+      collection: "teamCatalogSettings",
+      id: document._id,
+      patch: { disabledCodes: next },
+    });
+    queryClient.setQueryData(queryKey, saved);
+  };
+  return <TeamManagementView settings={settings} toggleTeam={toggleTeam} />;
+}
+
+function TeamManagementView({
+  settings,
+  toggleTeam,
+}: {
+  settings: CatalogSettings | undefined;
+  toggleTeam: ToggleTeam;
+}) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (settings !== undefined) {
@@ -27,7 +99,7 @@ export function TeamManagement() {
   const toggle = async (code: string, makeDisabled: boolean) => {
     setBusy(code);
     try {
-      await setTeamDisabled(code, makeDisabled);
+      await toggleTeam(code, makeDisabled);
       toast.success(`${code} ${makeDisabled ? "dinonaktifkan" : "diaktifkan"}.`);
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal mengubah status tim."));
