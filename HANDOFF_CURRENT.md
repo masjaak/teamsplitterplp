@@ -6,6 +6,20 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## P0 fixes released (2026-11-27, Claude Code)
+
+- PRODUCTION: `dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH` built from `85620dc` (= deployed f38dcdc lineage + fixes; no landing changes). Rollback `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia`.
+- Member app: signed-out /home, /profile, /complete-profile showed an empty "Daftar dulu Pak" card (Clerk <SignUp routing=path path=/sign-up> renders nothing off /sign-up; latent since pre-migration). Now redirect to /sign-up?redirectTo=<target>. Live: all member entry paths show working sign-in/sign-up forms.
+- Admin dashboard: DashboardPage/AdminDashboardWidgets used the Supabase-only summary branch ("Rincian analytics belum diaktifkan"). With VITE_PLP_CONVEX_RUNTIME=enabled the original dashboard + widgets run through plp-runtime (verified on DEV in a browser: signed-in users, landing views, app opens, activity overview, review queue, user activity, landing health, room status, bracket pipeline, RSVP, last announcement; 0 errors). Production dashboard check needs an admin login (owner password via secure input).
+- RELEASE COORDINATION: canonical worktree holds the visual workstream's unreleased landing work (bc34fc0, feb69ee incl. 20da920). The P0 release deliberately excluded it; canonical was left at their feb69ee. Visual workstream: merge branch `migration/hermes-supabase-20261127` (contains 85620dc) before your next release so it does not regress these fixes.
+
+## Hermes connected to Supabase (2026-11-27 ~15:47Z, Claude Code)
+
+- Owner authorized: MasJak admin account for E2E (password via secure local input only), Hermes→Supabase, admin-group alerts resume.
+- PROD runtime secrets set (values never printed): HERMES_HEARTBEAT_SECRET, PLP_HERMES_INVENTORY_ENABLED, PLP_HERMES_NGOBROL_JID (copied from Convex env), PLP_SIDE_EFFECTS_MODE=production, PLP_RUNTIME_ENVIRONMENT=production, APP_ORIGIN/PLP_EXPECTED_APP_ORIGIN, CLERK_JWT_ISSUER_DOMAIN/PLP_EXPECTED_CLERK_JWT_ISSUER_DOMAIN, and identity labels CONVEX_CLOUD_URL/CONVEX_SITE_URL/PLP_EXPECTED_CONVEX_* (runtimeEnvironment.ts recognizes production only by these deployment-URL strings; they are compared, never fetched). PLP_CRON_MODE, PLP_WHATSAPP_INVITATIONS_ENABLED and VAPID keys deliberately unset → no noon job, reminders, member invitations or push.
+- Bridge (owner machine): `plp_ops_bridge.js` `convexEndpoint()` accepts exactly the PROD runtime URL (backup `.bak-20261127`); `~/.hermes/config.yaml` hermes_ops.convex_url = PROD runtime (backup `config.yaml.bak-20261127-supabase`); bridge tests 17/17. Note: the gateway reuses a healthy bridge, so env changes need bridge kill + `launchctl kickstart -k gui/$UID/ai.hermes.gateway` (a bridge-only kill leaves WhatsApp down until the gateway restarts — happened once, ~2 min).
+- Evidence: hermesAgents.lastHeartbeatAt advances every minute from 15:47Z (WhatsApp connected, queue 0); bridge log clean after redeploy; `enqueueControlledTest` returned the existing August test event (created=false, delivered) → dedupe/idempotency, no replay; outbound history unchanged 427/103/61. Pending for the gate: one fresh delivery acknowledged through Supabase.
+
 ## Hermes controlled-connection preparation (2026-11-27, Claude Code)
 
 - Hermes connection plan that keeps real-member delivery off: set PROD runtime env `PLP_SIDE_EFFECTS_MODE=production` (+ APP_ORIGIN, PLP_RUNTIME_ENVIRONMENT=production, CLERK_JWT_ISSUER_DOMAIN = PLP_EXPECTED_CLERK_JWT_ISSUER_DOMAIN = https://clerk.pakloginpak.web.id, HERMES_HEARTBEAT_SECRET copied from Convex env), leave `PLP_CRON_MODE`, `PLP_WHATSAPP_INVITATIONS_ENABLED` and VAPID keys unset (no noon job, no reminders, no invitations, no push), then allow the runtime URL in the bridge's `convexEndpoint()` and restore `hermes_ops.convex_url`.

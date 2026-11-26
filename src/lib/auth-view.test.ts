@@ -525,3 +525,15 @@ describe("isConvexFreeRoute", () => {
     }
   });
 });
+
+describe("signed-out protected routes", () => {
+  it("send visitors to the real sign-up page, keeping where they wanted to go", async () => {
+    const { getSignedOutAuthHref, captureRedirectTarget } = await import("./auth-view");
+    expect(getSignedOutAuthHref("/home", "/home")).toBe("/sign-up?redirectTo=%2Fhome");
+    expect(getSignedOutAuthHref("/complete-profile", null)).toBe("/sign-up");
+    expect(getSignedOutAuthHref("/sign-up", null)).toBeNull();
+    expect(getSignedOutAuthHref("/sign-in", null)).toBeNull();
+    // The destination round-trips through the existing redirectTo contract.
+    expect(captureRedirectTarget("/sign-up", "?redirectTo=%2Fhome")).toBe("/home");
+  });
+});

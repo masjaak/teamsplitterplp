@@ -28,7 +28,7 @@ import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import {
   getSupabaseDevRoomsEnvFromVite,
 } from "@/lib/plp-supabase-dev-config";
-import { isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
+import { isCanonicalRuntimeEnabled, isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
 import {
   getSupabaseAdminAnalyticsStats,
   subscribeToSupabaseDevAdminAnalyticsSignal,
@@ -104,7 +104,7 @@ const EMPTY_STATS: DashboardStats = {
 
 export function AdminDashboardWidgets() {
   const analyticsEnv = useMemo(() => getSupabaseDevRoomsEnvFromVite(), []);
-  return isSupabaseAdminRuntime(analyticsEnv) ? (
+  return isSupabaseAdminRuntime(analyticsEnv) && !isCanonicalRuntimeEnabled(analyticsEnv) ? (
     <SupabaseAdminDashboardWidgets analyticsEnv={analyticsEnv} />
   ) : (
     <ConvexAdminDashboardWidgets />

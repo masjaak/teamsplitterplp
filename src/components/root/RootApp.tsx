@@ -18,6 +18,7 @@ import {
   buildOnboardingPath,
   getAuthRedirectUrls,
   getClerkAuthPathProps,
+  getSignedOutAuthHref,
 } from "@/lib/auth-view";
 import { registerPlpServiceWorker } from "@/lib/pwa-update-manager";
 import { readStandaloneRootLaunchTarget } from "@/lib/pwa-launch";
@@ -30,7 +31,7 @@ import {
 import { GlobalPortalGate } from "../PortalGate";
 import { RouteErrorBoundary } from "../RouteErrorBoundary";
 import { PushSubscriptionLifecycle } from "../PushSubscriptionLifecycle";
-import { AuthPage, PendingSessionGate } from "./AuthFlowComponents";
+import { AuthPage, ExistingSessionRedirect, PendingSessionGate } from "./AuthFlowComponents";
 import { SignedInWithProfileGate } from "./SignedInWithProfileGate";
 import { ClerkBootErrorScreen } from "./RootShell";
 import { AdminRecoveryPage } from "@/features/admin/recovery/AdminRecoveryPage";
@@ -400,6 +401,10 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
                       </GlobalPortalGate>
                     )}
                   </RouteErrorBoundary>
+                ) : getSignedOutAuthHref(pathname, authRedirectTarget) ? (
+                  <ExistingSessionRedirect
+                    destination={getSignedOutAuthHref(pathname, authRedirectTarget)!}
+                  />
                 ) : (
                   <AuthPage
                     authView={authView}

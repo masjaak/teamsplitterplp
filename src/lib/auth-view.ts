@@ -306,3 +306,15 @@ export function getAuthCallbackDecision({
   }
   return { state: "redirecting", to: resolveAuthenticatedAppRedirect(redirectTo) };
 }
+
+/**
+ * Signed-out visitors on a protected route go to the real auth page: Clerk's path-routed
+ * <SignUp path="/sign-up"> renders nothing on any other URL (empty "Daftar dulu Pak" card).
+ */
+export function getSignedOutAuthHref(
+  pathname: string,
+  redirectTarget: string | null,
+): string | null {
+  if (isAuthPath(pathname)) return null;
+  return redirectTarget ? `/sign-up?redirectTo=${encodeURIComponent(redirectTarget)}` : "/sign-up";
+}
