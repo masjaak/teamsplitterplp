@@ -25,9 +25,16 @@ function seed(): MemoryStore {
 describe("Convex-compatible database over a document store", () => {
   it("orders withIndex results by index fields then _creationTime, honouring order()", async () => {
     const db = createDatabase(seed(), indexes);
-    const asc = await db.query("rooms").withIndex("by_status_createdAt", (q) => q.eq("status", "Open")).collect();
+    const asc = await db
+      .query("rooms")
+      .withIndex("by_status_createdAt", (q) => q.eq("status", "Open"))
+      .collect();
     expect(asc.map((r) => r._id)).toEqual(["r2", "r1"]);
-    const desc = await db.query("rooms").withIndex("by_status_createdAt", (q) => q.eq("status", "Open")).order("desc").first();
+    const desc = await db
+      .query("rooms")
+      .withIndex("by_status_createdAt", (q) => q.eq("status", "Open"))
+      .order("desc")
+      .first();
     expect(desc?._id).toBe("r1");
     const range = await db
       .query("rooms")
@@ -38,7 +45,10 @@ describe("Convex-compatible database over a document store", () => {
 
   it("matches missing fields only for eq(field, undefined), and sorts undefined first", async () => {
     const db = createDatabase(seed(), indexes);
-    const missing = await db.query("rooms").withIndex("by_status", (q) => q.eq("status", undefined)).collect();
+    const missing = await db
+      .query("rooms")
+      .withIndex("by_status", (q) => q.eq("status", undefined))
+      .collect();
     expect(missing.map((r) => r._id)).toEqual(["r4"]);
     const all = await db.query("rooms").withIndex("by_status").collect();
     expect(all.map((r) => r._id)).toEqual(["r4", "r3", "r1", "r2"]);
@@ -52,8 +62,18 @@ describe("Convex-compatible database over a document store", () => {
       .order("desc")
       .take(5);
     expect(filtered.map((r) => r._id)).toEqual(["r2", "r1"]);
-    await expect(db.query("rooms").withIndex("by_status", (q) => q.eq("status", "Open")).unique()).rejects.toThrow();
-    expect(await db.query("players").withIndex("by_room", (q) => q.eq("roomId", "nope")).unique()).toBeNull();
+    await expect(
+      db
+        .query("rooms")
+        .withIndex("by_status", (q) => q.eq("status", "Open"))
+        .unique(),
+    ).rejects.toThrow();
+    expect(
+      await db
+        .query("players")
+        .withIndex("by_room", (q) => q.eq("roomId", "nope"))
+        .unique(),
+    ).toBeNull();
   });
 
   it("paginates with a stable cursor", async () => {
@@ -86,7 +106,9 @@ describe("Convex-compatible database over a document store", () => {
   it("iterates queries with for-await", async () => {
     const db = createDatabase(seed(), indexes);
     const seen: string[] = [];
-    for await (const room of db.query("rooms").withIndex("by_status", (q) => q.eq("status", "Open"))) {
+    for await (const room of db
+      .query("rooms")
+      .withIndex("by_status", (q) => q.eq("status", "Open"))) {
       seen.push(room._id as string);
     }
     expect(seen).toEqual(["r1", "r2"]);

@@ -74,4 +74,5 @@ export const TABLE_NUMBERS: Record<string, number> = {
   // Convex system tables.
   _storage: 540,
   _scheduled_functions: 541,
+  _cron_jobs: 542,
 };
