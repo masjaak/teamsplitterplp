@@ -6,6 +6,11 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Production admin E2E PASSED (2026-11-27, Claude Code)
+
+- Owner account `masjak` (password via owner-local file, deleted before the run, never printed) on dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH: session restoration PASS; R2 upload → save → refresh → signed readback → restore PASS; tampered upload token rejected PASS; 26/26 admin routes rendered with 0 Convex requests, 0 runtime errors, 0 page errors (dashboard 22 runtime calls = original widgets live). Test sessions revoked; owner sessions untouched.
+- Remaining for full_e2e_regression_verified / clerk_auth_rls_verified / hermes_guardian_jobs_verified: new member registration through the restored sign-up (fresh Hermes admin alert + verification queue + approval), second member for cross-member denial, limited-admin RBAC case.
+
 ## P0 fixes released (2026-11-27, Claude Code)
 
 - PRODUCTION: `dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH` built from `85620dc` (= deployed f38dcdc lineage + fixes; no landing changes). Rollback `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia`.

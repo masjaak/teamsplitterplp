@@ -143,5 +143,5 @@ results.push([
 
 await admin("revokeAdminSession", { token: adminToken }).catch(() => {});
 for (const r of results) console.log(r.join(" | "));
-console.log(`Temporary admin to remove in Kelola Admin: ${username}`);
+if (inviteCode) console.log(`Temporary admin to remove in Kelola Admin: ${username}`);
 process.exit(results.some((r) => r[0] === "FAIL") ? 1 : 0);
