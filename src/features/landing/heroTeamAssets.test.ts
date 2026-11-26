@@ -10,6 +10,7 @@ describe("hero team asset pool", () => {
     expect(new Set(HERO_TEAM_ASSETS.map((asset) => asset.name.toLowerCase())).size).toBe(40);
 
     for (const asset of HERO_TEAM_ASSETS) {
+      expect(asset.image).toMatch(/^\/team-logos\/optimized\/.*\.webp$/);
       expect(existsSync(resolve("public", asset.image.slice(1)))).toBe(true);
       expect(`${asset.name} ${asset.image}`).not.toMatch(/placeholder|generic|dummy/i);
     }

@@ -5,10 +5,17 @@ import { describe, expect, it } from "vitest";
 const root = resolve(__dirname, "..", "..");
 const home = readFileSync(resolve(root, "src/routes/home.tsx"), "utf8");
 const landing = readFileSync(resolve(root, "src/features/landing/LandingPage.tsx"), "utf8");
+const publicLandingApi = readFileSync(
+  resolve(root, "src/features/landing/landingPublicApi.ts"),
+  "utf8",
+);
 
 describe("analytics client identity", () => {
   it("never sends or embeds the raw Clerk user ID", () => {
-    const analyticsCall = home.slice(home.indexOf("void recordEvent"), home.indexOf("}).catch(() => {});"));
+    const analyticsCall = home.slice(
+      home.indexOf("void recordEvent"),
+      home.indexOf("}).catch(() => {});"),
+    );
     expect(analyticsCall).not.toContain("user.id");
   });
 
@@ -17,6 +24,7 @@ describe("analytics client identity", () => {
     expect(landing).not.toContain("recordEvent");
     expect(landing).not.toContain("convex/react");
     expect(landing).not.toContain("user.id");
-    expect(landing).toContain("plp_public_landing_summary_v1");
+    expect(landing).toContain("landingPublicApiConfig");
+    expect(publicLandingApi).toContain("plp_public_landing_summary_v1");
   });
 });

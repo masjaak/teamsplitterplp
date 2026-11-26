@@ -1,27 +1,30 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { activityFrame } from "./activityFrame";
+import { activityFrame, shouldEnhanceActivity } from "./activityFrame";
 import type { EditorialRecord, LandingEditorialCollection } from "./landingEditorialTypes";
 
 const EMPTY_CARDS: EditorialRecord[] = [];
 
 export function LandingActivityCards({
   collection,
-  preview = false,
+  children,
 }: {
   collection: LandingEditorialCollection<EditorialRecord>;
-  preview?: boolean;
+  children?: ReactNode;
 }) {
   const cards = collection.status === "ready" ? collection.items : EMPTY_CARDS;
 
   const root = useRef<HTMLElement>(null);
   const composition = useRef<HTMLDivElement>(null);
+  const stack = useRef<HTMLDivElement>(null);
   const [keyboard, setKeyboard] = useState(false);
 
   useEffect(() => {
     const section = root.current;
     const stage = composition.current;
-    if (!section || !stage) return;
+    const cardStack = stack.current;
+    if (!section || !stage || !cardStack) return;
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     let request = 0;
     const elements = Array.from(
@@ -35,6 +38,8 @@ export function LandingActivityCards({
         section.dataset.enhanced === "true" ? focused?.getBoundingClientRect().top : undefined;
       section.dataset.enhanced = "false";
       section.style.removeProperty("--activity-travel");
+      section.style.removeProperty("--activity-card-height");
+      section.style.removeProperty("--activity-stack-height");
       for (const element of elements) {
         element.style.removeProperty("transform");
         element.style.removeProperty("visibility");
@@ -46,21 +51,37 @@ export function LandingActivityCards({
     const draw = () => {
       request = 0;
       const maxHeight = Math.max(0, ...elements.map((element) => element.offsetHeight));
-      const enabled =
-        !keyboard &&
-        !preference.matches &&
-        window.innerWidth >= 960 &&
-        window.innerHeight >= maxHeight + 160 &&
-        cards.length > 1;
+      const mobile = window.innerWidth < 960;
+      const enabled = shouldEnhanceActivity(
+        window.innerWidth,
+        window.innerHeight,
+        maxHeight,
+        cards.length,
+        keyboard,
+        preference.matches,
+      );
       if (!enabled) {
         clear();
         return;
       }
       section.dataset.enhanced = "true";
       const travel = window.innerHeight * (cards.length === 2 ? 1 : 1.6);
+      const stackOffset = mobile ? Math.min(52, Math.max(24, window.innerHeight * 0.06)) : 52;
+      const stackHeight =
+        maxHeight + (mobile ? Math.max(0, Math.min(cards.length, 3) - 1) * stackOffset : 0);
       section.style.setProperty("--activity-travel", `${travel}px`);
-      const p = (80 - stage.parentElement!.getBoundingClientRect().top) / travel;
-      const state = activityFrame(p, cards.length);
+      section.style.setProperty("--activity-card-height", `${maxHeight}px`);
+      section.style.setProperty("--activity-stack-height", `${stackHeight}px`);
+      const copy = stage.querySelector<HTMLElement>(".plp-activity-copy");
+      const mobileStart = copy
+        ? copy.getBoundingClientRect().bottom +
+          window.scrollY +
+          Number.parseFloat(getComputedStyle(copy).marginBottom || "0")
+        : 0;
+      const p = mobile
+        ? (window.scrollY - mobileStart + 16) / travel
+        : (80 - stage.parentElement!.getBoundingClientRect().top) / travel;
+      const state = activityFrame(p, cards.length, mobile ? window.innerHeight : 760, stackOffset);
       elements.forEach((element, index) => {
         const pose = state.cards[index];
         element.style.transform = `translateY(${pose.y}px) rotate(${pose.rotation}deg)`;
@@ -102,13 +123,6 @@ export function LandingActivityCards({
       <span id="upcoming-event" />
       <div className="plp-activity-track">
         <div ref={composition} className="plp-activity-composition">
-          <div className="plp-activity-stack" data-stacked={Math.min(cards.length, 3) > 1}>
-            {hasCards ? (
-              cards.slice(0, 3).map((card) => <ActivityCard key={card.id} card={card} />)
-            ) : (
-              <ActivityCollectionState status={collection.status} />
-            )}
-          </div>
           <div className="plp-activity-copy">
             <h2 id="activity-title">
               BEDA KOTA.
@@ -120,11 +134,7 @@ export function LandingActivityCards({
               <br />
               Ajakan mabar tetap dekat.
             </p>
-            {preview ? (
-              <p className="plp-editorial-preview-note">
-                Pratinjau lokal. Konten kegiatan berasal dari contoh, bukan data terbit.
-              </p>
-            ) : null}
+            {children}
             <nav aria-label="Tujuan kegiatan PLP" data-empty={!hasCards ? "true" : undefined}>
               {hasCards ? (
                 cards.slice(0, 3).map((card) =>
@@ -139,6 +149,17 @@ export function LandingActivityCards({
               )}
               <Link to="/profile">Player Passport</Link>
             </nav>
+          </div>
+          <div
+            ref={stack}
+            className="plp-activity-stack"
+            data-stacked={Math.min(cards.length, 3) > 1}
+          >
+            {hasCards ? (
+              cards.slice(0, 3).map((card) => <ActivityCard key={card.id} card={card} />)
+            ) : (
+              <ActivityCollectionState status={collection.status} />
+            )}
           </div>
         </div>
       </div>

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { portalFrame } from "./hall/portalFrame";
-import { transitionHallScene, type HallSceneState } from "./hall/hallSceneState";
+import { getHallPortalLayout, getPortalSceneProgress } from "./hall/hallPortalRuntime";
+import {
+  shouldStartHallScene,
+  transitionHallScene,
+  usesStaticHallPresentation,
+  type HallSceneState,
+} from "./hall/hallSceneState";
 import { advanceHeroProgress, sectionProgress } from "./hall/heroProgress";
 
 describe("one bounded, reversible Hall portal geometry", () => {
@@ -46,6 +52,74 @@ describe("one bounded, reversible Hall portal geometry", () => {
   });
 });
 
+describe("Hall portal startup layout", () => {
+  it.each([
+    {
+      reduced: false,
+      height: 900,
+      webgl: "poster",
+      pastHero: false,
+      reserved: true,
+      enabled: false,
+    },
+    {
+      reduced: false,
+      height: 900,
+      webgl: "loading",
+      pastHero: false,
+      reserved: true,
+      enabled: false,
+    },
+    {
+      reduced: false,
+      height: 900,
+      webgl: "loading",
+      pastHero: true,
+      reserved: false,
+      enabled: false,
+    },
+    { reduced: false, height: 900, webgl: "ready", pastHero: false, reserved: true, enabled: true },
+    {
+      reduced: false,
+      height: 900,
+      webgl: "fallback",
+      pastHero: false,
+      reserved: false,
+      enabled: false,
+    },
+    {
+      reduced: true,
+      height: 900,
+      webgl: "ready",
+      pastHero: false,
+      reserved: false,
+      enabled: false,
+    },
+    {
+      reduced: false,
+      height: 620,
+      webgl: "ready",
+      pastHero: false,
+      reserved: false,
+      enabled: false,
+    },
+  ])("keeps portal geometry reserved only for animated, non-fallback layouts: $webgl", (input) => {
+    expect(getHallPortalLayout(input.reduced, input.height, input.webgl, input.pastHero)).toEqual({
+      reserved: input.reserved,
+      enabled: input.enabled,
+    });
+  });
+
+  it("holds the Hall during the portal reveal, then completes its native exit", () => {
+    const start = 1890;
+    const end = 2565;
+    expect(getPortalSceneProgress(0.95, true, start + 320, start, end)).toBe(0.9);
+    expect(getPortalSceneProgress(0.975, true, end, start, end)).toBe(0.975);
+    expect(getPortalSceneProgress(1, true, end + 900, start, end)).toBe(1);
+    expect(getPortalSceneProgress(0.6, false, start + 320, start, end)).toBe(0.6);
+  });
+});
+
 describe("Hall scene loading state machine", () => {
   const transitions: Array<[HallSceneState, string, HallSceneState]> = [
     ["poster", "load", "loading"],
@@ -72,4 +146,21 @@ describe("Hall scene loading state machine", () => {
   ])("rejects invalid transition %s + %s", (state, event) => {
     expect(transitionHallScene(state as HallSceneState, event as never)).toBeNull();
   });
+
+  const presentationTransitions = [
+    { state: "poster", reduced: false, starts: true, static: false },
+    { state: "loading", reduced: false, starts: false, static: false },
+    { state: "ready", reduced: false, starts: false, static: false },
+    { state: "fallback", reduced: false, starts: false, static: true },
+    { state: "reduced", reduced: false, starts: false, static: true },
+    { state: "poster", reduced: true, starts: false, static: true },
+  ] as const;
+
+  it.each(presentationTransitions)(
+    "starts WebGL and selects the static Hall only for reduced motion or a failed scene: $state / reduced=$reduced",
+    ({ state, reduced, starts, static: isStatic }) => {
+      expect(shouldStartHallScene(state, reduced)).toBe(starts);
+      expect(usesStaticHallPresentation(state, reduced)).toBe(isStatic);
+    },
+  );
 });

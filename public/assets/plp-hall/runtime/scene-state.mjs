@@ -4,9 +4,11 @@ export const mix = (a, b, p) => a + (b - a) * p;
 
 export function heroProgress(y, top, pinnedTravel, viewport) {
   const travel = Math.max(0, y - top);
-  return clamp(travel <= pinnedTravel
-    ? 0.9 * travel / pinnedTravel
-    : 0.9 + 0.1 * (travel - pinnedTravel) / viewport);
+  return clamp(
+    travel <= pinnedTravel
+      ? (0.9 * travel) / pinnedTravel
+      : 0.9 + (0.1 * (travel - pinnedTravel)) / viewport,
+  );
 }
 
 export function heroState(p, height, width, mobile) {
@@ -25,11 +27,12 @@ export function heroState(p, height, width, mobile) {
     introOpacity: 1 - smooth(phase(p, 0.15, 0.32)),
     introY: -height * 0.35 * smooth(phase(p, 0.15, 0.45)),
     cardsX: mix(width * (mobile ? 0.055 : 0.025), -width * (mobile ? 0.035 : 0.012), expand),
-    cardsY: mix(height * 0.53, height * (mobile ? 0.43 : 0.10), expand) - settle * (mobile ? 0 : 6),
+    cardsY: mix(height * 0.53, height * (mobile ? 0.43 : 0.1), expand) - settle * (mobile ? 0 : 6),
     cardsScale: mix(0.9, 1, expand),
     cardsRotate: mix(3, 0, expand) - settle * 0.8,
     ranksX: mix(-width * 0.025, width * (mobile ? 0.025 : 0.005), expand),
-    ranksY: mix(height * 0.51, height * (mobile ? 0.07 : 0.015), expand) - settle * (mobile ? 0 : 9),
+    ranksY:
+      mix(height * 0.51, height * (mobile ? 0.07 : 0.015), expand) - settle * (mobile ? 0 : 9),
     ranksScale: mix(0.91, 1, expand) + settle * 0.008,
     ranksRotate: mix(-2.5, 0, expand) + settle * 0.6,
   };
@@ -75,24 +78,15 @@ export function appState(p) {
 export function closingState(p, width, height, textWidth) {
   return {
     state:
-      p < 0.1
-        ? "C0"
-        : p < 0.43
-          ? "C1"
-          : p < 0.57
-            ? "C2"
-            : p < 0.78
-              ? "C3"
-              : p < 0.88
-                ? "C4"
-                : "C5",
+      p < 0.1 ? "C0" : p < 0.43 ? "C1" : p < 0.57 ? "C2" : p < 0.78 ? "C3" : p < 0.88 ? "C4" : "C5",
     textX: mix(width * 0.72, -textWidth - width * 0.15, phase(p, 0, 0.48)),
     textOpacity: 1 - phase(p, 0.43, 0.5),
     symbolOpacity: phase(p, 0.42, 0.5) * (1 - phase(p, 0.58, 0.65)),
     symbolScale: mix(0.9, 1, phase(p, 0.42, 0.56)),
-    circleScale:
-      (Math.hypot(width, height) / 128) * 1.05 * phase(p, 0.58, 0.82),
+    circleScale: (Math.hypot(width, height) / 128) * 1.05 * phase(p, 0.58, 0.82),
     finalOpacity: phase(p, 0.84, 0.94),
     finalY: mix(24, 0, phase(p, 0.84, 0.94)),
+    footerOpacity: phase(p, 0.92, 0.98),
+    footerY: mix(16, 0, phase(p, 0.92, 0.98)),
   };
 }

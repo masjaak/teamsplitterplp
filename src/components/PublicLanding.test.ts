@@ -15,6 +15,7 @@ const merchSource = read("src/features/landing/LandingMerchShowcase.tsx");
 const dataSource = read("src/features/landing/landingContentData.ts");
 const seoSource = read("src/features/landing/landingPageSeo.ts");
 const revealSource = read("src/features/landing/usePublicReveal.ts");
+const publicApiSource = read("src/features/landing/landingPublicApi.ts");
 const source = [
   pageSource,
   contentSource,
@@ -156,28 +157,48 @@ describe("PublicLanding V3 product contract", () => {
   });
 
   it("renders a truthful unavailable state when public backend queries fail", () => {
-    expect(pageSource).toContain("fallback={<PublicLandingContent publicDataError />}");
-    expect(contentSource).toContain("publicDataError");
-    expect(pageSource).toContain("useSlowLoading");
-    expect(pageSource).toContain("landingDataAvailability");
+    expect(pageSource).toContain("const [publicDataError, setPublicDataError] = useState(false)");
+    expect(pageSource).toContain("setPublicDataError(true)");
+    expect(pageSource).toContain(
+      'if (import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production")',
+    );
+    expect(pageSource).toContain("publicDataError={publicDataError}");
+    expect(pageSource).toContain("snapshot ? (snapshot.reviews ?? []) : undefined");
+    expect(contentSource).toContain(
+      "const dataUnavailable = publicDataError || missingEditorialSources",
+    );
   });
 
-  it("preserves unresolved merch loading state from the route owner", () => {
-    expect(pageSource).toContain("showcaseProducts={showcaseProducts}");
-    expect(pageSource).not.toContain("showcaseProducts={showcaseProducts ?? null}");
+  it("shows the approved Champion fallback after the public summary resolves without CMS slides", () => {
+    expect(contentSource).toContain(
+      "const championsLoading = settings === undefined && reviews === undefined && !dataUnavailable",
+    );
+    expect(contentSource).toContain(
+      "const championsUnavailable = settings === undefined && !championsLoading",
+    );
+    expect(championsSource).toContain("Kerja Bakti Turtle");
+    expect(championsSource).toContain(
+      "/images/landing-a/season-3-champion-kerja-bakti-turtle.webp",
+    );
+    expect(championsSource).toContain('href="/history"');
   });
 
-  it("keeps Admin-owned public data connected to the redesigned sections", () => {
-    for (const query of [
-      "community.getCommunitySettings",
-      "distributionSnapshots.getActive",
-      "memberDirectory.getMemberDistributionFromDatabase",
-      "publicReviews.listApproved",
-      "useFeaturedMerchProduct",
-      "useLandingShowcase",
-    ]) {
-      expect(source).toContain(query);
+  it("does not fabricate a merch catalog when the public summary omits it", () => {
+    expect(pageSource).not.toContain("showcaseProducts={");
+    expect(pageSource).not.toContain("featuredProduct={");
+    expect(contentSource).toContain("const merchUnavailable");
+    expect(contentSource).toContain("featured={featuredProduct}");
+    expect(contentSource).toContain("products={showcaseProducts}");
+  });
+
+  it("keeps public data on the summary adapter and editorial collections prop-driven", () => {
+    expect(pageSource).toContain("landingPublicApiConfig");
+    expect(pageSource).not.toContain('from "convex/react"');
+    expect(publicApiSource).toContain("plp_public_landing_summary_v1");
+    for (const collection of ["activityCards", "photoStories", "showcaseProducts"]) {
+      expect(contentSource).toContain(collection);
     }
+    expect(contentSource).toContain("featuredProduct");
     expect(contentSource).not.toContain("<LandingEventSection");
     expect(source).toContain("indonesia-base.svg");
     expect(source).toContain("<MerchQuickViewModal");
@@ -252,11 +273,13 @@ describe("PublicLanding V3 product contract", () => {
     expect(seoSource).not.toContain("FAQPage");
   });
 
-  it("uses manual accessible review pagination with no autoplay", () => {
-    expect(reviewsSource).toContain("reviews.map");
+  it("uses bounded accessible review pagination and preserves autoplay", () => {
+    expect(reviewsSource).toContain("visibleReviews.map");
     expect(reviewsSource).toContain("aria-pressed");
+    expect(reviewsSource).toContain("firstDotIndex + 3");
+    expect(reviewsSource).toContain("REVIEW_AUTOPLAY_MS");
+    expect(reviewsSource).toContain("setTimeout(");
     expect(reviewsSource).not.toContain("setInterval");
-    expect(reviewsSource).not.toContain(".slice(");
   });
 
   it("keeps public motion autonomous after vertical scroll and recoverable after input", () => {
@@ -290,7 +313,8 @@ describe("PublicLanding V3 product contract", () => {
   it("keeps the Hall Hero first and uses its real WebGL/fallback sources", () => {
     expect(hallSource).toContain('id="home"');
     expect(hallSource).toContain('data-primary-hero="true"');
-    expect(hallSource).toContain('sceneState === "reduced" || sceneState === "fallback"');
+    expect(hallSource).toContain("usesStaticHallPresentation");
+    expect(hallSource).toContain("shouldStartHallScene");
     expect(hallSource).toContain("srcSet={`${POSTER}/hall-v063c-390-${posterView}.webp`}");
     expect(hallSource).toContain("heroContent");
     expect(hallSource).toContain("navigation");
@@ -299,10 +323,13 @@ describe("PublicLanding V3 product contract", () => {
 
   it("shares the Hero progress across intro copy, Hall layers, and Portal reveal", () => {
     expect(hallSource).toContain("scene-state.mjs");
+    expect(hallSource).toContain("heroProgress");
     expect(hallSource).toContain("heroState(");
     expect(hallSource).toContain("heroCopy.inert");
     expect(hallSource).toContain("portal.sceneProgressAtPortal");
     expect(hallSource).toContain("scene.update(displayedProgress");
+    expect(editorialStyles).toContain("height: 310svh;");
+    expect(editorialStyles).toContain("height: 210svh;");
   });
 
   it("keeps the Navbar free of a duplicate Join CTA on the Landing Hero", () => {
@@ -323,9 +350,9 @@ describe("PublicLanding V3 product contract", () => {
 
   it("does not render the legacy dynamic Hero statistics strip", () => {
     expect(contentSource).not.toContain("stats.map((stat)");
+    expect(contentSource).not.toContain("plp-hero-bottom");
     expect(contentSource).not.toContain("Member App");
     expect(contentSource).not.toContain("statsItems");
-    expect(pageSource).not.toContain("LandingStats");
   });
 
   it("replaces the legacy closing photography with the approved invitation", () => {

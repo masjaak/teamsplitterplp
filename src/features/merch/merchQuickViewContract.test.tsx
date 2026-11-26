@@ -13,7 +13,7 @@ const CONTENT_PATH = resolve(HERE, "./MerchQuickViewContent.tsx");
 const PAGE_PATH = resolve(HERE, "./MerchPage.tsx");
 const DETAIL_PATH = resolve(HERE, "./ProductDetail.tsx");
 const SLUG_ROUTE_PATH = resolve(HERE, "../../../src/routes/merch.$slug.tsx");
-const LANDING_PATH = resolve(HERE, "../landing/LandingMerchShowcase.tsx");
+const LANDING_PATH = resolve(HERE, "../landing/LandingLegacyMerchShowcase.tsx");
 
 const cardSource = readFileSync(CARD_PATH, "utf-8");
 const modalSource = readFileSync(MODAL_PATH, "utf-8");

@@ -16,5 +16,14 @@ it("renders the approved closing invitation with native signup and login destina
   expect(screen.getByRole("link", { name: "Masuk PLP Apps" }).getAttribute("href")).toBe(
     "/sign-in",
   );
+  expect(document.querySelector(".plp-closing-prelude p")?.textContent).toBe(
+    "PAK, NANTI MALAM LOGIN LAGI?",
+  );
+  expect(document.querySelector(".plp-closing-symbol img")?.getAttribute("src")).toBe(
+    "/assets/plp-hall/hero/mark-mono.png",
+  );
+  expect(document.querySelector(".plp-closing-circle")).not.toBeNull();
   expect(document.querySelector(".plp-cta-background")).toBeNull();
+  expect(screen.getByText("Urusan beres. Room siap.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Kembali ke atas" }).getAttribute("href")).toBe("#home");
 });

@@ -49,7 +49,9 @@ try {
   const routeSource = read(contract.public.route);
   const componentSource = read(contract.public.component);
   const componentSources = (contract.public.componentSources ?? []).map(read);
-  const stylesheet = read(contract.public.stylesheet);
+  const stylesheet = [contract.public.stylesheet, ...(contract.public.stylesheetSources ?? [])]
+    .map(read)
+    .join("\n");
   const legacyPaths = contract.public.forbiddenPaths.filter((path) =>
     existsSync(resolve(cwd, path)),
   );

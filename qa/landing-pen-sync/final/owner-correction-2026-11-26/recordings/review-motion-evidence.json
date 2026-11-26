@@ -1,0 +1,35 @@
+[
+  {
+    "name": "reviews-qa-desktop-1440",
+    "viewport": [
+      1440,
+      900
+    ],
+    "qaOnly": true,
+    "first": {
+      "quote": "seru banget ini grup PLP, dari awalnya main santai buat fun sampai bisa ngobrolin apa aja.",
+      "selected": "Ulasan Omoiyari",
+      "cardHeight": 533.1875
+    },
+    "auto": {
+      "quote": "Asik bener ikut grup ini jadi punya temen mabar seumuran wkwkwk",
+      "selected": "Ulasan Sahidatmojo",
+      "cardHeight": 533.1875
+    },
+    "paused": {
+      "quote": "Asik bener ikut grup ini jadi punya temen mabar seumuran wkwkwk",
+      "selected": "Ulasan Sahidatmojo",
+      "cardHeight": 533.1875
+    },
+    "resumed": {
+      "quote": "Komunitas pacc bapacc yang serius tapi fun, solid, hangat, gak toxic.",
+      "selected": "Ulasan @r_u_l_l_y9979",
+      "cardHeight": 533.1875
+    },
+    "keyboard": {
+      "quote": "seru banget ini grup PLP, dari awalnya main santai buat fun sampai bisa ngobrolin apa aja.",
+      "selected": "Ulasan Omoiyari",
+      "cardHeight": 533.1875
+    }
+  }
+]

@@ -13,28 +13,53 @@
     "component": "src/features/landing/LandingPage.tsx",
     "componentSources": [
       "src/features/landing/LandingPageContent.tsx",
-      "src/features/landing/LandingSections.tsx"
+      "src/features/landing/LandingSections.tsx",
+      "src/features/landing/HallPortal.tsx",
+      "src/features/landing/LandingActivityCards.tsx",
+      "src/features/landing/LandingPhotoStories.tsx",
+      "src/features/landing/LandingReleaseA.tsx",
+      "src/features/landing/LandingChampions.tsx",
+      "src/features/landing/EditorialReviews.tsx",
+      "src/features/landing/PublicChrome.tsx"
     ],
     "stylesheet": "src/features/landing/publicLanding.css",
+    "stylesheetSources": [
+      "src/features/landing/landingEditorial.css",
+      "src/features/landing/landingReleaseA.css"
+    ],
     "requiredMarkers": [
       "data-landing-v3-structure=\"true\"",
-      "plp-opening-frame",
-      "plp-team-strip",
-      "plp-community-section",
-      "plp-map-stage",
-      "plp-public-cta",
-      "Tempat mabar yang santai, rapi, dan solid.",
-      "Sebaran member, tanpa buka data pribadi.",
-      "Yang sering ditanya sebelum login.",
-      "Siap login bareng PLP?"
+      "<HallPortal",
+      "<CommunityEditorial />",
+      "<LandingActivityCards",
+      "<LandingPhotoStories",
+      "<CommunityMap",
+      "<LandingChampions",
+      "<MerchandiseEditorial",
+      "<EditorialReviews",
+      "<FinalCta",
+      "<PublicFooter",
+      "Selesai urusan.",
+      "BESOK SIBUK LAGI."
     ],
-    "artifactMarkers": ["data-landing-v3-structure", "plp-public", "Mabar rapi, turnamen jalan."],
+    "artifactMarkers": [
+      "data-landing-v3-structure",
+      "plp-public",
+      "Selesai urusan.",
+      "plp-photo-selectors--empty",
+      "BESOK SIBUK LAGI."
+    ],
     "forbiddenLegacyTokens": [
       "landing-shell",
       "landing-hero-grid",
       "landing-stat-strip",
       "SISTEM KOMUNITAS YANG TERASA RAPI.",
-      "SIAP LOGIN BARENG PLP?"
+      "SIAP LOGIN BARENG PLP?",
+      "Mabar rapi, turnamen jalan.",
+      "Cerita A (pratinjau)",
+      "Pratinjau lokal. Konten kegiatan berasal dari contoh, bukan data terbit.",
+      "Foto asli belum tersedia. Pratinjau ini memakai placeholder.",
+      "file:///vercel/path0"
     ],
     "forbiddenPaths": [
       "src/routes/index 2.tsx",

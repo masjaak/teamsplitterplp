@@ -29,11 +29,12 @@ export function MerchandiseEditorial({
       : product.images
     : [];
   const image = images.find((item) => item.src === selected) ?? images[0];
-  const archiveMedia = !product && unavailable
-    ? archiveColor === "hitam"
-      ? "/images/landing-a/merch-shirt-black-archive.webp"
-      : "/images/landing-a/merch-shirt-white-archive.webp"
-    : null;
+  const archiveMedia =
+    !product && unavailable
+      ? archiveColor === "hitam"
+        ? "/images/landing-a/merch-shirt-black-archive.webp"
+        : "/images/landing-a/merch-shirt-white-archive.webp"
+      : null;
   return (
     <section className="plp-release-a plp-a-merch" id="merch" aria-labelledby="merch-title">
       <figure>
@@ -57,7 +58,11 @@ export function MerchandiseEditorial({
         ) : archiveMedia ? (
           <img
             src={archiveMedia}
-            alt={archiveColor === "hitam" ? "Arsip mockup kaos hitam PLP" : "Arsip mockup kaos putih PLP"}
+            alt={
+              archiveColor === "hitam"
+                ? "Arsip mockup kaos hitam PLP"
+                : "Arsip mockup kaos putih PLP"
+            }
             width={880}
             height={650}
             loading="lazy"
@@ -86,9 +91,13 @@ export function MerchandiseEditorial({
           <br />
           KELUAR ROOM.
         </h2>
+        {unavailable && !product ? (
+          <p role="alert">Katalog merch tidak dapat dimuat saat ini.</p>
+        ) : null}
         {product && (
           <p>
-            {product.name}{/[.!?]$/.test(product.name) ? "" : "."} {product.shortDescription}
+            {product.name}
+            {/[.!?]$/.test(product.name) ? "" : "."} {product.shortDescription}
           </p>
         )}
         {archiveMedia ? (
@@ -144,7 +153,6 @@ export function MerchandiseEditorial({
           <a className="plp-a-button" href="/merch">
             Lihat merch PLP
           </a>
-
         </div>
       </div>
       {quickViewProduct !== null && (

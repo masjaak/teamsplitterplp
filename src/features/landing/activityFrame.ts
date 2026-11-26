@@ -1,6 +1,26 @@
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
-export function activityFrame(progress: number, count: number) {
+export function shouldEnhanceActivity(
+  width: number,
+  height: number,
+  cardHeight: number,
+  count: number,
+  keyboard: boolean,
+  reducedMotion: boolean,
+) {
+  if (keyboard || reducedMotion || count < 2) return false;
+  if (width >= 960) return height >= cardHeight + 160;
+  const stackOffset = Math.min(52, Math.max(24, height * 0.06));
+  const stackHeight = cardHeight + (Math.min(count, 3) - 1) * stackOffset;
+  return height >= stackHeight + 32;
+}
+
+export function activityFrame(
+  progress: number,
+  count: number,
+  entryDistance = 760,
+  stackOffset = 52,
+) {
   const p = clamp(progress);
   const length = Math.min(3, Math.max(0, count));
   const timeline = length === 2 ? p * 0.48 : p;
@@ -22,7 +42,7 @@ export function activityFrame(progress: number, count: number) {
     const t = index === 0 ? 1 : clamp((timeline - start) / (end - start));
     const eased = t * t * (3 - 2 * t);
     return {
-      y: index * 52 + (1 - eased) * 760,
+      y: index * stackOffset + (1 - eased) * entryDistance,
       rotation: [-4, 3, 0][index],
       visible: index === 0 || t > 0,
     };
