@@ -10,6 +10,9 @@ import {
 import { advanceHeroProgress, sectionProgress } from "./hall/heroProgress";
 
 describe("one bounded, reversible Hall portal geometry", () => {
+  it("advances the visual timeline while the renderer is still loading", () => {
+    expect(advanceHeroProgress(0.2, 0.8, 16, false)).toBeGreaterThan(0.2);
+  });
   it("keeps the approved origin, midpoint and fullscreen endpoint", () => {
     expect(portalFrame(0.3, 1440, 900)).toMatchObject({ x: 480, y: 600, width: 480, height: 112 });
     expect(portalFrame(0.5, 1440, 900)).toMatchObject({ x: 210, y: 300, width: 1020, height: 500 });
@@ -45,7 +48,7 @@ describe("one bounded, reversible Hall portal geometry", () => {
     expect(sectionProgress(150, 100, 100)).toBe(0.5);
     expect(sectionProgress(250, 100, 100)).toBe(1);
     expect(sectionProgress(50, 100, 0)).toBe(0);
-    expect(advanceHeroProgress(0.2, 0.8, 16, false)).toBe(0.2);
+    expect(advanceHeroProgress(0.2, 0.8, 16, false)).toBe(advanceHeroProgress(0.2, 0.8, 16, true));
     expect(advanceHeroProgress(0.2, 0.8, 16, true)).toBeGreaterThan(0.2);
     expect(advanceHeroProgress(0.2, 0.8, 16, true)).toBeLessThan(0.8);
     expect(advanceHeroProgress(0.2, 0.8, 500, true, true)).toBe(0.8);
@@ -60,7 +63,7 @@ describe("Hall portal startup layout", () => {
       webgl: "poster",
       pastHero: false,
       reserved: true,
-      enabled: false,
+      enabled: true,
     },
     {
       reduced: false,
@@ -68,15 +71,15 @@ describe("Hall portal startup layout", () => {
       webgl: "loading",
       pastHero: false,
       reserved: true,
-      enabled: false,
+      enabled: true,
     },
     {
       reduced: false,
       height: 900,
       webgl: "loading",
       pastHero: true,
-      reserved: false,
-      enabled: false,
+      reserved: true,
+      enabled: true,
     },
     { reduced: false, height: 900, webgl: "ready", pastHero: false, reserved: true, enabled: true },
     {
@@ -84,8 +87,8 @@ describe("Hall portal startup layout", () => {
       height: 900,
       webgl: "fallback",
       pastHero: false,
-      reserved: false,
-      enabled: false,
+      reserved: true,
+      enabled: true,
     },
     {
       reduced: true,
@@ -100,10 +103,10 @@ describe("Hall portal startup layout", () => {
       height: 620,
       webgl: "ready",
       pastHero: false,
-      reserved: false,
-      enabled: false,
+      reserved: true,
+      enabled: true,
     },
-  ])("keeps portal geometry reserved only for animated, non-fallback layouts: $webgl", (input) => {
+  ])("keeps portal geometry independent of asset readiness: $webgl", (input) => {
     expect(getHallPortalLayout(input.reduced, input.height, input.webgl, input.pastHero)).toEqual({
       reserved: input.reserved,
       enabled: input.enabled,
@@ -151,13 +154,13 @@ describe("Hall scene loading state machine", () => {
     { state: "poster", reduced: false, starts: true, static: false },
     { state: "loading", reduced: false, starts: false, static: false },
     { state: "ready", reduced: false, starts: false, static: false },
-    { state: "fallback", reduced: false, starts: false, static: true },
+    { state: "fallback", reduced: false, starts: false, static: false },
     { state: "reduced", reduced: false, starts: false, static: true },
     { state: "poster", reduced: true, starts: false, static: true },
   ] as const;
 
   it.each(presentationTransitions)(
-    "starts WebGL and selects the static Hall only for reduced motion or a failed scene: $state / reduced=$reduced",
+    "keeps the scroll presentation independent of a failed renderer: $state / reduced=$reduced",
     ({ state, reduced, starts, static: isStatic }) => {
       expect(shouldStartHallScene(state, reduced)).toBe(starts);
       expect(usesStaticHallPresentation(state, reduced)).toBe(isStatic);

@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import "../../src/styles.css";
 import { LandingPhotoStories } from "../../src/features/landing/LandingPhotoStories";
 import type { PhotoStory } from "../../src/features/landing/landingEditorialTypes";
 import "../../src/features/landing/publicLanding.css";

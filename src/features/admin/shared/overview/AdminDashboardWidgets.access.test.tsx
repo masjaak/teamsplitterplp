@@ -44,6 +44,7 @@ vi.mock("@/lib/plp-supabase-dev-config", () => ({
 }));
 vi.mock("@/lib/plp-supabase-admin", () => ({
   isSupabaseAdminRuntime: () => harness.analyticsEnabled || harness.supabaseRuntime,
+  isCanonicalRuntimeEnabled: () => false,
 }));
 vi.mock("@/lib/plp-supabase-admin-analytics", () => ({
   getSupabaseAdminAnalyticsStats: async () => harness.analytics,

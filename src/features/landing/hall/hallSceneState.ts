@@ -36,5 +36,5 @@ export function shouldStartHallScene(state: HallSceneState, prefersReducedMotion
 }
 
 export function usesStaticHallPresentation(state: HallSceneState, prefersReducedMotion: boolean) {
-  return prefersReducedMotion || state === "fallback" || state === "reduced";
+  return prefersReducedMotion || state === "reduced";
 }

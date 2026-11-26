@@ -5,7 +5,7 @@ import { DRACOLoader } from "../three/examples/jsm/loaders/DRACOLoader.js";
 import { mix, heroState } from "./scene-state.mjs";
 import { contain } from "./team-schedule.mjs";
 import { TeamDisplayController } from "./team-display.mjs";
-import { createHeroAssets } from "./hero-assets.mjs";
+import { createHeroAssets } from "./hero-assets.mjs?v=motion-17";
 import { heroReveal } from "./hero-reveal.mjs";
 
 export async function createClubhouse(
@@ -14,8 +14,11 @@ export async function createClubhouse(
   currentState = () => ({ progress: 0, reduced: false }),
   teams,
   signal,
+  assets = createHeroAssets(signal),
 ) {
-  const timings = { rendererStart: performance.now(), models: {} };
+  const timings = { assetsStart: assets.startedAt, rendererStart: performance.now(), models: {} };
+  host.__plpHall = { timings };
+  host.dataset.scenePhase = "renderer";
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 761 ? 1 : 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -37,6 +40,7 @@ export async function createClubhouse(
     room.dispose();
     pmrem.dispose();
   }
+  host.dataset.scenePhase = "environment";
   prepareEnvironment();
   scene.environmentIntensity = 0.7;
   timings.environmentReady = performance.now();
@@ -51,14 +55,17 @@ export async function createClubhouse(
   draco.preload();
   loader.setDRACOLoader(draco);
   const textureLoader = new THREE.TextureLoader();
-  const { variant, modelFiles, modelRequests } = createHeroAssets(signal);
+  const { variant, modelFiles, modelRequests } = assets;
+  host.dataset.scenePhase = "models";
   const modelResultsPromise = Promise.allSettled(modelRequests.map(async (request, i) => {
     const response = await request;
+    const headers = performance.now();
     if (!response.ok) throw new Error(`Model unavailable: ${modelFiles[i]}`);
     const buffer = await response.arrayBuffer();
     const start = performance.now();
+    timings.models[modelFiles[i]] = { headers, bytes: buffer.byteLength, parseStart: start };
     const gltf = await loader.parseAsync(buffer, "/assets/plp-hall/models/");
-    timings.models[modelFiles[i]] = { parseStart: start, ready: performance.now() };
+    timings.models[modelFiles[i]].ready = performance.now();
     loadedRoots.push(gltf.scene);
     return gltf;
   }));
@@ -124,9 +131,10 @@ export async function createClubhouse(
   });
   for (const team of controller.current) controller.texture(team).catch(() => {});
   const modelResults = await modelResultsPromise;
+  signal?.throwIfAborted();
   draco.dispose();
   const failures = modelResults.flatMap((r, i) => r.status === "rejected" ? [["hall", "trophy", "flag"][i]] : []);
-  if (failures.length) throw new Error(`Critical hero asset unavailable: ${failures.join(", ")}`);
+  if (failures.length) throw new Error(modelResults.flatMap((result, i) => result.status === "rejected" ? [`${modelFiles[i]}: ${result.reason?.message ?? result.reason}`] : []).join("; "));
   timings.modelsReady = performance.now();
   host.dataset.webgl = "preparing";
   const modelTextures = new Set();
@@ -257,6 +265,7 @@ export async function createClubhouse(
     slots.push(emblem);
   }
   await controller.initialize();
+  signal?.throwIfAborted();
   timings.initialLogosReady = performance.now();
   let previous = -1, renderedWidth = 0, renderedHeight = 0;
   const diagnostics = {
@@ -273,6 +282,7 @@ export async function createClubhouse(
     bounds: new THREE.Box3().setFromObject(hall).getSize(new THREE.Vector3()).toArray(),
     renders: 0,
   };
+  host.__plpHall.diagnostics = diagnostics;
   function update(progress, reduced = false, force = false, draw = true) {
     const width = host.clientWidth;
     const height = host.clientHeight;
@@ -379,10 +389,12 @@ export async function createClubhouse(
   // duplicate full-scene render and 10s GPU fence delayed first useful content
   // on slower GPUs and could fail even after a successful WebGL render.
   timings.shaderStart = performance.now();
+  host.dataset.scenePhase = "shaders";
   ringLight.visible = beam.visible = true;
   await renderer.compileAsync(scene, camera);
   if (!valid()) return false;
   timings.shadersReady = performance.now();
+  host.dataset.scenePhase = "textures";
   let uploaded = 0;
   for (const map of modelTextures) {
     renderer.initTexture(map);
@@ -390,6 +402,7 @@ export async function createClubhouse(
     if (!valid()) return false;
   }
   timings.texturesUploaded = performance.now();
+  host.dataset.scenePhase = "first-render";
   // Warm the expanded composition once behind the poster, then render the
   // current scroll state before revealing the canvas.
   update(0.75, false, true, false);
@@ -401,6 +414,7 @@ export async function createClubhouse(
   if (!valid()) return false;
   timings.gpuReady = performance.now();
   prepared = true;
+  host.dataset.scenePhase = "ready";
   update(warmState.progress, warmState.reduced, true);
   return true;
   }

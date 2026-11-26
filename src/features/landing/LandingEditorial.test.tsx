@@ -225,9 +225,7 @@ describe("published photo stories", () => {
       expect(screen.getByRole("link", { name: /kenali komunitas plp/i }).getAttribute("href")).toBe(
         "/about",
       );
-      expect(section?.querySelector(".plp-photo-empty-emblem")?.getAttribute("src")).toBe(
-        "/plp-logo.png",
-      );
+      expect(section?.querySelector(".plp-photo-empty-emblem")).toBeNull();
       expect(section?.querySelector(".plp-photo-story img")).toBeNull();
       const emptySelector = section?.querySelector(".plp-photo-selectors--empty");
       expect(emptySelector).not.toBeNull();

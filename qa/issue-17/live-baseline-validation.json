@@ -1,0 +1,29 @@
+{
+  "productionCodeBase": "27f2fc02bfbeee415d55c6e2ebdb25ebcc4e7966",
+  "canonicalBase": "84e1c29516dee2ea53ba828b6e292487b3a0378b",
+  "preservedLiveDeployment": "dpl_4BEWC6FS1eGr37rXrX8rPKBQ3cJG",
+  "tests": 4584,
+  "testFiles": 439,
+  "isolatedRoutes": 50,
+  "preferenceTransition": [
+    {
+      "label": "before-preference-change",
+      "scene": "ready",
+      "canvases": 1,
+      "posterOpacity": "0.58452"
+    },
+    {
+      "label": "reduced-preference",
+      "scene": "reduced",
+      "canvases": 0,
+      "posterOpacity": "1"
+    },
+    {
+      "label": "restored-preference",
+      "scene": "ready",
+      "canvases": 1,
+      "posterOpacity": "0.712344"
+    }
+  ],
+  "unexpectedErrors": []
+}

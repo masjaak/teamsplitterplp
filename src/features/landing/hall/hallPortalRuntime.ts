@@ -11,16 +11,12 @@ export type HallPortalRuntime = {
 
 export function getHallPortalLayout(
   prefersReducedMotion: boolean,
-  height: number,
-  webglState: string,
-  scrollPastHero = false,
+  _height: number,
+  _webglState: string,
+  _scrollPastHero = false,
 ) {
-  const reserved =
-    !prefersReducedMotion &&
-    height > 620 &&
-    webglState !== "fallback" &&
-    !(scrollPastHero && webglState !== "ready");
-  return { reserved, enabled: reserved && webglState === "ready" };
+  // Asset readiness must never move the scene boundaries under the visitor.
+  return { reserved: !prefersReducedMotion, enabled: !prefersReducedMotion };
 }
 
 export function getPortalSceneProgress(
@@ -71,20 +67,11 @@ export function mountHallPortal({
 
   function measure() {
     if (disposed) return;
-    const previousEnabled = enabled;
-    const previousEnd = end;
-    const previousY = window.scrollY;
     clear();
     height = Math.max(1, window.innerHeight);
     width = Math.max(1, window.innerWidth);
     heroTop = hero.getBoundingClientRect().top + window.scrollY;
-    const scrollPastHero = previousY >= heroTop + hero.offsetHeight;
-    const layout = getHallPortalLayout(
-      reduced(),
-      height,
-      world.dataset.webgl ?? "poster",
-      scrollPastHero,
-    );
+    const layout = getHallPortalLayout(reduced(), height, world.dataset.webgl ?? "poster");
     reserved = layout.reserved;
     enabled = layout.enabled;
     travel = height * (width <= 600 ? 0.55 : width < 960 ? 0.65 : 0.75);
@@ -101,9 +88,6 @@ export function mountHallPortal({
       ? Math.round(start + travel)
       : activity.getBoundingClientRect().top + window.scrollY;
     sectionHeight = activity.offsetHeight;
-    if (previousEnabled !== enabled && previousEnd > 0 && previousY >= previousEnd) {
-      window.scrollTo({ top: previousY + end - previousEnd, behavior: "auto" });
-    }
     lastProgress = -1;
   }
 
@@ -183,18 +167,6 @@ export function mountHallPortal({
 
   activity.addEventListener("focusin", onFocus, { signal: listeners.signal });
   document.addEventListener("click", onClick, { signal: listeners.signal });
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (
-        world.dataset.webgl !== "ready" &&
-        track.dataset.reserved === "true" &&
-        hero.getBoundingClientRect().bottom <= 0
-      )
-        measure();
-    },
-    { passive: true, signal: listeners.signal },
-  );
   window.addEventListener("hashchange", arrive, { signal: listeners.signal });
   window.addEventListener("popstate", arrive, { signal: listeners.signal });
 

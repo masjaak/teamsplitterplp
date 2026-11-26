@@ -1,0 +1,5 @@
+{
+  "previewAuthenticated": 200,
+  "previewAnonymous": 302,
+  "productionAnonymous": 200
+}

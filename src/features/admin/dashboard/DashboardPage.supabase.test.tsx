@@ -23,6 +23,7 @@ vi.mock("@/lib/plp-supabase-dev-config", () => ({
 }));
 vi.mock("@/lib/plp-supabase-admin", () => ({
   isSupabaseAdminRuntime: () => true,
+  isCanonicalRuntimeEnabled: () => false,
   callSupabaseAdmin: harness.adminCall,
 }));
 vi.mock("@/features/admin/shared/overview/AdminDashboardWidgets", () => ({

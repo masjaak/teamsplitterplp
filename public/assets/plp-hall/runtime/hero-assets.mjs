@@ -1,8 +1,10 @@
 export function createHeroAssets(signal) {
+  const startedAt = performance.now();
   const connection = navigator.connection;
   // A lighter Hall is still a complete Hall scene, not a screenshot.
   // Respect constrained bandwidth as well as mobile viewport and memory.
   const constrainedNetwork =
+    !Number.isFinite(connection?.downlink) ||
     connection?.effectiveType === "slow-2g" ||
     connection?.effectiveType === "2g" ||
     connection?.effectiveType === "3g" ||
@@ -17,5 +19,5 @@ export function createHeroAssets(signal) {
     fetch(`/assets/plp-hall/models/${name}`, { priority: "high", signal }),
   );
   for (const request of modelRequests) request.catch(() => {});
-  return { variant, modelFiles, modelRequests };
+  return { variant, modelFiles, modelRequests, startedAt };
 }

@@ -23,6 +23,7 @@ export const MISSING_CONVEX_URL_MESSAGE = "Missing Convex environment variable: 
 export function getConvexClient() {
   return client;
 }
+export const getRuntimeClient = getConvexClient;
 export function getConvexHttpClient() {
   return client;
 }

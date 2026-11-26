@@ -9,10 +9,10 @@ export function advanceHeroProgress(
   current: number,
   target: number,
   elapsedMs: number,
-  ready: boolean,
+  _ready: boolean,
   reduced = false,
 ) {
   if (reduced) return target;
-  if (!ready || Math.abs(target - current) < 0.0001) return current;
+  if (Math.abs(target - current) < 0.0001) return current;
   return current + (target - current) * (1 - Math.exp(-Math.min(elapsedMs, 50) / 65));
 }

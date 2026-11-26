@@ -1,0 +1,9 @@
+/native/
+/baseline/
+/local/
+/parity/
+/matrix/
+/preview-matrix/
+/production-matrix/
+/gallery-matrix/
+*.log

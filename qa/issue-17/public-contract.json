@@ -1,0 +1,22 @@
+{
+  "endpoint": "/rest/v1/rpc/plp_public_landing_summary_v1",
+  "fields": [
+    "reviews",
+    "seasonCount",
+    "tournaments",
+    "activeRoomCount",
+    "activeRoomLabel",
+    "uniqueCitiesCount",
+    "sourceSnapshotDate",
+    "signedInMembersCount"
+  ],
+  "photoFields": [],
+  "reviews": 20,
+  "reference": {
+    "username": "@omoiyari",
+    "createdAt": 1789576124006,
+    "roleLabel": "MIDLANER NGOPI",
+    "reviewText": "seru banget ini grup PLP, dari awalnya main santai buat fun sampai bisa ngobrolin apa aja.",
+    "displayName": "Omoiyari"
+  }
+}

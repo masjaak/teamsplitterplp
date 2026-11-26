@@ -1,0 +1,611 @@
+{
+  "base": "993276f2f76e7e95e50806e7a5f0be6d4ed47d0c",
+  "matrix": [
+    {
+      "engine": "chromium",
+      "scenario": "cold",
+      "status": 0
+    },
+    {
+      "engine": "chromium",
+      "scenario": "warm",
+      "status": 0
+    },
+    {
+      "engine": "chromium",
+      "scenario": "delayed",
+      "status": 0
+    },
+    {
+      "engine": "chromium",
+      "scenario": "slow",
+      "status": 0
+    },
+    {
+      "engine": "chromium",
+      "scenario": "short",
+      "status": 0
+    },
+    {
+      "engine": "chromium",
+      "scenario": "mobile",
+      "status": 0
+    },
+    {
+      "engine": "chromium",
+      "scenario": "reduced",
+      "status": 0
+    },
+    {
+      "engine": "chromium",
+      "scenario": "failure",
+      "status": 0
+    },
+    {
+      "engine": "webkit",
+      "scenario": "cold",
+      "status": 0
+    },
+    {
+      "engine": "webkit",
+      "scenario": "warm",
+      "status": 0
+    },
+    {
+      "engine": "webkit",
+      "scenario": "delayed",
+      "status": 0
+    },
+    {
+      "engine": "webkit",
+      "scenario": "slow",
+      "status": 0
+    },
+    {
+      "engine": "webkit",
+      "scenario": "short",
+      "status": 0
+    },
+    {
+      "engine": "webkit",
+      "scenario": "mobile",
+      "status": 0
+    },
+    {
+      "engine": "webkit",
+      "scenario": "reduced",
+      "status": 0
+    },
+    {
+      "engine": "webkit",
+      "scenario": "failure",
+      "status": 0
+    },
+    {
+      "engine": "firefox",
+      "scenario": "cold",
+      "status": 0
+    },
+    {
+      "engine": "firefox",
+      "scenario": "warm",
+      "status": 0
+    },
+    {
+      "engine": "firefox",
+      "scenario": "delayed",
+      "status": 0
+    },
+    {
+      "engine": "firefox",
+      "scenario": "slow",
+      "status": 0
+    },
+    {
+      "engine": "firefox",
+      "scenario": "short",
+      "status": 0
+    },
+    {
+      "engine": "firefox",
+      "scenario": "mobile",
+      "status": 0
+    },
+    {
+      "engine": "firefox",
+      "scenario": "reduced",
+      "status": 0
+    },
+    {
+      "engine": "firefox",
+      "scenario": "failure",
+      "status": 0
+    }
+  ],
+  "native": [
+    {
+      "name": "reviews",
+      "width": 1440,
+      "section": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 613.171875,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "0px 80px 80px",
+        "background": "rgb(245, 244, 240)"
+      },
+      "artwork": null,
+      "heading": null,
+      "surface": {
+        "x": 80,
+        "y": 0,
+        "width": 1280,
+        "height": 533.171875,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "128px 64px 48px",
+        "background": "rgb(236, 235, 230)"
+      },
+      "quote": {
+        "x": 144,
+        "y": 128,
+        "width": 1152,
+        "height": 193.171875,
+        "font": "\"PLP Review Bricolage\", sans-serif",
+        "size": "56px",
+        "lineHeight": "64.4px",
+        "tracking": "-1.4px",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "author": {
+        "x": 144,
+        "y": 353.171875,
+        "width": 1152,
+        "height": 56,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "controls": {
+        "x": 144,
+        "y": 441.171875,
+        "width": 1152,
+        "height": 44,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      }
+    },
+    {
+      "name": "champions-fallback",
+      "width": 1440,
+      "section": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 761,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "80px",
+        "background": "rgb(23, 24, 21)"
+      },
+      "artwork": {
+        "x": 80,
+        "y": 80,
+        "width": 784,
+        "height": 601,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "16px",
+        "background": "rgb(36, 37, 32)"
+      },
+      "heading": {
+        "x": 912,
+        "y": 80,
+        "width": 448,
+        "height": 116.46875,
+        "font": "\"PLP A Bricolage\", sans-serif",
+        "size": "56px",
+        "lineHeight": "58.24px",
+        "tracking": "-1.96px",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "surface": null,
+      "quote": null,
+      "author": null,
+      "controls": null
+    },
+    {
+      "name": "champions-published",
+      "width": 1440,
+      "section": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 761,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "80px",
+        "background": "rgb(23, 24, 21)"
+      },
+      "artwork": {
+        "x": 80,
+        "y": 80,
+        "width": 784,
+        "height": 601,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "16px",
+        "background": "rgb(36, 37, 32)"
+      },
+      "heading": {
+        "x": 912,
+        "y": 80,
+        "width": 448,
+        "height": 116.46875,
+        "font": "\"PLP A Bricolage\", sans-serif",
+        "size": "56px",
+        "lineHeight": "58.24px",
+        "tracking": "-1.96px",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "surface": null,
+      "quote": null,
+      "author": null,
+      "controls": null
+    },
+    {
+      "name": "reviews",
+      "width": 768,
+      "section": {
+        "x": 0,
+        "y": 0,
+        "width": 768,
+        "height": 571.78125,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "0px 40px 80px",
+        "background": "rgb(245, 244, 240)"
+      },
+      "artwork": null,
+      "heading": null,
+      "surface": {
+        "x": 40,
+        "y": 0,
+        "width": 688,
+        "height": 491.78125,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "128px 40px 48px",
+        "background": "rgb(236, 235, 230)"
+      },
+      "quote": {
+        "x": 80,
+        "y": 128,
+        "width": 608,
+        "height": 151.78125,
+        "font": "\"PLP Review Bricolage\", sans-serif",
+        "size": "44px",
+        "lineHeight": "50.6px",
+        "tracking": "-1.54px",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "author": {
+        "x": 80,
+        "y": 311.78125,
+        "width": 608,
+        "height": 56,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "controls": {
+        "x": 80,
+        "y": 399.78125,
+        "width": 608,
+        "height": 44,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      }
+    },
+    {
+      "name": "champions-fallback",
+      "width": 768,
+      "section": {
+        "x": 0,
+        "y": 0,
+        "width": 768,
+        "height": 1059.671875,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "80px 40px",
+        "background": "rgb(23, 24, 21)"
+      },
+      "artwork": {
+        "x": 40,
+        "y": 80,
+        "width": 688,
+        "height": 401.1875,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "16px",
+        "background": "rgb(36, 37, 32)"
+      },
+      "heading": {
+        "x": 40,
+        "y": 513.1875,
+        "width": 688,
+        "height": 133.09375,
+        "font": "\"PLP A Bricolage\", sans-serif",
+        "size": "64px",
+        "lineHeight": "66.56px",
+        "tracking": "-2.24px",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "surface": null,
+      "quote": null,
+      "author": null,
+      "controls": null
+    },
+    {
+      "name": "champions-published",
+      "width": 768,
+      "section": {
+        "x": 0,
+        "y": 0,
+        "width": 768,
+        "height": 1059.671875,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "80px 40px",
+        "background": "rgb(23, 24, 21)"
+      },
+      "artwork": {
+        "x": 40,
+        "y": 80,
+        "width": 688,
+        "height": 401.1875,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "16px",
+        "background": "rgb(36, 37, 32)"
+      },
+      "heading": {
+        "x": 40,
+        "y": 513.1875,
+        "width": 688,
+        "height": 133.09375,
+        "font": "\"PLP A Bricolage\", sans-serif",
+        "size": "64px",
+        "lineHeight": "66.56px",
+        "tracking": "-2.24px",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "surface": null,
+      "quote": null,
+      "author": null,
+      "controls": null
+    },
+    {
+      "name": "reviews",
+      "width": 390,
+      "section": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 507.984375,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "0px 24px 64px",
+        "background": "rgb(245, 244, 240)"
+      },
+      "artwork": null,
+      "heading": null,
+      "surface": {
+        "x": 24,
+        "y": 0,
+        "width": 342,
+        "height": 443.984375,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "88px 24px 24px",
+        "background": "rgb(236, 235, 230)"
+      },
+      "quote": {
+        "x": 48,
+        "y": 88,
+        "width": 294,
+        "height": 183.984375,
+        "font": "\"PLP Review Bricolage\", sans-serif",
+        "size": "32px",
+        "lineHeight": "36.8px",
+        "tracking": "-1px",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "author": {
+        "x": 48,
+        "y": 295.984375,
+        "width": 294,
+        "height": 56,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "controls": {
+        "x": 48,
+        "y": 375.984375,
+        "width": 294,
+        "height": 44,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      }
+    },
+    {
+      "name": "champions-fallback",
+      "width": 390,
+      "section": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 783.546875,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "64px 24px",
+        "background": "rgb(23, 24, 21)"
+      },
+      "artwork": {
+        "x": 24,
+        "y": 64,
+        "width": 342,
+        "height": 206.453125,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "16px",
+        "background": "rgb(36, 37, 32)"
+      },
+      "heading": {
+        "x": 24,
+        "y": 302.453125,
+        "width": 342,
+        "height": 91.5,
+        "font": "\"PLP A Bricolage\", sans-serif",
+        "size": "44px",
+        "lineHeight": "45.76px",
+        "tracking": "-1.54px",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "surface": null,
+      "quote": null,
+      "author": null,
+      "controls": null
+    },
+    {
+      "name": "champions-published",
+      "width": 390,
+      "section": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 783.546875,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "64px 24px",
+        "background": "rgb(23, 24, 21)"
+      },
+      "artwork": {
+        "x": 24,
+        "y": 64,
+        "width": 342,
+        "height": 206.453125,
+        "font": "\"PLP A DM Sans\", sans-serif",
+        "size": "16px",
+        "lineHeight": "25.6px",
+        "tracking": "normal",
+        "padding": "16px",
+        "background": "rgb(36, 37, 32)"
+      },
+      "heading": {
+        "x": 24,
+        "y": 302.453125,
+        "width": 342,
+        "height": 91.5,
+        "font": "\"PLP A Bricolage\", sans-serif",
+        "size": "44px",
+        "lineHeight": "45.76px",
+        "tracking": "-1.54px",
+        "padding": "0px",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "surface": null,
+      "quote": null,
+      "author": null,
+      "controls": null
+    }
+  ],
+  "publicContract": {
+    "endpoint": "/rest/v1/rpc/plp_public_landing_summary_v1",
+    "fields": [
+      "reviews",
+      "seasonCount",
+      "tournaments",
+      "activeRoomCount",
+      "activeRoomLabel",
+      "uniqueCitiesCount",
+      "sourceSnapshotDate",
+      "signedInMembersCount"
+    ],
+    "photoFields": [],
+    "reviews": 20,
+    "reference": {
+      "username": "@omoiyari",
+      "createdAt": 1789576124006,
+      "roleLabel": "MIDLANER NGOPI",
+      "reviewText": "seru banget ini grup PLP, dari awalnya main santai buat fun sampai bisa ngobrolin apa aja.",
+      "displayName": "Omoiyari"
+    }
+  }
+}
