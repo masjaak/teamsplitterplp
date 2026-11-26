@@ -42,6 +42,66 @@
     "optimizedTeamLogoWebpsTotal": 2067422,
     "season3ChampionLosslessWebp": 2218816
   },
+  "vercelPreview": {
+    "commit": "8298cdb7a74059d2196e70c1f320160db75de38f",
+    "state": "READY",
+    "url": "https://teamsplitterplp-git-fix-plp-pen-native-c9c110-masjaaks-projects.vercel.app",
+    "desktop": {
+      "viewport": [1440, 900],
+      "networkProfile": "CDP unthrottled with NetworkInformation downlink set to 10Mbps to exercise the desktop asset branch",
+      "webgl": "WebGL 2.0",
+      "canvasCount": 1,
+      "loadedAssets": {
+        "hall-new-v3-desktop.glb": { "bytes": 8930400, "resourceDurationMs": 294 },
+        "trophy-polished-v2.glb": { "bytes": 3654724, "resourceDurationMs": 249 },
+        "flag-polished-v2.glb": { "bytes": 1138024, "resourceDurationMs": 72 }
+      },
+      "heroProgress": [0.15, 0.3, 0.6, 0.82, 0.95, 0.99, "reverse-to-0.6"],
+      "portalProgress": [0.6667, 1, "reverse-to-0"],
+      "activityProgress": [0, 0.5, 1],
+      "reviewCount": 20,
+      "reviewMotion": {
+        "autoAdvancedWithinMs": 7300,
+        "pauseHeldForMs": 7300,
+        "arrowRightAdvanced": true,
+        "ariaLiveAfterManualNavigation": "polite"
+      },
+      "closingStates": ["C0", "C1", "C2", "C3", "C4", "C5", "reverse-to-C2"],
+      "documentWidth": 1440
+    },
+    "mobile": {
+      "viewport": [390, 844],
+      "networkProfile": "CDP unthrottled; mobile viewport selects the complete mobile Hall",
+      "webgl": "WebGL 2.0",
+      "canvasCount": 1,
+      "hallAsset": "hall-new-v3-mobile.glb",
+      "championFallback": {
+        "asset": "season-3-champion-kerja-bakti-turtle.webp",
+        "decodedDimensions": [1672, 941],
+        "historyHref": "/history"
+      },
+      "galleryEmpty": { "stageHeightPx": 574, "position": "relative", "documentWidth": 390 },
+      "closingC5FooterBottomPx": 841.34,
+      "reducedMotion": {
+        "heroState": "reduced",
+        "closingEnhanced": false,
+        "reviewAriaLive": "polite",
+        "pauseControl": false,
+        "documentWidth": 390
+      }
+    },
+    "csp": {
+      "blobBackedGltfTextureErrors": 0,
+      "previewInjectorErrors": [
+        "Vercel live feedback script blocked by application CSP",
+        "Vercel SSO manifest rewrite blocked by application CSP"
+      ]
+    },
+    "limitations": [
+      "The desktop network profile was emulated in the browser to select the desktop Hall; it is not a field connection measurement.",
+      "The Vercel Preview wrapper injects a feedback script and rewrites the manifest through SSO; both platform-only requests remain blocked by the application's restrictive CSP."
+    ]
+  },
   "limitations": [
     "Frame pacing varies by scroll phase; one desktop expansion sample exceeded 50ms p95.",
     "The browser is constrained to 0.4Mbps and DPR 1, so the asset policy selected the complete mobile Hall on a 1440px viewport.",
