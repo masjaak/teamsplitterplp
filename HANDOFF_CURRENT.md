@@ -6,6 +6,16 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## P0 member launch/onboarding fixes released (2026-11-27, Claude Code)
+
+- PRODUCTION: `dpl_5xddnxCgADXRk9pwQWoXv33caRfo` from `ba11420`. Rollback `dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH`.
+- Root causes (reproduced on production):
+  1. /app-launch (PWA start, landing CTA) used member-core (`plp_domain.profiles`) although the canonical runtime is on. Profiles created through plp-runtime are invisible there → new members looped to registration / "Aplikasi belum berhasil dibuka". `isSupabaseMemberRuntime` now returns false when VITE_PLP_CONVEX_RUNTIME=enabled.
+  2. Clerk's nested steps (/sign-up/verify-email-address, /sign-in/factor-one, /sign-up/sso-callback) had no route → client Not Found / React #418 mid-registration. Added `sign-up.$` / `sign-in.$` catch-alls.
+  3. Missing hashed assets (old release in a cached tab/PWA) returned the SPA shell as HTTP 200; the SW cached that HTML as JS → install broken until data cleared. Rewrite now excludes /assets/ (404), SW never caches HTML for assets and bumped cache version (purges poisoned caches on activate), stale tabs reload once on vite:preloadError.
+- Verified live: 0 React errors on /, /sign-up, /home, /app-launch, nested auth paths; missing asset → 404.
+- Visual workstream: merge `migration/hermes-supabase-20261127` (contains 85620dc, 3ab8435, ba11420).
+
 ## Member registration check (2026-11-27, Claude Code)
 
 - No new profile since cutover. Signed-in user "Salman" (existing Clerk user user_3ISg0…, pre-cutover record) signed in 23:18Z and has no profile → onboarding (complete-profile) not finished yet. Owner admin ran membership_reactivated on deleted profile kx77vt… 23:19Z: only updatedAt changed — deleted (anonymized) profiles stay deleted per original rules; reactivation applies to deactivated ones.
