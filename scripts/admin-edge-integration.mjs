@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// Real DEV integration: temporary admins -> plp-admin Edge -> RPC -> database -> readback -> cleanup.
-// Usage: SUPABASE_BIN=<path to authenticated supabase CLI> node scripts/dev-admin-edge-integration.mjs
-// Never targets PROD: the project ref is fixed to pakloginpak-dev.
+// Real integration: temporary admins -> plp-admin Edge -> RPC -> database -> readback -> cleanup.
+// Usage: SUPABASE_BIN=<authenticated supabase CLI> [PLP_TARGET=prod] node scripts/dev-admin-edge-integration.mjs
+// PLP_TARGET=prod re-saves current values only, so live settings never change.
 import { execFileSync } from "node:child_process";
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 
-const REF = "rlbyswuwtbhssbicgeao";
+const PROD = process.env.PLP_TARGET === "prod";
+const REF = PROD ? "suvtgnqkjbafvaqcnpes" : "rlbyswuwtbhssbicgeao";
+const ORIGIN = PROD ? "https://pakloginpak.web.id" : "http://localhost:5173";
 const BASE = `https://${REF}.supabase.co`;
 const SB = process.env.SUPABASE_BIN ?? "supabase";
 const run = `it${Date.now()}`;
@@ -35,7 +37,7 @@ const key = publishableKey();
 async function edge(operation, args) {
   const response = await fetch(`${BASE}/functions/v1/plp-admin`, {
     method: "POST",
-    headers: { apikey: key, "Content-Type": "application/json" },
+    headers: { apikey: key, origin: ORIGIN, "Content-Type": "application/json" },
     body: JSON.stringify({ operation, args }),
   });
   return { status: response.status, body: await response.json() };
@@ -86,7 +88,7 @@ try {
     assert.equal(read.status, 200, JSON.stringify(read.body));
     const doc = read.body.result;
     const original = doc.disabledCodes ?? [];
-    const next = original.includes("KHM") ? original.filter((c) => c !== "KHM") : [...original, "KHM"];
+    const next = PROD ? original : original.includes("KHM") ? original.filter((c) => c !== "KHM") : [...original, "KHM"];
     const save = await edge("saveAdminSettings", { adminToken, collection: "teamCatalogSettings", id: doc._id, patch: { disabledCodes: next } });
     assert.equal(save.status, 200, JSON.stringify(save.body));
     const [row] = sql(`select payload->'disabledCodes' codes from plp_app.team_catalog_settings where id='${doc._id}'`);
@@ -126,6 +128,7 @@ try {
     assert.equal(r.status, 403, JSON.stringify(r.body));
   });
 
+  // Only touches the temporary restricted admin's own access row.
   await check("admin management: grant -> readback -> revoke permission", async () => {
     const access = (await edge("listAdminAccess", { adminToken: suToken })).body.result;
     const target = access.find((a) => (a.username ?? a.admin?.username ?? "").endsWith("_ro")) ?? access.find((a) => JSON.stringify(a).includes(`${run}_ro`));
@@ -141,7 +144,7 @@ try {
     const read = await edge("getSettings", {});
     assert.equal(read.status, 200, JSON.stringify(read.body));
     const row = read.body.result;
-    const next = row.maxPlayers === 49 ? 48 : 49;
+    const next = PROD ? row.maxPlayers : row.maxPlayers === 49 ? 48 : 49;
     const save = await edge("saveSettings", { adminToken, id: row._id, patch: { maxPlayers: next } });
     assert.equal(save.status, 200, JSON.stringify(save.body));
     const [db] = sql(`select (payload->>'maxPlayers')::int n from plp_app.mabar_settings where id='${row._id}'`);
@@ -156,7 +159,7 @@ try {
     assert.ok(r.status === 401 || r.status === 403, JSON.stringify(r));
   });
 
-  await check("portal status: maintenance -> readback -> restore", async () => {
+  if (!PROD) await check("portal status: maintenance -> readback -> restore", async () => {
     const row = (await edge("getSettings", {})).body.result;
     const original = row.portalStatus ?? "open";
     const target = original === "maintenance" ? "open" : "maintenance";
