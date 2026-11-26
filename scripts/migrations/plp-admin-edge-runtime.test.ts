@@ -127,6 +127,72 @@ describe("plp-admin runtime binding and production operation gate", () => {
     expect(prodRpc).not.toHaveBeenCalled();
   });
 
+  it("routes scoped settings reads and writes through the guarded admin RPC", async () => {
+    const adminToken = "synthetic-admin-token";
+    const args = { adminToken, collection: "merchSettings", id: "fixture-settings" };
+    const rpc = vi.fn(async () => ({ _id: "fixture-settings" }));
+    const dev = createAdminHandler(rpc, "development");
+
+    const read = await dev(request("getAdminSettings", args, "http://localhost:5173"));
+    expect(read.status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith("plp_admin_settings_v1", {
+      p_operation: "get",
+      p_collection: "merchSettings",
+      p_args: args,
+    });
+
+    const saveArgs = { ...args, id: "fixture-settings", patch: { sourceMode: "managed" } };
+    const save = await dev(request("saveAdminSettings", saveArgs, "http://localhost:5173"));
+    expect(save.status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith("plp_admin_settings_v1", {
+      p_operation: "save",
+      p_collection: "merchSettings",
+      p_args: saveArgs,
+    });
+
+    const prodRpc = vi.fn();
+    const prod = createAdminHandler(prodRpc, "production");
+    const denied = await prod(
+      request("saveAdminSettings", saveArgs, "https://pakloginpak.web.id"),
+    );
+    expect(denied.status).toBe(503);
+    expect(prodRpc).not.toHaveBeenCalled();
+  });
+
+  it("routes the dashboard summary through its guarded DEV RPC and denies it in PROD", async () => {
+    const adminToken = "synthetic-admin-token";
+    const summary = {
+      activeRooms: 1,
+      registrationOpen: 1,
+      upcomingTournaments: 2,
+      participantCount: 3,
+      needsAttention: 0,
+    };
+    const devRpc = vi.fn(async () => summary);
+    const dev = createAdminHandler(devRpc, "development");
+    const response = await dev(
+      request("dashboardSummary", { adminToken }, "http://localhost:5173"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ result: summary });
+    expect(devRpc).toHaveBeenCalledWith("plp_admin_dashboard_summary_v1", {
+      p_admin_token: adminToken,
+    });
+
+    const invalid = await dev(request("dashboardSummary", {}, "http://localhost:5173"));
+    expect(invalid.status).toBe(400);
+    expect(devRpc).toHaveBeenCalledTimes(1);
+
+    const prodRpc = vi.fn();
+    const prod = createAdminHandler(prodRpc, "production");
+    const denied = await prod(
+      request("dashboardSummary", { adminToken }, "https://pakloginpak.web.id"),
+    );
+    expect(denied.status).toBe(503);
+    expect(prodRpc).not.toHaveBeenCalled();
+  });
+
   it("returns a correlation ID and logs upstream failures without request secrets", async () => {
     const privateValue = "synthetic-private-value-for-log-check";
     const rpc = vi.fn(async () => {

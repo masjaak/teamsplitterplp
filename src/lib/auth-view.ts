@@ -102,6 +102,11 @@ export function isPublicMarketingPath(pathname: string): boolean {
   return publicRoots.some((root) => pathname === root || pathname.startsWith(root + "/"));
 }
 
+/** Routes with no data reads or writes can render without a Convex client. */
+export function isConvexFreeRoute(pathname: string): boolean {
+  return pathname === "/faq" || pathname === "/upcoming-event" || pathname === "/spa-shell";
+}
+
 /** One validator for every internal post-auth destination. */
 export function sanitizeAuthDestination(value: string | null | undefined): string | null {
   if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;

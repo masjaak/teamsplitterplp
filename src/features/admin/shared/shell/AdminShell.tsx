@@ -6,6 +6,8 @@ import { SidebarContent } from "./AdminSidebar";
 import { AdminHeaderBoundary } from "./AdminHeader";
 import { getAdminRouteCapability } from "@/lib/admin-nav";
 import { AdminCapabilityGate } from "./AdminCapabilityGate";
+import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
+import { isSupabaseDevAdminDashboardRuntime } from "@/lib/plp-supabase-admin";
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   "/admin": {
@@ -126,12 +128,18 @@ function AdminShellFrame({
 }: AdminShellProps & { revision: number }) {
   const copy = PAGE_COPY[currentPath] ?? PAGE_COPY["/admin"];
   const capability = getAdminRouteCapability(currentPath);
+  const isSupabaseDevAdminDashboard = isSupabaseDevAdminDashboardRuntime(
+    getSupabaseDevRoomsEnvFromVite(),
+    currentPath,
+  );
   const [notifications, setNotifications] = useState<AdminNotificationCounts>({});
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
       <RouteErrorBoundary key={revision} fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}>
-        <AdminNotificationDataBridge currentPath={currentPath} onChange={setNotifications} />
+        {!isSupabaseDevAdminDashboard && (
+          <AdminNotificationDataBridge currentPath={currentPath} onChange={setNotifications} />
+        )}
       </RouteErrorBoundary>
       <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
         <aside className="hidden border-r border-[var(--line)] bg-[var(--surface)] lg:block">
@@ -161,7 +169,9 @@ function AdminShellFrame({
             ) : (
               capability ? (
                 <RouteErrorBoundary resetKey={revision} label="Verifikasi kapabilitas admin">
-                  <AdminCapabilityGate capability={capability}>{children}</AdminCapabilityGate>
+                  <AdminCapabilityGate capability={capability} currentPath={currentPath}>
+                    {children}
+                  </AdminCapabilityGate>
                 </RouteErrorBoundary>
               ) : children
             )}

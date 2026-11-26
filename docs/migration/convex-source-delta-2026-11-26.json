@@ -1,0 +1,771 @@
+{
+  "schemaVersion": 1,
+  "evidenceType": "read_only_full_snapshot_comparison",
+  "source": {
+    "deployment": "mellow-ermine-742",
+    "environment": "production",
+    "exportTimestampNs": "1795667639772133664",
+    "exportedAt": "2026-11-26T04:33:59.772Z",
+    "sha256": "81c0794e7ffc89f56a73440cf8cbfdcecf59a929d14d70fbf715e4d5062ce43c",
+    "archiveBytes": 170026206
+  },
+  "baseline": {
+    "sourceRunId": "9285d269-f05e-41c3-92d7-353559a62d1f",
+    "origin": "convex_verified_snapshot",
+    "deployment": "mellow-ermine-742",
+    "copiedAt": "2026-11-18T14:21:38.163083Z",
+    "exportTimestamp": null,
+    "documents": 63571,
+    "collectionsWithDocuments": 61,
+    "registeredCollections": 71
+  },
+  "documentDelta": {
+    "mode": "READ_ONLY_DATA_ONLY",
+    "collections": 71,
+    "totals": {
+      "old": 63571,
+      "new": 63571,
+      "inserted": 0,
+      "updated": 0,
+      "deleted": 0,
+      "unchanged": 63571
+    },
+    "byCollection": [
+      {
+        "collection": "adminAccess",
+        "old": 5,
+        "new": 5,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 5
+      },
+      {
+        "collection": "adminAuditLogs",
+        "old": 14,
+        "new": 14,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 14
+      },
+      {
+        "collection": "adminInvites",
+        "old": 6,
+        "new": 6,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 6
+      },
+      {
+        "collection": "adminSessions",
+        "old": 238,
+        "new": 238,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 238
+      },
+      {
+        "collection": "admins",
+        "old": 8,
+        "new": 8,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 8
+      },
+      {
+        "collection": "analyticsCounters",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "analyticsEvents",
+        "old": 15742,
+        "new": 15742,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 15742
+      },
+      {
+        "collection": "announcementDeliveries",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "auditLogs",
+        "old": 402,
+        "new": 402,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 402
+      },
+      {
+        "collection": "backupExports",
+        "old": 5,
+        "new": 5,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 5
+      },
+      {
+        "collection": "bracketMatches",
+        "old": 30,
+        "new": 30,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 30
+      },
+      {
+        "collection": "brackets",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "calendarEngagement",
+        "old": 93,
+        "new": 93,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 93
+      },
+      {
+        "collection": "communityInviteAuditLogs",
+        "old": 805,
+        "new": 805,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 805
+      },
+      {
+        "collection": "communityInviteJoinClaimAuditLogs",
+        "old": 41,
+        "new": 41,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 41
+      },
+      {
+        "collection": "communityInviteJoinClaims",
+        "old": 29,
+        "new": 29,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 29
+      },
+      {
+        "collection": "communityInviteSettings",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "communitySettings",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "distributionSnapshots",
+        "old": 18,
+        "new": 18,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 18
+      },
+      {
+        "collection": "hermesAgents",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "hermesChatInteractions",
+        "old": 20,
+        "new": 20,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 20
+      },
+      {
+        "collection": "hermesEventLog",
+        "old": 31399,
+        "new": 31399,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 31399
+      },
+      {
+        "collection": "hermesFeatureFlags",
+        "old": 2,
+        "new": 2,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 2
+      },
+      {
+        "collection": "hermesInvitationAttempts",
+        "old": 31,
+        "new": 31,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 31
+      },
+      {
+        "collection": "hermesInvitationOutbox",
+        "old": 30,
+        "new": 30,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 30
+      },
+      {
+        "collection": "hermesLearningPatterns",
+        "old": 3,
+        "new": 3,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 3
+      },
+      {
+        "collection": "hermesMembershipHygieneCases",
+        "old": 230,
+        "new": 230,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 230
+      },
+      {
+        "collection": "hermesOutboundEvents",
+        "old": 591,
+        "new": 591,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 591
+      },
+      {
+        "collection": "hermesRuntimeControl",
+        "old": 2,
+        "new": 2,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 2
+      },
+      {
+        "collection": "landingAssetMigrations",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "landingImageAssets",
+        "old": 7,
+        "new": 7,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 7
+      },
+      {
+        "collection": "mabarSettings",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "matchAttendance",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "memberClaims",
+        "old": 3,
+        "new": 3,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 3
+      },
+      {
+        "collection": "memberDatabaseAuditLogs",
+        "old": 49,
+        "new": 49,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 49
+      },
+      {
+        "collection": "memberDatabaseRows",
+        "old": 582,
+        "new": 582,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 582
+      },
+      {
+        "collection": "memberImports",
+        "old": 2,
+        "new": 2,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 2
+      },
+      {
+        "collection": "merchOrderEvents",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "merchOrderItems",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "merchOrders",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "merchProductImages",
+        "old": 9,
+        "new": 9,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 9
+      },
+      {
+        "collection": "merchProductVariants",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "merchProducts",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "merchSettings",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "notificationCampaignRecipients",
+        "old": 3375,
+        "new": 3375,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 3375
+      },
+      {
+        "collection": "notificationCampaigns",
+        "old": 172,
+        "new": 172,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 172
+      },
+      {
+        "collection": "notificationDeliveries",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "pinAttempts",
+        "old": 679,
+        "new": 679,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 679
+      },
+      {
+        "collection": "playerBadges",
+        "old": 7,
+        "new": 7,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 7
+      },
+      {
+        "collection": "playerMatchHistory",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "playerTournamentHistory",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "players",
+        "old": 412,
+        "new": 412,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 412
+      },
+      {
+        "collection": "profileUpdateRequests",
+        "old": 473,
+        "new": 473,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 473
+      },
+      {
+        "collection": "profileVerificationAuditLogs",
+        "old": 2284,
+        "new": 2284,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 2284
+      },
+      {
+        "collection": "profiles",
+        "old": 873,
+        "new": 873,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 873
+      },
+      {
+        "collection": "publicReviews",
+        "old": 75,
+        "new": 75,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 75
+      },
+      {
+        "collection": "pushAnnouncements",
+        "old": 3,
+        "new": 3,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 3
+      },
+      {
+        "collection": "pushSubscriptions",
+        "old": 494,
+        "new": 494,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 494
+      },
+      {
+        "collection": "roomCompetitiveSelections",
+        "old": 278,
+        "new": 278,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 278
+      },
+      {
+        "collection": "roomCompetitiveTeamGenerations",
+        "old": 28,
+        "new": 28,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 28
+      },
+      {
+        "collection": "rooms",
+        "old": 8,
+        "new": 8,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 8
+      },
+      {
+        "collection": "signedUsers",
+        "old": 995,
+        "new": 995,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 995
+      },
+      {
+        "collection": "storageAuditHistory",
+        "old": 28,
+        "new": 28,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 28
+      },
+      {
+        "collection": "teamCatalog",
+        "old": 40,
+        "new": 40,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 40
+      },
+      {
+        "collection": "teamCatalogSettings",
+        "old": 1,
+        "new": 1,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 1
+      },
+      {
+        "collection": "tournamentMatches",
+        "old": 2638,
+        "new": 2638,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 2638
+      },
+      {
+        "collection": "tournamentParticipants",
+        "old": 256,
+        "new": 256,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 256
+      },
+      {
+        "collection": "tournamentResponses",
+        "old": 0,
+        "new": 0,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0
+      },
+      {
+        "collection": "tournamentStages",
+        "old": 22,
+        "new": 22,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 22
+      },
+      {
+        "collection": "tournaments",
+        "old": 12,
+        "new": 12,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 12
+      },
+      {
+        "collection": "userNotifications",
+        "old": 13,
+        "new": 13,
+        "inserted": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 13
+      }
+    ]
+  },
+  "storageMetadata": {
+    "sourceRecords": 137,
+    "baselineRegistryRecords": 137,
+    "sourceBytes": 166028343,
+    "baselineRegistryBytes": 166028343,
+    "missingIds": 0,
+    "extraIds": 0,
+    "byteCountMismatches": 0,
+    "mimeTypeMismatches": 0,
+    "sha256MismatchesAfterBase64ToHex": 0
+  },
+  "mabarSettings": {
+    "sameId": true,
+    "sameSourceRunId": true,
+    "sourceSnapshotVsCurrentConvexExport": {
+      "equal": true,
+      "changedFields": []
+    },
+    "devRuntimeVsSnapshot": {
+      "changedFields": [
+        "updatedAt",
+        "portalUpdatedAt"
+      ],
+      "snapshotUpdatedAt": 1783773712159,
+      "runtimeUpdatedAt": 1795056191929,
+      "snapshotPortalUpdatedAt": 1783773712159,
+      "runtimePortalUpdatedAt": 1795143739245
+    },
+    "policy": "preserve the newer verified runtime timestamps; reject any other payload conflict"
+  },
+  "auditCollections": [
+    {
+      "name": "adminAuditLogs",
+      "rows": 14,
+      "latest": "2026-08-29T03:59:04.775149Z",
+      "afterBaselineImportRun": 0
+    },
+    {
+      "name": "auditLogs",
+      "rows": 402,
+      "latest": "2026-10-16T16:13:26.460036Z",
+      "afterBaselineImportRun": 0
+    },
+    {
+      "name": "communityInviteAuditLogs",
+      "rows": 805,
+      "latest": "2026-11-17T05:00:25.566389Z",
+      "afterBaselineImportRun": 0
+    },
+    {
+      "name": "communityInviteJoinClaimAuditLogs",
+      "rows": 41,
+      "latest": "2026-10-08T14:38:28.551973Z",
+      "afterBaselineImportRun": 0
+    },
+    {
+      "name": "hermesEventLog",
+      "rows": 31399,
+      "latest": "2026-11-17T08:26:31.558236Z",
+      "afterBaselineImportRun": 0
+    },
+    {
+      "name": "memberDatabaseAuditLogs",
+      "rows": 49,
+      "latest": "2026-08-30T12:53:15.823744Z",
+      "afterBaselineImportRun": 0
+    },
+    {
+      "name": "profileVerificationAuditLogs",
+      "rows": 2284,
+      "latest": "2026-11-16T06:05:45.442102Z",
+      "afterBaselineImportRun": 0
+    },
+    {
+      "name": "storageAuditHistory",
+      "rows": 28,
+      "latest": "2026-07-11T15:37:42.215125Z",
+      "afterBaselineImportRun": 0
+    }
+  ],
+  "schemaDelta": {
+    "status": "not_compared",
+    "reason": "The retained Nov 17 baseline records collection inventory/counts and raw documents, but not a generated_schema.jsonl snapshot for a field-level schema diff."
+  },
+  "sourceWriteCutoff": {
+    "status": "unverified",
+    "writeFreezeAttested": false,
+    "reason": "The full export proves zero net document/media metadata deltas at 2026-11-26T04:33:59.772Z. It does not prove no source writes after that point; the baseline import_run has no export_timestamp."
+  },
+  "gates": {
+    "source_deltas_synced": "blocked",
+    "evidenceRef": null,
+    "verifiedAt": null,
+    "productionImport": "blocked"
+  },
+  "note": "This report is aggregate-only. It contains no document IDs or payload values. A clean point-in-time comparison is not a production write freeze."
+}

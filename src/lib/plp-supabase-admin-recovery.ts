@@ -22,6 +22,8 @@ export type RecoveryOperation =
   | "reviewProfileUpdateRequest"
   | "listPendingMemberClaims"
   | "reviewMemberClaim"
+  | "getSettings"
+  | "setPortalStatus"
   | "revokeAdminSession";
 
 const supported = new Set<RecoveryOperation>([
@@ -33,6 +35,17 @@ const supported = new Set<RecoveryOperation>([
   "reviewProfileUpdateRequest",
   "listPendingMemberClaims",
   "reviewMemberClaim",
+  "getSettings",
+  "setPortalStatus",
+  "revokeAdminSession",
+]);
+const productionSupported = new Set<RecoveryOperation>([
+  "loginAdmin",
+  "getCurrentAdminAccess",
+  "listMemberVerificationQueue",
+  "manualApproveMember",
+  "listPendingProfileUpdateRequests",
+  "reviewProfileUpdateRequest",
   "revokeAdminSession",
 ]);
 
@@ -41,9 +54,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function recoveryConfig(env: RecoveryEnv): { endpoint: string; key: string } {
-  const isStaging = env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
+  const isStaging =
+    env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
     env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_admin";
-  const isProduction = env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
+  const isProduction =
+    env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
     env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
   if (!isStaging && !isProduction) {
     throw new Error("Unsupported PLP admin recovery runtime.");
@@ -67,11 +82,7 @@ export async function callRecoveryAdmin<T>(
 ): Promise<T> {
   const { endpoint, key } = recoveryConfig(env);
   if (!supported.has(operation)) throw new Error("Unsupported admin operation.");
-  if (env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
-      !new Set<RecoveryOperation>([
-        "loginAdmin", "getCurrentAdminAccess", "revokeAdminSession",
-        "listMemberVerificationQueue", "manualApproveMember",
-      ]).has(operation)) {
+  if (env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" && !productionSupported.has(operation)) {
     throw new Error("Operation not enabled on the production admin backend.");
   }
   const response = await fetcher(endpoint, {
@@ -90,7 +101,7 @@ export async function callRecoveryAdmin<T>(
     throw new Error("Layanan admin belum tersedia (HTTP " + response.status + ").");
   }
   const payload: unknown = await response.json();
-  if (!isRecord(payload) || ("error" in payload) || !("result" in payload)) {
+  if (!isRecord(payload) || "error" in payload || !("result" in payload)) {
     throw new Error("Respons layanan admin tidak valid.");
   }
   return payload.result as T;

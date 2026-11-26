@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
+import { useQuery as useTanstackQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -14,8 +15,61 @@ import {
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { Button } from "@/components/ui/button";
 import { AdminDashboardWidgets } from "@/features/admin/shared/overview/AdminDashboardWidgets";
+import { getSupabaseAdminToken } from "@/lib/admin-auth";
+import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
+import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
+import { callSupabaseAdmin, isSupabaseAdminRuntime } from "@/lib/plp-supabase-admin";
+
+type TournamentSummary = {
+  activeRooms: number;
+  registrationOpen: number;
+  upcomingTournaments: number;
+  participantCount: number;
+  needsAttention: number;
+};
 
 export function DashboardPage({ adminToken }: { adminToken: string }) {
+  const env = getSupabaseDevRoomsEnvFromVite();
+  return isSupabaseAdminRuntime(env) ? (
+    <SupabaseDashboardPage />
+  ) : (
+    <ConvexDashboardPage adminToken={adminToken} />
+  );
+}
+
+function SupabaseDashboardPage() {
+  const [retryKey, setRetryKey] = useState(0);
+  const { revision } = useAdminSessionLifecycle();
+  const adminToken = getSupabaseAdminToken();
+  const env = getSupabaseDevRoomsEnvFromVite();
+  const summary = useTanstackQuery({
+    queryKey: ["plp", "supabase-admin", "dashboard-summary", revision, retryKey],
+    queryFn: () => callSupabaseAdmin<TournamentSummary>(env, "dashboardSummary", {
+      adminToken: adminToken!,
+    }),
+    enabled: Boolean(adminToken),
+    retry: false,
+  });
+
+  return (
+    <div className="space-y-6">
+      <RouteErrorBoundary
+        fallback={(rbRetry) => <TournamentManagementErrorCard onRetry={rbRetry} />}
+      >
+        {summary.isError ? (
+          <TournamentManagementErrorCard onRetry={() => setRetryKey((key) => key + 1)} />
+        ) : (
+          <TournamentSummaryCards summary={summary.data} />
+        )}
+      </RouteErrorBoundary>
+      <RouteErrorBoundary label="Ringkasan admin">
+        <AdminDashboardWidgets />
+      </RouteErrorBoundary>
+    </div>
+  );
+}
+
+function ConvexDashboardPage({ adminToken }: { adminToken: string }) {
   const [retryKey, setRetryKey] = useState(0);
   const retry = () => setRetryKey((k) => k + 1);
 
@@ -36,15 +90,13 @@ export function DashboardPage({ adminToken }: { adminToken: string }) {
 
 function TournamentWidget({ adminToken }: { adminToken: string }) {
   const summary = useQuery(anyApi.tournaments.dashboardSummary, { adminToken }) as
-    | {
-        activeRooms: number;
-        registrationOpen: number;
-        upcomingTournaments: number;
-        participantCount: number;
-        needsAttention: number;
-      }
+    | TournamentSummary
     | undefined;
 
+  return <TournamentSummaryCards summary={summary} />;
+}
+
+function TournamentSummaryCards({ summary }: { summary?: TournamentSummary }) {
   const cards = [
     { label: "Active Rooms", value: summary?.activeRooms, icon: DoorOpen },
     { label: "Registration Open", value: summary?.registrationOpen, icon: CalendarDays },

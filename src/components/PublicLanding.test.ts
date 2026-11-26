@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const pageSource = read("src/features/landing/LandingPage.tsx");
+const publicLandingMediaSource = read("src/features/landing/publicLandingMedia.ts");
 const contentSource = read("src/features/landing/LandingPageContent.tsx");
 const sectionsSource = read("src/features/landing/LandingSections.tsx");
 const eventSource = read("src/features/landing/LandingEventSection.tsx");
@@ -13,6 +14,7 @@ const seoSource = read("src/features/landing/landingPageSeo.ts");
 const revealSource = read("src/features/landing/usePublicReveal.ts");
 const source = [
   pageSource,
+  publicLandingMediaSource,
   contentSource,
   sectionsSource,
   eventSource,
@@ -146,12 +148,13 @@ describe("PublicLanding V3 product contract", () => {
     // seven allowlisted media objects, never the disabled Convex runtime.
     expect(pageSource).toContain("plp_public_landing_summary_v1");
     expect(pageSource).toContain("PUBLIC_LANDING_ASSETS");
-    expect(pageSource).toContain("plp-public-landing-assets.palevvi-bfg.workers.dev");
+    expect(publicLandingMediaSource).toContain("plp-public-landing-assets.palevvi-bfg.workers.dev");
     expect(pageSource).not.toContain("convex/react");
     expect(pageSource).not.toContain("useMutation");
     expect(pageSource).not.toContain("useQuery");
-    expect(read("cloudflare/workers/plp-public-landing-assets/worker.mjs"))
-      .toContain("Object.hasOwn(ASSETS, filename)");
+    expect(read("cloudflare/workers/plp-public-landing-assets/worker.mjs")).toContain(
+      "Object.hasOwn(ASSETS, filename)",
+    );
     expect(source).toContain("slides={safeUpcomingEventSlides}");
     expect(source).toContain("<LandingDistributionMap");
     expect(source).toContain("<MerchQuickViewModal");

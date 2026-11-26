@@ -13,6 +13,7 @@ import {
   isAppLaunchPath,
   isAuthPath,
   isPublicMarketingPath,
+  isConvexFreeRoute,
   sanitizeAuthDestination,
   resolveAuthenticatedAppRedirect,
   resolveAuthView,
@@ -508,5 +509,16 @@ describe("isPublicMarketingPath", () => {
     // deceptive prefixes must not pierce
     expect(isPublicMarketingPath("/aboutus-admin")).toBe(false);
     expect(isPublicMarketingPath("/mapadmin")).toBe(false);
+  });
+});
+
+describe("isConvexFreeRoute", () => {
+  it("identifies static public and offline-shell routes without data reads", () => {
+    expect(isConvexFreeRoute("/faq")).toBe(true);
+    expect(isConvexFreeRoute("/upcoming-event")).toBe(true);
+    expect(isConvexFreeRoute("/spa-shell")).toBe(true);
+    for (const path of ["/", "/about", "/turnamen", "/distribution-map", "/merch", "/faq/nested"]) {
+      expect(isConvexFreeRoute(path)).toBe(false);
+    }
   });
 });

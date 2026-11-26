@@ -1,5 +1,14 @@
-const PRODUCTION_CONVEX_URL = "https://mellow-ermine-742.convex.cloud";
-const PRODUCTION_SITE_URL = "https://mellow-ermine-742.convex.site";
+import { pathToFileURL } from "node:url";
+
+const PRODUCTION_SUPABASE_URL = "https://suvtgnqkjbafvaqcnpes.supabase.co";
+const DEVELOPMENT_SUPABASE_URL = "https://rlbyswuwtbhssbicgeao.supabase.co";
+const PREVIEW_BACKEND_SOURCES = new Set([
+  "convex",
+  "supabase_dev_admin",
+  "supabase_dev_rooms",
+  "supabase_dev_self",
+]);
+const PUBLIC_SUPABASE_KEY = /^(?:sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)$/;
 
 function exactHttpsOrigin(value, name) {
   let url;
@@ -26,6 +35,15 @@ function exactHttpsOrigin(value, name) {
 function requireStagingBinding(env) {
   if (env.VITE_PLP_RUNTIME_ENVIRONMENT !== "staging") {
     throw new Error("Vercel Preview builds must declare VITE_PLP_RUNTIME_ENVIRONMENT=staging");
+  }
+
+  const supabase = exactHttpsOrigin(env.VITE_SUPABASE_URL, "VITE_SUPABASE_URL");
+  if (
+    supabase.origin !== DEVELOPMENT_SUPABASE_URL ||
+    !PUBLIC_SUPABASE_KEY.test(env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "") ||
+    !PREVIEW_BACKEND_SOURCES.has(env.VITE_PLP_BACKEND_SOURCE ?? "")
+  ) {
+    throw new Error("Vercel Preview builds must use public Supabase DEV bindings.");
   }
 
   const cloud = exactHttpsOrigin(env.VITE_CONVEX_URL, "VITE_CONVEX_URL");
@@ -66,30 +84,24 @@ export function validateVercelBuildEnvironment(env = process.env) {
   }
 
   if (env.VERCEL_ENV === "production") {
-    if (env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core") {
-      const origin = exactHttpsOrigin(env.VITE_SUPABASE_URL, "VITE_SUPABASE_URL");
-      if (env.VITE_PLP_RUNTIME_ENVIRONMENT !== "production" ||
-        origin.origin !== "https://suvtgnqkjbafvaqcnpes.supabase.co" ||
-        !/^(?:sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)$/.test(
-          env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "",
-        ) ||
-        !/^pk_live_[A-Za-z0-9_-]+$/.test(env.VITE_CLERK_PUBLISHABLE_KEY ?? "")
-      ) {
-        throw new Error("Production Supabase+Clerk core bindings are invalid.");
-      }
-      return { environment: "production", backend: "supabase_prod_core" };
+    if (env.VITE_PLP_BACKEND_SOURCE !== "supabase_prod_core") {
+      throw new Error("Production Vercel builds must use Supabase PROD core.");
     }
+    const origin = exactHttpsOrigin(env.VITE_SUPABASE_URL, "VITE_SUPABASE_URL");
     if (
       env.VITE_PLP_RUNTIME_ENVIRONMENT !== "production" ||
-      env.VITE_CONVEX_URL !== PRODUCTION_CONVEX_URL ||
-      env.VITE_CONVEX_SITE_URL !== PRODUCTION_SITE_URL
+      origin.origin !== PRODUCTION_SUPABASE_URL ||
+      !PUBLIC_SUPABASE_KEY.test(env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "") ||
+      !/^pk_live_[A-Za-z0-9_-]+$/.test(env.VITE_CLERK_PUBLISHABLE_KEY ?? "")
     ) {
-      throw new Error(
-        "Production Vercel build must explicitly match the verified production bindings",
-      );
+      throw new Error("Production Supabase+Clerk core bindings are invalid.");
     }
-    return { environment: "production" };
+    return { environment: "production", backend: "supabase_prod_core" };
   }
 
   return { environment: "local" };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  console.log(JSON.stringify(validateVercelBuildEnvironment()));
 }

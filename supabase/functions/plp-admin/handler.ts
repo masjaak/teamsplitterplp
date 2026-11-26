@@ -30,6 +30,7 @@ const required: Record<string, string[]> = {
   loginAdmin: ["username", "password"],
   getCurrentAdmin: ["adminToken"],
   getCurrentAdminAccess: ["adminToken"],
+  dashboardSummary: ["adminToken"],
   listMemberVerificationQueue: ["adminToken"],
   manualApproveMember: ["adminToken", "profileId", "expectedUpdatedAt", "reason"],
   revokeAdminSession: ["token"],
@@ -54,11 +55,14 @@ const required: Record<string, string[]> = {
   getSettings: [],
   ensureDefaultSettings: [],
   saveSettings: ["adminToken", "id", "patch"],
+  getAdminSettings: ["adminToken", "collection"],
+  saveAdminSettings: ["adminToken", "collection", "id", "patch"],
   openRegistration: ["adminToken", "id"],
   closeRegistration: ["adminToken", "id"],
   setPortalStatus: ["adminToken", "id", "status"],
 };
 const optional: Record<string, string[]> = {
+  getAdminSettings: ["id"],
   createAdminInvite: ["expiresInDays"],
   registerAdminWithInvite: ["label"],
   setPortalStatus: ["message", "subtext"],
@@ -84,6 +88,7 @@ const settingsOperations = new Set([
   "closeRegistration",
   "setPortalStatus",
 ]);
+const adminSettingsOperations = new Set(["getAdminSettings", "saveAdminSettings"]);
 const capabilities = new Set<string>(ADMIN_CAPABILITIES.map((item) => item.id));
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -200,6 +205,7 @@ export function createAdminHandler(
       for (const [key, value] of Object.entries(args)) {
         if (key === "patch") {
           if (!isRecord(value)) throw new Error();
+          if (operation === "saveAdminSettings") continue;
           for (const [field, content] of Object.entries(value)) {
             if (
               ![
@@ -290,6 +296,7 @@ export function createAdminHandler(
         for (const field of ["message", "subtext"])
           if (typeof args[field] === "string") args[field] = args[field].trim();
       }
+      if (operation === "saveAdminSettings" && !isRecord(args.patch)) throw new Error();
     } catch {
       return reply({ error: { message: "Invalid request." } }, 400);
     }
@@ -336,9 +343,23 @@ export function createAdminHandler(
           }),
         });
       }
+      if (operation === "dashboardSummary")
+        return reply({
+          result: await rpc("plp_admin_dashboard_summary_v1", {
+            p_admin_token: args.adminToken,
+          }),
+        });
       if (settingsOperations.has(operation))
         return reply({
           result: await rpc("plp_settings_v1", { p_operation: operation, p_args: args }),
+        });
+      if (adminSettingsOperations.has(operation))
+        return reply({
+          result: await rpc("plp_admin_settings_v1", {
+            p_operation: operation === "getAdminSettings" ? "get" : "save",
+            p_collection: args.collection,
+            p_args: args,
+          }),
         });
       const command = (name: string, params = args) =>
         rpc("plp_admin_command_v1", { p_operation: name, p_args: params });
