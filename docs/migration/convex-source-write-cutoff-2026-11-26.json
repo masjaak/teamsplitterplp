@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "evidenceType": "source_write_cutoff",
+  "deployment": "mellow-ermine-742",
+  "recordedAt": "2026-11-26T08:05:00Z",
+  "platformDisable": {
+    "method": "npx convex logs --deployment mellow-ermine-742 --history 200 --success --jsonl (read-only)",
+    "window": [
+      "2026-11-26T07:20:29Z",
+      "2026-11-26T08:01:31Z"
+    ],
+    "events": 202,
+    "successfulExecutions": 0,
+    "rejectedExecutions": 202,
+    "rejectionMessage": "You have exceeded the free plan limits, so your deployments have been disabled.",
+    "byFunction": {
+      "hermesOps:claimOutbound": 42,
+      "hermesInvitations:claim": 42,
+      "hermesOps:heartbeat": 42,
+      "hermesTournamentOps:getState": 41,
+      "hermesOnboarding:listInvitationCandidates": 2,
+      "hermesOnboarding:lookupMember": 24,
+      "hermesOnboarding:lookupMemberByTag": 4,
+      "hermesOps:getFeatureState": 2,
+      "hermesOnboarding:recordAudit": 2,
+      "publicContent:publicTournamentList": 1
+    },
+    "note": "Write-capable actions (hermesOps:claimOutbound, hermesInvitations:claim, hermesOnboarding:recordAudit) are rejected before execution. An external Hermes worker still polls Convex every minute; every call is rejected."
+  },
+  "exports": [
+    {
+      "exportedAt": "2026-11-26T04:33:59.772Z",
+      "sha256": "81c0794e7ffc89f56a73440cf8cbfdcecf59a929d14d70fbf715e4d5062ce43c"
+    },
+    {
+      "exportTimestampNs": 1795680141604726312,
+      "exportedAt": "2026-11-26T07:22:21.604Z",
+      "sha256": "b09c0098447b83949fbeba1cf4fc94a9c27bff9af8163be64b4d7209732fd880"
+    }
+  ],
+  "exportComparison": {
+    "jsonlFiles": 143,
+    "differingFiles": 0,
+    "collections": 71,
+    "documents": 63571,
+    "result": "byte-identical document and _storage jsonl content between both exports"
+  },
+  "baselineComparison": "convex-source-delta-2026-11-26.json: 04:33Z export equals the 2026-11-18 baseline (0 inserts/updates/deletes, 137/137 storage records)",
+  "conclusion": "Effective write cutoff: source content unchanged from 2026-11-18 baseline through 2026-11-26T07:22:21Z, and the platform rejects all function execution (queries, mutations, actions, schedules) since at least 07:20:29Z. Re-enabling requires a paid plan upgrade, which the owner has ruled out. Residual risk: an owner dashboard edit or CLI import would bypass functions; none is planned.",
+  "gate": "source_deltas_synced"
+}
