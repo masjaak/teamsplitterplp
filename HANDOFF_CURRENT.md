@@ -6,6 +6,13 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Release 2 — 2026-11-26 night (Claude Code)
+
+- PRODUCTION: `dpl_DFhxdvCYLWmnqMnXNGAbkYiNMjoc` from `582e0a6` (canonical now `2ca0147`, docs only after). Rollback target `dpl_83TZXV6ggtuzxgy1L2fKbA4PpHAo`. `/about` (landing summary stats + allowlisted R2 images) and `/turnamen` (`plp_public_tournament_list_v1`, migration `20261126120000`, DEV+PROD) restored, Convex-free; verified on the staged build and live domain with real PROD data.
+- Rollback drill executed on production 10:36:32Z–10:37:13Z (both directions ~20 s). `docs/RELEASE-ROLLBACK.md` is the release/failback checklist. `rollback_plan_verified` PASSED in DEV and PROD → gates 6/11.
+- Remaining scope measured: 328 distinct Convex operations still referenced from `src/` (largest: tournaments 42, merch 25, players 24, rooms 22, auth 18, brackets 16, profiles 15, landingAssets 15), backed by ~81.5k lines in 206 `convex/*.ts` files. Remaining gates (all_collections_modeled, app_backend_replaced, clerk_auth_rls_verified, full_e2e_regression_verified, hermes_guardian_jobs_verified) depend on replacing them. Approach decision pending with the owner (per-operation SQL ports vs. running the existing Convex handlers on a Postgres document runtime).
+- `/jadwal` logs React #418 hydration warnings on production before and after these releases (pre-existing).
+
 ## Production release — 2026-11-26 evening (Claude Code)
 
 - PRODUCTION: `dpl_83TZXV6ggtuzxgy1L2fKbA4PpHAo` from `production/plp-canonical` @ `107fd1e` (pushed, fast-forward from `993276f`), staged with `vercel deploy --prod --skip-domain`, verified, then promoted. Serves `pakloginpak.web.id` and `www`. ROLLBACK TARGET: `dpl_4dCMnnSeSrmNRbkCGvXm7SadzxTc` (previous production, PR #16 landing). Backend changes are additive; the previous frontend's operations stay allowed, so `vercel promote dpl_4dCMnn…` is a safe rollback (not exercised).
