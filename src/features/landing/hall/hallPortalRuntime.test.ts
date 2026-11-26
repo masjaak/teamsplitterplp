@@ -1,12 +1,25 @@
 /** @vitest-environment happy-dom */
 import { afterEach, describe, expect, it } from "vitest";
-import { mountHallPortal } from "./hallPortalRuntime";
+import { getHallPortalLayout, mountHallPortal } from "./hallPortalRuntime";
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
 describe("Hero pointer ownership during the Portal overlap", () => {
+  it("reserves the same scene timeline during loading, readiness, failure and short viewports", () => {
+    for (const height of [600, 900]) {
+      for (const state of ["poster", "loading", "preparing", "ready", "fallback"]) {
+        for (const pastHero of [false, true]) {
+          expect(getHallPortalLayout(false, height, state, pastHero)).toEqual({
+            reserved: true,
+            enabled: true,
+          });
+        }
+      }
+    }
+  });
+
   it("lets Hero CTAs receive input before the clipped destination is interactive", () => {
     Object.defineProperties(window, {
       innerHeight: { configurable: true, value: 900 },

@@ -280,7 +280,7 @@ describe("Release A editorial selection states", () => {
       screen.getByRole("img", { name: /Kerja Bakti Turtle.*Season 3/i }).getAttribute("src"),
     ).toContain("season-3-champion-kerja-bakti-turtle");
     expect(screen.getByRole("heading", { name: "Kerja Bakti Turtle" })).toBeTruthy();
-    expect(screen.getByText(/Season 3 · juara turnamen PLP/i)).toBeTruthy();
+    expect(screen.getAllByText(/Season 3 · juara turnamen PLP/i)).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Lihat riwayat kompetisi" }).getAttribute("href")).toBe(
       "/history",
     );
@@ -298,6 +298,15 @@ describe("Release A editorial selection states", () => {
 });
 
 describe("Release A canonical content", () => {
+  it("keeps the same artwork structure for the verified fallback and published champions", () => {
+    const { container, rerender } = render(<LandingChampions slides={[]} />);
+    expect(container.querySelector(".plp-champions-artwork picture img")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Kerja Bakti Turtle/ }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    rerender(<LandingChampions slides={[]} loading />);
+    expect(container.querySelector(".plp-champions-artwork picture img")).not.toBeNull();
+  });
   it("uses the approved community artwork and destination once", () => {
     render(<CommunityEditorial />);
     expect(screen.getByRole("heading").textContent).toContain("MAIN BARENG.");

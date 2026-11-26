@@ -1,0 +1,32 @@
+[
+  {
+    "path": "public/assets/plp-hall/models/hall-new-v3-desktop.glb",
+    "bytes": 8930400,
+    "productionBlob": "0f967c07813167a2add82bb5deb01a29663ec445",
+    "hotfixBlob": "0f967c07813167a2add82bb5deb01a29663ec445"
+  },
+  {
+    "path": "public/assets/plp-hall/models/hall-new-v3-mobile.glb",
+    "bytes": 3707896,
+    "productionBlob": "0a18bc27b286dd17333cdb5924b48431de39b8ce",
+    "hotfixBlob": "0a18bc27b286dd17333cdb5924b48431de39b8ce"
+  },
+  {
+    "path": "public/assets/plp-hall/models/trophy-polished-v2.glb",
+    "bytes": 3654724,
+    "productionBlob": "1829e8951cbde2c32eef9b0228d9ecea446dd4ae",
+    "hotfixBlob": "1829e8951cbde2c32eef9b0228d9ecea446dd4ae"
+  },
+  {
+    "path": "public/assets/plp-hall/models/flag-polished-v2.glb",
+    "bytes": 1138024,
+    "productionBlob": "fc1d92412b2233259925d66bbd50c616e1d9f605",
+    "hotfixBlob": "fc1d92412b2233259925d66bbd50c616e1d9f605"
+  },
+  {
+    "path": "public/images/landing-a/season-3-champion-kerja-bakti-turtle.webp",
+    "bytes": 2218816,
+    "productionBlob": "1ee17e94efd8f7029c5f30d4dbb4b2166a52b98d",
+    "hotfixBlob": "1ee17e94efd8f7029c5f30d4dbb4b2166a52b98d"
+  }
+]

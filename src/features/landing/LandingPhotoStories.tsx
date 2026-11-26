@@ -107,16 +107,6 @@ export function LandingPhotoStories({
         aria-labelledby="gallery-title"
       >
         <div className="plp-photo-stage plp-photo-stage--status" data-gallery-state={state}>
-          <img
-            className="plp-photo-empty-emblem"
-            src="/plp-logo.png"
-            width={256}
-            height={256}
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            decoding="async"
-          />
           <div className="plp-photo-overlay">
             <GalleryHeading />
             <div

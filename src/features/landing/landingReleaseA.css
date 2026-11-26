@@ -1,4 +1,16 @@
 @font-face {
+  font-family: "PLP Review Bricolage";
+  src: url("/fonts/plp-review-native-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PLP Review Bricolage";
+  src: url("/fonts/plp-review-native-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
   font-family: "PLP A Bricolage";
   src: url("/fonts/plp-bricolage-700.woff2") format("woff2");
   font-weight: 700;
@@ -202,23 +214,26 @@
 }
 .plp-champions-artwork {
   min-width: 0;
-  min-height: 601px;
+  height: 601px;
   padding: 16px;
   background: #242520;
-  border: 1px solid #41423b;
+  box-shadow: inset 0 0 0 1px #41423b;
   border-radius: 20px;
   display: flex;
+  align-items: center;
 }
 .plp-champions-artwork picture {
   display: flex;
   width: 100%;
   min-width: 0;
+  height: 100%;
 }
 .plp-champions-artwork img {
   width: 100%;
   height: 100%;
   min-height: 0;
   object-fit: contain;
+  border-radius: 12px;
 }
 .plp-champions-copy {
   display: flex;
@@ -370,6 +385,7 @@
   padding-top: 0;
 }
 .plp-editorial-review {
+  --plp-a-display: "PLP Review Bricolage", sans-serif;
   position: relative;
   border-radius: 24px;
   padding: 128px 64px 48px;
@@ -390,17 +406,22 @@
   pointer-events: none;
 }
 .plp-editorial-review blockquote {
-  max-width: 920px;
+  max-width: none;
   margin: 0;
   font: 700 clamp(28px, 3.89vw, 56px)/1.15 var(--plp-a-display);
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
+@media (min-width: 960px) {
+  .plp-editorial-review blockquote {
+    text-wrap: balance;
+  }
+}
 .plp-editorial-quote-mark {
   position: absolute;
   top: 8px;
   left: 64px;
-  font: 700 160px/1 var(--plp-a-display);
+  font: 400 160px/1 var(--plp-a-display);
   color: #c6c6ba;
 }
 .plp-editorial-review figcaption {
@@ -410,14 +431,17 @@
   margin-top: 32px;
 }
 .plp-editorial-review figcaption strong {
-  font-size: 16px;
+  display: block;
+  font: 600 16px/1.3 var(--plp-a-body);
 }
 .plp-editorial-review figcaption p {
   font-size: 14px;
   margin: 4px 0 0;
   color: #55564f;
+  line-height: 1.5;
 }
 .plp-editorial-avatar {
+  font: 400 22px/1.3 var(--plp-a-body);
   width: 56px;
   height: 56px;
   flex: none;
@@ -534,7 +558,7 @@
     height: 400px;
   }
   .plp-champions-artwork {
-    min-height: 585px;
+    height: 585px;
   }
 }
 @media (min-width: 960px) and (max-width: 1279px) {
@@ -586,10 +610,14 @@
     line-height: 1.5;
   }
   .plp-champions-artwork {
+    height: auto;
     min-height: 0;
     aspect-ratio: auto;
   }
   .plp-champions-artwork img {
+    height: auto;
+  }
+  .plp-champions-artwork picture {
     height: auto;
   }
   .plp-public.plp-home .plp-champions-copy h2 {
@@ -608,6 +636,7 @@
   }
   .plp-editorial-review blockquote {
     font-size: 44px;
+    letter-spacing: -0.035em;
   }
 }
 @media (max-width: 600px) {
@@ -749,11 +778,4 @@
   color: #55564f;
   font-size: 13px;
   line-height: 1.35;
-}
-.plp-champions-artwork > img {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  border-radius: 12px;
 }

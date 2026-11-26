@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import "../../src/styles.css";
 import { EditorialReviews } from "../../src/features/landing/EditorialReviews";
 import type { PublicReview } from "../../src/features/landing/landingReviewUtils";
 import "../../src/features/landing/publicLanding.css";

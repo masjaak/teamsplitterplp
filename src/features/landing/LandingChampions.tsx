@@ -1,6 +1,15 @@
 import { useState } from "react";
 import type { ChampionShowcaseSlideResolved } from "@/lib/homepage-slides";
-import { selectPublicChampionShowcases } from "@/lib/homepage-slides";
+import { buildChampionShowcaseSlide, selectPublicChampionShowcases } from "@/lib/homepage-slides";
+
+const SEASON_THREE = buildChampionShowcaseSlide({
+  id: "verified-season-three",
+  championTeamName: "Kerja Bakti Turtle",
+  seasonLabel: "Season 3",
+  subtitle: "Juara turnamen PLP.",
+  imageUrl: "/images/landing-a/season-3-champion-kerja-bakti-turtle.webp",
+  isActive: true,
+});
 
 export function LandingChampions({
   slides: source,
@@ -11,64 +20,11 @@ export function LandingChampions({
   loading?: boolean;
   unavailable?: boolean;
 }) {
-  const slides = selectPublicChampionShowcases(source);
+  const published = selectPublicChampionShowcases(source);
+  const slides = published.length ? published : [SEASON_THREE];
   const [selected, setSelected] = useState<string>();
   const [failed, setFailed] = useState<string>();
   const slide = slides.find((item) => item.id === selected) ?? slides[0];
-  if (!slide) {
-    if (loading) {
-      return (
-        <section className="plp-release-a plp-champions-section" aria-labelledby="champions-title">
-          <div className="plp-champions-copy">
-            <h2 id="champions-title">
-              MALAM YANG
-              <br />
-              JADI CERITA.
-            </h2>
-            <p role="status">Memuat riwayat juara…</p>
-          </div>
-        </section>
-      );
-    }
-    return (
-      <section
-        className="plp-release-a plp-champions-section"
-        id="champions"
-        aria-labelledby="champions-title"
-      >
-        <div className="plp-champions-artwork">
-          <img
-            src="/images/landing-a/season-3-champion-kerja-bakti-turtle.webp"
-            alt="Kerja Bakti Turtle, juara Season 3 PLP"
-            width={1672}
-            height={941}
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
-        <div className="plp-champions-copy">
-          <h2 id="champions-title">
-            MALAM YANG
-            <br />
-            JADI CERITA.
-          </h2>
-          <p>Ada yang bawa pulang trophy. Semua bawa pulang cerita.</p>
-          <div>
-            <h3>Kerja Bakti Turtle</h3>
-            <p>Season 3 · Juara turnamen PLP.</p>
-          </div>
-          <p className="sr-only" role="status">
-            {unavailable
-              ? "Riwayat juara tidak tersedia saat ini. Menampilkan juara Season 3."
-              : "Riwayat juara terbaru belum tersedia."}
-          </p>
-          <a className="plp-a-button" href="/history">
-            Lihat riwayat kompetisi
-          </a>
-        </div>
-      </section>
-    );
-  }
   const mediaKey = `${slide.id}:${slide.imageUrl}:${slide.mobileImageUrl}`;
   return (
     <section
@@ -88,7 +44,7 @@ export function LandingChampions({
             )}
             <img
               src={slide.imageUrl ?? undefined}
-              alt={`${slide.seasonLabel} · ${slide.championTeamName}`}
+              alt={`${slide.championTeamName}, ${slide.seasonLabel}`}
               width={1400}
               height={788}
               loading="lazy"
@@ -114,7 +70,7 @@ export function LandingChampions({
             {slide.seasonLabel} · {slide.subtitle ?? slide.title}
           </p>
         </div>
-        {slides.length > 1 && (
+        {slides.length > 0 && (
           <div className="plp-champions-selectors" aria-label="Pilih pencapaian">
             {slides.map((item) => (
               <button
@@ -130,6 +86,15 @@ export function LandingChampions({
               </button>
             ))}
           </div>
+        )}
+        {!published.length && (
+          <p className="sr-only" role="status">
+            {loading
+              ? "Memuat riwayat juara…"
+              : unavailable
+                ? "Riwayat juara tidak tersedia saat ini. Menampilkan juara Season 3."
+                : "Riwayat juara terbaru belum tersedia."}
+          </p>
         )}
         <a className="plp-a-button" href="/history">
           Lihat riwayat kompetisi

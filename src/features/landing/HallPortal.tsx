@@ -23,6 +23,7 @@ type HallRuntimeModule = {
     currentState: () => { progress: number; reduced: boolean },
     teams: Array<{ id: string; name: string; path: string; valid: boolean }>,
     signal: AbortSignal,
+    assets: { variant: string; modelFiles: string[]; modelRequests: Promise<Response>[] },
   ) => Promise<HallScene>;
 };
 
@@ -50,7 +51,6 @@ type HeroMotionModule = {
 };
 
 const POSTER = "/assets/plp-hall/posters";
-const SCENE_LOAD_TIMEOUT_MS = 12_000;
 
 export function HallPortal({
   children,
@@ -74,7 +74,8 @@ export function HallPortal({
   const sceneRef = useRef<HallScene | undefined>(undefined);
   const heroMotionRef = useRef<HeroMotionModule | undefined>(undefined);
   const [sceneState, setSceneState] = useState<HallSceneState>("poster");
-  const posterView = usesStaticHallPresentation(sceneState, false) ? "static" : "intro";
+  const posterView =
+    sceneState === "fallback" || usesStaticHallPresentation(sceneState, false) ? "static" : "intro";
 
   useEffect(() => {
     // React StrictMode replays effects in development; each mount owns a fresh scene lifecycle.
@@ -135,18 +136,8 @@ export function HallPortal({
     const draw = (time: number) => {
       frame = 0;
       if (disposed) return;
-      let scrollY = window.scrollY;
+      const scrollY = window.scrollY;
       const ready = world.dataset.webgl === "ready";
-      if (
-        ready &&
-        !preference.matches &&
-        window.innerHeight > 620 &&
-        track.dataset.enabled !== "true"
-      ) {
-        portal.measure();
-        scrollY = window.scrollY;
-        schedule();
-      }
       portal.render(scrollY);
       const heroTop = hero.getBoundingClientRect().top + scrollY;
       const pinnedTravel = Math.max(0, hero.offsetHeight - window.innerHeight);
@@ -209,7 +200,7 @@ export function HallPortal({
         dispatch("fail");
         portal.measure();
       }
-      if (ready && Math.abs(target - displayedProgress) >= 0.0001) schedule();
+      if (Math.abs(target - displayedProgress) >= 0.0001) schedule();
     };
 
     const startScene = async () => {
@@ -218,26 +209,25 @@ export function HallPortal({
       const attempt = ++generation;
       const abort = new AbortController();
       activeAbort = abort;
-      const loadTimeout = window.setTimeout(() => {
-        if (disposed || attempt !== generation || stateRef.current !== "loading") return;
-        generation += 1;
-        world.dataset.fallbackReason = "load-timeout";
-        world.dataset.webgl = "fallback";
-        abort.abort();
-        dispatch("fail");
-        portal.measure();
-        schedule();
-      }, SCENE_LOAD_TIMEOUT_MS);
+      world.dataset.scenePhase = "modules";
       try {
+        const assetsUrl = new URL(
+          "/assets/plp-hall/runtime/hero-assets.mjs",
+          window.location.origin,
+        ).href;
+        const assetsReady = import(/* @vite-ignore */ assetsUrl).then((module) =>
+          module.createHeroAssets(abort.signal),
+        );
         const runtimeUrl = new URL("/assets/plp-hall/runtime/hero-3d.mjs", window.location.origin)
           .href;
         const motionUrl = new URL(
           "/assets/plp-hall/runtime/scene-state.mjs",
           window.location.origin,
         ).href;
-        const [runtimeModule, motionModule] = await Promise.all([
+        const [runtimeModule, motionModule, assets] = await Promise.all([
           import(/* @vite-ignore */ runtimeUrl),
           import(/* @vite-ignore */ motionUrl),
+          assetsReady,
         ]);
         if (disposed || attempt !== generation || preference.matches) {
           abort.abort();
@@ -269,6 +259,7 @@ export function HallPortal({
           },
           teams,
           abort.signal,
+          assets,
         );
         if (disposed || attempt !== generation || preference.matches) {
           scene.dispose();
@@ -283,15 +274,12 @@ export function HallPortal({
       } catch (error) {
         if (disposed || attempt !== generation || preference.matches) return;
         // Do not suppress the actual failure: it makes deployed 3D diagnostics impossible.
-        world.dataset.fallbackReason =
-          error instanceof Error ? error.message.slice(0, 160) : "unknown";
+        world.dataset.fallbackReason = `${world.dataset.scenePhase ?? "initialization"}: ${error instanceof Error ? error.message.slice(0, 160) : "unknown"}`;
         world.dataset.webgl = "fallback";
         console.warn("[PLP Hall] Static poster fallback", error);
         dispatch("fail");
         portal.measure();
         schedule();
-      } finally {
-        window.clearTimeout(loadTimeout);
       }
     };
 
