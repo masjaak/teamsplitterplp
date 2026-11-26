@@ -133,7 +133,13 @@ export function isSupabaseAdminRuntime(env: SupabaseDevRoomsEnv): boolean {
   );
 }
 
+/** The Convex-compatible runtime serves canonical routes through their original Convex code paths. */
+export function isCanonicalRuntimeEnabled(env: { VITE_PLP_CONVEX_RUNTIME?: string }): boolean {
+  return env.VITE_PLP_CONVEX_RUNTIME === "enabled";
+}
+
 export function isSupabaseAdminShellRuntime(env: SupabaseDevRoomsEnv, pathname: string): boolean {
+  if (isCanonicalRuntimeEnabled(env)) return false;
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
   return isAdminPath && pathname !== "/admin/recovery" && isSupabaseAdminRuntime(env);
 }

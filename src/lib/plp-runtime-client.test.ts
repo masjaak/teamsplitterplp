@@ -1,0 +1,118 @@
+import { describe, expect, it, vi } from "vitest";
+import { anyApi } from "convex/server";
+import { ConvexError } from "convex/values";
+import { PlpRuntimeClient } from "./plp-runtime-client";
+
+function server(
+  handler: (body: { kind: string; path: string; args: unknown }, auth: string | null) => unknown,
+) {
+  return vi.fn(async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(init.body as string);
+    const auth = (init.headers as Record<string, string>).Authorization ?? null;
+    return new Response(JSON.stringify(handler(body, auth)));
+  }) as unknown as typeof fetch;
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe("PlpRuntimeClient (ConvexReactClient-compatible)", () => {
+  it("delivers watched query results to listeners and localQueryResult", async () => {
+    const fetcher = server(() => ({ status: "success", value: [1, 2] }));
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.rooms.listRooms as never, {});
+    const listener = vi.fn();
+    const stop = watch.onUpdate(listener);
+    expect(watch.localQueryResult()).toBeUndefined();
+    await flush();
+    expect(listener).toHaveBeenCalled();
+    expect(watch.localQueryResult()).toEqual([1, 2]);
+    expect(JSON.parse((fetcher as any).mock.calls[0][1].body)).toEqual({
+      kind: "query",
+      path: "rooms:listRooms",
+      args: {},
+    });
+    stop();
+  });
+
+  it("rethrows ConvexError data from queries and mutations like Convex", async () => {
+    const fetcher = server(() => ({
+      status: "error",
+      errorMessage: "x",
+      errorData: { code: "ADMIN_SESSION_EXPIRED" },
+    }));
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.a.b as never, {});
+    watch.onUpdate(() => {});
+    await flush();
+    expect(() => watch.localQueryResult()).toThrow(ConvexError);
+    const error = (await client.mutation(anyApi.a.c as never, {}).catch((e) => e)) as ConvexError<{
+      code: string;
+    }>;
+    expect(error).toBeInstanceOf(ConvexError);
+    expect(error.data).toEqual({ code: "ADMIN_SESSION_EXPIRED" });
+  });
+
+  it("sends the Clerk token from setAuth and reports auth state", async () => {
+    const seen: Array<string | null> = [];
+    const fetcher = server((_b, auth) => {
+      seen.push(auth);
+      return { status: "success", value: null };
+    });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const onChange = vi.fn();
+    client.setAuth(async () => "jwt-token", onChange);
+    await flush();
+    expect(onChange).toHaveBeenCalledWith(true);
+    await client.query(anyApi.a.b as never, {});
+    expect(seen.at(-1)).toBe("Bearer jwt-token");
+    client.clearAuth();
+    await client.query(anyApi.a.b as never, {});
+    expect(seen.at(-1)).toBeNull();
+  });
+
+  it("refetches active watches after a mutation and on invalidation", async () => {
+    let n = 0;
+    const fetcher = server((b) => ({ status: "success", value: b.kind === "query" ? ++n : "ok" }));
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.a.count as never, {});
+    watch.onUpdate(() => {});
+    await flush();
+    expect(watch.localQueryResult()).toBe(1);
+    await client.mutation(anyApi.a.bump as never, {});
+    await flush();
+    expect(watch.localQueryResult()).toBe(2);
+    client.invalidate();
+    await flush();
+    expect(watch.localQueryResult()).toBe(3);
+  });
+
+  it("shares one request between identical watches and stops refetching unsubscribed ones", async () => {
+    const fetcher = server(() => ({ status: "success", value: 1 }));
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const a = client.watchQuery(anyApi.a.b as never, { x: 1 }).onUpdate(() => {});
+    const b = client.watchQuery(anyApi.a.b as never, { x: 1 }).onUpdate(() => {});
+    await flush();
+    expect((fetcher as any).mock.calls).toHaveLength(1);
+    a();
+    b();
+    client.invalidate();
+    await flush();
+    expect((fetcher as any).mock.calls).toHaveLength(1);
+  });
+
+  it("retries transient Edge failures for queries only", async () => {
+    let attempts = 0;
+    const fetcher = vi.fn(async (_u: string, init: RequestInit) => {
+      attempts++;
+      const { kind } = JSON.parse(init.body as string);
+      if (kind === "query" && attempts < 3) return new Response("", { status: 546 });
+      if (kind === "mutation") return new Response("", { status: 546 });
+      return new Response(JSON.stringify({ status: "success", value: "ok" }));
+    }) as unknown as typeof fetch;
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher, retryDelayMs: 0 });
+    await expect(client.query(anyApi.a.b as never, {})).resolves.toBe("ok");
+    expect(attempts).toBe(3);
+    attempts = 0;
+    await expect(client.mutation(anyApi.a.c as never, {})).rejects.toThrow();
+    expect(attempts).toBe(1);
+  });
+});

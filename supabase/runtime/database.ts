@@ -2,7 +2,8 @@
 // memory in tests). Keeps the original convex/*.ts handlers unchanged.
 import { TABLE_NUMBERS } from "./tables.ts";
 
-export type Value = null | boolean | number | string | Value[] | { [key: string]: Value } | undefined;
+export type Value =
+  null | boolean | number | string | Value[] | { [key: string]: Value } | undefined;
 export type Doc = { _id: string; _creationTime: number; [field: string]: Value };
 export type IndexDef = { indexDescriptor: string; fields: string[] };
 export type Indexes = Record<string, IndexDef[]>;
@@ -11,6 +12,15 @@ export type Indexes = Record<string, IndexDef[]>;
 export interface Store {
   get(table: string | null, id: string): Promise<Doc | null>;
   scan(table: string, eq: Array<[string, Value]>): Promise<Doc[]>;
+  /** Optional pushdown for index order + limit; results are re-checked and re-sorted exactly in JS. */
+  scanOrdered?(
+    table: string,
+    eq: Array<[string, Value]>,
+    bounds: Array<[string, { op: "gt" | "gte" | "lt" | "lte"; value: Value }]>,
+    orderFields: string[],
+    direction: "asc" | "desc",
+    limit: number,
+  ): Promise<Doc[]>;
   insert(table: string, doc: Doc): Promise<void>;
   replace(table: string, doc: Doc): Promise<void>;
   delete(table: string, id: string): Promise<void>;
@@ -143,22 +153,70 @@ class IndexRange {
 type Expr = (doc: Doc) => Value;
 const lift = (x: unknown): Expr => (typeof x === "function" ? (x as Expr) : () => x as Value);
 const filterBuilder = {
-  field: (path: string): Expr => (doc) => field(doc, path),
-  eq: (a: unknown, b: unknown): Expr => (d) => compareValues(lift(a)(d), lift(b)(d)) === 0,
-  neq: (a: unknown, b: unknown): Expr => (d) => compareValues(lift(a)(d), lift(b)(d)) !== 0,
-  lt: (a: unknown, b: unknown): Expr => (d) => compareValues(lift(a)(d), lift(b)(d)) < 0,
-  lte: (a: unknown, b: unknown): Expr => (d) => compareValues(lift(a)(d), lift(b)(d)) <= 0,
-  gt: (a: unknown, b: unknown): Expr => (d) => compareValues(lift(a)(d), lift(b)(d)) > 0,
-  gte: (a: unknown, b: unknown): Expr => (d) => compareValues(lift(a)(d), lift(b)(d)) >= 0,
-  and: (...xs: unknown[]): Expr => (d) => xs.every((x) => lift(x)(d) === true),
-  or: (...xs: unknown[]): Expr => (d) => xs.some((x) => lift(x)(d) === true),
-  not: (x: unknown): Expr => (d) => lift(x)(d) !== true,
-  add: (a: unknown, b: unknown): Expr => (d) => (lift(a)(d) as number) + (lift(b)(d) as number),
-  sub: (a: unknown, b: unknown): Expr => (d) => (lift(a)(d) as number) - (lift(b)(d) as number),
-  mul: (a: unknown, b: unknown): Expr => (d) => (lift(a)(d) as number) * (lift(b)(d) as number),
-  div: (a: unknown, b: unknown): Expr => (d) => (lift(a)(d) as number) / (lift(b)(d) as number),
-  mod: (a: unknown, b: unknown): Expr => (d) => (lift(a)(d) as number) % (lift(b)(d) as number),
-  neg: (a: unknown): Expr => (d) => -(lift(a)(d) as number),
+  field:
+    (path: string): Expr =>
+    (doc) =>
+      field(doc, path),
+  eq:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      compareValues(lift(a)(d), lift(b)(d)) === 0,
+  neq:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      compareValues(lift(a)(d), lift(b)(d)) !== 0,
+  lt:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      compareValues(lift(a)(d), lift(b)(d)) < 0,
+  lte:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      compareValues(lift(a)(d), lift(b)(d)) <= 0,
+  gt:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      compareValues(lift(a)(d), lift(b)(d)) > 0,
+  gte:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      compareValues(lift(a)(d), lift(b)(d)) >= 0,
+  and:
+    (...xs: unknown[]): Expr =>
+    (d) =>
+      xs.every((x) => lift(x)(d) === true),
+  or:
+    (...xs: unknown[]): Expr =>
+    (d) =>
+      xs.some((x) => lift(x)(d) === true),
+  not:
+    (x: unknown): Expr =>
+    (d) =>
+      lift(x)(d) !== true,
+  add:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      (lift(a)(d) as number) + (lift(b)(d) as number),
+  sub:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      (lift(a)(d) as number) - (lift(b)(d) as number),
+  mul:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      (lift(a)(d) as number) * (lift(b)(d) as number),
+  div:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      (lift(a)(d) as number) / (lift(b)(d) as number),
+  mod:
+    (a: unknown, b: unknown): Expr =>
+    (d) =>
+      (lift(a)(d) as number) % (lift(b)(d) as number),
+  neg:
+    (a: unknown): Expr =>
+    (d) =>
+      -(lift(a)(d) as number),
 };
 type FilterBuilder = typeof filterBuilder;
 
@@ -199,16 +257,28 @@ class Query implements AsyncIterable<Doc> {
     return this;
   }
 
-  private async run(): Promise<Doc[]> {
+  private async run(limit?: number): Promise<Doc[]> {
     if (this.search) return this.runSearch(this.search);
     const fields = [...(this.index?.fields ?? []), "_creationTime"];
-    // Only defined index-prefix equalities are pushed to the store; the rest is exact in JS.
-    let docs = await this.store.scan(this.table, this.range.eqs);
+    // shortcut: SQL picks the top-n by jsonb ordering, which matches Convex ordering when an index field
+    // holds one JSON type (true for this schema); the subset is still filtered and sorted exactly below.
+    const pushdown = limit !== undefined && this.store.scanOrdered && this.filters.length === 0;
+    let docs = pushdown
+      ? await this.store.scanOrdered!(
+          this.table,
+          this.range.eqs,
+          this.range.bounds,
+          fields,
+          this.direction,
+          limit,
+        )
+      : await this.store.scan(this.table, this.range.eqs);
     docs = docs.filter((doc) => {
       for (const [f, v] of this.range.eqs) if (compareValues(field(doc, f), v) !== 0) return false;
       for (const [f, b] of this.range.bounds) {
         const c = compareValues(field(doc, f), b.value);
-        if (b.op === "gt" ? c <= 0 : b.op === "gte" ? c < 0 : b.op === "lt" ? c >= 0 : c > 0) return false;
+        if (b.op === "gt" ? c <= 0 : b.op === "gte" ? c < 0 : b.op === "lt" ? c >= 0 : c > 0)
+          return false;
       }
       return this.filters.every((expr) => expr(doc) === true);
     });
@@ -222,7 +292,11 @@ class Query implements AsyncIterable<Doc> {
     return this.direction === "desc" ? docs.reverse() : docs;
   }
 
-  private async runSearch(search: { field: string; text: string; filters: Array<[string, Value]> }) {
+  private async runSearch(search: {
+    field: string;
+    text: string;
+    filters: Array<[string, Value]>;
+  }) {
     const terms = search.text.toLowerCase().split(/\s+/).filter(Boolean);
     const docs = await this.store.scan(this.table, search.filters);
     // shortcut: substring term match ranked by hit count, not BM25; fine for the single member search index.
@@ -240,14 +314,15 @@ class Query implements AsyncIterable<Doc> {
     return this.run();
   }
   async take(n: number) {
-    return (await this.run()).slice(0, n);
+    return (await this.run(n)).slice(0, n);
   }
   async first() {
-    return (await this.run())[0] ?? null;
+    return (await this.run(1))[0] ?? null;
   }
   async unique() {
     const docs = await this.run();
-    if (docs.length > 1) throw new Error(`unique() query on ${this.table} returned more than one document`);
+    if (docs.length > 1)
+      throw new Error(`unique() query on ${this.table} returned more than one document`);
     return docs[0] ?? null;
   }
   async paginate(options: { numItems: number; cursor: string | null }) {
@@ -297,7 +372,8 @@ export function createDatabase(store: Store, indexes: Indexes, now: () => number
       return owner === table ? id : null;
     },
     async insert(table: string, value: Record<string, Value>) {
-      if ("_id" in value || "_creationTime" in value) throw new Error("System fields cannot be inserted");
+      if ("_id" in value || "_creationTime" in value)
+        throw new Error("System fields cannot be inserted");
       const doc = { ...withoutUndefined(value), _id: newId(table), _creationTime: now() } as Doc;
       await store.insert(table, doc);
       return doc._id;
@@ -307,14 +383,19 @@ export function createDatabase(store: Store, indexes: Indexes, now: () => number
       const current = await store.get(table, id);
       if (!current) throw new Error(`Document ${id} does not exist`);
       for (const key of ["_id", "_creationTime"])
-        if (key in value && value[key] !== current[key]) throw new Error(`${key} cannot be patched`);
+        if (key in value && value[key] !== current[key])
+          throw new Error(`${key} cannot be patched`);
       await store.replace(table, withoutUndefined({ ...current, ...value }) as Doc);
     },
     async replace(id: string, value: Record<string, Value>) {
       const table = requireTable(id);
       const current = await store.get(table, id);
       if (!current) throw new Error(`Document ${id} does not exist`);
-      await store.replace(table, { ...withoutUndefined(value), _id: id, _creationTime: current._creationTime } as Doc);
+      await store.replace(table, {
+        ...withoutUndefined(value),
+        _id: id,
+        _creationTime: current._creationTime,
+      } as Doc);
     },
     async delete(id: string) {
       const table = requireTable(id);

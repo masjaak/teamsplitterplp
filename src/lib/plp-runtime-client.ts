@@ -1,0 +1,175 @@
+// Browser client for the plp-runtime Edge Function, shaped like ConvexReactClient so
+// convex/react hooks (useQuery, useMutation, useAction, ConvexProviderWithClerk) work unchanged.
+import { getFunctionName } from "convex/server";
+import { ConvexError } from "convex/values";
+
+type Result = { ok: true; value: unknown } | { ok: false; error: Error };
+type Watch = {
+  name: string;
+  args: unknown;
+  listeners: Set<() => void>;
+  result?: Result;
+  inFlight?: Promise<void>;
+};
+type FetchToken = (options: { forceRefreshToken: boolean }) => Promise<string | null | undefined>;
+
+const CONNECTED = {
+  hasInflightRequests: false,
+  isWebSocketConnected: true,
+  timeOfOldestInflightRequest: null,
+  hasEverConnected: true,
+  connectionCount: 1,
+  connectionRetries: 0,
+  inflightMutations: 0,
+  inflightActions: 0,
+};
+
+export class PlpRuntimeClient {
+  private watches = new Map<string, Watch>();
+  private fetchToken: FetchToken | null = null;
+  private fetcher: typeof fetch;
+  private retryDelayMs: number;
+
+  constructor(
+    private endpoint: string,
+    private publishableKey: string,
+    options: { fetcher?: typeof fetch; retryDelayMs?: number } = {},
+  ) {
+    this.fetcher = options.fetcher ?? ((...a) => fetch(...a));
+    this.retryDelayMs = options.retryDelayMs ?? 400;
+  }
+
+  private async call(
+    kind: "query" | "mutation" | "action",
+    name: string,
+    args: unknown,
+  ): Promise<unknown> {
+    const token = this.fetchToken
+      ? await this.fetchToken({ forceRefreshToken: false }).catch(() => null)
+      : null;
+    const headers: Record<string, string> = {
+      apikey: this.publishableKey,
+      "Content-Type": "application/json",
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const send = () =>
+      this.fetcher(this.endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ kind, path: name, args: args ?? {} }),
+      });
+    let response = await send();
+    // Cold Edge instances can hit the platform compute limit (546); queries are read-only, so retry them.
+    for (
+      let attempt = 1;
+      kind === "query" && [502, 503, 546].includes(response.status) && attempt <= 2;
+      attempt++
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, this.retryDelayMs * attempt));
+      response = await send();
+    }
+    const body = (await response
+      .json()
+      .catch(() => ({ status: "error", errorMessage: "Server Error" }))) as {
+      status: string;
+      value?: unknown;
+      errorMessage?: string;
+      errorData?: unknown;
+    };
+    if (body.status === "success") return body.value ?? null;
+    if (body.errorData !== undefined) throw new ConvexError(body.errorData as never);
+    throw new Error(body.errorMessage ?? "Server Error");
+  }
+
+  private refresh(watch: Watch) {
+    watch.inFlight ??= this.call("query", watch.name, watch.args)
+      .then((value): Result => ({ ok: true, value }))
+      .catch((error: Error): Result => ({ ok: false, error }))
+      .then((result) => {
+        watch.inFlight = undefined;
+        watch.result = result;
+        for (const listener of [...watch.listeners]) listener();
+      });
+    return watch.inFlight;
+  }
+
+  /** Refetch every watched query (after writes, realtime table changes, focus). */
+  invalidate() {
+    for (const watch of this.watches.values()) void this.refresh(watch);
+  }
+
+  watchQuery(query: unknown, args: unknown = {}) {
+    const name = getFunctionName(query as never);
+    const key = `${name}:${JSON.stringify(args ?? {})}`;
+    return {
+      onUpdate: (callback: () => void) => {
+        let watch = this.watches.get(key);
+        if (!watch) {
+          watch = { name, args, listeners: new Set() };
+          this.watches.set(key, watch);
+          void this.refresh(watch);
+        }
+        watch.listeners.add(callback);
+        return () => {
+          watch!.listeners.delete(callback);
+          if (watch!.listeners.size === 0) this.watches.delete(key);
+        };
+      },
+      localQueryResult: () => {
+        const result = this.watches.get(key)?.result;
+        if (!result) return undefined;
+        if (!result.ok) throw result.error;
+        return result.value;
+      },
+      localQueryLogs: () => undefined,
+      journal: () => undefined,
+    };
+  }
+
+  watchPaginatedQuery(): never {
+    throw new Error("watchPaginatedQuery is not supported; use usePaginatedQuery");
+  }
+
+  query(query: unknown, args: unknown = {}) {
+    return this.call("query", getFunctionName(query as never), args);
+  }
+
+  async mutation(mutation: unknown, args: unknown = {}) {
+    const value = await this.call("mutation", getFunctionName(mutation as never), args);
+    this.invalidate();
+    return value;
+  }
+
+  async action(action: unknown, args: unknown = {}) {
+    const value = await this.call("action", getFunctionName(action as never), args);
+    this.invalidate();
+    return value;
+  }
+
+  setAuth(fetchToken: FetchToken, onChange?: (isAuthenticated: boolean) => void) {
+    this.fetchToken = fetchToken;
+    void fetchToken({ forceRefreshToken: false })
+      .catch(() => null)
+      .then((token) => {
+        onChange?.(Boolean(token));
+        this.invalidate();
+      });
+  }
+
+  clearAuth() {
+    this.fetchToken = null;
+    this.invalidate();
+  }
+
+  connectionState() {
+    return CONNECTED;
+  }
+
+  subscribeToConnectionState() {
+    return () => {};
+  }
+
+  async close() {
+    this.watches.clear();
+  }
+}

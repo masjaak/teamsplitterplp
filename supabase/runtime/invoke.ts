@@ -13,7 +13,11 @@ type Registered = {
 };
 export type Registry = Map<string, Registered>;
 
-export type Identity = { subject: string; tokenIdentifier: string; [claim: string]: unknown } | null;
+export type Identity = {
+  subject: string;
+  tokenIdentifier: string;
+  [claim: string]: unknown;
+} | null;
 export type Deps<S extends Store = Store> = {
   store: S;
   indexes: Indexes;
@@ -35,7 +39,8 @@ export function buildRegistry(modules: Record<string, Record<string, unknown>>):
   return registry;
 }
 
-const kindOf = (fn: Registered): Kind => (fn.isQuery ? "query" : fn.isMutation ? "mutation" : "action");
+const kindOf = (fn: Registered): Kind =>
+  fn.isQuery ? "query" : fn.isMutation ? "mutation" : "action";
 
 // ---------------------------------------------------------------------------
 // Argument validation against the exported validator JSON.
@@ -58,7 +63,9 @@ function valid(schema: ValidatorJson, value: unknown): boolean {
     case "literal":
       return value === schema.value;
     case "array":
-      return Array.isArray(value) && value.every((item) => valid(schema.value as ValidatorJson, item));
+      return (
+        Array.isArray(value) && value.every((item) => valid(schema.value as ValidatorJson, item))
+      );
     case "union":
       return (schema.value as ValidatorJson[]).some((option) => valid(option, value));
     case "record":
@@ -67,12 +74,17 @@ function valid(schema: ValidatorJson, value: unknown): boolean {
         typeof value === "object" &&
         !Array.isArray(value) &&
         Object.entries(value).every(
-          ([k, v]) => valid(schema.keys as ValidatorJson, k) && valid((schema.values as { fieldType: ValidatorJson }).fieldType, v),
+          ([k, v]) =>
+            valid(schema.keys as ValidatorJson, k) &&
+            valid((schema.values as { fieldType: ValidatorJson }).fieldType, v),
         )
       );
     case "object": {
       if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-      const fields = schema.value as Record<string, { fieldType: ValidatorJson; optional: boolean }>;
+      const fields = schema.value as Record<
+        string,
+        { fieldType: ValidatorJson; optional: boolean }
+      >;
       const record = value as Record<string, unknown>;
       if (Object.keys(record).some((k) => !(k in fields) && record[k] !== undefined)) return false;
       return Object.entries(fields).every(([k, f]) =>
@@ -103,12 +115,19 @@ export async function invoke<S extends Store>(
   }
 
   const auth = { getUserIdentity: async () => deps.identity };
-  const call = (k: Kind) => (ref: unknown, callArgs: Record<string, Value> = {}) =>
-    invoke(registry, deps, k, getFunctionName(ref as never), callArgs, true);
+  const call =
+    (k: Kind) =>
+    (ref: unknown, callArgs: Record<string, Value> = {}) =>
+      invoke(registry, deps, k, getFunctionName(ref as never), callArgs, true);
 
   if (kind === "query") {
     const { query, get, normalizeId, system } = createDatabase(deps.store, deps.indexes);
-    const ctx = { db: { query, get, normalizeId, system }, auth, storage: deps.storage?.(deps.store), runQuery: call("query") };
+    const ctx = {
+      db: { query, get, normalizeId, system },
+      auth,
+      storage: deps.storage?.(deps.store),
+      runQuery: call("query"),
+    };
     return fn._handler(ctx, args ?? {});
   }
   if (kind === "mutation") {
@@ -129,8 +148,10 @@ export async function invoke<S extends Store>(
         auth,
         storage: deps.storage?.(store),
         scheduler: {
-          runAfter: (delayMs: number, ref: unknown, a?: Record<string, Value>) => schedule(Date.now() + delayMs, ref, a),
-          runAt: (at: number | Date, ref: unknown, a?: Record<string, Value>) => schedule(Number(at), ref, a),
+          runAfter: (delayMs: number, ref: unknown, a?: Record<string, Value>) =>
+            schedule(Date.now() + delayMs, ref, a),
+          runAt: (at: number | Date, ref: unknown, a?: Record<string, Value>) =>
+            schedule(Number(at), ref, a),
           cancel: (id: string) => db.patch(id, { state: { kind: "canceled" } }),
         },
         runQuery: (ref: unknown, a: Record<string, Value> = {}) =>

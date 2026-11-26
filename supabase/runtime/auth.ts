@@ -17,7 +17,10 @@ const RESERVED = new Set(["iss", "sub", "aud", "exp", "iat", "nbf", "jti", "azp"
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
-export async function verifyIdentity(authorization: string | null, issuer: string): Promise<Identity> {
+export async function verifyIdentity(
+  authorization: string | null,
+  issuer: string,
+): Promise<Identity> {
   if (!authorization?.startsWith("Bearer ")) return null;
   jwks ??= createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`));
   const { payload } = await jwtVerify(authorization.slice(7), jwks, { issuer, audience: "convex" });

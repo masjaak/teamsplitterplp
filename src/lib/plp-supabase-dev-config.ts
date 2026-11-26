@@ -16,10 +16,12 @@ export type SupabaseDevRoomsEnv = {
   VITE_PLP_SUPABASE_MERCH_ORDERS?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
+  VITE_PLP_CONVEX_RUNTIME?: string;
 };
 
 export function getSupabaseDevRoomsEnvFromVite(): SupabaseDevRoomsEnv {
   return {
+    VITE_PLP_CONVEX_RUNTIME: import.meta.env.VITE_PLP_CONVEX_RUNTIME as string | undefined,
     VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT as
       string | undefined,
     VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE as string | undefined,

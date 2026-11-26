@@ -6,7 +6,7 @@ import { Outlet, useRouter } from "@tanstack/react-router";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { Toaster } from "sonner";
 import { PlpLoadingScreen, PlpSplash } from "../PlpLoadingScreen";
-import { getConvexClient, MISSING_CONVEX_URL_MESSAGE } from "@/lib/convex";
+import { getConvexClient, getRuntimeClient, MISSING_CONVEX_URL_MESSAGE } from "@/lib/convex";
 import {
   isAdminPath,
   isAppLaunchPath,
@@ -33,7 +33,11 @@ import { MemberRecoveryPage } from "@/features/member-recovery/MemberRecoveryPag
 import { isSupabaseDevRoomsRoute as ownsStagingSupabaseRoomsRoute } from "@/lib/plp-supabase-public-rooms-config";
 import { isSupabaseMemberRuntime, type MemberRuntimeEnv } from "@/lib/plp-supabase-member-core";
 import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
-import { isSupabaseAdminShellRuntime, isSupabaseReadyAdminPath } from "@/lib/plp-supabase-admin";
+import {
+  isCanonicalRuntimeEnabled,
+  isSupabaseAdminShellRuntime,
+  isSupabaseReadyAdminPath,
+} from "@/lib/plp-supabase-admin";
 import { SupabaseAdminPendingRoute } from "@/features/admin/recovery/SupabaseAdminPendingRoute";
 
 export function RootApp({ queryClient }: { queryClient: QueryClient }) {
@@ -69,15 +73,23 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const prodCoreCutover =
     import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
     import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
-  const supabaseMemberRuntime = isSupabaseMemberRuntime(import.meta.env as MemberRuntimeEnv);
+  // Convex-compatible Supabase runtime: canonical routes use their original Convex code paths.
+  const canonicalRuntime =
+    isCanonicalRuntimeEnabled({
+      VITE_PLP_CONVEX_RUNTIME: import.meta.env.VITE_PLP_CONVEX_RUNTIME,
+    }) && getRuntimeClient() !== null;
+  const supabaseMemberRuntime =
+    !canonicalRuntime && isSupabaseMemberRuntime(import.meta.env as MemberRuntimeEnv);
   const isSupabaseMemberAppLaunchRoute = supabaseMemberRuntime && isAppLaunchPath(pathname);
-  const isSupabaseDevRoomsRoute = ownsStagingSupabaseRoomsRoute(
-    {
-      VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
-      VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE,
-    },
-    pathname,
-  );
+  const isSupabaseDevRoomsRoute =
+    !canonicalRuntime &&
+    ownsStagingSupabaseRoomsRoute(
+      {
+        VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
+        VITE_PLP_BACKEND_SOURCE: import.meta.env.VITE_PLP_BACKEND_SOURCE,
+      },
+      pathname,
+    );
   const isConvexFreeRouteForPath = isConvexFreeRoute(pathname);
   const isSupabaseAdminShell = isSupabaseAdminShellRuntime(
     getSupabaseDevRoomsEnvFromVite(),
@@ -89,7 +101,7 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const isSupabaseAdminRecoveryRoute =
     pathname === "/admin/recovery" ||
     // Recovery only when production admin cannot reach a matching PROD Supabase binding.
-    (prodCoreCutover && isAdminPath(pathname) && !isSupabaseAdminShell);
+    (prodCoreCutover && isAdminPath(pathname) && !isSupabaseAdminShell && !canonicalRuntime);
   // Recovery scoped to the broken authenticated routes; public landing stays unchanged.
   const isSupabaseMemberCoreRoute =
     supabaseMemberRuntime &&

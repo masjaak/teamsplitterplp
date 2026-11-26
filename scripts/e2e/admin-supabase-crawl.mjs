@@ -29,6 +29,17 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 const page = await browser.newPage();
 const convexRequests = [];
 const pageErrors = [];
+const runtimeErrors = [];
+let runtimeCalls = 0;
+page.on("response", async (r) => {
+  if (!r.url().includes("/functions/v1/plp-runtime") || r.request().method() !== "POST") return;
+  runtimeCalls++;
+  const body = await r.json().catch(() => null);
+  if (body?.status === "error") {
+    const path = JSON.parse(r.request().postData() ?? "{}").path;
+    runtimeErrors.push(`${path}: ${String(body.errorMessage).slice(0, 90)}`);
+  }
+});
 page.on("request", (r) => /convex\.(cloud|site)/.test(r.url()) && convexRequests.push(r.url()));
 page.on("pageerror", (e) => pageErrors.push(e.message));
 
@@ -42,8 +53,10 @@ const rows = [];
 for (const route of routes) {
   convexRequests.length = 0;
   pageErrors.length = 0;
+  runtimeErrors.length = 0;
+  runtimeCalls = 0;
   await page.goto(base + route, { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(3500);
+  await page.waitForTimeout(Number(process.env.PLP_SETTLE_MS ?? 3500));
   const text = (await page.locator("main, body").first().innerText()).replace(/\s+/g, " ");
   const state = /Modul sedang dipindahkan/.test(text)
     ? "PENDING_NOTICE"
@@ -56,12 +69,19 @@ for (const route of routes) {
     route,
     state,
     convex: convexRequests.length,
+    runtime: runtimeCalls,
+    runtimeErrors: [...new Set(runtimeErrors)].join(" ; ").slice(0, 300),
     errors: pageErrors.slice(0, 2).join(" | ").slice(0, 160),
   });
 }
 await browser.close();
 console.table(rows);
 const bad = rows.filter(
-  (r) => r.convex > 0 || r.state === "ERROR_BOUNDARY" || r.state === "LOGIN_FORM" || r.errors,
+  (r) =>
+    r.runtimeErrors ||
+    r.convex > 0 ||
+    r.state === "ERROR_BOUNDARY" ||
+    r.state === "LOGIN_FORM" ||
+    r.errors,
 );
 process.exit(bad.length ? 1 : 0);

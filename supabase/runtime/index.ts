@@ -4,7 +4,7 @@ import { ConvexError } from "convex/values";
 import schema from "../../convex/schema.ts";
 import { MODULES } from "./modules.ts";
 import { buildRegistry, invoke, type Kind } from "./invoke.ts";
-import { PostgresStore } from "./postgres_store.ts";
+import { PostgresStore, storeStats } from "./postgres_store.ts";
 import { verifyIdentity } from "./auth.ts";
 import { createStorage, registerUpload } from "./storage.ts";
 import type { Indexes, Value } from "./database.ts";
@@ -12,7 +12,10 @@ import type { Indexes, Value } from "./database.ts";
 const registry = buildRegistry(MODULES);
 const indexes: Indexes = Object.fromEntries(
   // deno-lint-ignore no-explicit-any
-  Object.entries((schema as any).tables).map(([name, table]: [string, any]) => [name, table.indexes]),
+  Object.entries((schema as any).tables).map(([name, table]: [string, any]) => [
+    name,
+    table.indexes,
+  ]),
 );
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 4 });
 const issuer = Deno.env.get("PLP_CLERK_JWT_ISSUER")!;
@@ -34,7 +37,9 @@ async function serializable<T>(fn: (store: PostgresStore) => Promise<T>): Promis
   for (let attempt = 1; ; attempt++) {
     try {
       // deno-lint-ignore no-explicit-any
-      return (await sql.begin("isolation level serializable", (tx: any) => fn(new PostgresStore(tx)))) as T;
+      return (await sql.begin("isolation level serializable", (tx: any) =>
+        fn(new PostgresStore(tx)),
+      )) as T;
     } catch (error) {
       if ((error as { code?: string }).code !== "40001" || attempt >= 5) throw error;
     }
@@ -52,7 +57,8 @@ Deno.serve(async (request) => {
   if (!allowedOrigin(origin)) return new Response(null, { status: 403 });
   if (origin) headers["Access-Control-Allow-Origin"] = origin;
   if (request.method === "OPTIONS") return new Response(null, { headers });
-  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
+  const reply = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers });
 
   let kind: Kind, path: string, args: Record<string, Value>;
   try {
@@ -65,7 +71,8 @@ Deno.serve(async (request) => {
         return reply({ status: "error", errorMessage: "Upload rejected." }, 403);
       }
     }
-    if (!["query", "mutation", "action"].includes(body.kind) || typeof body.path !== "string") throw new Error();
+    if (!["query", "mutation", "action"].includes(body.kind) || typeof body.path !== "string")
+      throw new Error();
     ({ kind, path } = body);
     args = body.args ?? {};
   } catch {
@@ -74,9 +81,11 @@ Deno.serve(async (request) => {
 
   const correlationId = crypto.randomUUID();
   try {
-    const identity = await verifyIdentity(request.headers.get("Authorization"), issuer).catch(() => {
-      throw new ConvexError("Sesi login tidak valid. Silakan login ulang.");
-    });
+    const identity = await verifyIdentity(request.headers.get("Authorization"), issuer).catch(
+      () => {
+        throw new ConvexError("Sesi login tidak valid. Silakan login ulang.");
+      },
+    );
     const deps = {
       store: new PostgresStore(sql),
       indexes,
@@ -92,7 +101,9 @@ Deno.serve(async (request) => {
             invoke(registry, { ...deps, store: new PostgresStore(tx) }, kind, path, args),
           )
         : await invoke(registry, deps, kind, path, args);
-    return reply({ status: "success", value: value ?? null });
+    const stats = production ? undefined : { ...storeStats };
+    Object.assign(storeStats, { calls: 0, rows: 0, ms: 0 });
+    return reply({ status: "success", value: value ?? null, ...(stats ? { stats } : {}) });
   } catch (error) {
     if (error instanceof ConvexError) {
       return reply({ status: "error", errorMessage: String(error.message), errorData: error.data });
@@ -102,7 +113,10 @@ Deno.serve(async (request) => {
     const notFound = /not found|ArgumentValidationError/.test(message);
     return reply(
       // DEV returns the internal message to speed up parity work; PROD only the correlation id.
-      { status: "error", errorMessage: notFound || !production ? message : `Server Error [${correlationId}]` },
+      {
+        status: "error",
+        errorMessage: notFound || !production ? message : `Server Error [${correlationId}]`,
+      },
       notFound ? 400 : 500,
     );
   }
