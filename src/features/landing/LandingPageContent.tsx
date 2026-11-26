@@ -47,8 +47,8 @@ export function PublicLandingContent({
     !dataUnavailable &&
     (activeSnapshot === undefined || (activeSnapshot === null && dist === undefined));
   const mapUnavailable = dataUnavailable && dist === undefined && activeSnapshot == null;
-  const championsLoading = settings === undefined && !dataUnavailable;
-  const championsUnavailable = dataUnavailable && settings === undefined;
+  const championsLoading = settings === undefined && reviews === undefined && !dataUnavailable;
+  const championsUnavailable = settings === undefined && !championsLoading;
   const merchLoading =
     featuredProduct === undefined && showcaseProducts === undefined && !dataUnavailable;
   const merchUnavailable =
@@ -78,9 +78,21 @@ export function PublicLandingContent({
         <CommunityEditorial />
       </HallPortal>
 
-      <LandingActivityCards collection={activityCollection} preview={activityPreview} />
+      <LandingActivityCards collection={activityCollection}>
+        {activityPreview ? (
+          <p className="plp-editorial-preview-note">
+            Pratinjau lokal. Konten kegiatan berasal dari contoh, bukan data terbit.
+          </p>
+        ) : null}
+      </LandingActivityCards>
 
-      <LandingPhotoStories collection={photoStoryCollection} preview={photoStoryPreview} />
+      <LandingPhotoStories collection={photoStoryCollection}>
+        {photoStoryPreview ? (
+          <p className="plp-photo-preview-note">
+            Foto asli belum tersedia. Pratinjau ini memakai placeholder.
+          </p>
+        ) : null}
+      </LandingPhotoStories>
 
       <CommunityMap
         preview={mapPreview}
@@ -101,16 +113,8 @@ export function PublicLandingContent({
         unavailable={merchUnavailable}
       />
 
-      <section
-        className="plp-release-a plp-a-reviews"
-        id="reviews"
-        aria-label="Ulasan member PLP"
-      >
-        <EditorialReviews
-          reviews={landingReviews}
-          loading={reviewsLoading}
-          error={reviewsError}
-        />
+      <section className="plp-release-a plp-a-reviews" id="reviews" aria-label="Ulasan member PLP">
+        <EditorialReviews reviews={landingReviews} loading={reviewsLoading} error={reviewsError} />
       </section>
 
       <FinalCta />

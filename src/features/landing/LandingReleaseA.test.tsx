@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorialReviews } from "./EditorialReviews";
 import { LandingChampions } from "./LandingChampions";
@@ -8,11 +8,6 @@ import { buildChampionShowcaseSlide } from "@/lib/homepage-slides";
 import type { DistributionPreview } from "./landingTypes";
 import type { LandingShowcaseProduct } from "@/lib/use-merch";
 
-vi.mock("@/components/distribution-map/DistributionMap", () => ({
-  DistributionMap: ({ data }: { data: Array<{ city: string }> }) => (
-    <div aria-label="Geographic map">{data.map((city) => city.city).join(", ")}</div>
-  ),
-}));
 afterEach(cleanup);
 vi.mock("@/lib/use-merch", () => ({
   useMerchProductBySlug: () => ({ slug: "official", name: "Official Tee", images: [] }),
@@ -55,12 +50,17 @@ describe("Release A editorial selection states", () => {
     expect(screen.getByLabelText("Avatar Member A")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ulasan Member B" }));
     expect(screen.getByText("Ulasan kedua")).toBeTruthy();
-    expect(screen.queryByText("Ulasan pertama")).toBeNull();
+    expect(
+      screen
+        .getByText("Ulasan pertama")
+        .closest(".plp-editorial-review-story")
+        ?.getAttribute("aria-hidden"),
+    ).toBe("true");
     expect(screen.getByText("Roamer Rumahan")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Ulasan Member B" }).getAttribute("aria-pressed"),
     ).toBe("true");
-    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(document.querySelectorAll(".plp-editorial-dots button")).toHaveLength(2);
     rerender(
       <EditorialReviews
         reviews={[{ ...reviews[0], avatarUrl: "https://example.com/new.webp" }]}
@@ -72,11 +72,35 @@ describe("Release A editorial selection states", () => {
     );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
+  it("bounds pagination to three dots while keeping twenty reviews manually reachable", () => {
+    const manyReviews = Array.from({ length: 20 }, (_, index) => ({
+      displayName: `Member ${index + 1}`,
+      roleLabel: "Member PLP",
+      reviewText: `Ulasan ${index + 1}`,
+    }));
+    render(<EditorialReviews reviews={manyReviews} loading={false} />);
+
+    expect(document.querySelectorAll(".plp-editorial-dots button")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Jeda putar ulasan" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ulasan sebelumnya" })).toBeNull();
+    expect(screen.queryByText("01 / 20")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ulasan Member 3" }));
+    expect(screen.getByText("Ulasan 3")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Ulasan Member 3" }), {
+      key: "ArrowRight",
+    });
+    expect(screen.getByText("Ulasan 4")).toBeTruthy();
+    expect(document.querySelectorAll('.plp-editorial-dots button[aria-setsize="20"]')).toHaveLength(
+      3,
+    );
+    expect(screen.queryByRole("button", { name: "Ulasan Member 20" })).toBeNull();
+    expect(document.querySelectorAll(".plp-editorial-dots button")).toHaveLength(3);
+  });
   it("handles loading, empty, single and unsafe avatar states without private queries", () => {
-    const { rerender, container } = render(<EditorialReviews reviews={[]} loading />);
+    const { rerender } = render(<EditorialReviews reviews={[]} loading />);
     expect(screen.getByRole("status")).toBeTruthy();
     rerender(<EditorialReviews reviews={[]} loading={false} />);
-    expect(container.childElementCount).toBe(0);
+    expect(screen.getByRole("status").textContent).toMatch(/ulasan member akan tampil/i);
     rerender(
       <EditorialReviews
         reviews={[{ ...reviews[0], avatarUrl: "javascript:alert(1)" }]}
@@ -86,9 +110,146 @@ describe("Release A editorial selection states", () => {
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getByLabelText("Avatar Member A")).toBeTruthy();
   });
+  it("uses the approved single initial in the 56px review avatar fallback", () => {
+    render(
+      <EditorialReviews
+        reviews={[
+          {
+            displayName: "Omoiyari",
+            username: "@omoiyari",
+            roleLabel: "MIDLANER NGOPI",
+            reviewText: "seru banget ini grup PLP.",
+          },
+        ]}
+        loading={false}
+      />,
+    );
+    expect(document.querySelector(".plp-editorial-avatar")?.textContent).toBe("O");
+  });
+  it("lets the review surface return to the selected quote's natural height", () => {
+    vi.useFakeTimers();
+    try {
+      const longReview = { ...reviews[0], reviewText: "Long approved quote" };
+      const shortReview = { ...reviews[1], reviewText: "Short approved quote" };
+      const { container } = render(
+        <EditorialReviews reviews={[longReview, shortReview]} loading={false} />,
+      );
+      const card = container.querySelector<HTMLElement>(".plp-editorial-review");
+      expect(card?.style.minHeight).toBe("");
+      fireEvent.click(screen.getByRole("button", { name: "Ulasan Member B" }));
+      expect(container.querySelectorAll(".plp-editorial-review-story")).toHaveLength(2);
+      act(() => vi.advanceTimersByTime(180));
+      expect(card?.style.minHeight).toBe("");
+      expect(container.querySelectorAll(".plp-editorial-review-story")).toHaveLength(1);
+      expect(screen.getByText("Short approved quote")).toBeTruthy();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
   it("reports a failed review query separately from an empty approved collection", () => {
     render(<EditorialReviews reviews={[]} loading={false} error />);
     expect(screen.getByRole("alert").textContent).toMatch(/ulasan tidak dapat dimuat/i);
+  });
+  it("auto-advances with a crossfade and pauses for hover and manual keyboard control", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("IntersectionObserver", undefined);
+    try {
+      const { container } = render(<EditorialReviews reviews={reviews} loading={false} />);
+      const carousel = screen.getByRole("region", { name: "Ulasan member PLP" });
+
+      expect(screen.getByText("Ulasan pertama")).toBeTruthy();
+      act(() => vi.advanceTimersByTime(7000));
+      expect(screen.getByText("Ulasan kedua")).toBeTruthy();
+      expect(container.querySelector(".plp-editorial-review-story.is-entering")).not.toBeNull();
+      expect(container.querySelector(".plp-editorial-review-story.is-leaving")).not.toBeNull();
+      expect(
+        container.querySelector(".plp-editorial-review-story:not([aria-hidden='true']) blockquote")
+          ?.textContent,
+      ).toBe("Ulasan kedua");
+
+      fireEvent.pointerEnter(carousel);
+      act(() => vi.advanceTimersByTime(14000));
+      expect(screen.getByText("Ulasan kedua")).toBeTruthy();
+      fireEvent.pointerLeave(carousel);
+      act(() => vi.advanceTimersByTime(7000));
+      expect(screen.getByText("Ulasan pertama")).toBeTruthy();
+
+      fireEvent.keyDown(screen.getByRole("button", { name: "Ulasan Member A" }), {
+        key: "ArrowRight",
+      });
+      expect(screen.getByText("Ulasan kedua")).toBeTruthy();
+      expect(
+        container.querySelector(".plp-editorial-review-story:not([aria-hidden='true']) blockquote")
+          ?.textContent,
+      ).toBe("Ulasan kedua");
+      const resume = screen.getByRole("button", { name: "Lanjutkan putar ulasan" });
+      fireEvent.click(resume);
+      act(() => vi.advanceTimersByTime(7000));
+      expect(screen.getByText("Ulasan pertama")).toBeTruthy();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+  it("stops review rotation while the page is hidden and resumes when visible", () => {
+    const originalVisibility = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    let visibility: DocumentVisibilityState = "visible";
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibility,
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal("IntersectionObserver", undefined);
+    try {
+      render(<EditorialReviews reviews={reviews} loading={false} />);
+      visibility = "hidden";
+      fireEvent(document, new Event("visibilitychange"));
+      act(() => vi.advanceTimersByTime(14000));
+      expect(screen.getByText("Ulasan pertama")).toBeTruthy();
+
+      visibility = "visible";
+      fireEvent(document, new Event("visibilitychange"));
+      act(() => vi.advanceTimersByTime(7000));
+      expect(screen.getByText("Ulasan kedua")).toBeTruthy();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      if (originalVisibility)
+        Object.defineProperty(document, "visibilityState", originalVisibility);
+      else Reflect.deleteProperty(document, "visibilityState");
+    }
+  });
+  it("keeps manual review selection but disables autoplay for reduced motion", () => {
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: () => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal("IntersectionObserver", undefined);
+    try {
+      render(<EditorialReviews reviews={reviews} loading={false} />);
+      act(() => vi.advanceTimersByTime(14000));
+      expect(screen.getByText("Ulasan pertama")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Jeda putar ulasan" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Ulasan Member B" }));
+      expect(screen.getByText("Ulasan kedua")).toBeTruthy();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
   it("filters draft and incomplete champions and selects artwork and verified metadata together", () => {
     const slides = [0, 1, 2].map((i) =>
@@ -101,7 +262,7 @@ describe("Release A editorial selection states", () => {
         isActive: i !== 2,
       }),
     );
-    const { rerender, container } = render(<LandingChampions slides={slides} />);
+    const { rerender } = render(<LandingChampions slides={slides} />);
     expect(screen.queryByRole("button", { name: /Team 2/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Team 1/ }));
     expect(screen.getByRole("heading", { name: "Team 1" })).toBeTruthy();
@@ -114,11 +275,21 @@ describe("Release A editorial selection states", () => {
       "/history",
     );
     rerender(<LandingChampions slides={[]} />);
-    expect(container.childElementCount).toBe(0);
+    expect(screen.getByRole("status").textContent).toMatch(/riwayat juara terbaru belum tersedia/i);
+    expect(
+      screen.getByRole("img", { name: /Kerja Bakti Turtle.*Season 3/i }).getAttribute("src"),
+    ).toContain("season-3-champion-kerja-bakti-turtle");
+    expect(screen.getByRole("heading", { name: "Kerja Bakti Turtle" })).toBeTruthy();
+    expect(screen.getByText(/Season 3 · juara turnamen PLP/i)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Lihat riwayat kompetisi" }).getAttribute("href")).toBe(
+      "/history",
+    );
   });
   it("shows an unavailable state when champion records cannot be read", () => {
     render(<LandingChampions slides={[]} unavailable />);
-    expect(screen.getByRole("status").textContent).toMatch(/riwayat juara tidak tersedia/i);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toMatch(/riwayat juara tidak tersedia/i);
+    expect(status.classList.contains("sr-only")).toBe(true);
   });
   it("shows a loading state while champion records are being read", () => {
     render(<LandingChampions slides={[]} loading />);
@@ -170,12 +341,15 @@ describe("Release A canonical content", () => {
         }}
       />,
     );
-    expect(await screen.findByLabelText("Geographic map")).toBeTruthy();
+    const map = screen.getByRole("img", {
+      name: "Peta Indonesia; titik kota ditampilkan bila data publik tersedia",
+    });
+    expect(map.querySelectorAll("circle")).toHaveLength(2);
     fireEvent.change(screen.getByLabelText("Lihat wilayah"), { target: { value: "Jawa Barat" } });
-    expect(screen.getByLabelText("Geographic map").textContent).toContain("Bandung");
-    expect(screen.getByLabelText("Geographic map").querySelectorAll("circle")).toHaveLength(1);
+    expect(map.querySelectorAll("circle")).toHaveLength(1);
+    expect(map.textContent).toContain("Bandung");
     expect(screen.getByText("3")).toBeTruthy();
-    expect(screen.getByText(/Data belum diperbarui/)).toBeTruthy();
+    expect(screen.getAllByText(/Data belum diperbarui/)).toHaveLength(2);
     expect(document.body.textContent).not.toContain("PRIVATE MEMBER");
     expect(screen.getByRole("link").getAttribute("href")).toBe("/distribution-map");
   });
@@ -214,7 +388,7 @@ describe("Release A canonical content", () => {
     expect(screen.getByRole("img").getAttribute("src")).toBe("/white.webp");
     expect(screen.getByText("Official Tee / Kaos putih")).toBeTruthy();
     expect(screen.getByRole("link").getAttribute("href")).toBe("/merch");
-    fireEvent.click(screen.getByRole("button", { name: "Lihat detail" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lihat detail Official Tee" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tutup detail" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -225,6 +399,7 @@ describe("Release A canonical content", () => {
   it("distinguishes a failed catalog read from an empty catalog", () => {
     render(<MerchandiseEditorial products={[]} unavailable />);
     expect(screen.getByRole("alert").textContent).toMatch(/katalog merch tidak dapat dimuat/i);
+    expect(screen.getByRole("img").getAttribute("src")).toContain("merch-shirt-black-archive");
   });
   it("shows loading feedback while the featured product has not resolved", () => {
     render(<MerchandiseEditorial loading />);

@@ -1,23 +1,28 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { rebaseStoryProgress, storyIndex, type ManualStoryAnchor } from "./photoStoryProgress";
+import {
+  rebaseStoryProgress,
+  storyIndex,
+  storyTravel,
+  type ManualStoryAnchor,
+} from "./photoStoryProgress";
 import type { LandingEditorialCollection, PhotoStory } from "./landingEditorialTypes";
 
 const EMPTY_STORIES: PhotoStory[] = [];
 
 export function LandingPhotoStories({
   collection,
-  preview = false,
+  children,
 }: {
   collection: LandingEditorialCollection<PhotoStory>;
-  preview?: boolean;
+  children?: ReactNode;
 }) {
   const stories = collection.status === "ready" ? collection.items : EMPTY_STORIES;
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const physical = useRef(0);
   const anchor = useRef<ManualStoryAnchor | undefined>(undefined);
-  const overflow = useRef<{ id: string; physical: number } | undefined>(undefined);
   const selectedRef = useRef<string | undefined>(undefined);
   const [enhanced, setEnhanced] = useState(false);
   const [selected, setSelected] = useState<string>();
@@ -35,26 +40,15 @@ export function LandingPhotoStories({
       frame = 0;
       if (!track.current || !stage.current) return;
       const height = stage.current.getBoundingClientRect().height;
+      const travel = storyTravel(stories.length, height);
       track.current.style.setProperty("--plp-story-stage-height", `${height}px`);
-      track.current.style.setProperty("--plp-story-travel", `${window.innerHeight * 1.5}px`);
-      const enabled =
-        !reduceMotion.matches &&
-        window.innerWidth >= 1024 &&
-        window.innerHeight >= height - 1 &&
-        stories.length > 1;
+      track.current.style.setProperty("--plp-story-travel", `${travel}px`);
+      const enabled = !reduceMotion.matches && stories.length > 0;
       setEnhanced((current) => (current === enabled ? current : enabled));
       if (!enabled) return;
-      const raw = (80 - track.current.getBoundingClientRect().top) / (window.innerHeight * 1.5);
+      const raw = -track.current.getBoundingClientRect().top / Math.max(1, travel);
       const progress = Math.max(0, Math.min(1, raw));
       physical.current = progress;
-      if (
-        overflow.current &&
-        Math.abs(progress - overflow.current.physical) < 1 / Math.min(3, stories.length) &&
-        raw >= 0 &&
-        raw <= 1
-      )
-        return;
-      overflow.current = undefined;
       if ((raw < 0 || raw > 1) && anchor.current) return;
       const next =
         stories[storyIndex(rebaseStoryProgress(progress, anchor.current), stories.length)];
@@ -87,6 +81,8 @@ export function LandingPhotoStories({
   useEffect(() => {
     if (!stories.some((item) => item.id === selectedRef.current)) {
       const next = stories[0];
+      anchor.current = undefined;
+      physical.current = 0;
       selectedRef.current = next?.id;
       setSelected(next?.id);
       setPrevious(undefined);
@@ -123,10 +119,26 @@ export function LandingPhotoStories({
           />
           <div className="plp-photo-overlay">
             <GalleryHeading />
-          </div>
-          <div className="plp-photo-status" role={state === "error" ? "alert" : "status"}>
-            <p>{message}</p>
-            {state !== "loading" ? <Link to="/about">Kenali komunitas PLP</Link> : null}
+            <div
+              className="plp-photo-selectors plp-photo-selectors--empty"
+              role="group"
+              aria-label="Pilih cerita foto"
+            >
+              <span className="plp-photo-selector-placeholder" aria-hidden="true" />
+              <span className="plp-photo-empty-selector-copy">
+                <span
+                  className="plp-photo-empty-status"
+                  role={state === "error" ? "alert" : "status"}
+                >
+                  {message}
+                </span>
+                {state !== "loading" ? (
+                  <Link className="plp-photo-empty-link" to="/about">
+                    Kenali komunitas PLP
+                  </Link>
+                ) : null}
+              </span>
+            </div>
           </div>
         </div>
       </section>
@@ -149,19 +161,14 @@ export function LandingPhotoStories({
     setPending(item);
   };
   const commit = (item: PhotoStory) => {
+    const height = stage.current?.getBoundingClientRect().height ?? window.innerHeight;
+    const travel = storyTravel(stories.length, height);
     const progress = track.current
-      ? Math.max(
-          0,
-          Math.min(
-            1,
-            (80 - track.current.getBoundingClientRect().top) / (window.innerHeight * 1.5),
-          ),
-        )
+      ? Math.max(0, Math.min(1, -track.current.getBoundingClientRect().top / Math.max(1, travel)))
       : physical.current;
     const index = stories.findIndex((story) => story.id === item.id);
     physical.current = progress;
-    anchor.current = { physical: progress, selected: (index + 0.5) / Math.min(3, stories.length) };
-    overflow.current = index >= 3 ? { id: item.id, physical: progress } : undefined;
+    anchor.current = { physical: progress, selected: (index + 0.5) / stories.length };
     setPrevious(story);
     selectedRef.current = item.id;
     setSelected(item.id);
@@ -204,7 +211,7 @@ export function LandingPhotoStories({
             />
           </div>
           <div className="plp-photo-overlay">
-            <GalleryHeading preview={preview && !story.imageUrl} />
+            <GalleryHeading>{children}</GalleryHeading>
             {stories.length > 1 ? (
               <div className="plp-photo-selectors" role="group" aria-label="Pilih cerita foto">
                 {(showAll ? stories : shortcuts).map((item) => (
@@ -260,7 +267,7 @@ export function LandingPhotoStories({
   );
 }
 
-function GalleryHeading({ preview = false }: { preview?: boolean }) {
+function GalleryHeading({ children }: { children?: ReactNode }) {
   return (
     <div className="plp-photo-copy">
       <h2 className="plp-photo-heading" id="gallery-title">
@@ -269,11 +276,7 @@ function GalleryHeading({ preview = false }: { preview?: boolean }) {
         MEMBER.
       </h2>
       <p className="plp-photo-lede">Momen bersama, di luar hasil pertandingan.</p>
-      {preview ? (
-        <p className="plp-photo-preview-note">
-          Foto asli belum tersedia. Pratinjau ini memakai placeholder.
-        </p>
-      ) : null}
+      {children}
     </div>
   );
 }

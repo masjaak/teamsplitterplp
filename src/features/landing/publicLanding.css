@@ -2085,7 +2085,7 @@
 
   .plp-public-mobile-menu summary {
     display: inline-flex;
-    min-height: 38px;
+    min-height: 44px;
     align-items: center;
     border: 1px solid var(--plp-public-line);
     border-radius: 999px;

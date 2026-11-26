@@ -1,4 +1,7 @@
 import type { EditorialRecord } from "./landingEditorialTypes";
+import sparringPoster from "./assets/sparring.webp?url";
+import tournamentPoster from "./assets/perang-bintang.webp?url";
+import charityPoster from "./assets/charity.webp?url";
 
 // Genuine PLP archive posters and evergreen program links.
 // This is navigation/editorial content, NOT a claim of a scheduled or published CMS event.
@@ -9,7 +12,7 @@ export const publishedActivityArchive: EditorialRecord[] = [
     label: "Mabar & Friendly Match",
     description: "Arsip Pak Sparring Pak. Cari room dan jadwal mabar PLP terbaru.",
     altText: "Arsip poster Pak Sparring Pak, 1 Juli 2026",
-    imageUrl: new URL("./assets/sparring.webp", import.meta.url).href,
+    imageUrl: sparringPoster,
     destination: "/jadwal",
   },
   {
@@ -17,7 +20,7 @@ export const publishedActivityArchive: EditorialRecord[] = [
     label: "Turnamen & Season",
     description: "Arsip Perang Bintang PLP. Ikuti perjalanan kompetisi komunitas.",
     altText: "Poster arsip Perang Bintang PLP",
-    imageUrl: new URL("./assets/perang-bintang.webp", import.meta.url).href,
+    imageUrl: tournamentPoster,
     destination: "/turnamen",
   },
   {
@@ -25,7 +28,7 @@ export const publishedActivityArchive: EditorialRecord[] = [
     label: "Kegiatan Komunitas",
     description: "Arsip Charity Match dan Ngobrol Santai bersama komunitas PLP.",
     altText: "Poster arsip Charity Match PLP bersama Tim Anomali",
-    imageUrl: new URL("./assets/charity.webp", import.meta.url).href,
+    imageUrl: charityPoster,
     destination: "/about",
   },
 ];

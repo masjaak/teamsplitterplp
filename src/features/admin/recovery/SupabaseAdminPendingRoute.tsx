@@ -2,7 +2,7 @@ import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
 import { AdminShell } from "@/components/admin/AdminNav";
 import { ADMIN_ACCESS_CHANGED_EVENT } from "@/lib/admin-auth";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
-import { AdminRecoveryPage } from "@/features/admin/recovery/AdminRecoveryPage";
+import { AdminRecoveryPage } from "./AdminRecoveryPage";
 
 // Admin modules not yet served by plp-admin: keep the canonical login and shell,
 // but never mount their route components (they still call disabled Convex).

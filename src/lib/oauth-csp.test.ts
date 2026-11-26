@@ -20,7 +20,7 @@ function directive(name: string): string {
   );
 }
 
-describe("OAuth CSP allowlist", () => {
+describe("public Content Security Policy", () => {
   it("allows the Clerk production custom domain to load auth scripts", () => {
     const scriptSrc = directive("script-src");
     const styleSrc = directive("style-src");
@@ -47,5 +47,9 @@ describe("OAuth CSP allowlist", () => {
 
   it("allows the province GeoJSON used by the Distribution Map heatmap", () => {
     expect(directive("connect-src")).toContain("https://cdn.jsdelivr.net");
+  });
+
+  it("allows the blob-backed GLTF textures used by the public Hall", () => {
+    expect(directive("connect-src")).toContain("blob:");
   });
 });

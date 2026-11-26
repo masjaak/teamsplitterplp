@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityFrame } from "./activityFrame";
+import { activityFrame, shouldEnhanceActivity } from "./activityFrame";
 
 // Static → enhanced on fitting desktop; focus/reduced motion restore static.
 // Enhanced progress settles A at 0, B at .38, C at .76; entering layers are inert.
@@ -22,5 +22,18 @@ describe("native V02 featured stack", () => {
     expect(activityFrame(0.5, 3)).toEqual(first);
     expect(activityFrame(-1, 3)).toEqual(activityFrame(0, 3));
     expect(activityFrame(2, 3)).toEqual(activityFrame(1, 3));
+  });
+  it("uses viewport-sized entry travel and card overlap for mobile stacks", () => {
+    expect(activityFrame(0.12, 3, 844, 40).cards[1].y).toBe(884);
+    expect(activityFrame(0.38, 3, 844, 40).cards[1].y).toBe(40);
+    expect(activityFrame(0.76, 3, 844, 40).cards[2].y).toBe(80);
+  });
+  it("enhances mobile and tablet stacks while preserving keyboard and reduced-motion fallbacks", () => {
+    expect(shouldEnhanceActivity(375, 844, 480, 3, false, false)).toBe(true);
+    expect(shouldEnhanceActivity(768, 768, 520, 3, false, false)).toBe(true);
+    expect(shouldEnhanceActivity(375, 550, 480, 3, false, false)).toBe(false);
+    expect(shouldEnhanceActivity(375, 844, 480, 3, true, false)).toBe(false);
+    expect(shouldEnhanceActivity(375, 844, 480, 3, false, true)).toBe(false);
+    expect(shouldEnhanceActivity(375, 844, 480, 1, false, false)).toBe(false);
   });
 });

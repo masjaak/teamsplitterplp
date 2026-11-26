@@ -234,9 +234,19 @@
   margin: 0;
 }
 .plp-champions-copy h3 {
-  font: 700 32px/1.15 var(--plp-a-display);
+  font: 700 32px/1.2 var(--plp-a-display);
   color: #f5f4f0;
   overflow-wrap: anywhere;
+}
+.plp-champions-copy > div:not(.plp-champions-selectors) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.plp-champions-copy > div:not(.plp-champions-selectors) > p {
+  color: #ffde50;
+  font-size: 14px;
+  line-height: 1.5;
 }
 .plp-champions-copy > a {
   margin-top: auto;
@@ -246,20 +256,37 @@
   gap: 8px;
 }
 .plp-champions-selectors button {
-  padding: 12px;
-  border: 1px solid #55564f;
-  border-radius: 8px;
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 16px;
+  border: 1px solid #73756a;
+  border-radius: 12px;
+  background: #171815;
+  color: #f5f4f0;
   text-align: left;
 }
 .plp-champions-selectors [aria-pressed="true"] {
   border-color: #ffde50;
-  color: #ffde50;
+  background: #242520;
 }
-.plp-champions-selectors :is(strong, span) {
+.plp-champions-selectors strong {
   display: block;
+  font:
+    600 16px/1.4 "PLP A DM Sans",
+    sans-serif;
 }
 .plp-champions-selectors span {
-  font-size: 14px;
+  display: block;
+  color: #bfc0b8;
+  font:
+    400 14px/1.4 "PLP A DM Sans",
+    sans-serif;
+}
+.plp-champions-selectors [aria-pressed="true"] span {
+  color: #ffde50;
 }
 .plp-public.plp-home .plp-a-merch {
   display: grid;
@@ -349,9 +376,22 @@
   background: #ecebe6;
 }
 .plp-editorial-review-story {
+  grid-area: 1 / 1;
   margin: 0;
 }
+.plp-editorial-review-quotes {
+  display: grid;
+}
+.plp-editorial-review-story.is-entering {
+  animation: plp-review-in 180ms ease-out both;
+}
+.plp-editorial-review-story.is-leaving {
+  animation: plp-review-out 180ms ease-out both;
+  pointer-events: none;
+}
 .plp-editorial-review blockquote {
+  max-width: 920px;
+  margin: 0;
   font: 700 clamp(28px, 3.89vw, 56px)/1.15 var(--plp-a-display);
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
@@ -365,8 +405,7 @@
 }
 .plp-editorial-review figcaption {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
   margin-top: 32px;
 }
@@ -395,16 +434,49 @@
 }
 .plp-editorial-dots {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: end;
   gap: 4px;
+}
+.plp-editorial-review-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
   margin-top: 32px;
+}
+.plp-editorial-rotation {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #171815;
+  cursor: pointer;
+}
+.plp-editorial-rotation svg {
+  width: 16px;
+  height: 16px;
+}
+.plp-editorial-rotation:focus-visible,
+.plp-editorial-dots button:focus-visible {
+  outline: 2px solid #171815;
+  outline-offset: 3px;
 }
 .plp-editorial-dots button {
   width: 44px;
   height: 44px;
   display: grid;
   place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 .plp-editorial-dots span {
   width: 8px;
@@ -416,6 +488,28 @@
   width: 10px;
   height: 10px;
   background: #171815;
+}
+@keyframes plp-review-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes plp-review-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plp-editorial-review-story.is-entering,
+  .plp-editorial-review-story.is-leaving {
+    animation: none;
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .plp-release-a :is(a, button):hover {
@@ -443,13 +537,22 @@
     min-height: 585px;
   }
 }
+@media (min-width: 960px) and (max-width: 1279px) {
+  .plp-public.plp-home .plp-champions-section {
+    grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+    gap: 32px;
+  }
+  .plp-public.plp-home .plp-champions-copy h2 {
+    font-size: 48px;
+  }
+}
 @media (max-width: 900px) {
   .plp-public.plp-home .plp-release-a {
     padding-inline: 40px;
   }
   .plp-public.plp-home :is(.plp-a-community, .plp-a-merch, .plp-champions-section) {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
+    gap: 32px;
   }
   .plp-public.plp-home .plp-a-community {
     min-height: auto;
@@ -484,7 +587,10 @@
   }
   .plp-champions-artwork {
     min-height: 0;
-    aspect-ratio: 1.5;
+    aspect-ratio: auto;
+  }
+  .plp-champions-artwork img {
+    height: auto;
   }
   .plp-public.plp-home .plp-champions-copy h2 {
     font-size: 64px;
@@ -496,9 +602,20 @@
     left: 40px;
   }
 }
+@media (min-width: 601px) and (max-width: 900px) {
+  .plp-editorial-review {
+    padding: 128px 40px 48px;
+  }
+  .plp-editorial-review blockquote {
+    font-size: 44px;
+  }
+}
 @media (max-width: 600px) {
   .plp-public.plp-home .plp-release-a {
     padding: 64px 24px;
+  }
+  .plp-public.plp-home .plp-champions-section {
+    gap: 32px;
   }
   .plp-public.plp-home .plp-release-a h2 {
     font-size: 44px;
@@ -527,20 +644,38 @@
     padding-top: 0;
   }
   .plp-editorial-review {
-    padding: 96px 24px 24px;
+    padding: 88px 24px 24px;
+    border-radius: 16px;
   }
   .plp-editorial-quote-mark {
-    font-size: 120px;
+    font-size: 112px;
     left: 24px;
   }
   .plp-editorial-review blockquote {
     font-size: 32px;
+    letter-spacing: -1px;
+  }
+  .plp-editorial-review figcaption {
+    margin-top: 24px;
+  }
+  .plp-editorial-review-controls {
+    gap: 4px;
+    margin-top: 24px;
+  }
+  .plp-editorial-rotation {
+    flex: 0 0 44px;
   }
   .plp-editorial-dots {
     gap: 0;
   }
-  .plp-editorial-review figcaption {
-    align-items: start;
+}
+@media (max-width: 767px) {
+  .plp-champions-copy h3 {
+    font-size: 28px;
+  }
+  .plp-champions-copy > p {
+    font-size: 17px;
+    line-height: 1.5;
   }
 }
 @media (max-width: 374px) {
@@ -572,7 +707,9 @@
 }
 
 /* Pen V02 mobile: map metrics precede the snapshot/privacy caption. */
-.plp-a-map-note-mobile { display: none; }
+.plp-a-map-note-mobile {
+  display: none;
+}
 .plp-a-merch-image-trigger {
   display: block;
   width: 100%;
@@ -588,13 +725,19 @@
   outline-offset: 4px;
 }
 @media (max-width: 767px) {
-  .plp-a-map-note-desktop { display: none; }
-  .plp-a-map-note-mobile { display: block; }
+  .plp-a-map-note-desktop {
+    display: none;
+  }
+  .plp-a-map-note-mobile {
+    display: block;
+  }
 }
 
 /* Keep the native Indonesia base and authentic PLP archive visuals visible
    even when the public CMS collection has not been published. */
-.plp-a-map-plane { position: relative; }
+.plp-a-map-plane {
+  position: relative;
+}
 .plp-a-map-unavailable-note {
   position: absolute;
   inset-inline: 16px;

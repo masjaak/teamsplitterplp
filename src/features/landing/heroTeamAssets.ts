@@ -44,7 +44,10 @@ export const HERO_TEAM_ASSETS: readonly HeroTeamAsset[] = [
   { name: "Tukang Galon Winstreak", image: "/team-logos/tukang-galon-winstreak.png" },
   { name: "Warkop Jungler", image: "/team-logos/warkop-jungler.png" },
   { name: "Warung Team Fight", image: "/team-logos/warung-team-fight.png" },
-];
+].map((asset) => ({
+  ...asset,
+  image: asset.image.replace("/team-logos/", "/team-logos/optimized/").replace(/\.png$/i, ".webp"),
+}));
 
 export function buildHeroTeamPool(
   entries: readonly HeroTeamAsset[] = HERO_TEAM_ASSETS,
@@ -62,7 +65,7 @@ export function buildHeroTeamPool(
       !name ||
       !image ||
       !image.startsWith("/team-logos/") ||
-      !image.endsWith(".png") ||
+      !image.endsWith(".webp") ||
       /placeholder|generic|dummy/i.test(identity) ||
       !isAvailable(asset) ||
       seenNames.has(nameKey) ||

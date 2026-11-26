@@ -30,3 +30,11 @@ export function transitionHallScene(
 ): HallSceneState | null {
   return transitions[state][event] ?? null;
 }
+
+export function shouldStartHallScene(state: HallSceneState, prefersReducedMotion: boolean) {
+  return state === "poster" && !prefersReducedMotion;
+}
+
+export function usesStaticHallPresentation(state: HallSceneState, prefersReducedMotion: boolean) {
+  return prefersReducedMotion || state === "fallback" || state === "reduced";
+}

@@ -14,6 +14,9 @@ export function rebaseStoryProgress(progress: number, anchor?: ManualStoryAnchor
 
 export function storyIndex(progress: number, count: number) {
   if (!count) return -1;
-  const stages = Math.min(3, count);
-  return Math.min(stages - 1, Math.floor(clamp(progress) * stages));
+  return Math.min(count - 1, Math.floor(clamp(progress) * count));
+}
+
+export function storyTravel(count: number, stageHeight: number) {
+  return Math.max(0, count) * Math.max(0, stageHeight);
 }

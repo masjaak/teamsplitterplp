@@ -64,7 +64,8 @@ describe("PLP V3 compositional redesign contract", () => {
       expect(styles).toContain(token);
     }
     expect(editorialStyles).toContain(".plp-photo-stage");
-    expect(editorialStyles).toContain('.portal-track[data-enabled="true"]');
+    expect(editorialStyles).toContain('.portal-track[data-reserved="true"]');
+    expect(editorialStyles).toContain('[data-portal-progress="1.0000"]');
     expect(styles).toContain(".plp-hero-team-loop");
     expect(styles).toContain("@media (max-width: 767px)");
     expect(styles).toContain("@media (prefers-reduced-motion: reduce)");

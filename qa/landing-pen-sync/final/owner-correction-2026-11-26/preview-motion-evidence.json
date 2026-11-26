@@ -1,0 +1,129 @@
+{
+  "captured": "2026-11-26",
+  "deployment": {
+    "project": "teamsplitterplp",
+    "branch": "fix/plp-pen-native-production-sync",
+    "commit": "8298cdb7a74059d2196e70c1f320160db75de38f",
+    "state": "READY",
+    "url": "https://teamsplitterplp-git-fix-plp-pen-native-c9c110-masjaaks-projects.vercel.app"
+  },
+  "desktop": {
+    "viewport": [1440, 900],
+    "network": "CDP unthrottled; NetworkInformation downlink emulated at 10Mbps to exercise the desktop Hall branch",
+    "webgl": { "version": "WebGL 2.0", "canvasCount": 1, "sceneState": "ready" },
+    "hall": {
+      "asset": "hall-new-v3-desktop.glb",
+      "decodedBytes": 8930400,
+      "landmarks": [
+        "trophy and podium",
+        "interior PLP flag",
+        "team emblems",
+        "warm materials and lighting"
+      ],
+      "heroProgress": [0.15, 0.3, 0.6, 0.82, 0.95, 0.99],
+      "reverseProgress": 0.6
+    },
+    "portal": { "progress": [0.6667, 1], "reverseProgress": 0, "documentWidth": 1440 },
+    "activity": { "fractions": [0, 0.5, 1], "travelPx": 1440, "documentWidth": 1440 },
+    "galleryEmpty": {
+      "state": "empty",
+      "stageHeightPx": 612,
+      "position": "relative",
+      "documentWidth": 1440
+    },
+    "reviews": {
+      "publishedReviewCount": 20,
+      "autoAdvancedWithinMs": 7300,
+      "manualPauseHeldMs": 7300,
+      "arrowRightAdvanced": true,
+      "ariaLiveAfterManualNavigation": "polite",
+      "documentWidth": 1440
+    },
+    "closing": {
+      "states": ["C0", "C1", "C2", "C3", "C4", "C5"],
+      "reverseState": "C2",
+      "footerVisibleAtC5": true,
+      "documentWidth": 1440
+    }
+  },
+  "mobile": {
+    "viewport": [390, 844],
+    "network": "CDP unthrottled; mobile viewport selects the complete mobile Hall",
+    "webgl": {
+      "version": "WebGL 2.0",
+      "canvasCount": 1,
+      "sceneState": "ready",
+      "asset": "hall-new-v3-mobile.glb"
+    },
+    "championFallback": {
+      "asset": "season-3-champion-kerja-bakti-turtle.webp",
+      "decodedDimensions": [1672, 941],
+      "historyHref": "/history"
+    },
+    "galleryEmpty": {
+      "state": "empty",
+      "stageHeightPx": 574,
+      "position": "relative",
+      "documentWidth": 390
+    },
+    "reviews": { "publishedReviewCount": 20, "dotsReflow": true, "documentWidth": 390 },
+    "closing": {
+      "states": ["C0", "C2", "C4", "C5"],
+      "reverseState": "C2",
+      "footerBottomPx": 841.34,
+      "documentWidth": 390
+    }
+  },
+  "reducedMotion": {
+    "viewport": [390, 844],
+    "heroState": "reduced",
+    "closingEnhanced": false,
+    "reviewAriaLive": "polite",
+    "pauseControl": false,
+    "documentWidth": 390
+  },
+  "csp": {
+    "gltfBlobTextureErrors": 0,
+    "platformInjectedErrors": [
+      "Vercel feedback script blocked by application CSP",
+      "Vercel SSO manifest rewrite blocked by application CSP"
+    ]
+  },
+  "screenshots": [
+    "recordings/preview-hero-desktop-1440.png",
+    "recordings/preview-hero-intro-1440.png",
+    "recordings/preview-hero-mobile-390.png",
+    "recordings/preview-hall-expansion-1440.png",
+    "recordings/preview-hall-full-stage-1440.png",
+    "recordings/preview-hall-hold-1440.png",
+    "recordings/preview-hall-portal-1440.png",
+    "recordings/preview-hall-reverse-1440.png",
+    "recordings/preview-community-revealed-1440.png",
+    "recordings/preview-activity-start-desktop-1440.png",
+    "recordings/preview-activity-midpoint-desktop-1440.png",
+    "recordings/preview-activity-end-desktop-1440.png",
+    "recordings/preview-gallery-empty-desktop-1440.png",
+    "recordings/preview-gallery-empty-mobile-390.png",
+    "recordings/preview-reviews-initial-desktop-1440.png",
+    "recordings/preview-reviews-mobile-390.png",
+    "recordings/preview-champions-season-3-desktop-1440.png",
+    "recordings/preview-champions-season-3-mobile-390.png",
+    "recordings/preview-closing-C0-desktop-1440.png",
+    "recordings/preview-closing-C1-desktop-1440.png",
+    "recordings/preview-closing-C2-desktop-1440.png",
+    "recordings/preview-closing-C3-desktop-1440.png",
+    "recordings/preview-closing-C4-desktop-1440.png",
+    "recordings/preview-closing-C5-desktop-1440.png",
+    "recordings/preview-closing-reverse-C2-desktop-1440.png",
+    "recordings/preview-closing-C0-mobile-390.png",
+    "recordings/preview-closing-C2-mobile-390.png",
+    "recordings/preview-closing-C4-mobile-390.png",
+    "recordings/preview-closing-C5-mobile-390.png",
+    "recordings/preview-closing-reverse-C2-mobile-390.png"
+  ],
+  "limitations": [
+    "The desktop asset selection used an emulated 10Mbps browser profile; it is not field connection telemetry.",
+    "No hardware GPU timer or physical-device profile was available.",
+    "The application CSP blocks two Vercel Preview-injected requests for its feedback script and SSO-rewritten manifest; application and Hall texture requests remain clean."
+  ]
+}

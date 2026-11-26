@@ -34,7 +34,7 @@ import { isSupabaseDevRoomsRoute as ownsStagingSupabaseRoomsRoute } from "@/lib/
 import { isSupabaseMemberRuntime, type MemberRuntimeEnv } from "@/lib/plp-supabase-member-core";
 import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
 import { isSupabaseAdminShellRuntime, isSupabaseReadyAdminPath } from "@/lib/plp-supabase-admin";
-import { SupabaseAdminPendingRoute } from "@/features/admin/shared/shell/SupabaseAdminPendingRoute";
+import { SupabaseAdminPendingRoute } from "@/features/admin/recovery/SupabaseAdminPendingRoute";
 
 export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const [clientMounted, setClientMounted] = useState(false);

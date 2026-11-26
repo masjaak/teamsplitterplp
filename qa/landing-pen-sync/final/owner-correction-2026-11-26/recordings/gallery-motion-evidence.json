@@ -1,0 +1,202 @@
+[
+  {
+    "name": "gallery-qa-desktop-1440",
+    "viewport": [
+      1440,
+      900
+    ],
+    "qaOnly": true,
+    "states": [
+      {
+        "progress": 0.1,
+        "label": "QA ONLY · Story 01",
+        "stageTop": 0,
+        "nextTop": 4950,
+        "scrollWidth": 1440,
+        "viewportWidth": 1440
+      },
+      {
+        "progress": 0.3,
+        "label": "QA ONLY · Story 02",
+        "stageTop": 0,
+        "nextTop": 4050,
+        "scrollWidth": 1440,
+        "viewportWidth": 1440
+      },
+      {
+        "progress": 0.5,
+        "label": "QA ONLY · Story 03",
+        "stageTop": 0,
+        "nextTop": 3150,
+        "scrollWidth": 1440,
+        "viewportWidth": 1440
+      },
+      {
+        "progress": 0.7,
+        "label": "QA ONLY · Story 04",
+        "stageTop": 0,
+        "nextTop": 2250,
+        "scrollWidth": 1440,
+        "viewportWidth": 1440
+      },
+      {
+        "progress": 0.9,
+        "label": "QA ONLY · Story 05",
+        "stageTop": 0,
+        "nextTop": 1350,
+        "scrollWidth": 1440,
+        "viewportWidth": 1440
+      },
+      {
+        "progress": 1,
+        "label": "QA ONLY · Story 05",
+        "stageTop": 0,
+        "nextTop": 900,
+        "scrollWidth": 1440,
+        "viewportWidth": 1440
+      },
+      {
+        "progress": 0.5,
+        "label": "QA ONLY · Story 03",
+        "stageTop": 0,
+        "nextTop": 3148,
+        "scrollWidth": 1440,
+        "viewportWidth": 1440
+      },
+      {
+        "progress": 0.1,
+        "label": "QA ONLY · Story 01",
+        "stageTop": 0,
+        "nextTop": 4949,
+        "scrollWidth": 1440,
+        "viewportWidth": 1440
+      },
+      {
+        "keyboardScroll": {
+          "delta": 860,
+          "stageTop": 0,
+          "scrollWidth": 1440,
+          "viewportWidth": 1440
+        },
+        "input": "PageDown"
+      },
+      {
+        "naturalScroll": {
+          "delta": 900,
+          "stageTop": 0,
+          "scrollWidth": 1440,
+          "viewportWidth": 1440
+        },
+        "input": "wheel"
+      },
+      {
+        "release": {
+          "stageTop": -900,
+          "nextTop": 0,
+          "scrollWidth": 1440,
+          "viewportWidth": 1440
+        }
+      }
+    ]
+  },
+  {
+    "name": "gallery-qa-mobile-390",
+    "viewport": [
+      390,
+      844
+    ],
+    "qaOnly": true,
+    "states": [
+      {
+        "progress": 0.1,
+        "label": "QA ONLY · Story 01",
+        "stageTop": 0,
+        "nextTop": 4642,
+        "scrollWidth": 390,
+        "viewportWidth": 390
+      },
+      {
+        "progress": 0.3,
+        "label": "QA ONLY · Story 02",
+        "stageTop": 0,
+        "nextTop": 3798,
+        "scrollWidth": 390,
+        "viewportWidth": 390
+      },
+      {
+        "progress": 0.5,
+        "label": "QA ONLY · Story 03",
+        "stageTop": 0,
+        "nextTop": 2954,
+        "scrollWidth": 390,
+        "viewportWidth": 390
+      },
+      {
+        "progress": 0.7,
+        "label": "QA ONLY · Story 04",
+        "stageTop": 0,
+        "nextTop": 2110,
+        "scrollWidth": 390,
+        "viewportWidth": 390
+      },
+      {
+        "progress": 0.9,
+        "label": "QA ONLY · Story 05",
+        "stageTop": 0,
+        "nextTop": 1266,
+        "scrollWidth": 390,
+        "viewportWidth": 390
+      },
+      {
+        "progress": 1,
+        "label": "QA ONLY · Story 05",
+        "stageTop": 0,
+        "nextTop": 844,
+        "scrollWidth": 390,
+        "viewportWidth": 390
+      },
+      {
+        "progress": 0.5,
+        "label": "QA ONLY · Story 03",
+        "stageTop": 0,
+        "nextTop": 2954,
+        "scrollWidth": 390,
+        "viewportWidth": 390
+      },
+      {
+        "progress": 0.1,
+        "label": "QA ONLY · Story 01",
+        "stageTop": 0,
+        "nextTop": 4642,
+        "scrollWidth": 390,
+        "viewportWidth": 390
+      },
+      {
+        "keyboardScroll": {
+          "delta": 804,
+          "stageTop": 0,
+          "scrollWidth": 390,
+          "viewportWidth": 390
+        },
+        "input": "PageDown"
+      },
+      {
+        "naturalScroll": {
+          "delta": 625,
+          "stageTop": 0,
+          "scrollWidth": 390,
+          "viewportWidth": 390
+        },
+        "input": "touch"
+      },
+      {
+        "release": {
+          "stageTop": -844,
+          "nextTop": 0,
+          "scrollWidth": 390,
+          "viewportWidth": 390
+        }
+      }
+    ]
+  }
+]
