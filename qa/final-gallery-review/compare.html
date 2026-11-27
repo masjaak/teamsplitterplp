@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Native Gallery comparison · final correction</title>
+  <style>
+    body {
+      margin: 24px;
+      font: 16px/1.5 system-ui;
+      background: #f5f4f0;
+      color: #171815;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-block: 32px;
+    }
+    img {
+      width: 100%;
+      height: auto;
+    }
+    figure {
+      margin: 0;
+    }
+    figcaption {
+      margin-bottom: 12px;
+    }
+    @media (max-width: 700px) {
+      section {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <h1>Gallery: exact linked native source and rendered correction</h1>
+  <p>
+    <a href="https://app.pen.dev/s/AvbgUZRrHe-cQowMPpu0r8GvVlZ_7ROJu0D_U9aEEt8"
+      >PLP REDESIGN WEB.pen</a
+    >. Native frames contain pending photographs. Owner overrides: fullscreen stage, heading inside,
+    glass navigation, no bottom-left caption, reversible mobile pin. Rendered images here are
+    labeled synthetic QA fixtures, never production member activity.
+  </p>
+  <section>
+    <figure>
+      <figcaption>Native AybcX · 1440 · authored pending-media design</figcaption>
+      <img src="native/AybcX.png" alt="Native desktop Gallery frame" />
+    </figure>
+    <figure>
+      <figcaption>Rendered desktop · fullscreen owner override</figcaption>
+      <img
+        src="final-local-chromium/gallery-no-preference-1440.png"
+        alt="Rendered QA Gallery desktop shell"
+      />
+    </figure>
+  </section>
+  <section>
+    <figure>
+      <figcaption>Native K5YB5 · 390 · authored pending-media design</figcaption>
+      <img src="native/K5YB5.png" alt="Native mobile Gallery frame" />
+    </figure>
+    <figure>
+      <figcaption>Rendered mobile · fullscreen owner override</figcaption>
+      <img
+        src="final-local-chromium/gallery-no-preference-390.png"
+        alt="Rendered QA Gallery mobile shell"
+      />
+    </figure>
+  </section>
+  <p>
+    Photographic parity is pending three authorized published records. See README.md for the public
+    data boundary and interaction verification.
+  </p>
+</html>

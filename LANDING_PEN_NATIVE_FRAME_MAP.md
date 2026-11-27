@@ -79,3 +79,36 @@ motion annotations; native typography, artwork panel, padding and attribution re
   excluded from Vercel deployment and the production import graph.
 
 Current evidence and limitations: `qa/issue-21/README.md` and comparison viewer.
+
+## Final Gallery / Reviews correction — exact shared document, 2026-11-27
+
+The owner-linked source was opened successfully in the authenticated Pen browser:
+https://app.pen.dev/s/AvbgUZRrHe-cQowMPpu0r8GvVlZ_7ROJu0D_U9aEEt8 .
+Its native document is `PLP REDESIGN WEB.pen`, local authenticated URI
+`file:///Users/masjak/.pencil/documents/20de90da-9f36-4446-b9f6-a9ecc3d6c903/PLP%20REDESIGN%20WEB.pen`.
+These IDs belong to that exact shared document, rather than the earlier V02 source:
+
+- Gallery: `I3eD6A` (1920), `AybcX` (1440), `hScjU` (1024), `DKZGR` (768),
+  `K5YB5` (390). Desktop stage `SE29q`, selector `BDgZK`; mobile stage `FUjTH`,
+  selector `MywPH`; narrative contract `pMBim` and handoff `Fs7Ap`.
+- Heading: Bricolage Grotesque 700, desktop 80px / tablet 64px / mobile 46px,
+  line-height 1.04, tracking -0.035em. Body: DM Sans, desktop 18px / mobile 17px.
+  Desktop selector: 320px column, 16px padding, 12px gap, 104px items and 72px
+  thumbnails. Mobile uses three equal columns and 64px thumbnails.
+- Every native Gallery photo slot says `Pending verified PLP member photograph`.
+  The featured stage explicitly says `photography-pending; not published content`.
+  There is no authorized photograph in these Gallery frames. The public production
+  summary still omits `photoStories`; the only adjacent local community image is
+  the established Ngobrol Santai composite, not Gallery member photography.
+- Latest owner requirements override the older inset stage, visible bottom-left
+  caption and mobile no-pin annotations: keep the heading inside a full-viewport
+  background, use glass navigation, and pin actual multi-story sequences in both
+  desktop and mobile. Empty content retains three honest pending slots without
+  selectable fake records or artificial scroll travel. One photo uses normal flow.
+- Reviews native `P5zYw` specifies a whole-story 180ms opacity transition and exact
+  identity/quote/avatar mapping. Latest owner autoplay direction overrides its old
+  no-autoplay note; the existing seven-second interval and approved design remain.
+
+Native exports, same-source comparison and interaction evidence are described in
+`qa/final-gallery-review/README.md`. Photographic parity remains a production
+content dependency; synthetic, visibly labeled QA fixtures are excluded from Vercel.
