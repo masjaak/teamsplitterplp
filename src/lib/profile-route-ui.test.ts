@@ -26,7 +26,7 @@ describe("/profile route UI", () => {
     expect(profileSrc).toContain('label="ID MLBB"');
     expect(profileSrc).toContain('label="Nomor WhatsApp Grup"');
     expect(profileSrc).toContain("formatMlbbIdentity");
-    expect(profileSrc).toContain("Edit profil");
+    expect(profileSrc).toContain("Edit Profil");
   });
 
   it("prompts legacy members to update verification data and routes non-verified edits through submitOnboarding", () => {
@@ -41,7 +41,7 @@ describe("/profile route UI", () => {
 
   it("renders the completion CTA when no profile exists instead of a dead-end empty state", () => {
     expect(profileSrc).toContain(
-      '<Link to="/complete-profile" className="soft-button-secondary mt-4 inline-flex">',
+      '<Link to="/complete-profile" className="plp-m-btn">',
     );
     expect(profileSrc).not.toContain("Profil belum dibuat.");
   });

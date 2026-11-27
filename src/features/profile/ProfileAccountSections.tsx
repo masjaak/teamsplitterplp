@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle } from "@phosphor-icons/react/ssr";
 
 export function ProfileBadgesSection({ clerkUserId }: { clerkUserId: string }) {
   const badges = useQuery(anyApi.player_badges.getMyBadges, {
@@ -18,47 +18,22 @@ export function ProfileBadgesSection({ clerkUserId }: { clerkUserId: string }) {
 
   if (!badges || badges.length === 0) return null;
 
+  // Extension: badges have no Pen frame; shown as a plain list under the folio.
   return (
-    <section className="soft-card mt-5 p-6 sm:p-7">
-      <div className="flex items-center gap-2">
-        <span className="text-base">🏆</span>
-        <h2 className="text-base font-bold text-[var(--ink)]">Badges</h2>
-      </div>
-      <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-        Achievement yang lu raih dari turney komunitas.
-      </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {badges.map((badge) => {
-          const tier = badge.tier as "legendary" | "champion" | "mvp";
-          const chipClass = (() => {
-            switch (tier) {
-              case "legendary":
-                return "bg-amber-100 text-amber-900 border-amber-300";
-              case "champion":
-                return "bg-violet-100 text-violet-900 border-violet-300";
-              case "mvp":
-                return "bg-emerald-100 text-emerald-900 border-emerald-300";
-              default:
-                return "bg-[var(--surface-frame)] text-[var(--ink)] border-[var(--line)]";
-            }
-          })();
-          return (
-            <span
-              key={badge._id}
-              className={
-                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold " +
-                chipClass
-              }
-              title={`${badge.label}${badge.season ? ` (S${badge.season})` : ""}`}
-            >
-              <span className="text-[10px] font-bold tracking-wider uppercase opacity-70">
-                {tier}
-              </span>
-              <span>{badge.label}</span>
+    <section className="plp-m-section">
+      <h2 className="plp-m-section-title">Badges</h2>
+      <p className="plp-m-body-secondary">Achievement yang lu raih dari turney komunitas.</p>
+      <ul className="plp-m-list">
+        {badges.map((badge) => (
+          <li key={badge._id} className="plp-m-list-row">
+            <span className="plp-m-list-meta">
+              {badge.tier}
+              {badge.season ? ` · Season ${badge.season}` : ""}
             </span>
-          );
-        })}
-      </div>
+            <span className="plp-m-subheading">{badge.label}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -98,54 +73,29 @@ export function MemberLinkCard({
 
   if (status === undefined) return null;
 
+  // Pen EyAD7 "Cek data member" tertiary action; linked/pending states are plain status lines.
   if (status.state === "already_linked") {
     const mlbbId = status.linkedRow.mlbbId?.trim();
     return (
-      <section className="soft-card mt-5 p-6 sm:p-7">
-        <p className="eyebrow">Database Member</p>
-        <h2 className="mt-1 flex items-center gap-2 text-base font-bold text-[var(--ink)]">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Data Member Tersambung
-        </h2>
-        <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-          Data lama PLP lu sudah nyambung ke akun ini.
+      <div className="plp-m-section plp-m-section--tight">
+        <p className="plp-m-folio-status plp-m-status-ok">
+          <CheckCircle size={20} aria-hidden />
+          Data Member Tersambung{mlbbId ? ` · ID MLBB ${mlbbId}` : ""}
         </p>
-        <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3">
-          <p className="text-sm font-semibold text-[var(--ink)]">
-            {mlbbId ? "Tersambung via ID MLBB" : "Tersambung Database Member"}
-          </p>
-          {mlbbId && (
-            <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">ID MLBB: {mlbbId}</p>
-          )}
-        </div>
-        <Link to="/members" className="soft-button-secondary mt-4 inline-flex">
+        <Link to="/members" className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed">
           Lihat detail database
         </Link>
-      </section>
+      </div>
     );
   }
 
   if (status.state === "pending_claim") {
-    return (
-      <section className="soft-card mt-5 p-6 sm:p-7">
-        <p className="eyebrow">Database Member</p>
-        <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Klaim Sedang Dicek</h2>
-        <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-          Klaim data member sedang dicek admin.
-        </p>
-      </section>
-    );
+    return <p className="plp-m-slide-meta">Klaim data member sedang dicek admin.</p>;
   }
 
   return (
-    <section className="soft-card mt-5 p-6 sm:p-7">
-      <p className="eyebrow">Database Member</p>
-      <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Data Member Belum Tersambung</h2>
-      <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-        Kalau lu sudah pernah masuk database PLP, coba sambungkan data lama.
-      </p>
-      <Link to="/complete-profile" className="soft-button-secondary mt-4 inline-flex">
-        Cek Data Member
-      </Link>
-    </section>
+    <Link to="/complete-profile" className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed">
+      Cek data member
+    </Link>
   );
 }

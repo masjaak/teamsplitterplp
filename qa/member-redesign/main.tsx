@@ -6,8 +6,9 @@ import {
 } from "@tanstack/react-router";
 import { MobileShell } from "@/components/MobileShell";
 import { HomeTab } from "@/components/HomeTab";
+import { ProfilePage } from "@/features/profile/ProfilePage";
 
-const SCREENS: Record<string, () => JSX.Element> = { "/home": HomeTab };
+const SCREENS: Record<string, () => JSX.Element> = { "/home": HomeTab, "/profile": ProfilePage };
 
 const params = new URLSearchParams(location.search);
 const path = params.get("path") ?? "/home";

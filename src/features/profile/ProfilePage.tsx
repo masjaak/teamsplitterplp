@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
-import { Pencil, Crown, Shield, Calendar, LogOut } from "lucide-react";
+import { CheckCircle, Clock, Prohibit, WarningCircle } from "@phosphor-icons/react/ssr";
 import { toast } from "sonner";
 import { ProfileForm } from "@/components/ProfileForm";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -16,7 +16,6 @@ import {
   ProfileAdminHelpCard,
   ProfileAdminHelpCardFallback,
   Row,
-  StatPill,
 } from "./ProfileStatusSections";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { extractErrorMessage } from "@/lib/errors";
@@ -63,11 +62,6 @@ type ProfileRow = {
   createdAt: number;
   updatedAt: number;
 };
-
-function formatProfileStatus(status: string): string {
-  if (status === "needs_update") return "needs update";
-  return status.replace(/_/g, " ");
-}
 
 export function ProfilePage() {
   const { user, isLoaded } = useUser();
@@ -127,38 +121,37 @@ export function ProfilePage() {
   if (!isLoaded || profile === undefined) {
     if (slowLoading) {
       return (
-        <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
-          <div className="soft-card w-full max-w-md p-6 text-center">
-            <p className="text-sm text-[var(--ink-secondary)]">Profil belum kebaca.</p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-4 soft-button-primary"
-            >
+        <main className="plp-m-page">
+          <section className="plp-m-feedback plp-m-feedback--error" role="alert">
+            <WarningCircle size={20} aria-hidden />
+            <p className="plp-m-feedback-title">Profil belum kebaca.</p>
+            <button type="button" onClick={() => window.location.reload()} className="plp-m-btn plp-m-btn--secondary">
               Refresh halaman
             </button>
-          </div>
+          </section>
         </main>
       );
     }
     return (
-      <main className="page-shell calm flex min-h-screen items-center justify-center">
-        <p className="text-sm text-[var(--ink-muted)]">Loading profil...</p>
+      <main className="plp-m-page" aria-busy="true">
+        <section className="plp-m-feedback">
+          <p className="plp-m-feedback-title">Memuat profil…</p>
+        </section>
       </main>
     );
   }
   if (!user || !profile) {
     return (
-      <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
-        <div className="soft-card w-full max-w-md p-6 text-center">
-          <p className="text-sm font-semibold text-[var(--ink)]">
+      <main className="plp-m-page">
+        <section className="plp-m-feedback">
+          <p className="plp-m-feedback-title">
             Lengkapi data member dulu, pak. Data ini dipakai admin PLP untuk verifikasi dan map
             penyebaran member.
           </p>
-          <Link to="/complete-profile" className="soft-button-secondary mt-4 inline-flex">
+          <Link to="/complete-profile" className="plp-m-btn">
             Lengkapi Data Member
           </Link>
-        </div>
+        </section>
       </main>
     );
   }
@@ -186,366 +179,347 @@ export function ProfilePage() {
   });
   const mlbbIdentity = resolveMlbbIdentity(profile);
 
-  return (
-    <main className="page-shell calm profile-v2-dossier">
-      <div className="page-frame profile-v2-shell mx-auto max-w-5xl py-6">
-        {/* ===== Profile card with a centered avatar =====
-            Click opens Clerk's account modal for account/photo management. */}
-        <section className="profile-v2-identity min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-sm">
-          <div className="profile-v2-avatar">
-            <button
-              type="button"
-              onClick={() => clerk.openUserProfile()}
-              className="group rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)]/20"
-              aria-label="Edit foto profil & akun"
-            >
-              <div className="relative">
-                {/* White ring around avatar so it pops above the card */}
-                <div className="rounded-full bg-[var(--surface)] p-1.5 shadow-md ring-1 ring-[var(--line)]">
-                  <Avatar className="h-24 w-24" data-profile-avatar="true">
-                    {user.imageUrl && (
-                      <AvatarImage
-                        src={user.imageUrl}
-                        alt={user.fullName ?? nickDisplay}
-                        className="object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    )}
-                    <AvatarFallback
-                      aria-label={user.fullName ?? nickDisplay}
-                      className="bg-[var(--surface-frame)] text-3xl font-bold text-[var(--ink-muted)]"
-                    >
-                      {getInitialsSafe(nickDisplay || user.fullName || "PLP")}
-                    </AvatarFallback>
-                  </Avatar>
-                </div>
-                {/* Pencil edit badge remains attached to the avatar. */}
-                <span className="absolute right-1 bottom-1 inline-flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-[var(--surface)] bg-[var(--ink)] text-[var(--surface)] shadow-md transition-transform group-hover:scale-110">
-                  <Pencil className="h-4 w-4" />
-                </span>
-              </div>
-            </button>
-          </div>
+  const statusReason = profile.needsReviewReason || profile.rejectedReason || profile.bannedReason;
+  const displayName = profile.displayName?.trim() || nickDisplay;
+  const roleLine = [profile.mainRole, profile.secondaryRole].filter(Boolean).join(" · ") || "-";
 
-          <header className="profile-v2-identity-copy min-w-0 text-center">
-            <h1 className="min-w-0 max-w-full break-words text-xl font-bold text-[var(--ink)] sm:text-2xl">
-              {nickDisplay}
-            </h1>
-            <p className="mt-1 min-w-0 break-words text-xs text-[var(--ink-muted)] sm:text-sm">
-              Nomor WhatsApp Grup: {profile.whatsappName ?? "-"}
-            </p>
-            <p className="mt-1 min-w-0 break-words text-[11px] text-[var(--ink-muted)]">
-              {accountLabel}
-            </p>
-          </header>
-
-          {!editing ? (
-            <div className="profile-v2-actions">
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="soft-button-secondary inline-flex w-full items-center justify-center gap-2"
-              >
-                <Pencil className="h-4 w-4" /> Edit profil
-              </button>
-            </div>
-          ) : null}
-
-          {/* Stat row inside the card */}
-          <div className="profile-v2-stats grid grid-cols-3">
-            <StatPill icon={Crown} label="Rank" value={profile.currentRank ?? "-"} tone="amber" />
-            <StatPill icon={Shield} label="Role" value={profile.mainRole ?? "-"} tone="emerald" />
-            <StatPill icon={Calendar} label="Join" value={memberSince} tone="ink" />
-          </div>
+  if (editing) {
+    // Edit mode — Pen lSqpv/lJ4Qn "Player Passport / Edit default".
+    return (
+      <main className="plp-m-page plp-m-passport plp-m-edit">
+        <button type="button" onClick={() => setEditing(false)} className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed">
+          Kembali ke Passport
+        </button>
+        <section className="plp-m-intro">
+          <h1 className="plp-m-page-title">Edit Profil</h1>
+          <p className="plp-m-body-secondary">Perbarui identitas, profil main, dan preferensi komunitas.</p>
         </section>
+        <p className="plp-m-slide-meta">Tanda * berarti wajib diisi.</p>
+            <ProfileForm
+              initial={{
+                displayName: profile.displayName ?? "",
+                plpUsername: profile.plpUsername ?? "",
+                discordUsername: profile.discordUsername ?? "",
+                whatsappName: profile.whatsappName ?? "",
+                ingameNickname: nickDisplay ?? "",
+                mobileLegendId: profile.mobileLegendId ?? "",
+                mlbbServer: profile.mlbbServer ?? "",
+                mlbbId: profile.mlbbId ?? "",
+                mlbbServerId: profile.mlbbServerId ?? "",
+                mainRole: profile.mainRole ?? "",
+                secondaryRole: profile.secondaryRole ?? "",
+                currentRank: profile.currentRank ?? "",
+                currentRankStars: profile.currentRankStars ?? undefined,
+                usualPlayTime: profile.usualPlayTime ?? "",
+                province: profile.province ?? "",
+                cityOrRegency: profile.cityOrRegency ?? "",
+                district: profile.district ?? "",
+                alreadyJoinedCommunityGroup: profile.alreadyJoinedCommunityGroup ?? "no",
+                referralName: profile.referralName ?? "",
+                reasonToJoin: profile.reasonToJoin ?? "",
+                cultureConsent: profile.cultureConsent ?? false,
+                registrationMode: (profile.registrationMode as "solo" | "team") ?? "solo",
+                allowNotifications: profile.allowNotifications ?? true,
+              }}
+              onSubmit={async (values) => {
+                const result =
+                  memberStatus === "verified_member"
+                    ? ((await updateProfile({
+                        clerkUserId: user.id,
+                        patch: {
+                          displayName: values.displayName,
+                          plpUsername: values.plpUsername || undefined,
+                          discordUsername: values.discordUsername || undefined,
+                          whatsappName: values.whatsappName,
+                          ingameNickname: values.ingameNickname,
+                          mobileLegendId: values.mobileLegendId,
+                          mlbbServer: values.mlbbServer || undefined,
+                          mlbbId: values.mlbbId,
+                          mlbbServerId: values.mlbbServerId || undefined,
+                          mainRole: values.mainRole,
+                          secondaryRole: values.secondaryRole || undefined,
+                          currentRank: values.currentRank,
+                          currentRankStars: values.currentRankStars,
+                          usualPlayTime: values.usualPlayTime,
+                          province: values.province,
+                          cityOrRegency: values.cityOrRegency,
+                          district: values.district || undefined,
+                          alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                          referralName: values.referralName || undefined,
+                          reasonToJoin: values.reasonToJoin,
+                          cultureConsent: values.cultureConsent,
+                          registrationMode: values.registrationMode,
+                          allowNotifications: values.allowNotifications,
+                        },
+                      })) as { profileUpdateStatus?: "pending" | null })
+                    : ((await submitOnboarding({
+                        clerkUserId: user.id,
+                        displayName: values.displayName,
+                        plpUsername: values.plpUsername || undefined,
+                        discordUsername: values.discordUsername || undefined,
+                        whatsappName: values.whatsappName,
+                        ingameNickname: values.ingameNickname,
+                        mobileLegendId: values.mobileLegendId,
+                        mlbbServer: values.mlbbServer || undefined,
+                        mlbbId: values.mlbbId,
+                        mlbbServerId: values.mlbbServerId || undefined,
+                        mainRole: values.mainRole,
+                        secondaryRole: values.secondaryRole || undefined,
+                        currentRank: values.currentRank,
+                        currentRankStars: values.currentRankStars,
+                        usualPlayTime: values.usualPlayTime,
+                        province: values.province,
+                        cityOrRegency: values.cityOrRegency,
+                        district: values.district || undefined,
+                        alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
+                        referralName: values.referralName || undefined,
+                        reasonToJoin: values.reasonToJoin,
+                        cultureConsent: values.cultureConsent,
+                        notificationConsent: values.notificationConsent,
+                        registrationMode: values.registrationMode,
+                        allowNotifications: values.allowNotifications,
+                        avatar: user.imageUrl || undefined,
+                      })) as { memberStatus?: "pending_review" | null });
+                if (
+                  memberStatus === "verified_member" &&
+                  "profileUpdateStatus" in result &&
+                  result.profileUpdateStatus === "pending"
+                ) {
+                  setProfileUpdateNotice(true);
+                  toast.success(
+                    "Perubahan profile lu sudah dikirim dan menunggu review admin.",
+                  );
+                } else if (memberStatus === "verified_member") {
+                  toast.success("Tidak ada perubahan profile baru.");
+                } else {
+                  toast.success(
+                    "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
+                  );
+                }
+                setEditing(false);
+              }}
+              submitLabel="Simpan perubahan"
+              submittingLabel="Menyimpan..."
+              submitErrorFallback="Gagal update profil. Coba lagi."
+            />
+        <button type="button" onClick={() => setEditing(false)} className="plp-m-btn plp-m-btn--secondary">
+          Batal edit
+        </button>
+      </main>
+    );
+  }
 
-        <div className="profile-v2-sections">
-          {/* ===== Phase 9: Badge showcase (member's collection) =====
-            Wrapped in a silent boundary: these add-on sections query
-            newer backend functions. If staging/backend is behind and a
-            query throws, the section renders nothing instead of taking
-            down the whole profile page. Core profile stays usable. */}
-          {loadInsights && (
-            <RouteErrorBoundary fallback={null}>
-              <ProfileBadgesSection clerkUserId={user.id} />
-            </RouteErrorBoundary>
-          )}
+  // Passport — Pen s63DSv (390) / S6r1I (1440).
+  return (
+    <main className="plp-m-page plp-m-passport">
+      <div className="plp-m-passport-head">
+        <section className="plp-m-intro">
+          <h1 className="plp-m-page-title">Player Passport</h1>
+          <p className="plp-m-body-secondary">Identitasmu di Pak Login Pak.</p>
+        </section>
+        <button type="button" onClick={() => setEditing(true)} className="plp-m-btn plp-m-passport-edit">
+          Edit Profil
+        </button>
+      </div>
 
-          {!editing && (
+      <RouteErrorBoundary
+        fallback={
+          <MemberStatusNotice status={memberStatus} reason={statusReason} hasPendingProfileUpdate={profileUpdateNotice} />
+        }
+      >
+        <PendingProfileUpdateStatusNotice
+          clerkUserId={user.id}
+          status={memberStatus}
+          reason={statusReason}
+          profileUpdateNotice={profileUpdateNotice}
+        />
+      </RouteErrorBoundary>
+      {needsMemberUpdate ? (
+        <section className="plp-m-feedback plp-m-feedback--warning">
+          <p className="plp-m-feedback-title">
+            Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map
+            penyebaran member.
+          </p>
+          <p>
+            {missingVerificationFields.length > 0
+              ? `Masih kurang: ${missingVerificationFields.join(", ")}.`
+              : "Submit ulang form terbaru biar status lu pindah ke Pending Review."}
+          </p>
+          <button type="button" onClick={() => setEditing(true)} className="plp-m-btn plp-m-btn--secondary">
+            Update Data Member
+          </button>
+        </section>
+      ) : null}
+
+      {/* Passport folio — Pen ITEeH (narrow) / IJEaT (wide). */}
+      <section className="plp-m-folio" aria-label="Player Passport">
+        <div className="plp-m-folio-masthead">
+          <span>Pak Login Pak</span>
+          <span className="plp-m-folio-kicker">Member</span>
+        </div>
+        <hr className="plp-m-folio-rule" />
+        <div className="plp-m-folio-identity">
+          <button
+            type="button"
+            onClick={() => clerk.openUserProfile()}
+            className="plp-m-folio-avatar"
+            aria-label="Edit foto profil & akun"
+          >
+            <Avatar className="plp-m-folio-avatar-img" data-profile-avatar="true">
+              {user.imageUrl && (
+                <AvatarImage
+                  src={user.imageUrl}
+                  alt={user.fullName ?? nickDisplay}
+                  className="object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              <AvatarFallback aria-label={user.fullName ?? nickDisplay} className="plp-m-folio-avatar-fallback">
+                {getInitialsSafe(nickDisplay || user.fullName || "PLP")}
+              </AvatarFallback>
+            </Avatar>
+          </button>
+          <div className="plp-m-folio-names">
+            <h2 className="plp-m-folio-name">{displayName}</h2>
+            <p className="plp-m-folio-secondary">IGN · {display.nickname}</p>
+            <MemberStatusLine status={memberStatus} />
+          </div>
+        </div>
+        <dl className="plp-m-folio-meta">
+          <div>
+            <dt>Rank</dt>
+            <dd className="plp-m-folio-rank">{display.rank}</dd>
+          </div>
+          <div>
+            <dt>Role</dt>
+            <dd>{roleLine}</dd>
+          </div>
+          <div>
+            <dt>Bergabung</dt>
+            <dd>{memberSince}</dd>
+          </div>
+        </dl>
+      </section>
+
+      {loadInsights && (
+        <RouteErrorBoundary fallback={null}>
+          <ProfileBadgesSection clerkUserId={user.id} />
+        </RouteErrorBoundary>
+      )}
+
+      <div className="plp-m-passport-details">
+        <div className="plp-m-passport-main">
+          <section className="plp-m-section">
+            <h2 className="plp-m-section-title">Profil main</h2>
+            <dl className="plp-m-fields">
+              <Row
+                label="ID MLBB"
+                value={formatMlbbIdentity(mlbbIdentity.mlbbId ?? display.mlbbId, mlbbIdentity.mlbbServerId)}
+              />
+              <Row label="Nickname MLBB" value={display.nickname} />
+              <Row label="Domisili" value={`${profile.cityOrRegency ?? "-"}, ${profile.province ?? "-"}`} />
+              <Row label="Biasanya login" value={profile.usualPlayTime ?? "-"} />
+              <Row
+                label="Mode registrasi"
+                value={
+                  profile.registrationMode === "solo"
+                    ? "Solo Player (admin assign tim)"
+                    : "Team Registration (bikin tim sendiri)"
+                }
+              />
+              <Row
+                label="Undangan turnamen"
+                value={
+                  profile.participationStatus === "active"
+                    ? "Aktif (terima invite tournament)"
+                    : "Pause (gak terima invite)"
+                }
+              />
+            </dl>
+          </section>
+          <hr className="plp-m-rule" />
+          <section className="plp-m-section">
+            <h2 className="plp-m-section-title">Partisipasi turnamen</h2>
             <RouteErrorBoundary fallback={null}>
               <ProfileActiveTournaments />
             </RouteErrorBoundary>
-          )}
-
-          {/* ===== Detail card / Edit form ===== */}
-          <div className="profile-v2-detail-stage mt-5">
-            {editing ? (
-              <div className="space-y-3">
-                <ProfileForm
-                  initial={{
-                    displayName: profile.displayName ?? "",
-                    plpUsername: profile.plpUsername ?? "",
-                    discordUsername: profile.discordUsername ?? "",
-                    whatsappName: profile.whatsappName ?? "",
-                    ingameNickname: nickDisplay ?? "",
-                    mobileLegendId: profile.mobileLegendId ?? "",
-                    mlbbServer: profile.mlbbServer ?? "",
-                    mlbbId: profile.mlbbId ?? "",
-                    mlbbServerId: profile.mlbbServerId ?? "",
-                    mainRole: profile.mainRole ?? "",
-                    secondaryRole: profile.secondaryRole ?? "",
-                    currentRank: profile.currentRank ?? "",
-                    currentRankStars: profile.currentRankStars ?? undefined,
-                    usualPlayTime: profile.usualPlayTime ?? "",
-                    province: profile.province ?? "",
-                    cityOrRegency: profile.cityOrRegency ?? "",
-                    district: profile.district ?? "",
-                    alreadyJoinedCommunityGroup: profile.alreadyJoinedCommunityGroup ?? "no",
-                    referralName: profile.referralName ?? "",
-                    reasonToJoin: profile.reasonToJoin ?? "",
-                    cultureConsent: profile.cultureConsent ?? false,
-                    registrationMode: (profile.registrationMode as "solo" | "team") ?? "solo",
-                    allowNotifications: profile.allowNotifications ?? true,
-                  }}
-                  onSubmit={async (values) => {
-                    const result =
-                      memberStatus === "verified_member"
-                        ? ((await updateProfile({
-                            clerkUserId: user.id,
-                            patch: {
-                              displayName: values.displayName,
-                              plpUsername: values.plpUsername || undefined,
-                              discordUsername: values.discordUsername || undefined,
-                              whatsappName: values.whatsappName,
-                              ingameNickname: values.ingameNickname,
-                              mobileLegendId: values.mobileLegendId,
-                              mlbbServer: values.mlbbServer || undefined,
-                              mlbbId: values.mlbbId,
-                              mlbbServerId: values.mlbbServerId || undefined,
-                              mainRole: values.mainRole,
-                              secondaryRole: values.secondaryRole || undefined,
-                              currentRank: values.currentRank,
-                              currentRankStars: values.currentRankStars,
-                              usualPlayTime: values.usualPlayTime,
-                              province: values.province,
-                              cityOrRegency: values.cityOrRegency,
-                              district: values.district || undefined,
-                              alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-                              referralName: values.referralName || undefined,
-                              reasonToJoin: values.reasonToJoin,
-                              cultureConsent: values.cultureConsent,
-                              registrationMode: values.registrationMode,
-                              allowNotifications: values.allowNotifications,
-                            },
-                          })) as { profileUpdateStatus?: "pending" | null })
-                        : ((await submitOnboarding({
-                            clerkUserId: user.id,
-                            displayName: values.displayName,
-                            plpUsername: values.plpUsername || undefined,
-                            discordUsername: values.discordUsername || undefined,
-                            whatsappName: values.whatsappName,
-                            ingameNickname: values.ingameNickname,
-                            mobileLegendId: values.mobileLegendId,
-                            mlbbServer: values.mlbbServer || undefined,
-                            mlbbId: values.mlbbId,
-                            mlbbServerId: values.mlbbServerId || undefined,
-                            mainRole: values.mainRole,
-                            secondaryRole: values.secondaryRole || undefined,
-                            currentRank: values.currentRank,
-                            currentRankStars: values.currentRankStars,
-                            usualPlayTime: values.usualPlayTime,
-                            province: values.province,
-                            cityOrRegency: values.cityOrRegency,
-                            district: values.district || undefined,
-                            alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-                            referralName: values.referralName || undefined,
-                            reasonToJoin: values.reasonToJoin,
-                            cultureConsent: values.cultureConsent,
-                            notificationConsent: values.notificationConsent,
-                            registrationMode: values.registrationMode,
-                            allowNotifications: values.allowNotifications,
-                            avatar: user.imageUrl || undefined,
-                          })) as { memberStatus?: "pending_review" | null });
-                    if (
-                      memberStatus === "verified_member" &&
-                      "profileUpdateStatus" in result &&
-                      result.profileUpdateStatus === "pending"
-                    ) {
-                      setProfileUpdateNotice(true);
-                      toast.success(
-                        "Perubahan profile lu sudah dikirim dan menunggu review admin.",
-                      );
-                    } else if (memberStatus === "verified_member") {
-                      toast.success("Tidak ada perubahan profile baru.");
-                    } else {
-                      toast.success(
-                        "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka.",
-                      );
-                    }
-                    setEditing(false);
-                  }}
-                  submitLabel="Simpan perubahan"
-                  submittingLabel="Menyimpan..."
-                  submitErrorFallback="Gagal update profil. Coba lagi."
-                />
-                <button
-                  type="button"
-                  onClick={() => setEditing(false)}
-                  className="soft-button-secondary w-full"
-                >
-                  Batal edit
-                </button>
-              </div>
-            ) : (
-              <div className="profile-v2-data-card soft-card space-y-4 p-6">
-                <div>
-                  <p className="eyebrow">Akun / Profil Mabar</p>
-                  <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Update profil</h2>
-                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                    Ganti role, rank, domisili, mode registrasi, dan data verifikasi.
-                  </p>
-                  <RouteErrorBoundary
-                    fallback={
-                      <MemberStatusNotice
-                        status={memberStatus}
-                        reason={
-                          profile.needsReviewReason ||
-                          profile.rejectedReason ||
-                          profile.bannedReason
-                        }
-                        hasPendingProfileUpdate={profileUpdateNotice}
-                      />
-                    }
-                  >
-                    <PendingProfileUpdateStatusNotice
-                      clerkUserId={user.id}
-                      status={memberStatus}
-                      reason={
-                        profile.needsReviewReason || profile.rejectedReason || profile.bannedReason
-                      }
-                      profileUpdateNotice={profileUpdateNotice}
-                    />
-                  </RouteErrorBoundary>
-                  {needsMemberUpdate ? (
-                    <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-3 text-xs text-sky-900">
-                      <p className="font-semibold">
-                        Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin
-                        dan map penyebaran member.
-                      </p>
-                      {missingVerificationFields.length > 0 ? (
-                        <p className="mt-1">
-                          Masih kurang: {missingVerificationFields.join(", ")}.
-                        </p>
-                      ) : (
-                        <p className="mt-1">
-                          Submit ulang form terbaru biar status lu pindah ke Pending Review.
-                        </p>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setEditing(true)}
-                        className="soft-button-secondary mt-3"
-                      >
-                        Update Data Member
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-                <Row label="Nomor WhatsApp Grup" value={display.whatsappName} />
-                <Row label="Nama panggilan" value={profile.displayName ?? "-"} />
-                {profile.plpUsername ? (
-                  <Row label="Legacy username" value={profile.plpUsername} />
-                ) : null}
-                <Row label="Discord" value={profile.discordUsername ?? "-"} />
-                <Row label="Nickname MLBB" value={display.nickname} />
-                <Row
-                  label="ID MLBB"
-                  value={formatMlbbIdentity(
-                    mlbbIdentity.mlbbId ?? display.mlbbId,
-                    mlbbIdentity.mlbbServerId,
-                  )}
-                />
-                <Row label="Role" value={display.role} />
-                <Row label="Rank" value={display.rank} />
-                <Row
-                  label="Domisili"
-                  value={`${profile.cityOrRegency ?? "-"}, ${profile.province ?? "-"}`}
-                />
-                <Row label="Jam main biasa" value={profile.usualPlayTime ?? "-"} />
-                <Row label="Status verifikasi" value={formatProfileStatus(memberStatus)} />
-                <Row
-                  label="Mode registrasi"
-                  value={
-                    profile.registrationMode === "solo"
-                      ? "Solo Player (admin assign tim)"
-                      : "Team Registration (bikin tim sendiri)"
-                  }
-                />
-                <Row
-                  label="Status"
-                  value={
-                    profile.participationStatus === "active"
-                      ? "Aktif (terima invite tournament)"
-                      : "Pause (gak terima invite)"
-                  }
-                />
-                <Row label="Notification" value={profile.allowNotifications ? "On" : "Off"} />
-              </div>
-            )}
-          </div>
-
-          {!editing && user && (
-            <RouteErrorBoundary fallback={null}>
-              <MemberLinkCard
-                clerkUserId={user.id}
-                email={user.primaryEmailAddress?.emailAddress ?? undefined}
-                username={user.username ?? undefined}
-              />
-            </RouteErrorBoundary>
-          )}
-
-          {!editing && memberStatus === "verified_member" && (
-            <ProfileReviewCard
-              clerkUserId={user.id}
-              defaultDisplayName={nickDisplay}
-              defaultPublicTag={user.username?.trim() || nickDisplay}
-              avatarUrl={user.imageUrl || undefined}
-              submitReview={submitReview}
-            />
-          )}
-
-          {!editing && (
-            <RouteErrorBoundary fallback={<ProfileAdminHelpCardFallback />}>
-              <ProfileAdminHelpCard />
-            </RouteErrorBoundary>
-          )}
-
-          {/* ===== Akun (logout) =====
-            Separated from the edit-profile card so it's reachable
-            without mode-switching, but visually subdued, secondary
-            tone, soft-card-empty background, so it doesn't compete
-            with primary CTAs. Hidden during the in-form Edit mode
-            since logging out mid-edit would discard unsaved input. */}
-          {!editing && (
-            <section className="soft-card mt-5 p-6 sm:p-7">
-              <p className="eyebrow">Akun</p>
-              <p className="mt-2 text-xs text-[var(--ink-secondary)]">
-                Nanti kalau mau masuk lagi bisa pakai email atau username.
-              </p>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                disabled={signingOut}
-                className="soft-button-secondary mt-4 inline-flex w-full items-center justify-center gap-2 disabled:opacity-60"
-                aria-busy={signingOut}
-              >
-                <LogOut className="h-4 w-4" />
-                {signingOut ? "Lagi keluar pak..." : "Keluar dari Akun"}
-              </button>
-            </section>
-          )}
+            <Link to="/history" className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed">
+              Buka History
+            </Link>
+          </section>
         </div>
+
+        {/* Pen s0ErR "Private account". */}
+        <section className="plp-m-feedback plp-m-private">
+          <h2 className="plp-m-subheading">Hanya untuk akunmu</h2>
+          <p className="plp-m-slide-meta">Kontak dan identitas game tidak ditampilkan di peta komunitas.</p>
+          <dl className="plp-m-fields">
+            <Row label="Email" value={accountLabel} />
+            <Row label="Nomor WhatsApp Grup" value={display.whatsappName} />
+            <Row label="Discord" value={profile.discordUsername ?? "-"} />
+            {profile.plpUsername ? <Row label="Legacy username" value={profile.plpUsername} /> : null}
+            <Row label="Preferensi notifikasi" value={profile.allowNotifications ? "Diizinkan di profil" : "Dimatikan"} />
+          </dl>
+          <button type="button" onClick={() => clerk.openUserProfile()} className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed">
+            Foto & akun
+          </button>
+        </section>
+      </div>
+
+      <hr className="plp-m-rule" />
+      <div className="plp-m-passport-support">
+        {memberStatus === "verified_member" && (
+          <ProfileReviewCard
+            clerkUserId={user.id}
+            defaultDisplayName={nickDisplay}
+            defaultPublicTag={user.username?.trim() || nickDisplay}
+            avatarUrl={user.imageUrl || undefined}
+            submitReview={submitReview}
+          />
+        )}
+        <section className="plp-m-section">
+          <h2 className="plp-m-section-title">Bantuan akun</h2>
+          <p className="plp-m-body-secondary">Cek data member lama atau hubungi admin jika ada kendala.</p>
+          <RouteErrorBoundary fallback={null}>
+            <MemberLinkCard
+              clerkUserId={user.id}
+              email={user.primaryEmailAddress?.emailAddress ?? undefined}
+              username={user.username ?? undefined}
+            />
+          </RouteErrorBoundary>
+          <RouteErrorBoundary fallback={<ProfileAdminHelpCardFallback />}>
+            <ProfileAdminHelpCard />
+          </RouteErrorBoundary>
+          <p className="plp-m-slide-meta">Nanti kalau mau masuk lagi bisa pakai email atau username.</p>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed"
+            aria-busy={signingOut}
+          >
+            {signingOut ? "Lagi keluar pak..." : "Keluar dari akun"}
+          </button>
+        </section>
       </div>
     </main>
+  );
+}
+
+// Folio status line — Pen YRotY: accent check + label for approved members.
+function MemberStatusLine({ status }: { status: string }) {
+  const { Icon, label } =
+    status === "verified_member"
+      ? { Icon: CheckCircle, label: "Member disetujui" }
+      : status === "pending_review" || status === "needs_review"
+        ? { Icon: Clock, label: "Menunggu review admin" }
+        : status === "needs_update"
+          ? { Icon: WarningCircle, label: "Perlu update data" }
+          : { Icon: Prohibit, label: "Belum disetujui" };
+  return (
+    <p className="plp-m-folio-status" data-status={status}>
+      <Icon size={20} aria-hidden />
+      {label}
+    </p>
   );
 }

@@ -1,6 +1,5 @@
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { MessageCircle, ChevronRight } from "lucide-react";
 
 type CommunitySettings = {
   adminWhatsappNumber: string | null;
@@ -15,6 +14,8 @@ export function MemberStatusNotice({
   reason?: string | null;
   hasPendingProfileUpdate?: boolean;
 }) {
+  // Verified with nothing pending: the passport folio already shows "Member disetujui".
+  if (status === "verified_member" && !hasPendingProfileUpdate) return null;
   const text =
     status === "verified_member" && hasPendingProfileUpdate
       ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
@@ -27,17 +28,18 @@ export function MemberStatusNotice({
             : status === "needs_review"
               ? reason || "Admin butuh data tambahan. Edit data lalu submit ulang."
               : reason || "Data belum bisa diapprove. Hubungi admin PLP kalau merasa ini keliru.";
-  const cls =
+  // Pen feedback tones: success (YXS7Y), warning (pending), error (a6cRM), neutral (needs update).
+  const tone =
     status === "verified_member" && hasPendingProfileUpdate
-      ? "border-amber-200 bg-amber-50 text-amber-800"
+      ? "warning"
       : status === "verified_member"
-        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+        ? "success"
         : status === "needs_update"
-          ? "border-sky-200 bg-sky-50 text-sky-900"
+          ? "neutral"
           : status === "pending_review" || status === "needs_review"
-            ? "border-amber-200 bg-amber-50 text-amber-800"
-            : "border-rose-200 bg-rose-50 text-rose-800";
-  return <p className={"mt-3 rounded-xl border px-3 py-2 text-xs font-medium " + cls}>{text}</p>;
+            ? "warning"
+            : "error";
+  return <p className={`plp-m-feedback plp-m-feedback--${tone} plp-m-feedback-title`}>{text}</p>;
 }
 
 export function PendingProfileUpdateStatusNotice({
@@ -64,18 +66,16 @@ export function PendingProfileUpdateStatusNotice({
     />
   );
 }
+// Pen label/value pair (e.g. Aoh2E): 13px secondary label above a 16/500 value.
 export function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
-      <span className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-        {label}
-      </span>
-      <span className="min-w-0 break-words text-sm font-semibold text-[var(--ink)] sm:text-right">
-        {value}
-      </span>
+    <div className="plp-m-field">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
     </div>
   );
 }
+
 export function ProfileAdminHelpCard() {
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
     | CommunitySettings
@@ -83,82 +83,26 @@ export function ProfileAdminHelpCard() {
     | undefined;
   const adminWA = settings?.adminWhatsappNumber || "";
 
+  if (!adminWA) {
+    return (
+      <button type="button" className="plp-m-btn plp-m-btn--fixed" disabled title="Admin belum set nomor.">
+        Lapor admin
+      </button>
+    );
+  }
   return (
-    <section className="soft-card mt-5 p-6 sm:p-7">
-      <p className="eyebrow">Bantuan</p>
-      <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Butuh admin, pak?</h2>
-      <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-        Hubungi admin kalau ada kendala akun, room, atau jadwal.
-      </p>
-      {adminWA ? (
-        <a
-          href={`https://wa.me/${adminWA.replace(/\D/g, "")}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-4 flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 transition-colors hover:bg-[var(--surface)]"
-        >
-          <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700">
-            <MessageCircle className="h-5 w-5" aria-hidden />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[var(--ink)]">Lapor Admin</p>
-            <p className="truncate text-xs text-[var(--ink-muted)]">
-              Chat WhatsApp admin {adminWA}.
-            </p>
-          </div>
-          <ChevronRight className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
-        </a>
-      ) : (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 opacity-70">
-          <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--ink-muted)]">
-            <MessageCircle className="h-5 w-5" aria-hidden />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[var(--ink)]">Lapor Admin</p>
-            <p className="text-xs text-[var(--ink-muted)]">Admin belum set nomor.</p>
-          </div>
-        </div>
-      )}
-    </section>
+    <a
+      href={`https://wa.me/${adminWA.replace(/\D/g, "")}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed"
+      aria-label={`Lapor admin lewat WhatsApp ${adminWA}`}
+    >
+      Lapor admin
+    </a>
   );
 }
 
 export function ProfileAdminHelpCardFallback() {
-  return (
-    <section className="soft-card mt-5 p-6 sm:p-7">
-      <p className="eyebrow">Bantuan</p>
-      <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Butuh admin, pak?</h2>
-      <p className="mt-2 text-xs text-[var(--ink-secondary)]">
-        Kontak admin lagi gak kebaca. Refresh halaman atau cek lagi nanti.
-      </p>
-    </section>
-  );
-}
-export function StatPill({
-  icon: Icon,
-  label,
-  value,
-  tone,
-}: {
-  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
-  label: string;
-  value: string;
-  tone: "amber" | "emerald" | "ink";
-}) {
-  const color = {
-    amber: "text-amber-700",
-    emerald: "text-emerald-700",
-    ink: "text-[var(--ink)]",
-  }[tone];
-  return (
-    <div className="profile-v2-stat min-w-0 text-center" data-profile-stat="true">
-      <Icon className={"mx-auto mb-2 h-5 w-5 " + color} aria-hidden />
-      <p className="min-w-0 truncate text-xs font-bold text-[var(--ink)]" title={value}>
-        {value}
-      </p>
-      <p className="mt-0.5 text-[9px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-        {label}
-      </p>
-    </div>
-  );
+  return <p className="plp-m-slide-meta">Kontak admin lagi gak kebaca. Refresh halaman atau cek lagi nanti.</p>;
 }

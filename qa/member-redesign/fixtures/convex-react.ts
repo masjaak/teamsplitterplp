@@ -5,13 +5,25 @@ const scenario = new URLSearchParams(location.search).get("state") ?? "verified"
 export const fixtures: Record<string, unknown> = {
   "notifications:unreadSummary": { count: 3, capped: false },
   "push:listLatestAnnouncements": [],
-  "profiles:getMyProfile": { ingameNickname: "Pak" },
+  "profiles:getMyProfile": {
+    _id: "p1", clerkUserId: "user_fixture", displayName: "Nama panggilan", whatsappName: "08xx disamarkan",
+    ingameNickname: "nickname mlbb", ingameNicknameDisplay: "Nickname MLBB", mobileLegendId: "12345678", mlbbId: "12345678", mlbbServerId: "2001",
+    mainRole: "Mid", secondaryRole: "EXP", currentRank: "Mythical Honor", usualPlayTime: "21.00", province: "Jawa Barat", cityOrRegency: "Bandung",
+    discordUsername: "pak.discord", memberStatus: "verified_member", participationStatus: "active", allowNotifications: true,
+    calendarConnected: false, registrationMode: "solo", createdAt: Date.UTC(2026, 6, 1), updatedAt: 1,
+  },
+  "profiles:getMyPendingProfileUpdate": null,
+  "player_badges:getMyBadges": [],
+  "memberLink:getMyMemberLinkStatus": { state: "manual_profile" },
+  "tournamentParticipation:listMyActiveTournamentParticipations": [
+    { tournamentId: "t1", tournamentName: "testroom", tournamentStatus: "registration_open", roomCode: "R1", roomTitle: "testroom", participantMode: "individual", participationMode: "solo", registrationStatus: "open", registrationDeadline: null, status: "joined", teamAssignmentState: "not_applicable", team: null },
+  ],
   "landingAssets:listUpcomingEventPublic": [
     { id: "e1", title: "Charity Match", subtitle: "Fun Match Amal bareng Tim Anomali.", desktopImageUrl: "/fixtures/charity-match-v011.png", actionUrl: null, order: 0, updatedAt: 1 },
     { id: "e2", title: "Perang Bintang", subtitle: null, desktopImageUrl: null, actionUrl: "/jadwal", order: 1, updatedAt: 1 },
   ],
   "community:getCommunitySettings": {
-    heroImageUrl: null, introText: null, sosmedLinks: [], championPhotoUrl: null, championTeamName: null, championCaption: null,
+    heroImageUrl: null, introText: null, adminWhatsappNumber: "6281200000000", sosmedLinks: [], championPhotoUrl: null, championTeamName: null, championCaption: null,
     championShowcases: [
       { id: "s3", seasonLabel: "Season 3", title: "", subtitle: "Juara turnamen PLP Season 3.", championTeamName: "Kerja Bakti Turtle", imageUrl: "/fixtures/season-3-champion-v011.png", mobileImageUrl: null, ctaLabel: null, ctaHref: null, isActive: true, sortOrder: 0, createdAt: 3, updatedAt: 3, hasImage: true, willAppearOnHomepage: true },
       { id: "s2", seasonLabel: "Season 2", title: "", subtitle: null, championTeamName: "Kredit Immortal", imageUrl: "/fixtures/season-3-champion-v011.png", mobileImageUrl: null, ctaLabel: null, ctaHref: null, isActive: true, sortOrder: 1, createdAt: 2, updatedAt: 2, hasImage: true, willAppearOnHomepage: true },

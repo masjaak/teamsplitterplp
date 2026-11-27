@@ -1,5 +1,4 @@
 import { type FormEvent, useState } from "react";
-import { MessageCircle, Send } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -40,6 +39,7 @@ export function ProfileReviewCard({
   const [reviewText, setReviewText] = useState("");
   const [consentPublic, setConsentPublic] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [open, setOpen] = useState(false);
   const publicTag = normalizePublicTagForSubmit(defaultPublicTag);
   const displayNameSuspicious = detectSuspiciousUserText(displayName).suspicious;
   const reviewTextSuspicious = detectSuspiciousUserText(reviewText).suspicious;
@@ -80,22 +80,20 @@ export function ProfileReviewCard({
   }
 
   return (
-    <section className="soft-card mt-5 p-5 sm:p-6">
-      <div className="flex items-start gap-3">
-        <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ink)]/8 text-[var(--ink)]">
-          <MessageCircle className="h-5 w-5" aria-hidden />
-        </div>
-        <div className="min-w-0">
-          <p className="eyebrow">Review Publik</p>
-          <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Review untuk Pak Login Pak</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-            Review yang disetujui bisa tampil di landing page. Email, nomor HP, dan ID MLBB tidak
-            ikut disimpan di review.
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+    // Pen aEMNq "Community review entry": collapsed until the member asks to write.
+    <section className="plp-m-section">
+      <h2 className="plp-m-section-title">Cerita untuk PLP</h2>
+      <p className="plp-m-body-secondary">
+        Review hanya dipublikasikan setelah persetujuanmu dan moderasi. Email, nomor HP, dan ID MLBB
+        tidak ikut disimpan.
+      </p>
+      {!open ? (
+        <button type="button" onClick={() => setOpen(true)} className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed" aria-expanded={false}>
+          Tulis review
+        </button>
+      ) : null}
+      {open ? (
+      <form onSubmit={handleSubmit} className="plp-m-form">
         <label className="block">
           <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Display name</span>
           <input
@@ -174,12 +172,12 @@ export function ProfileReviewCard({
         <button
           type="submit"
           disabled={submitting || hasUnsafeInput}
-          className="soft-button-primary inline-flex w-full items-center justify-center gap-2 disabled:opacity-60"
+          className="plp-m-btn"
         >
-          <Send className="h-4 w-4" />
           {submitting ? "Mengirim..." : "Kirim Review"}
         </button>
       </form>
+      ) : null}
     </section>
   );
 }

@@ -20,8 +20,8 @@ Fonts: `font/display` Bricolage Grotesque → `/fonts/plp-bricolage-700.woff2`; 
 | room-detail → iuP7g q5QR0 YNTmM rGeit t0o7y ONIUT | `/room/$roomCode` | pending |
 | map → m8b3pW EHvnp xRpMF Z6wE2E H69I0 Rnpaz; selected sjZ7t r2TsB6 | `/map`, `/distribution-map` | pending |
 | history → P19DqG TFvKp oloEL Oqctj pZUKp IQvmy; detail R1iOYH gfbJz; empty g83pzu dm30S | `/history` | pending |
-| passport → S6r1I PmUbP c61z6B s63DSv sbeVv kRmUo | `/profile` | pending |
-| edit → lSqpv CS6am GQc2j lJ4Qn xu6G1 T5b3G1; validation a8UkbX; failure jixni; unsaved b7u1L kPHzS | `/profile` edit mode | pending |
+| passport → S6r1I PmUbP c61z6B s63DSv sbeVv kRmUo | `/profile` | **Implemented (batch B2)** |
+| edit → lSqpv CS6am GQc2j lJ4Qn xu6G1 T5b3G1; validation a8UkbX; failure jixni; unsaved b7u1L kPHzS | `/profile` edit mode | **Partial (B2)**: header, back button, Pen inputs/buttons via class bridge; fieldset layout, validation/failure/unsaved frames pending |
 | inbox (observed error) → s3nPVd VElCb | `/inbox` | pending |
 | review (existing fields) → pH0Fp Yi6m8 | pending-review state of `/home`/`/profile` | pending |
 | auth-expired → K88uIj RLUUB | expired-session recovery | pending |
@@ -43,3 +43,5 @@ Decision: extend V01.3 (tokens, type, keycap buttons, feedback, plain lists, inv
   - Removed legacy sections with no frame: hero image, "Apa itu PLP" stats, feature rail, active-room summary. All destinations stay reachable from the nav (Room, History, Profil) and "Buka official merch".
   - Install and push prompts stay (frame note: "Promosi instalasi/notifikasi hanya ditampilkan secara kontekstual"), restyled to Pen feedback `kdmxX`.
 - Desktop nav hides icons (design `BRyiG` is label-only).
+- Passport: badges (no frame) shown as a plain list under the folio; "Contoh tampilan · identitas disamarkan" footnote omitted (sample-only); folio "Bergabung" sits in the 2-column grid on phones instead of its own inline row.
+- Legacy class bridge: `soft-input`, `soft-card`, `soft-button*`, `eyebrow` inside `.plp-app-shell`/`.plp-m-scope` render as Pen inputs/keycaps/surfaces.

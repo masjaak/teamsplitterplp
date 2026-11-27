@@ -47,3 +47,16 @@ Home (`/home`) from Gux6j/OGo6M, then Passport/Edit, then remaining screens per 
 - Evidence: `qa/member-redesign/shots/cmp-home-{320,390,768,1440}.png` (left Pen V01.3 export, right harness). Widths 320–1440: no horizontal overflow, 0 console errors; states verified/empty/loading/pending captured.
 - Checks: 4629 tests (1 flaky `convex/bracketAccess.integration.test.ts` passed on rerun), typecheck, build, route-smoke 50/50.
 - Harness fixture images are copied from the design `assets/` folder and git-ignored: `cp …/plp-member-app-design-v01/assets/{charity-match,season-3-champion}-v011.png qa/member-redesign/fixtures/`.
+
+## Batch B2 — Player Passport (Pen s63DSv/S6r1I, folio ITEeH/IJEaT) + edit entry
+- `ProfilePage.tsx` view rebuilt: title + Edit Profil, status notices, inverse folio (Clerk avatar opens account modal, name, IGN, status line, rank/role/joined), Profil main fields, Partisipasi turnamen, private-account panel, review entry, Bantuan akun (member link, Lapor admin, Keluar). All mutations/logic unchanged.
+- Edit mode: Pen "Kembali ke Passport" + header; ProfileForm restyled through the legacy class bridge (markup unchanged).
+- Removed dead `profile-v2` dossier CSS (153 lines).
+- Evidence: `qa/member-redesign/shots/cmp-profile-{390,1440}.png`. 320–1440 no overflow, 0 console errors.
+- Checks: 4628/4628 tests, typecheck, build, route-smoke 50/50.
+
+## Not done yet (next batches)
+- Edit form fieldset layout + validation/failure/unsaved frames (a8UkbX, jixni, b7u1L/kPHzS).
+- C: rooms, room detail, map, history, inbox, review/pending, auth-expired frames.
+- D: sign-in/up, callback, app-launch, complete-profile, merch, tournament, bracket, members (extensions; use `plp-m-scope`).
+- E/F: auth performance measurements, bundle/PWA work, authenticated + security regression (needs two authorized Clerk test identities).
