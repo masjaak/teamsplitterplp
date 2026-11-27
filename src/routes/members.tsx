@@ -1,4 +1,6 @@
-// /members — internal member directory (authenticated app shell).
+// /members — internal member directory (authenticated, outside the tab shell).
+// No Pen frame: V01.3 extension via .plp-m-scope (page intro, Pen inputs,
+// plain list rows) — see docs/MEMBER-DESIGN-MAPPING.md.
 //
 // Phase 4: members/admins search the Database Member as the source of
 // truth. The server requires an eligible linked member profile and returns
@@ -8,7 +10,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { ArrowLeft, Search, Users } from "lucide-react";
+import { ArrowLeft, MagnifyingGlass } from "@phosphor-icons/react/ssr";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getMembersBackNavigationState } from "@/lib/members-navigation";
 import {
@@ -35,17 +38,6 @@ function MembersPage() {
   const [role, setRole] = useState("");
   const [province, setProvince] = useState("");
 
-  const result = useQuery(anyApi.memberDirectory.searchSafeMemberDatabaseRows, {
-    search: search.trim() || undefined,
-    role: role.trim() || undefined,
-    province: province.trim() || undefined,
-    limit: 50,
-  }) as SearchResult | undefined;
-
-  const loading = result === undefined;
-  const slowLoading = useSlowLoading(loading);
-  const rows = useMemo(() => result?.rows ?? [], [result]);
-
   function handleBackClick() {
     const state =
       typeof window === "undefined"
@@ -61,101 +53,158 @@ function MembersPage() {
   }
 
   return (
-    <main className="page-shell calm">
-      <div className="page-frame mx-auto max-w-2xl py-8">
+    <div className="plp-m-scope plp-m-members">
+      <main className="plp-m-page">
         <button
           type="button"
           onClick={handleBackClick}
-          className="members-back-button soft-button-secondary mb-5 w-auto gap-1.5"
+          className="members-back-button plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed"
           aria-label="Kembali dari Database Member"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
+          <ArrowLeft size={20} aria-hidden />
           Kembali
         </button>
 
-        <header className="mb-6">
-          <p className="eyebrow">Komunitas</p>
-          <h1 className="hero-display-md mt-1">Database Member PLP</h1>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+        <header className="plp-m-intro">
+          <h1 className="plp-m-page-title">Database Member PLP</h1>
+          <p className="plp-m-body-secondary">
             Cari bapak-bapak berdasarkan nickname, role, rank, atau domisili.
           </p>
         </header>
 
-        {/* Filters */}
-        <div className="grid gap-2 sm:grid-cols-4">
-          <label className="member-search-field relative sm:col-span-2">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+        <div className="plp-m-members-filters">
+          <div className="plp-m-field-group plp-m-members-search">
+            <label htmlFor="members-search" className="plp-m-field-label">
+              Cari member
+            </label>
+            <div className="member-search-field">
+              <MagnifyingGlass size={20} aria-hidden />
+              <input
+                id="members-search"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Nickname, username, kota…"
+                className="soft-input"
+              />
+            </div>
+          </div>
+          <div className="plp-m-field-group">
+            <label htmlFor="members-role" className="plp-m-field-label">
+              Role
+            </label>
             <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nickname, username, kota…"
-              className="soft-input w-full"
+              id="members-role"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              placeholder="Contoh: Mid"
+              className="soft-input"
             />
-          </label>
-          <input
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            placeholder="Filter role"
-            className="soft-input"
-          />
-          <input
-            value={province}
-            onChange={(e) => setProvince(e.target.value)}
-            placeholder="Filter provinsi"
-            className="soft-input"
-          />
+          </div>
+          <div className="plp-m-field-group">
+            <label htmlFor="members-province" className="plp-m-field-label">
+              Provinsi
+            </label>
+            <input
+              id="members-province"
+              value={province}
+              onChange={(e) => setProvince(e.target.value)}
+              placeholder="Contoh: Jawa Barat"
+              className="soft-input"
+            />
+          </div>
         </div>
 
-        {loading && slowLoading && (
-          <p className="mt-6 text-sm text-[var(--ink-muted)]">Memuat member…</p>
-        )}
-
-        {!loading && rows.length === 0 && (
-          <div className="soft-card mt-6 flex flex-col items-center gap-3 p-10 text-center">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-frame)] text-[var(--ink-muted)]">
-              <Users className="h-6 w-6" aria-hidden />
-            </div>
-            <p className="text-sm text-[var(--ink-secondary)]">
-              Belum ketemu member yang cocok, pak.
-            </p>
-          </div>
-        )}
-
-        {rows.length > 0 && (
-          <div className="mt-6 space-y-2">
-            {rows.map((row, index) => (
-              <MemberCard key={index} row={row} />
-            ))}
-          </div>
-        )}
-      </div>
-    </main>
+        <RouteErrorBoundary
+          fallback={(retry) => (
+            <section className="plp-m-feedback plp-m-feedback--error" role="alert">
+              <p className="plp-m-feedback-title">Database member belum berhasil dimuat.</p>
+              <p className="plp-m-body-secondary">Filter tetap tersimpan. Coba lagi sebentar.</p>
+              <button
+                type="button"
+                onClick={retry}
+                className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
+              >
+                Coba Lagi
+              </button>
+            </section>
+          )}
+        >
+          <MemberResults search={search} role={role} province={province} />
+        </RouteErrorBoundary>
+      </main>
+    </div>
   );
 }
 
-function MemberCard({ row }: { row: SafeMemberDatabaseRow & { displayName: string | null } }) {
+function MemberResults({
+  search,
+  role,
+  province,
+}: {
+  search: string;
+  role: string;
+  province: string;
+}) {
+  const result = useQuery(anyApi.memberDirectory.searchSafeMemberDatabaseRows, {
+    search: search.trim() || undefined,
+    role: role.trim() || undefined,
+    province: province.trim() || undefined,
+    limit: 50,
+  }) as SearchResult | undefined;
+
+  const loading = result === undefined;
+  const slowLoading = useSlowLoading(loading);
+  const rows = useMemo(() => result?.rows ?? [], [result]);
+
+  if (loading) {
+    return slowLoading ? (
+      <p className="plp-m-body-secondary" aria-busy="true">
+        Memuat member…
+      </p>
+    ) : null;
+  }
+  if (rows.length === 0) {
+    return (
+      <section className="plp-m-section">
+        <h2 className="plp-m-subheading">Belum ketemu member yang cocok, pak.</h2>
+        <p className="plp-m-body-secondary">Coba kata kunci lain atau kosongkan filter.</p>
+      </section>
+    );
+  }
+  return (
+    <section className="plp-m-section" aria-label="Hasil pencarian member">
+      <p className="plp-m-list-meta" aria-live="polite">
+        {result.total > rows.length
+          ? `Menampilkan ${rows.length} dari ${result.total} member`
+          : `${rows.length} member`}
+      </p>
+      <ul className="plp-m-list">
+        {rows.map((row, index) => (
+          <li key={index}>
+            <MemberRow row={row} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// Status is plain metadata text (no coloured pills) to match V01.3 list rows.
+function MemberRow({ row }: { row: SafeMemberDatabaseRow & { displayName: string | null } }) {
   const name = formatMemberDisplayName(row);
   const location = formatMemberLocation(row);
   const { role, rank } = formatMemberRoleRank(row);
   const badge = deriveMemberStatusBadge(row.status);
-  const toneClass =
-    badge.tone === "emerald"
-      ? "bg-emerald-500/15 text-emerald-700"
-      : badge.tone === "sky"
-        ? "bg-sky-500/15 text-sky-700"
-        : "bg-zinc-500/15 text-zinc-600";
 
   return (
-    <div className="soft-card flex items-center justify-between gap-3 p-4">
-      <div className="min-w-0">
-        <p className="truncate font-semibold text-[var(--ink)]">{name}</p>
-        <p className="mt-0.5 truncate text-xs text-[var(--ink-secondary)]">
-          {role} · {rank}
-        </p>
-        <p className="mt-0.5 truncate text-xs text-[var(--ink-muted)]">{location}</p>
-      </div>
-      <span className={"shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold " + toneClass}>
-        {badge.label}
+    <div className="plp-m-list-row plp-m-member-row">
+      <span className="plp-m-subheading plp-m-truncate">{name}</span>
+      <span className="plp-m-body-secondary plp-m-truncate">
+        {role} · {rank}
+      </span>
+      <span className="plp-m-list-meta plp-m-truncate">
+        {location} · {badge.label}
       </span>
     </div>
   );

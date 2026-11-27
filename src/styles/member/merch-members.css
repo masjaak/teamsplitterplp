@@ -1,1 +1,45 @@
 /* Member redesign — merch-members. Scope every selector under body :is(.plp-app-shell, .plp-m-scope). */
+
+/* /members (frameless extension): surface/base page, 960 reading width,
+ * Pen field groups for filters, plain list rows for results. */
+body .plp-m-scope.plp-m-members {
+  min-height: 100dvh;
+  background: var(--m-surface-base);
+}
+body .plp-m-scope.plp-m-members > .plp-m-page {
+  max-width: 960px;
+  margin: 0 auto;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-members-filters {
+  display: grid;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .member-search-field {
+  position: relative;
+}
+body :is(.plp-app-shell, .plp-m-scope) .member-search-field > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: var(--m-text-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .member-search-field input {
+  width: 100%;
+  padding-left: 44px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-member-row {
+  min-width: 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-members-filters {
+    grid-template-columns: 2fr 1fr 1fr;
+    column-gap: 24px;
+  }
+}
