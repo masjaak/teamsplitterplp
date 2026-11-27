@@ -213,7 +213,8 @@ function DashboardPage() {
 
             {/* Map with mode toggle */}
             <section className="map-v2-map-stage space-y-3">
-              <div className="flex items-center justify-between">
+              {/* Wraps on narrow phones (320px) so the mode toggle never widens the page. */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold text-[var(--ink)]">Peta Sebaran</h2>
                 <MapModeToggle mode={mode} onChange={setMode} />
               </div>
