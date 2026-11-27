@@ -7,6 +7,17 @@ const out = `qa/issue-21/browser-${label}`;
 await mkdir(out, { recursive: true });
 const expected = JSON.parse(await readFile("qa/issue-21-live-summary.json", "utf8")).reviews;
 const results = [];
+async function authorizePreview(context) {
+  if (!authFile) return;
+  const auth = JSON.parse(await readFile(authFile, "utf8"));
+  assert.equal(new URL(auth.url).origin, new URL(url).origin);
+  assert.ok((await context.request.get(auth.url)).ok());
+  // Manifest requests omit browser credentials; relay the real authenticated response.
+  await context.route(`${new URL(url).origin}/manifest.webmanifest*`, async (route) => {
+    const response = await context.request.get(route.request().url());
+    await route.fulfill({ response });
+  });
+}
 for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
   const browser = await driver.launch({
     headless: false,
@@ -43,11 +54,7 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
       });
       const row = { engine, width, errors, failedMedia };
       try {
-        if (authFile) {
-          const auth = JSON.parse(await readFile(authFile, "utf8"));
-          assert.equal(new URL(auth.url).host, new URL(url).host);
-          await context.request.get(auth.url);
-        }
+        await authorizePreview(context);
         await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
         await page.waitForFunction(
           () => document.querySelector('.plp-editorial-dots [aria-setsize="20"]'),
@@ -155,15 +162,14 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
           await page.waitForTimeout(250);
           row.autoplay.push(await selected());
           const position = Number(await selected()) - 1;
-          const review =
-            label === "preview"
-              ? (liveReviews?.[position] ?? expected[position])
-              : expected[position];
+          const review = Boolean(authFile)
+            ? (liveReviews?.[position] ?? expected[position])
+            : expected[position];
           const figure = page.locator(".plp-editorial-review-story:not([aria-hidden])");
           assert.ok((await figure.locator("figcaption").innerText()).includes(review.username));
           const img = figure.locator(".plp-editorial-avatar img");
           if (await img.count()) assert.equal(await img.getAttribute("src"), review.avatarUrl);
-          if (position === 1 && (review.avatarUrl || label !== "preview")) {
+          if (position === 1 && (review.avatarUrl || !authFile)) {
             await page.waitForFunction(() => {
               const i = document.querySelector(
                 ".plp-editorial-review-story:not([aria-hidden]) img",
@@ -205,9 +211,31 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
         await page.screenshot({ path: `${dir}/reviews.png` });
         // Warm-cache geometry and a fresh automatic transition after reload.
         await page.reload({ waitUntil: "domcontentloaded" });
+        await page.bringToFront();
+        await page.waitForFunction(
+          () =>
+            document.querySelector('.plp-editorial-dots [aria-setsize="20"]') &&
+            document.querySelector(".plp-champions-track")?.dataset.scrollDriven === "true",
+        );
+        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
         await page.locator("#reviews").scrollIntoViewIfNeeded();
-        await page.waitForFunction(() => document.querySelector(".plp-editorial-dots button"));
+        await page.evaluate(() => document.activeElement.blur());
         await page.mouse.move(1, 1);
+        await page.waitForFunction(() => {
+          const card = document.querySelector(".plp-editorial-review")?.getBoundingClientRect();
+          return (
+            document.visibilityState === "visible" &&
+            card &&
+            card.bottom > 0 &&
+            card.top < innerHeight &&
+            document.querySelector(".plp-editorial-review-quotes")?.getAttribute("aria-live") ===
+              "off"
+          );
+        });
         const warm = await selected();
         await page.waitForFunction(
           (before) =>
@@ -223,6 +251,14 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
       } catch (e) {
         row.status = "FAIL";
         row.failure = e.message;
+        row.view = await page.evaluate(() => ({
+          visible: document.visibilityState,
+          card: document.querySelector(".plp-editorial-review")?.getBoundingClientRect().toJSON(),
+          motionLive: document
+            .querySelector(".plp-editorial-review-quotes")
+            ?.getAttribute("aria-live"),
+          focused: document.activeElement?.tagName,
+        }));
         await page.screenshot({ path: `${dir}/failure.png` });
       }
       await context.close();
@@ -236,10 +272,7 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
       reducedMotion: "reduce",
     });
     const page = await context.newPage();
-    if (authFile) {
-      const auth = JSON.parse(await readFile(authFile, "utf8"));
-      await context.request.get(auth.url);
-    }
+    await authorizePreview(context);
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelector(".plp-editorial-dots button"));
     const reduced = { engine, reduced: true, widths: [] };

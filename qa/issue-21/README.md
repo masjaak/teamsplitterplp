@@ -1,6 +1,6 @@
 # Landing issue 21 verification
 
-Status: implementation under final verification; frontend production deployment pending.
+Status: the implementation checkpoint is verified. Final deployment identity and live verification are recorded in `/Users/masjak/qa/issue-21-production-release.md` and PR #22.
 
 ## Scope and authority
 
@@ -79,7 +79,20 @@ hard-coded 05:02 tick had fallen behind the real clock. Runtime scheduler is unc
 
 ## Release ledger
 
-Preview, final canonical release checks, deployed SHA and domain evidence: pending.
+Preview: https://teamsplitterplp-f9hxvb4vd-masjaaks-projects.vercel.app (protected),
+source `e6a01d1ed9f2b5a20ffb08094cf19840d5716980`, PR #22.
+All ten canonical release gates passed on that implementation commit. The final
+QA-harness commit is verified again through the canonical pipeline before release.
+The first Preview warm-cache checker moved to Reviews before hydration completed;
+its captured timeout shows Closing/offscreen, where autoplay correctly pauses.
+The corrected checker waits for data/fonts/pinned geometry, then asserts visible
+eligible reviews before testing progression. Protected Preview manifest requests
+are relayed through the actual authenticated cookie jar: the server returns the
+original HTTP 200 manifest bytes; no app response is mocked and protection remains
+on. Original Preview failures are preserved under `browser-preview/`; follow-up
+results are under `browser-preview-r2/`.
+Final production URL, commit/deployment identity, rollback reference and real
+post-release movies are recorded in the final release report linked above.
 Protected Hero/Hall/portal, Community, Activity, Map, Merch, Closing and Footer source
 remain untouched. No backend migration, private-profile projection or fake CMS content
 is included beyond the separately authorized one-field avatar RPC correction.
