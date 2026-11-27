@@ -10,6 +10,7 @@ type Watch = {
   listeners: Set<() => void>;
   result?: Result;
   inFlight?: Promise<void>;
+  stale?: boolean;
 };
 type FetchToken = (options: { forceRefreshToken: boolean }) => Promise<string | null | undefined>;
 
@@ -81,12 +82,21 @@ export class PlpRuntimeClient {
     throw new Error(body.errorMessage ?? "Server Error");
   }
 
-  private refresh(watch: Watch) {
-    watch.inFlight ??= this.call("query", watch.name, watch.args)
+  private refresh(watch: Watch): Promise<void> {
+    // Invalidated mid-flight (auth arrived, a write committed): that response is outdated, run again.
+    if (watch.inFlight) {
+      watch.stale = true;
+      return watch.inFlight;
+    }
+    watch.inFlight = this.call("query", watch.name, watch.args)
       .then((value): Result => ({ ok: true, value }))
       .catch((error: Error): Result => ({ ok: false, error }))
       .then((result) => {
         watch.inFlight = undefined;
+        if (watch.stale) {
+          watch.stale = false;
+          return this.refresh(watch);
+        }
         watch.result = result;
         for (const listener of [...watch.listeners]) listener();
       });

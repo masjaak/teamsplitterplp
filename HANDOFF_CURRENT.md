@@ -9,8 +9,13 @@ Read this file before starting any new task. Update the **Recent changes** secti
 ## Landing release coordination — issue 17
 
 - PR #18 released Landing commit `0c8c6fc` as `dpl_9P2A3npPAYxNFAcTsL7hqMfja5yh`; all ten canonical gates, native comparisons, and actual production recordings completed. The later member release `ba11420` / `dpl_5xddnxCgADXRk9pwQWoXv33caRfo` replaced its Landing runtime files with the older source.
-- The forward candidate preserves the already-live member fixes unchanged and restores the reviewed Landing correction. A fresh Hall module query version protects caches populated during the intervening deployment. Deploy only the canonical union containing both workstreams; do not redeploy a checkout that omits the Landing release.
+- The forward candidate preserves the already-live member fixes unchanged and restores the reviewed Landing correction. Fresh Hall module and review-font URLs protect caches populated during the intervening deployment. The later live deployment `dpl_APXNukLmYaUhFf3quS3Hxq3J4wHd` also includes `dcdf26b`; its uploaded runtime-client file matched SHA-1 `8ca279db1063baf4a42392922bd6498d20b1ba66`. That source is preserved unchanged too. Deploy only the canonical union containing both workstreams; do not redeploy a checkout that omits the Landing release.
 - The owner selected “Keep Landing-only; report separately” for the observed Clerk startup / CDN cookie diagnostics. This workstream does not repair authentication or backend/migration logic.
+
+## "Loading profil lu Pak..." fix released (2026-11-27, Claude Code)
+
+- Root cause: SignedInWithProfileGate subscribes getMyProfile in a child effect, before ConvexProviderWithClerk's setAuth effect, so the first request carried no token ("Unauthorized"). When the token arrived, PlpRuntimeClient.invalidate() reused that still-in-flight request (`inFlight ??=`) and the gate kept the unauthenticated result. Fix `dcdf26b`: invalidation during a flight marks the watch stale and refetches. Regression test in plp-runtime-client.test.ts.
+- Not verified with a real signed-in session (no browser session available to the agent; Clerk bot protection).
 
 ## P0 member launch/onboarding fixes released (2026-11-27, Claude Code)
 
