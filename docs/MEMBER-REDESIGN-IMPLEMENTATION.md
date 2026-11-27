@@ -21,3 +21,19 @@ Mapping and deviations: `docs/MEMBER-DESIGN-MAPPING.md`.
 
 ## Next
 Home (`/home`) from Gux6j/OGo6M, then Passport/Edit, then remaining screens per mapping. Auth/onboarding wait for owner decision on missing frames.
+
+## Owner decisions (2026-11-27, continuation prompt)
+- Screens without frames (sign-in/up, callback, app-launch, complete-profile, merch, tournament, bracket, members): **extend V01.3 design system**, documented as extensions.
+- Icons: **Phosphor** (`@phosphor-icons/react`) in the member interface only; lucide stays for landing/admin.
+- **Akun** button: implemented with Clerk `openUserProfile()` (same API ProfilePage already uses).
+- Visual QA without auth: isolated harness `qa/member-redesign/` (own Vite root; aliases `convex/react` and `@clerk/tanstack-react-start` to synthetic fixtures; not in the app build). Final auth/security checks still need real authorized test identities.
+
+## Batch A — shell verification (commit below)
+- Harness: `npx vite --config qa/member-redesign/vite.config.ts` → http://localhost:5199/?state=verified|pending|loading&path=/home ; screenshots: `node qa/member-redesign/shoot.mjs`.
+- Measured (verified + pending, widths 320/375/390/430/768/1024/1440): no horizontal overflow; header 65px mobile (Pen 64 + 1 rule), 81px desktop (Pen 80 + 1); mobile nav ≤1023, desktop nav ≥1024; pending-review shows only Home/Inbox/Profil; Akun desktop-only, click → `openUserProfile`; 0 console errors.
+- Fixed: mobile nav item 61.5px → 56px (legacy `py-1.5` padding).
+- Comparisons: `qa/member-redesign/shots/cmp-header-390.png`, `cmp-header-1440.png` (left Pen export, right implementation).
+- Kept spec over export: active desktop item has the 2px bottom rule (`BRyiG` stroke); Akun renders as the `ZtxZk` secondary keycap (export shows text only).
+- Bundle: shell entry chunk +15,971 B raw / +4,237 B gzip vs canonical `96be682` (Phosphor SSR icons carry all weights).
+- Shared keycap button `.plp-m-btn` / `--secondary` (Pen Cbevr/ZtxZk: 48px face, hover accent, 1px press).
+- Checks: 4624/4624 tests, typecheck, build, route-smoke 50/50.

@@ -58,3 +58,22 @@ describe("member shell matches the Pen header/nav frames", () => {
     expect(css).toContain("prefers-reduced-motion: reduce");
   });
 });
+
+describe("batch A: Phosphor icons, Akun button, shared button", () => {
+  it("uses Phosphor (selective SSR imports) instead of lucide in the shell", () => {
+    expect(shell).not.toContain('from "lucide-react"');
+    expect(shell).toMatch(/from "@phosphor-icons\/react\/ssr"/);
+    for (const icon of ["House", "GameController", "MapTrifold", "Clock", "IdentificationCard", "Bell"])
+      expect(shell).toContain(icon);
+  });
+
+  it("opens the Clerk account modal from the Akun button (no custom account logic)", () => {
+    expect(shell).toContain("openUserProfile()");
+    expect(shell).toMatch(/>\s*Akun\s*</);
+  });
+
+  it("defines the keycap button from Pen Cbevr/ZtxZk (48px face, press depth 1px)", () => {
+    expect(css).toMatch(/\.plp-m-btn\s*\{[^}]*min-height:\s*48px;/s);
+    expect(css).toMatch(/\.plp-m-btn:active[^{]*\{[^}]*translateY\(1px\)/s);
+  });
+});

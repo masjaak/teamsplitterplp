@@ -121,8 +121,7 @@ body .plp-app-shell .plp-desktop-nav a[aria-current="page"] {
 }
 
 /* Icon-only compact button — W25BR (48 box, 44 face). */
-body .plp-app-shell .plp-app-header-actions a,
-body .plp-app-shell .plp-app-header-actions button {
+body .plp-app-shell .plp-app-header-actions a {
   width: 44px;
   height: 44px;
   border: 1px solid var(--m-border-control);
@@ -150,6 +149,7 @@ body .plp-app-shell .plp-mobile-nav a {
   position: relative;
   min-height: 56px;
   gap: 4px;
+  padding: 0;
   border-radius: var(--m-radius-button);
   background: var(--m-surface-raised);
   color: var(--m-text-primary);
@@ -212,7 +212,70 @@ body .plp-app-shell button:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   body .plp-app-shell .plp-desktop-nav a,
-  body .plp-app-shell .plp-mobile-nav a {
+  body .plp-app-shell .plp-mobile-nav a,
+  body .plp-app-shell .plp-m-btn {
     transition: none;
+  }
+}
+
+/* Keycap button — Pen Cbevr (primary) / ZtxZk (secondary): 48px face, 4px base,
+ * hover = accent face, pressed = 1px travel with the shadow collapsed. */
+body .plp-app-shell .plp-m-btn {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  border: 1px solid var(--m-border-default);
+  border-radius: var(--m-radius-button);
+  padding: 0 16px;
+  background: var(--m-surface-inverse);
+  color: var(--m-text-inverse);
+  box-shadow: var(--m-button-shadow);
+  font-family: var(--m-font-interface);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--m-hover-duration) var(--m-easing),
+    color var(--m-hover-duration) var(--m-easing),
+    transform 160ms var(--m-easing),
+    box-shadow 160ms var(--m-easing);
+}
+body .plp-app-shell .plp-m-btn--secondary {
+  border-color: var(--m-text-primary);
+  background: var(--m-surface-raised);
+  color: var(--m-text-primary);
+}
+@media (hover: hover) {
+  body .plp-app-shell .plp-m-btn:hover {
+    border-color: var(--m-text-primary);
+    background: var(--m-accent-primary);
+    color: var(--m-text-primary);
+  }
+}
+body .plp-app-shell .plp-m-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+  transition-duration: 80ms;
+}
+body .plp-app-shell .plp-m-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Akun lives in the desktop header only (absent from the 390 header Kn47Q). */
+body .plp-app-shell .plp-app-header-actions .plp-m-account {
+  display: none;
+  width: 76px;
+  height: auto;
+  margin-bottom: 0;
+}
+@media (min-width: 1024px) {
+  body .plp-app-shell .plp-app-header-actions .plp-m-account {
+    display: inline-flex;
   }
 }

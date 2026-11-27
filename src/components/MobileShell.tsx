@@ -17,7 +17,15 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, History, Home, MapPin, User, Users } from "lucide-react";
+import { useClerk } from "@clerk/tanstack-react-start";
+import {
+  Bell,
+  Clock,
+  GameController,
+  House,
+  IdentificationCard,
+  MapTrifold,
+} from "@phosphor-icons/react/ssr";
 import { InAppNotificationPopup } from "./InAppNotificationPopup";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import {
@@ -33,21 +41,21 @@ type TabSpec = {
   id: MemberTab;
   to: string;
   label: string;
-  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
 };
 
 const TABS: TabSpec[] = [
-  { id: "home", to: "/home", label: "Home", icon: Home },
-  { id: "room", to: "/jadwal", label: "Room", icon: Users },
-  { id: "map", to: "/map", label: "Map", icon: MapPin },
-  { id: "history", to: "/history", label: "History", icon: History },
-  { id: "profile", to: "/profile", label: "Profil", icon: User },
+  { id: "home", to: "/home", label: "Home", icon: House },
+  { id: "room", to: "/jadwal", label: "Room", icon: GameController },
+  { id: "map", to: "/map", label: "Map", icon: MapTrifold },
+  { id: "history", to: "/history", label: "History", icon: Clock },
+  { id: "profile", to: "/profile", label: "Profil", icon: IdentificationCard },
 ];
 
 const PENDING_REVIEW_TABS: TabSpec[] = [
-  { id: "home", to: "/home", label: "Home", icon: Home },
+  { id: "home", to: "/home", label: "Home", icon: House },
   { id: "inbox", to: "/inbox", label: "Inbox", icon: Bell },
-  { id: "profile", to: "/profile", label: "Profil", icon: User },
+  { id: "profile", to: "/profile", label: "Profil", icon: IdentificationCard },
 ];
 
 export function MobileShell({
@@ -87,7 +95,7 @@ export function MobileShell({
                       preload={false}
                       aria-current={active ? "page" : undefined}
                     >
-                      <Icon className="h-[18px] w-[18px]" aria-hidden />
+                      <Icon size={20} aria-hidden />
                       <span>{tab.label}</span>
                     </Link>
                   );
@@ -97,6 +105,7 @@ export function MobileShell({
                 <RouteErrorBoundary fallback={null}>
                   <InboxBell />
                 </RouteErrorBoundary>
+                <AccountButton />
               </div>
             </div>
           </header>
@@ -125,7 +134,7 @@ export function MobileShell({
                         : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
                     }
                   >
-                    <Icon className={"h-5 w-5 " + (active ? "" : "opacity-80")} aria-hidden />
+                    <Icon size={20} aria-hidden />
                     <span
                       className={
                         "text-[10px] font-semibold leading-none tracking-wide " +
@@ -146,6 +155,15 @@ export function MobileShell({
   );
 }
 
+function AccountButton() {
+  const clerk = useClerk();
+  return (
+    <button type="button" className="plp-m-btn plp-m-btn--secondary plp-m-account" onClick={() => clerk.openUserProfile()}>
+      Akun
+    </button>
+  );
+}
+
 function InboxBell() {
   const summary = useQuery(anyApi.notifications.unreadSummary, {}) as UnreadSummary | undefined;
   const current = summary ?? { count: 0, capped: false };
@@ -158,7 +176,7 @@ function InboxBell() {
       aria-label={unreadInboxLabel(current)}
       className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
     >
-      <Bell className="h-5 w-5" aria-hidden />
+      <Bell size={20} aria-hidden />
       {badge ? (
         <span className="absolute right-0 top-0 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
           {badge}
