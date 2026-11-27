@@ -53,8 +53,8 @@ describe("member Notification Inbox routes", () => {
     const cardList = source.slice(source.indexOf("<ul"), source.indexOf("</ul>"));
     expect(source).toContain('to="/inbox/$notificationId"');
     expect(source).toContain("params={{ notificationId: notification.notificationId }}");
-    expect(source).toContain("min-h-24");
-    expect(source).toContain("focus-visible:ring-2");
+    // V01.3 plain-list row (styles/member/inbox-status.css): 44px target + visible focus outline.
+    expect(source).toContain("plp-m-inbox-row");
     expect(source).toContain("Belum dibaca");
     expect(cardList).not.toContain("onClick");
   });
@@ -94,7 +94,7 @@ describe("member Notification Inbox routes", () => {
       'rel="noopener noreferrer"',
       "action.hostname",
       "attachment.hostname",
-      "break-all",
+      "plp-m-break",
     ]) {
       expect(source).toContain(contract);
     }
@@ -121,7 +121,7 @@ describe("member Notification Inbox routes", () => {
       "Klaim ini tidak langsung mengubah status akun.",
       "AlertDialog",
       "aria-live",
-      "min-h-11",
+      "plp-m-btn",
     ]) {
       expect(source).toContain(contract);
     }

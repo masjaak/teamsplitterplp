@@ -1,1 +1,153 @@
 /* Member redesign — inbox-status. Scope every selector under body :is(.plp-app-shell, .plp-m-scope). */
+
+/* Inbox — Pen VElCb (390) / s3nPVd (1440). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox {
+  max-width: 896px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-body,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* Pen WsZ8X "Inbox load error": 8px radius, 24px (40px desktop) padding, 28px icon,
+ * 24px display title. Neutral variant for empty / unavailable states (extension). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  border-radius: 8px;
+  padding: 24px;
+  background: var(--m-surface-subtle);
+  color: var(--m-text-primary);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-state--error {
+  background: var(--m-status-error-surface);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-state--error > svg {
+  color: var(--m-status-error);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-retry {
+  width: 100%;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-row {
+  min-height: 44px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-row:focus-visible {
+  outline: 2px solid var(--m-text-primary);
+  outline-offset: 2px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-row:not([data-unread]) .plp-m-subheading {
+  font-weight: 500;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-row[data-unread] .plp-m-subheading {
+  font-weight: 700;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-unread {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--m-text-primary);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--m-status-error);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-break {
+  overflow-wrap: anywhere;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-detail-body {
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-detail-image {
+  width: 100%;
+  max-height: 28rem;
+  border: 1px solid var(--m-border-default);
+  border-radius: var(--m-radius-surface);
+  object-fit: contain;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-detail-meta {
+  border-top: 1px solid var(--m-border-default);
+  padding-top: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-detail-skeleton {
+  min-height: 256px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-attachment {
+  width: 100%;
+  min-height: 44px;
+  border-width: 0 0 1px;
+  background: none;
+  text-align: left;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-attachment:disabled,
+body :is(.plp-app-shell, .plp-m-scope) span.plp-m-inbox-attachment {
+  color: var(--m-text-secondary);
+}
+
+/* Full-page member status screens (outside the shell) — extension of K88uIj/RLUUB. */
+body .plp-m-scope.plp-m-status-screen {
+  min-height: 100dvh;
+  background: var(--m-surface-base);
+}
+body .plp-m-scope.plp-m-status-screen .plp-app-header {
+  border-bottom: 1px solid var(--m-border-default);
+}
+/* The shell gets flex from Tailwind utilities; this header is outside the shell. */
+body .plp-m-scope.plp-m-status-screen .plp-app-header-inner,
+body .plp-m-scope.plp-m-status-screen .plp-app-brand {
+  display: flex;
+  align-items: center;
+}
+body .plp-m-scope.plp-m-status-screen .plp-m-page {
+  max-width: 896px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-status-action {
+  width: 100%;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-status-actions {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Review form — Pen pH0Fp (form 704 wide at 1440) / Yi6m8. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-review-form {
+  display: flex;
+  width: 100%;
+  max-width: 704px;
+  flex-direction: column;
+  gap: 24px;
+}
+
+@media (min-width: 768px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-inbox-state {
+    padding: 40px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) :is(.plp-m-inbox-retry, .plp-m-status-action) {
+    width: 180px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-status-actions {
+    flex-direction: row;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-status-actions > .plp-m-btn {
+    width: 180px;
+  }
+}

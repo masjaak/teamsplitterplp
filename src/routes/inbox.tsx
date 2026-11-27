@@ -2,7 +2,7 @@ import { useUser } from "@clerk/tanstack-react-start";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useConvex, useConvexAuth, useConvexConnectionState, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { AlertCircle, Bell, ChevronRight } from "lucide-react";
+import { Bell, WarningCircle } from "@phosphor-icons/react/ssr";
 import { useRef, useState } from "react";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
 import { formatNotificationDateTimeWib } from "../lib/history-date";
@@ -23,27 +23,24 @@ function InboxPage() {
   const { isAuthenticated: convexAuthenticated } = useConvexAuth();
   const connection = useConvexConnectionState();
   return (
-    <main className="page-shell calm overflow-x-hidden">
-      <div className="page-frame mx-auto max-w-2xl py-8">
-        <header className="mb-6">
-          <p className="eyebrow">Notifikasi</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-[28px]">
-            Inbox
-          </h1>
-        </header>
-        <RouteErrorBoundary
-          key={`inbox-${convexAuthenticated}-${connection.connectionCount}`}
-          fallback={(retry) => (
-            <InboxMessage
-              title="Inbox belum berhasil dimuat."
-              description="Periksa koneksi lalu coba lagi."
-              onRetry={retry}
-            />
-          )}
-        >
-          <InboxQuery />
-        </RouteErrorBoundary>
-      </div>
+    // Pen VElCb (390) / s3nPVd (1440); list, empty and loading states extend it.
+    <main className="plp-m-page plp-m-inbox">
+      <section className="plp-m-intro">
+        <h1 className="plp-m-page-title">Inbox</h1>
+        <p className="plp-m-body-secondary">Pengumuman dan informasi komunitas.</p>
+      </section>
+      <RouteErrorBoundary
+        key={`inbox-${convexAuthenticated}-${connection.connectionCount}`}
+        fallback={(retry) => (
+          <InboxMessage
+            title="Inbox belum berhasil dimuat."
+            description="Periksa koneksi lalu coba lagi."
+            onRetry={retry}
+          />
+        )}
+      >
+        <InboxQuery />
+      </RouteErrorBoundary>
     </main>
   );
 }
@@ -88,9 +85,9 @@ function InboxQueryAttempt({ retry }: { retry: () => void }) {
 
   if (inboxLifecycle === "initial_loading") {
     return (
-      <div className="space-y-3" aria-label="Memuat Inbox">
+      <div className="plp-m-inbox-loading" aria-busy="true" aria-label="Memuat Inbox">
         {[0, 1, 2].map((row) => (
-          <div key={row} className="h-24 animate-pulse rounded-2xl bg-[var(--surface-frame)]" />
+          <div key={row} className="plp-m-skeleton" />
         ))}
       </div>
     );
@@ -118,17 +115,15 @@ function InboxQueryAttempt({ retry }: { retry: () => void }) {
 
   if (safePage?.page.length === 0 && safePage.isDone && extraItems.length === 0) {
     return (
-      <div className="space-y-3">
+      <div className="plp-m-inbox-body">
         <InboxConnectionStatus lifecycle={inboxLifecycle} onRetry={retry} />
-        <div className="soft-card flex flex-col items-center gap-3 p-10 text-center">
-          <Bell className="h-7 w-7 text-[var(--ink-muted)]" aria-hidden />
-          <div>
-            <p className="text-base font-semibold text-[var(--ink)]">Belum ada notifikasi.</p>
-            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-              Notifikasi penting dari Pak Login Pak akan tersimpan di sini.
-            </p>
-          </div>
-        </div>
+        <section className="plp-m-inbox-state">
+          <Bell size={28} aria-hidden />
+          <h2 className="plp-m-section-title">Belum ada notifikasi.</h2>
+          <p className="plp-m-body-secondary">
+            Notifikasi penting dari Pak Login Pak akan tersimpan di sini.
+          </p>
+        </section>
       </div>
     );
   }
@@ -201,19 +196,19 @@ function InboxReady({
   onRetry: () => void;
 }) {
   return (
-    <div className="space-y-3">
+    <div className="plp-m-inbox-body">
       <InboxConnectionStatus lifecycle={connectionLifecycle} onRetry={onRetry} />
       {invalidRowCount > 0 ? (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900" role="status">
+        <p className="plp-m-feedback plp-m-feedback--warning" role="status">
           {invalidRowCount} notifikasi rusak disembunyikan dengan aman.
         </p>
       ) : null}
-      <ul className="space-y-3">
+      <ul className="plp-m-list">
         {page.page.map((notification) => (
           <RouteErrorBoundary
             key={notification.notificationId}
             fallback={
-              <li className="soft-card p-4 text-sm text-[var(--ink-muted)]">
+              <li className="plp-m-list-row plp-m-body-secondary">
                 Pesan ini tidak dapat ditampilkan.
               </li>
             }
@@ -224,22 +219,21 @@ function InboxReady({
       </ul>
 
       {lifecycle === "load_more_error" ? (
-        <div className="soft-card flex items-center justify-between gap-3 p-4 text-sm">
-          <span className="text-[var(--ink-secondary)]">Notifikasi berikutnya belum dimuat.</span>
-          <button type="button" onClick={onLoadMore} className="soft-button-secondary min-h-11">
+        <div className="plp-m-feedback plp-m-feedback--error" role="alert">
+          <p className="plp-m-feedback-title">Notifikasi berikutnya belum dimuat.</p>
+          <button type="button" onClick={onLoadMore} className="plp-m-btn plp-m-btn--secondary">
             Coba Lagi
           </button>
         </div>
       ) : lifecycle === "complete" ? (
-        <p className="py-3 text-center text-xs text-[var(--ink-muted)]">
-          Semua notifikasi sudah tampil.
-        </p>
+        <p className="plp-m-list-meta">Semua notifikasi sudah tampil.</p>
       ) : (
         <button
           type="button"
           onClick={onLoadMore}
           disabled={lifecycle === "loading_more"}
-          className="soft-button-secondary min-h-11 w-full disabled:opacity-60"
+          aria-busy={lifecycle === "loading_more" || undefined}
+          className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
         >
           {lifecycle === "loading_more" ? "Memuat…" : "Muat Lebih Banyak"}
         </button>
@@ -248,6 +242,7 @@ function InboxReady({
   );
 }
 
+// Plain list row: unread is carried by weight, a dot and visible "Belum dibaca" text — never color alone.
 function NotificationCard({ notification }: { notification: NotificationListItem }) {
   const unread = notification.readAt === null;
   return (
@@ -256,39 +251,21 @@ function NotificationCard({ notification }: { notification: NotificationListItem
         to="/inbox/$notificationId"
         params={{ notificationId: notification.notificationId }}
         preload={false}
-        className={`soft-card flex min-h-24 items-start gap-3 p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
-          unread ? "bg-[var(--surface-frame)]" : ""
-        }`}
+        className="plp-m-list-row plp-m-list-row--link plp-m-inbox-row"
+        data-unread={unread || undefined}
       >
-        <span className="relative mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--ink-secondary)]">
-          <Bell className="h-5 w-5" aria-hidden />
+        <span className="plp-m-list-meta plp-m-inbox-meta">
           {unread ? (
-            <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] bg-red-600">
-              <span className="sr-only">Belum dibaca</span>
+            <span className="plp-m-inbox-unread">
+              <span aria-hidden className="plp-m-inbox-dot" />
+              Belum dibaca
             </span>
           ) : null}
+          {notification.priority === "high" ? <span>Penting</span> : null}
+          <span>{formatNotificationDateTimeWib(notification.createdAt)}</span>
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-start gap-2">
-            <span
-              className={`min-w-0 flex-1 text-sm text-[var(--ink)] ${unread ? "font-bold" : "font-semibold"}`}
-            >
-              {notification.title}
-            </span>
-            {notification.priority === "high" ? (
-              <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-800">
-                Penting
-              </span>
-            ) : null}
-          </span>
-          <span className="mt-1 line-clamp-2 text-sm text-[var(--ink-secondary)]">
-            {notification.bodyPreview}
-          </span>
-          <span className="mt-2 block text-xs text-[var(--ink-muted)]">
-            {formatNotificationDateTimeWib(notification.createdAt)}
-          </span>
-        </span>
-        <ChevronRight className="mt-3 h-4 w-4 shrink-0 text-[var(--ink-muted)]" aria-hidden />
+        <span className="plp-m-subheading">{notification.title}</span>
+        <span className="plp-m-body-secondary plp-m-clamp-2">{notification.bodyPreview}</span>
       </Link>
     </li>
   );
@@ -303,30 +280,24 @@ function InboxConnectionStatus({
 }) {
   if (lifecycle === "reconnecting") {
     return (
-      <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900" role="status">
+      <p className="plp-m-feedback plp-m-feedback--warning" role="status">
         Menyambungkan kembali Inbox… Daftar terakhir tetap dapat dibaca.
       </p>
     );
   }
   if (lifecycle === "refreshing") {
     return (
-      <p
-        className="rounded-xl bg-[var(--surface-frame)] p-3 text-sm text-[var(--ink-secondary)]"
-        role="status"
-      >
+      <p className="plp-m-feedback" role="status">
         Sesi sedang diperbarui…
       </p>
     );
   }
   if (lifecycle === "recoverable_error") {
     return (
-      <div
-        className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"
-        role="alert"
-      >
-        <span>Inbox sementara tidak dapat dimuat.</span>
+      <div className="plp-m-feedback plp-m-feedback--warning" role="alert">
+        <p className="plp-m-feedback-title">Inbox sementara tidak dapat dimuat.</p>
         {onRetry ? (
-          <button type="button" onClick={onRetry} className="soft-button-secondary min-h-11">
+          <button type="button" onClick={onRetry} className="plp-m-btn plp-m-btn--secondary">
             Coba Lagi
           </button>
         ) : null}
@@ -336,6 +307,7 @@ function InboxConnectionStatus({
   return null;
 }
 
+// Pen WsZ8X / SpHbE "Inbox load error".
 function InboxMessage({
   title,
   description,
@@ -346,15 +318,13 @@ function InboxMessage({
   onRetry: () => void;
 }) {
   return (
-    <div className="soft-card flex flex-col items-center gap-3 p-10 text-center">
-      <AlertCircle className="h-7 w-7 text-[var(--ink-muted)]" aria-hidden />
-      <div>
-        <p className="text-base font-semibold text-[var(--ink)]">{title}</p>
-        <p className="mt-1 text-sm text-[var(--ink-secondary)]">{description}</p>
-      </div>
-      <button type="button" onClick={onRetry} className="soft-button-secondary min-h-11">
-        Coba Lagi
+    <section className="plp-m-inbox-state plp-m-inbox-state--error" role="alert">
+      <WarningCircle size={28} aria-hidden />
+      <h2 className="plp-m-section-title">{title}</h2>
+      <p className="plp-m-body-secondary">{description}</p>
+      <button type="button" onClick={onRetry} className="plp-m-btn plp-m-inbox-retry">
+        Coba lagi
       </button>
-    </div>
+    </section>
   );
 }

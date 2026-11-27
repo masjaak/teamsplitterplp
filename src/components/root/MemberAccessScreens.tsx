@@ -1,17 +1,36 @@
+import type { ReactNode } from "react";
 import type { MemberVerificationState } from "@/lib/member-status";
+
+// Full-page member status screens render outside MobileShell (no nav). Extension
+// of Pen "Authentication expired" K88uIj/RLUUB: brand header, rule, page
+// introduction and one primary action.
+function MemberStatusPage({ children }: { children: ReactNode }) {
+  return (
+    <div className="plp-m-scope plp-m-status-screen">
+      <header className="plp-app-header">
+        <div className="plp-app-header-inner">
+          <a href="/home" className="plp-app-brand" aria-label="Pak Login Pak">
+            <img src="/plp-logo.png" alt="" width={32} height={32} />
+            <span>Pak Login Pak</span>
+          </a>
+        </div>
+      </header>
+      <main className="plp-m-page">{children}</main>
+    </div>
+  );
+}
 
 export function InternalNavigationErrorScreen({ onRetry }: { onRetry: () => void }) {
   return (
-    <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
-      <section className="soft-card w-full max-w-md p-6 text-center">
-        <h1 className="text-lg font-semibold text-[var(--ink)]">
-          Halaman tujuan belum berhasil dibuka.
-        </h1>
-        <button type="button" onClick={onRetry} className="soft-button-primary mt-5">
-          Coba Lagi
-        </button>
+    <MemberStatusPage>
+      <section className="plp-m-intro">
+        <h1 className="plp-m-page-title">Halaman tujuan belum berhasil dibuka.</h1>
+        <p className="plp-m-body-secondary">Coba buka lagi tanpa memuat ulang aplikasi.</p>
       </section>
-    </main>
+      <button type="button" onClick={onRetry} className="plp-m-btn plp-m-status-action">
+        Coba Lagi
+      </button>
+    </MemberStatusPage>
   );
 }
 
@@ -61,15 +80,15 @@ export function MemberVerificationStateScreen({
             };
 
   return (
-    <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
-      <section className="soft-card w-full max-w-md p-6 text-center sm:p-7">
-        <p className="eyebrow">Verifikasi Member</p>
-        <h1 className="hero-display-md mt-1">{meta.title}</h1>
-        <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">{meta.body}</p>
-        <a href={meta.href} className="soft-button-primary mt-5 inline-flex justify-center">
-          {meta.cta}
-        </a>
+    <MemberStatusPage>
+      <section className="plp-m-intro">
+        <p className="plp-m-list-meta">Verifikasi Member</p>
+        <h1 className="plp-m-page-title">{meta.title}</h1>
+        <p className="plp-m-body-secondary">{meta.body}</p>
       </section>
-    </main>
+      <a href={meta.href} className="plp-m-btn plp-m-status-action">
+        {meta.cta}
+      </a>
+    </MemberStatusPage>
   );
 }

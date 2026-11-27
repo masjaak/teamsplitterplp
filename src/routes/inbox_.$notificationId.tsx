@@ -2,7 +2,7 @@ import { useUser } from "@clerk/tanstack-react-start";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useConvex, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { ArrowLeft, Bell } from "lucide-react";
+import { Bell } from "@phosphor-icons/react/ssr";
 import { useEffect, useRef, useState } from "react";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
 import {
@@ -78,23 +78,19 @@ const confirmedPendingCopy =
 function NotificationDetailPage() {
   const { notificationId } = Route.useParams();
   return (
-    <main className="page-shell calm overflow-x-hidden">
-      <div className="page-frame mx-auto max-w-2xl py-8">
-        <Link
-          to="/inbox"
-          className="mb-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--ink-secondary)]"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden /> Kembali ke Inbox
-        </Link>
-        <RouteErrorBoundary
-          key={notificationId}
-          fallback={(retry) => (
-            <UnavailableNotification onRetry={retry} title="Detail belum berhasil dimuat." />
-          )}
-        >
-          <NotificationDetailQuery notificationId={notificationId} />
-        </RouteErrorBoundary>
-      </div>
+    // Extension of the Inbox frames (VElCb/s3nPVd): tertiary back keycap, display title, plain body.
+    <main className="plp-m-page plp-m-inbox">
+      <Link to="/inbox" className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed">
+        Kembali ke Inbox
+      </Link>
+      <RouteErrorBoundary
+        key={notificationId}
+        fallback={(retry) => (
+          <UnavailableNotification onRetry={retry} title="Detail belum berhasil dimuat." />
+        )}
+      >
+        <NotificationDetailQuery notificationId={notificationId} />
+      </RouteErrorBoundary>
     </main>
   );
 }
@@ -137,14 +133,10 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
   // Member detail takes priority. Only fall through to admin when member
   // query has CONFIRMED not_found AND an admin token exists (never during loading or for non-admins).
   const detailResponse =
-    memberConfirmedNotFound && adminToken
-      ? adminDetailResponse
-      : memberDetailResponse;
+    memberConfirmedNotFound && adminToken ? adminDetailResponse : memberDetailResponse;
   const detailLifecycle = resolveNotificationDetailState(detailResponse);
   const detail = detailResponse?.state === "ready" ? detailResponse.notification : null;
   const isAdminNotification = memberConfirmedNotFound && adminDetailResponse?.state === "ready";
-
-
 
   const markReadMember = useMutation(anyApi.notifications.markRead);
   const markReadAdmin = useMutation(anyApi.notifications.markAdminRead);
@@ -193,7 +185,13 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
 
   if (!validId || detailLifecycle === "not_found") return <UnavailableNotification />;
   if (!isLoaded || detailLifecycle === "initial_loading") {
-    return <div className="h-64 animate-pulse rounded-2xl bg-[var(--surface-frame)]" />;
+    return (
+      <div
+        className="plp-m-skeleton plp-m-inbox-detail-skeleton"
+        aria-busy="true"
+        aria-label="Memuat pesan"
+      />
+    );
   }
   if (detailLifecycle === "expired") {
     return <UnavailableNotification title="Pesan sudah kedaluwarsa" />;
@@ -213,49 +211,34 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
     detail.accessTier,
   );
   return (
-    <article className="soft-card p-6 sm:p-8">
-      <div className="flex items-start gap-3">
-        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-frame)] text-[var(--ink-secondary)]">
-          <Bell className="h-5 w-5" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">
-            {notificationTypeLabel(detail.type)}
-          </p>
-          <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-[28px]">
-            {detail.title}
-          </h1>
-        </div>
-      </div>
+    <article className="plp-m-inbox-detail">
+      <header className="plp-m-intro">
+        <p className="plp-m-list-meta">{notificationTypeLabel(detail.type)}</p>
+        <h1 className="plp-m-page-title plp-m-break">{detail.title}</h1>
+      </header>
 
-      <p className="mt-6 whitespace-pre-wrap break-words text-[15px] leading-7 text-[var(--ink-secondary)]">
-        {detail.body}
-      </p>
+      <p className="plp-m-inbox-detail-body">{detail.body}</p>
       {detail.imageUrl ? (
         <img
           src={detail.imageUrl}
           alt={`Lampiran gambar untuk ${detail.title}`}
-          className="mt-5 max-h-[28rem] w-full rounded-2xl border border-[var(--line)] object-contain"
+          className="plp-m-inbox-detail-image"
         />
       ) : null}
-      <dl className="mt-6 border-t border-[var(--line)] pt-4 text-sm">
-        <div className="flex flex-wrap justify-between gap-2">
-          <dt className="text-[var(--ink-muted)]">Dikirim</dt>
-          <dd className="font-medium text-[var(--ink-secondary)]">
-            {formatNotificationDateTimeWib(detail.createdAt)}
-          </dd>
+      <dl className="plp-m-fields plp-m-inbox-detail-meta">
+        <div className="plp-m-field">
+          <dt>Dikirim</dt>
+          <dd>{formatNotificationDateTimeWib(detail.createdAt)}</dd>
         </div>
-        <div className="mt-2 flex justify-between gap-2">
-          <dt className="text-[var(--ink-muted)]">Status</dt>
-          <dd className="font-medium text-[var(--ink-secondary)]">
-            {detail.readAt === null ? "Belum dibaca" : "Sudah dibaca"}
-          </dd>
+        <div className="plp-m-field">
+          <dt>Status</dt>
+          <dd>{detail.readAt === null ? "Belum dibaca" : "Sudah dibaca"}</dd>
         </div>
       </dl>
 
       <RouteErrorBoundary
         key={`action-${detail.notificationId}`}
-        fallback={<p className="mt-6 text-sm text-[var(--ink-muted)]">Aksi tidak tersedia.</p>}
+        fallback={<p className="plp-m-body-secondary">Aksi tidak tersedia.</p>}
       >
         {detail.actionType === "community_invite" || action?.kind === "secure_invite" ? (
           <CommunityInviteAction
@@ -265,27 +248,22 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
         ) : action ? (
           <NotificationAction action={action} />
         ) : detail.actionUnavailable ? (
-          <p className="mt-6 text-sm text-[var(--ink-muted)]">
+          <p className="plp-m-body-secondary">
             Aksi ini hanya tersedia untuk member terverifikasi.
           </p>
         ) : legacyAction ? (
-          <Link
-            to={legacyAction.to as never}
-            className="soft-button-primary mt-6 inline-flex min-h-11 items-center"
-          >
+          <Link to={legacyAction.to as never} className="plp-m-btn plp-m-btn--fixed">
             {legacyAction.label}
           </Link>
         ) : detail.action ? (
-          <p className="mt-6 text-sm text-[var(--ink-muted)]">Aksi tidak tersedia.</p>
+          <p className="plp-m-body-secondary">Aksi tidak tersedia.</p>
         ) : null}
       </RouteErrorBoundary>
 
       {attachments.length > 0 ? (
         <RouteErrorBoundary
           key={`attachments-${detail.notificationId}`}
-          fallback={
-            <p className="mt-6 text-sm text-[var(--ink-muted)]">Lampiran tidak dapat dibuka.</p>
-          }
+          fallback={<p className="plp-m-body-secondary">Lampiran tidak dapat dibuka.</p>}
         >
           <NotificationAttachments
             notificationId={detail.notificationId}
@@ -300,35 +278,29 @@ function NotificationDetailQuery({ notificationId }: { notificationId: string })
 function NotificationAction({ action }: { action: SafeNotificationAction }) {
   if (action.kind === "internal_route") {
     return (
-      <Link
-        to={action.target as never}
-        className="soft-button-primary mt-6 inline-flex min-h-11 items-center"
-      >
+      <Link to={action.target as never} className="plp-m-btn plp-m-btn--fixed">
         {action.label}
       </Link>
     );
   }
   if (action.kind === "external_https") {
     return (
-      <div className="mt-6">
+      <div className="plp-m-section">
         <a
           href={action.target}
           target="_blank"
           rel="noopener noreferrer"
-          className="soft-button-primary inline-flex min-h-11 items-center"
+          className="plp-m-btn plp-m-btn--fixed"
         >
           {action.label}
         </a>
-        <p className="mt-2 break-all text-xs text-[var(--ink-muted)]">{action.hostname}</p>
+        <p className="plp-m-list-meta plp-m-break">{action.hostname}</p>
       </div>
     );
   }
   if (action.kind === "secure_attachment") {
     return (
-      <a
-        href="#notification-attachments"
-        className="soft-button-primary mt-6 inline-flex min-h-11 items-center"
-      >
+      <a href="#notification-attachments" className="plp-m-btn plp-m-btn--fixed">
         {action.label}
       </a>
     );
@@ -368,36 +340,30 @@ function NotificationAttachments({
   };
 
   return (
-    <section id="notification-attachments" className="mt-8 border-t border-[var(--line)] pt-5">
-      <h2 className="text-base font-bold text-[var(--ink)]">Lampiran</h2>
-      <ul className="mt-3 space-y-3">
+    <section id="notification-attachments" className="plp-m-section">
+      <h2 className="plp-m-section-title">Lampiran</h2>
+      <ul className="plp-m-list">
         {attachments.map((attachment) => {
           const content = (
             <>
-              <span className="break-all font-semibold">{attachment.label}</span>
+              <span className="plp-m-subheading plp-m-break">{attachment.label}</span>
               {attachment.filename ? (
-                <span className="break-all text-xs text-[var(--ink-muted)]">
-                  {attachment.filename}
-                </span>
+                <span className="plp-m-list-meta plp-m-break">{attachment.filename}</span>
               ) : null}
               {attachment.hostname ? (
-                <span className="break-all text-xs text-[var(--ink-muted)]">
-                  {attachment.hostname}
-                </span>
+                <span className="plp-m-list-meta plp-m-break">{attachment.hostname}</span>
               ) : null}
               {attachment.description ? (
-                <span className="text-xs text-[var(--ink-secondary)]">
-                  {attachment.description}
-                </span>
+                <span className="plp-m-list-meta">{attachment.description}</span>
               ) : null}
             </>
           );
           return (
             <li key={`${attachment.kind}-${attachment.attachmentIndex}`}>
               {attachment.unavailable ? (
-                <span className="flex min-h-11 flex-col rounded-xl border border-[var(--line)] p-3 opacity-60">
+                <span className="plp-m-list-row plp-m-inbox-attachment">
                   {content}
-                  <span className="text-xs text-[var(--ink-muted)]">
+                  <span className="plp-m-list-meta">
                     {attachment.unavailableReason === "expired"
                       ? "Lampiran sudah kedaluwarsa."
                       : "Lampiran tidak dapat dibuka."}
@@ -409,7 +375,7 @@ function NotificationAttachments({
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Buka lampiran ${attachment.label}`}
-                  className="flex min-h-11 flex-col rounded-xl border border-[var(--line)] p-3 focus-visible:ring-2"
+                  className="plp-m-list-row plp-m-list-row--link plp-m-inbox-attachment"
                 >
                   {content}
                 </a>
@@ -417,7 +383,7 @@ function NotificationAttachments({
                 <Link
                   to={attachment.target as never}
                   aria-label={`Buka lampiran ${attachment.label}`}
-                  className="flex min-h-11 flex-col rounded-xl border border-[var(--line)] p-3 focus-visible:ring-2"
+                  className="plp-m-list-row plp-m-list-row--link plp-m-inbox-attachment"
                 >
                   {content}
                 </Link>
@@ -426,7 +392,7 @@ function NotificationAttachments({
                   to="/community-invite/$notificationId"
                   params={{ notificationId }}
                   aria-label={`Buka lampiran ${attachment.label}`}
-                  className="flex min-h-11 flex-col rounded-xl border border-[var(--line)] p-3 focus-visible:ring-2"
+                  className="plp-m-list-row plp-m-list-row--link plp-m-inbox-attachment"
                 >
                   {content}
                 </Link>
@@ -436,16 +402,16 @@ function NotificationAttachments({
                   onClick={() => void openSecureAttachment(attachment)}
                   disabled={opening !== null}
                   aria-label={`Buka lampiran ${attachment.label}`}
-                  className="flex min-h-11 w-full flex-col rounded-xl border border-[var(--line)] p-3 text-left focus-visible:ring-2 disabled:opacity-60"
+                  className="plp-m-list-row plp-m-list-row--link plp-m-inbox-attachment"
                 >
                   {content}
                   {opening === attachment.attachmentIndex ? (
-                    <span className="text-xs text-[var(--ink-muted)]">Membuka…</span>
+                    <span className="plp-m-list-meta">Membuka…</span>
                   ) : null}
                 </button>
               )}
               {failed === attachment.attachmentIndex ? (
-                <p className="mt-1 text-sm text-red-700" role="alert">
+                <p className="plp-m-field-error" role="alert">
                   Lampiran tidak dapat dibuka.
                 </p>
               ) : null}
@@ -487,33 +453,31 @@ function CommunityInviteAction({
   };
 
   return (
-    <div className="mt-6">
+    <div className="plp-m-section">
       {state === "active" ? (
         <>
           <a
             href={`/community-invite/${encodeURIComponent(notificationId)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="soft-button-primary inline-flex min-h-11 items-center"
+            className="plp-m-btn plp-m-btn--fixed"
           >
             Buka Grup WhatsApp
           </a>
-          <p className="mt-3 text-sm text-[var(--ink-muted)]">
+          <p className="plp-m-body-secondary">
             Link ini hanya tersedia untuk akun penerima dan dapat dinonaktifkan oleh admin.
           </p>
         </>
       ) : state === "expired" ? (
-        <p className="mt-6 text-sm text-[var(--ink-muted)]">
+        <p className="plp-m-body-secondary">
           Undangan sudah berakhir. Hubungi admin Pak Login Pak untuk mendapatkan undangan terbaru.
         </p>
       ) : state === "cancelled" ? (
-        <p className="mt-6 text-sm text-[var(--ink-muted)]">Undangan ini sudah tidak aktif.</p>
+        <p className="plp-m-body-secondary">Undangan ini sudah tidak aktif.</p>
       ) : state === "unavailable" ? (
-        <p className="mt-6 text-sm text-[var(--ink-muted)]">
-          Undangan tidak tersedia untuk status akun saat ini.
-        </p>
+        <p className="plp-m-body-secondary">Undangan tidak tersedia untuk status akun saat ini.</p>
       ) : (
-        <p className="text-sm text-[var(--ink-muted)]">Memeriksa status undangan…</p>
+        <p className="plp-m-body-secondary">Memeriksa status undangan…</p>
       )}
 
       {claim ? (
@@ -559,72 +523,63 @@ function JoinClaimPanel({
   if (claim.status === "none" && !claim.canSubmit) return null;
   const cooldownMinutes = Math.max(1, Math.ceil(claim.cooldownRemainingMs / 60_000));
   return (
-    <section
-      className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4"
-      aria-live="polite"
-    >
+    <section className="plp-m-feedback" aria-live="polite">
       {claim.status === "none" ? (
         <>
           <button
             type="button"
             onClick={onOpenConfirmation}
             disabled={submitting}
-            className="soft-button-secondary min-h-11 disabled:opacity-50"
+            className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
           >
             Saya Sudah Bergabung
           </button>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+          <p className="plp-m-body-secondary">
             Gunakan tombol ini setelah kamu benar-benar masuk ke grup WhatsApp Pak Login Pak.
           </p>
         </>
       ) : claim.status === "pending" ? (
         <>
-          <p className="font-semibold text-[var(--ink)]">Menunggu Konfirmasi Admin</p>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+          <p className="plp-m-feedback-title">Menunggu Konfirmasi Admin</p>
+          <p className="plp-m-body-secondary">
             Klaimmu sudah diterima dan sedang diperiksa oleh admin Pak Login Pak.
           </p>
         </>
       ) : claim.status === "confirmed" && claim.memberStatus === "verified_member" ? (
         <>
-          <p className="font-semibold text-[var(--ink)]">Member Disetujui</p>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Status member Pak Login Pak sudah disetujui.
-          </p>
+          <p className="plp-m-feedback-title">Member Disetujui</p>
+          <p className="plp-m-body-secondary">Status member Pak Login Pak sudah disetujui.</p>
         </>
       ) : claim.status === "confirmed" ? (
         <>
-          <p className="font-semibold text-[var(--ink)]">Bergabung Dikonfirmasi</p>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            {confirmedPendingCopy}
-          </p>
+          <p className="plp-m-feedback-title">Bergabung Dikonfirmasi</p>
+          <p className="plp-m-body-secondary">{confirmedPendingCopy}</p>
         </>
       ) : (
         <>
-          <p className="font-semibold text-[var(--ink)]">Klaim Belum Dikonfirmasi</p>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+          <p className="plp-m-feedback-title">Klaim Belum Dikonfirmasi</p>
+          <p className="plp-m-body-secondary">
             Admin belum dapat menemukan atau mengonfirmasi keanggotaanmu di grup.
           </p>
-          {claim.reviewNote ? (
-            <p className="mt-2 text-sm text-[var(--ink-secondary)]">{claim.reviewNote}</p>
-          ) : null}
+          {claim.reviewNote ? <p className="plp-m-body-secondary">{claim.reviewNote}</p> : null}
           {claim.canResubmit ? (
             <button
               type="button"
               onClick={onOpenConfirmation}
               disabled={submitting}
-              className="soft-button-secondary mt-3 min-h-11 disabled:opacity-50"
+              className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
             >
               Kirim Ulang Klaim
             </button>
           ) : claim.cooldownRemainingMs > 0 ? (
-            <p className="mt-3 text-sm text-[var(--ink-muted)]">
+            <p className="plp-m-body-secondary">
               Tunggu sekitar {cooldownMinutes} menit sebelum mengirim ulang.
             </p>
           ) : null}
         </>
       )}
       {error ? (
-        <p className="mt-3 text-sm text-red-700" role="alert">
+        <p className="plp-m-field-error" role="alert">
           {error}
         </p>
       ) : null}
@@ -640,20 +595,16 @@ function UnavailableNotification({
   title?: string;
 }) {
   return (
-    <div className="soft-card flex flex-col items-center gap-3 p-10 text-center">
-      <Bell className="h-7 w-7 text-[var(--ink-muted)]" aria-hidden />
-      <div>
-        <p className="text-base font-semibold text-[var(--ink)]">{title}</p>
-        <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-          Pesan ini sudah kedaluwarsa atau tidak lagi tersedia.
-        </p>
-      </div>
+    <section className="plp-m-inbox-state">
+      <Bell size={28} aria-hidden />
+      <h2 className="plp-m-section-title">{title}</h2>
+      <p className="plp-m-body-secondary">Pesan ini sudah kedaluwarsa atau tidak lagi tersedia.</p>
       {onRetry ? (
-        <button type="button" onClick={onRetry} className="soft-button-secondary min-h-11">
+        <button type="button" onClick={onRetry} className="plp-m-btn plp-m-btn--secondary">
           Coba Lagi
         </button>
       ) : null}
-    </div>
+    </section>
   );
 }
 

@@ -12,6 +12,7 @@
 
 import { Component, Fragment, type ErrorInfo, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
+import { WarningCircle } from "@phosphor-icons/react/ssr";
 import { Link } from "@tanstack/react-router";
 import {
   buildRouteErrorDiagnostics,
@@ -47,7 +48,7 @@ export class RouteErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     const session = getAdminSessionState();
-    // eslint-disable-next-line no-console
+
     console.error(
       "[RouteErrorBoundary] render failed",
       buildRouteErrorDiagnostics({
@@ -91,6 +92,10 @@ export class RouteErrorBoundary extends Component<Props, State> {
       return <AdminTransientErrorCard onRetry={this.handleRetry} />;
     }
 
+    if (!isAdminRoute) {
+      return memberRouteErrorCard(this.props.label, this.handleRetry);
+    }
+
     return (
       <main className="page-shell calm">
         <div className="page-frame mx-auto max-w-md py-12">
@@ -124,6 +129,30 @@ export class RouteErrorBoundary extends Component<Props, State> {
       </main>
     );
   }
+}
+
+// Member routes render inside MobileShell: Pen feedback/error (a6cRM) so the nav stays usable.
+// Plain function (not a component) so the fallback tree stays inspectable in tests.
+function memberRouteErrorCard(label: string | undefined, onRetry: () => void) {
+  return (
+    <main className="plp-m-page">
+      <section className="plp-m-inbox-state plp-m-inbox-state--error" role="alert">
+        <WarningCircle size={28} aria-hidden />
+        <h1 className="plp-m-section-title">{label ?? "Halaman ini"} lagi ada kendala</h1>
+        <p className="plp-m-body-secondary">
+          Fiturnya mungkin lagi disiapin Pak. Coba lagi sebentar, atau pindah ke menu lain.
+        </p>
+        <div className="plp-m-status-actions">
+          <button type="button" onClick={onRetry} className="plp-m-btn">
+            Coba Lagi
+          </button>
+          <Link to="/home" className="plp-m-btn plp-m-btn--secondary">
+            Kembali ke Home
+          </Link>
+        </div>
+      </section>
+    </main>
+  );
 }
 
 export function AdminSessionExpiredCard({ onRetry }: { onRetry: () => void }) {

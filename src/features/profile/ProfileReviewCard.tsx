@@ -1,11 +1,5 @@
 import { type FormEvent, useState } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { extractErrorMessage } from "@/lib/errors";
 import { detectSuspiciousUserText, normalizePlainText, validateUsername } from "@/lib/securityText";
 import { PUBLIC_REVIEW_ROLE_LABELS, type PublicReviewRoleLabel } from "@/lib/publicReviewRoles";
@@ -83,10 +77,7 @@ export function ProfileReviewCard({
     // Pen aEMNq "Community review entry": collapsed until the member asks to write.
     <section className="plp-m-section">
       <h2 className="plp-m-section-title">Cerita untuk PLP</h2>
-      <p className="plp-m-body-secondary">
-        Review hanya dipublikasikan setelah persetujuanmu dan moderasi. Email, nomor HP, dan ID MLBB
-        tidak ikut disimpan.
-      </p>
+      <p className="plp-m-body-secondary">Review yang disetujui bisa tampil di landing page.</p>
       {!open ? (
         <button
           type="button"
@@ -98,84 +89,92 @@ export function ProfileReviewCard({
         </button>
       ) : null}
       {open ? (
-        <form onSubmit={handleSubmit} className="plp-m-form">
-          <label className="block">
-            <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Display name</span>
+        // Pen pH0Fp (1440) / Yi6m8 (390) "Review form": field groups, 0/240 counter,
+        // consent checkbox, privacy note, primary "Kirim review".
+        <form onSubmit={handleSubmit} className="plp-m-review-form">
+          <div className="plp-m-field-group">
+            <label htmlFor="review-display-name" className="plp-m-field-label">
+              Display name
+            </label>
             <input
+              id="review-display-name"
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
               maxLength={40}
-              className="soft-input mt-1 min-h-11 text-sm"
+              className="soft-input"
               aria-invalid={displayNameSuspicious}
               required
             />
             {displayNameSuspicious ? (
-              <span className="mt-1 block text-xs font-semibold text-rose-700">
+              <p className="plp-m-field-error">
                 Input mengandung karakter yang tidak diizinkan. Tulis nama sebagai teks biasa.
-              </span>
+              </p>
             ) : null}
-          </label>
+          </div>
 
-          <label className="block">
-            <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Role label</span>
-            <Select
+          <div className="plp-m-field-group">
+            <label htmlFor="review-role" className="plp-m-field-label">
+              Role label
+            </label>
+            <SoftSelect
+              id="review-role"
               value={roleLabel}
               onValueChange={(value) => setRoleLabel(value as PublicReviewRoleLabel)}
             >
-              <SelectTrigger className="mt-1 min-h-11 rounded-[16px] border-[var(--line-strong)] bg-[var(--surface-frame)] px-3 text-sm font-semibold text-[var(--ink)] shadow-none focus:ring-2 focus:ring-[var(--ink)]/15">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="z-[80] rounded-[18px] border-[var(--line-strong)] bg-[var(--surface)] p-1.5 text-[var(--ink)] shadow-[0_18px_45px_rgba(15,23,42,0.16)]">
-                {REVIEW_ROLE_OPTIONS.map((option) => (
-                  <SelectItem
-                    key={option}
-                    value={option}
-                    className="min-h-10 rounded-xl py-2 pl-3 pr-9 text-sm font-semibold leading-5 text-[var(--ink-secondary)] focus:bg-[var(--surface-frame)] focus:text-[var(--ink)] data-[state=checked]:bg-[var(--ink)]/8 data-[state=checked]:text-[var(--ink)]"
-                  >
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
+              {REVIEW_ROLE_OPTIONS.map((option) => (
+                <SoftSelectItem key={option} value={option}>
+                  {option}
+                </SoftSelectItem>
+              ))}
+            </SoftSelect>
+          </div>
 
-          <label className="block">
-            <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Review</span>
+          <div className="plp-m-field-group">
+            <label htmlFor="review-text" className="plp-m-field-label">
+              Review
+            </label>
             <textarea
+              id="review-text"
               value={reviewText}
               onChange={(event) => setReviewText(event.target.value)}
               maxLength={240}
               rows={4}
-              className="soft-input mt-1 min-h-28 resize-none text-sm leading-relaxed"
+              className="soft-input resize-none"
               placeholder="Tulis singkat aja pak..."
               aria-invalid={reviewTextSuspicious}
+              aria-describedby="review-count"
               required
             />
-            <span className="mt-1 block text-right text-[11px] font-medium text-[var(--ink-muted)]">
+            <p id="review-count" className="plp-m-field-hint">
               {reviewText.length}/240
-            </span>
+            </p>
             {reviewTextSuspicious ? (
-              <span className="mt-1 block text-xs font-semibold text-rose-700">
+              <p className="plp-m-field-error">
                 Input mengandung karakter yang tidak diizinkan. Tulis review sebagai teks biasa.
-              </span>
+              </p>
             ) : null}
-          </label>
+          </div>
 
-          <label className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-3.5">
+          <label className="plp-m-check">
             <input
               type="checkbox"
               checked={consentPublic}
               onChange={(event) => setConsentPublic(event.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-[var(--line)] accent-[var(--action)]"
               required
             />
-            <span className="text-xs leading-relaxed text-[var(--ink-secondary)]">
-              Saya setuju review ini tampil di landing page PLP.
-            </span>
+            <span>Saya setuju review ini tampil di landing page PLP.</span>
           </label>
+          <p className="plp-m-field-hint">
+            Email, nomor HP, dan ID MLBB tidak ikut disimpan di review.
+          </p>
 
-          <button type="submit" disabled={submitting || hasUnsafeInput} className="plp-m-btn">
-            {submitting ? "Mengirim..." : "Kirim Review"}
+          <button
+            type="submit"
+            disabled={submitting || hasUnsafeInput}
+            aria-busy={submitting || undefined}
+            className="plp-m-btn plp-m-status-action"
+          >
+            {submitting ? "Mengirim..." : "Kirim review"}
           </button>
         </form>
       ) : null}
