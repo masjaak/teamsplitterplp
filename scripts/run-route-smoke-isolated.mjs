@@ -89,6 +89,10 @@ try {
     PLP_SMOKE_DEBUG_PORT: String(debugPort),
     PLP_SMOKE_USER_DATA_DIR: userDataDirectory,
     PLP_SMOKE_BUILD_DIR: buildDirectory,
+    // Opt-in visual capture (admin regression); must live under the OS temp dir.
+    ...(process.env.PLP_SMOKE_SCREENSHOT_DIR
+      ? { PLP_SMOKE_SCREENSHOT_DIR: process.env.PLP_SMOKE_SCREENSHOT_DIR }
+      : {}),
   };
   await runSandboxed(
     [

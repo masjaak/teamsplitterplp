@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -345,6 +345,11 @@ async function inspectRoute(debugPort, previewPort, baseUrl, route) {
         reportedExternalHints.add(origin);
         events.push(`blocked external browser preconnect hint: ${origin}`);
       }
+    }
+    if (process.env.PLP_SMOKE_SCREENSHOT_DIR) {
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
+      const name = route.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "root";
+      writeFileSync(join(process.env.PLP_SMOKE_SCREENSHOT_DIR, `${name}.png`), Buffer.from(data, "base64"));
     }
     const browserState = await cdp.send("Runtime.evaluate", {
       expression: `(async () => JSON.stringify({
