@@ -27,6 +27,8 @@ One scroll timeline now reserves the same scene ranges during loading, readiness
 
 The changed runtime modules have a release query version so an existing stale-while-revalidate service worker cannot mix an old renderer with the new prefetch contract. Service-worker behavior itself is unchanged.
 
+The verified `0c8c6fc` production release was later replaced by the member-launch deployment `ba11420`. The forward candidate preserves those already-live member/SW fixes and restores the Landing correction. Its `motion-17-r2` module and review-font URLs avoid reusing cache entries populated with older files or HTML font responses during that interval. The live font URL was confirmed to return HTML under the overwritten deployment. A real production browser cache was primed with those older versioned modules and HTML font responses; the upgrade regression failed before the forward change. Clerk/CDN startup findings remain separately reported, as explicitly selected by the owner.
+
 A browser regression also reproduced a normal→reduced→normal failure: the abort disposed the canvas, but restoration reused its disposed scene reference and the static poster retained ready-state opacity. Preference changes now clear the disposed owner, expose the approved poster, and initialize a fresh scene on restoration. Abort checkpoints prevent superseded model/logo continuations from publishing stale scene data. The browser matrix includes this lifecycle transition.
 
 ## Native middle-section corrections

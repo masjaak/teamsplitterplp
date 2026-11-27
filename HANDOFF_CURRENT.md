@@ -6,6 +6,12 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Landing release coordination — issue 17
+
+- PR #18 released Landing commit `0c8c6fc` as `dpl_9P2A3npPAYxNFAcTsL7hqMfja5yh`; all ten canonical gates, native comparisons, and actual production recordings completed. The later member release `ba11420` / `dpl_5xddnxCgADXRk9pwQWoXv33caRfo` replaced its Landing runtime files with the older source.
+- The forward candidate preserves the already-live member fixes unchanged and restores the reviewed Landing correction. A fresh Hall module query version protects caches populated during the intervening deployment. Deploy only the canonical union containing both workstreams; do not redeploy a checkout that omits the Landing release.
+- The owner selected “Keep Landing-only; report separately” for the observed Clerk startup / CDN cookie diagnostics. This workstream does not repair authentication or backend/migration logic.
+
 ## P0 member launch/onboarding fixes released (2026-11-27, Claude Code)
 
 - PRODUCTION: `dpl_5xddnxCgADXRk9pwQWoXv33caRfo` from `ba11420`. Rollback `dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH`.
