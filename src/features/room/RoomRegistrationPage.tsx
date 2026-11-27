@@ -35,7 +35,7 @@ import {
   type SubmissionLock,
 } from "@/lib/submissionLock";
 import { PlayerBadgesProvider } from "@/components/ui/player-badges-provider";
-import { deriveCardStatus, statusBadgeClasses } from "@/lib/room-card-status";
+import { deriveCardStatus } from "@/lib/room-card-status";
 import { extractErrorMessage, getDomainErrorCode } from "@/lib/errors";
 import { PortalGate } from "@/components/PortalGate";
 import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
@@ -254,23 +254,23 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
 
   if (user && profile === undefined) {
     return (
-      <main className="page-shell calm flex min-h-[70vh] items-center justify-center">
-        <p className="text-sm text-[var(--ink-muted)]">Cek status member dulu pak...</p>
+      <main className="plp-m-page" aria-busy="true">
+        <p className="plp-m-body-secondary">Cek status member dulu pak...</p>
       </main>
     );
   }
   if (user && profile === null) {
     return (
-      <main className="page-shell calm flex min-h-[70vh] items-center justify-center px-4">
-        <section className="soft-card max-w-md p-6 text-center">
-          <p className="eyebrow">Lengkapi Profil</p>
-          <h1 className="hero-display-md mt-1">Verifikasi dulu pak</h1>
-          <p className="mt-3 text-sm text-[var(--ink-secondary)]">
+      <main className="plp-m-page">
+        <section className="plp-m-intro">
+          <p className="plp-m-room-code">Lengkapi Profil</p>
+          <h1 className="plp-m-page-title">Verifikasi dulu pak</h1>
+          <p className="plp-m-body-secondary">
             Isi data member dulu sebelum akses room dari akun login ini.
           </p>
           <a
             href={`/complete-profile?redirectTo=${encodeURIComponent(`/room/${roomCode}`)}`}
-            className="soft-button-primary mt-5 inline-flex justify-center"
+            className="plp-m-btn plp-m-btn--fixed"
           >
             Lengkapi Profil
           </a>
@@ -281,22 +281,22 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
   if (user && profile && !canAccessMemberFeature(profile)) {
     const status = getCanonicalMemberStatus(profile);
     return (
-      <main className="page-shell calm flex min-h-[70vh] items-center justify-center px-4">
-        <section className="soft-card max-w-md p-6 text-center">
-          <p className="eyebrow">Verifikasi Member</p>
-          <h1 className="hero-display-md mt-1">
+      <main className="plp-m-page">
+        <section className="plp-m-intro">
+          <p className="plp-m-room-code">Verifikasi Member</p>
+          <h1 className="plp-m-page-title">
             {status === "needs_update"
               ? "Update Data Member"
               : status === "pending_review"
                 ? "Pending Review"
                 : "Akses Belum Dibuka"}
           </h1>
-          <p className="mt-3 text-sm text-[var(--ink-secondary)]">
+          <p className="plp-m-body-secondary">
             {status === "needs_update"
               ? "Update data member dulu, pak. Kita butuh data terbaru buat verifikasi admin dan map penyebaran member."
               : "Data lu sudah masuk, pak. Admin PLP akan review dulu sebelum akses room dan fitur member dibuka."}
           </p>
-          <a href="/profile" className="soft-button-primary mt-5 inline-flex justify-center">
+          <a href="/profile" className="plp-m-btn plp-m-btn--fixed">
             {status === "needs_update" ? "Update Data Member" : "Buka Profil"}
           </a>
         </section>
@@ -371,158 +371,93 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
     }
   }
 
+  const statusKind =
+    room && state ? deriveCardStatus(state, room.status === "Archived").kind : null;
+
+  // Room detail — Pen rGeit (390) / iuP7g (1440): back → intro → status +
+  // capacity → registration panel → bracket → roster.
   return (
     <PlayerBadgesProvider>
-      <main className="page-shell room-v2-stage flex items-start justify-center sm:items-center">
-        {/* Outer container: mobile-narrow card, scales up on tablet
-         *  and desktop so the bracket + roster sections have real
-         *  breathing room (vs the previous 480px lock that made every
-         *  desktop view look like a phone screenshot).
-         *  - Form / submitted card stay capped to ~520px below (more
-         *    readable line-length for inputs).
-         *  - Header / bracket / roster span the wider container. */}
-        <div className="page-frame room-v2-shell w-full max-w-[480px] md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]">
-          {loading ? (
-            slowLoading ? (
-              <div
-                className="soft-card border-dashed p-6 text-center text-sm"
-                style={{ color: "var(--ink-muted)" }}
+      <main className="plp-m-page plp-m-room-detail">
+        {loading ? (
+          slowLoading ? (
+            <section className="plp-m-feedback plp-m-feedback--warning" role="status">
+              <p className="plp-m-feedback-title">Room belum kebaca dari staging.</p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
               >
-                <p>Room belum kebaca dari staging.</p>
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
-                >
-                  Refresh halaman
-                </button>
-              </div>
-            ) : (
-              <div
-                className="soft-card border-dashed p-6 text-center text-sm"
-                style={{ color: "var(--ink-muted)" }}
-              >
-                Memuat room...
-              </div>
-            )
-          ) : roomMissing || !room ? (
-            <div className="soft-card p-6 text-sm sm:p-7">Room mabar tidak ditemukan.</div>
+                Refresh halaman
+              </button>
+            </section>
           ) : (
-            <>
-              <div className="room-v2-overview">
-                {/* Back link to the room list. Lets users browse multiple
-                 * mabar sessions without typing URLs. */}
-                <Link
-                  to="/jadwal"
-                  className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
-                >
-                  ← Kembali ke daftar room
-                </Link>
-                {room.ogImageUrl && (
-                  <div className="room-v2-cover relative mb-6 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] shadow-[0_4px_16px_rgba(15,23,42,0.08)] ring-1 ring-black/5">
-                    <img
-                      src={room.ogImageUrl}
-                      alt={`Banner ${room.title}`}
-                      loading="eager"
-                      className="block aspect-[1200/630] w-full object-cover"
-                    />
-                    {state && (
-                      <span
-                        className={
-                          "absolute top-3 right-3 inline-flex items-center rounded-full border bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider shadow-sm backdrop-blur-sm " +
-                          statusBadgeClasses(
-                            deriveCardStatus(state, room.status === "Archived").kind,
-                          )
-                        }
-                      >
-                        {deriveCardStatus(state, room.status === "Archived").kind}
-                      </span>
-                    )}
-                  </div>
+            <p className="plp-m-body-secondary" aria-busy="true">
+              Memuat room...
+            </p>
+          )
+        ) : roomMissing || !room ? (
+          <section className="plp-m-intro">
+            <Link to="/jadwal" className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed">
+              Kembali ke Room
+            </Link>
+            <p className="plp-m-feedback-title">Room mabar tidak ditemukan.</p>
+          </section>
+        ) : (
+          <>
+            <Link to="/jadwal" className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed">
+              Kembali ke Room
+            </Link>
+            <section className="plp-m-intro">
+              <p className="plp-m-room-code">Room {room.roomCode.toUpperCase()}</p>
+              <h1 className="plp-m-page-title">{room.title}</h1>
+              <p className="plp-m-body-secondary">
+                {room.matchAt
+                  ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
+                  : `${room.matchTime} WIB`}
+                {/* Viewer-local time when their TZ differs from the organizer's. */}
+                {viewerTz && room.matchAt && viewerTz !== (room.timezoneLabel ?? "WIB") && (
+                  <> · Waktu kamu {formatTimeInTz(room.matchAt, viewerTz)}</>
                 )}
-                <header className="room-v2-room-header mb-6">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs uppercase tracking-[0.18em] text-[var(--ink-muted)]">
-                      ROOM {room.roomCode.toUpperCase()}
-                    </p>
-                    {state && !room.ogImageUrl && (
-                      <span
-                        className={
-                          "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
-                          statusBadgeClasses(
-                            deriveCardStatus(state, room.status === "Archived").kind,
-                          )
-                        }
-                      >
-                        {deriveCardStatus(state, room.status === "Archived").kind}
-                      </span>
-                    )}
-                  </div>
-                  <h1 className="hero-display-md mt-3">{room.title}</h1>
-                  <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                    Jadwal mabar:{" "}
-                    <span className="font-medium" style={{ color: "var(--ink)" }}>
-                      {room.matchAt
-                        ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
-                        : `${room.matchTime} WIB`}
-                    </span>
-                    .
-                    {/* Secondary: viewer-local time when their TZ differs
-                     *  from the organizer's. Skipped silently for legacy
-                     *  rooms that only have the text matchTime field
-                     *  (no absolute datetime to convert). */}
-                    {viewerTz && room.matchAt && viewerTz !== (room.timezoneLabel ?? "WIB") && (
-                      <>
-                        <br />
-                        <span className="text-xs text-[var(--ink-muted)]">
-                          Waktu kamu:{" "}
-                          <span className="font-medium text-[var(--ink-secondary)]">
-                            {formatTimeInTz(room.matchAt, viewerTz)}
-                          </span>
-                        </span>
-                      </>
-                    )}
-                    <br />
-                    Form tutup:{" "}
-                    <span className="font-medium" style={{ color: "var(--ink)" }}>
-                      {room.registrationDeadlineAt
-                        ? formatRoomSchedule(room.registrationDeadlineAt, room.timezoneLabel)
-                        : `${room.registrationDeadline} WIB`}
-                    </span>
-                    .
-                    {viewerTz &&
-                      room.registrationDeadlineAt &&
-                      viewerTz !== (room.timezoneLabel ?? "WIB") && (
-                        <>
-                          <br />
-                          <span className="text-xs text-[var(--ink-muted)]">
-                            Waktu kamu:{" "}
-                            <span className="font-medium text-[var(--ink-secondary)]">
-                              {formatTimeInTz(room.registrationDeadlineAt, viewerTz)}
-                            </span>
-                          </span>
-                        </>
-                      )}
-                  </p>
-                  {!loading && (
-                    <p className="mt-3 text-xs text-[var(--ink-muted)]">
-                      Slot terisi: {playerCount} / {room.maxPlayers}
-                      {bracket?.matches.length
-                        ? ` · ${bracket.matches.filter((m) => m.status !== "Bye").length} Match`
-                        : ""}
-                    </p>
+              </p>
+              <p className="plp-m-body-secondary">
+                Form tutup{" "}
+                {room.registrationDeadlineAt
+                  ? formatRoomSchedule(room.registrationDeadlineAt, room.timezoneLabel)
+                  : `${room.registrationDeadline} WIB`}
+                {viewerTz &&
+                  room.registrationDeadlineAt &&
+                  viewerTz !== (room.timezoneLabel ?? "WIB") && (
+                    <> · Waktu kamu {formatTimeInTz(room.registrationDeadlineAt, viewerTz)}</>
                   )}
-                </header>
-              </div>
+              </p>
+            </section>
+            {room.ogImageUrl && (
+              <img
+                src={room.ogImageUrl}
+                alt={`Banner ${room.title}`}
+                loading="eager"
+                className="plp-m-room-cover"
+              />
+            )}
+            <section className="plp-m-room-status">
+              {statusKind && (
+                <span className="plp-m-chip" data-status={statusKind}>
+                  {statusKind}
+                </span>
+              )}
+              <p className="plp-m-body-secondary">
+                {playerCount} dari {room.maxPlayers} slot terisi
+                {bracket?.matches.length
+                  ? ` · ${bracket.matches.filter((m) => m.status !== "Bye").length} Match`
+                  : ""}
+              </p>
+            </section>
 
-              {/* Form / submitted-card / closed-state column — capped
-               *  to ~520px even on desktop so input lines stay
-               *  readable (long form rows look weird at 1120px). The
-               *  bracket + roster sections below span the wider
-               *  outer container for real screen-real-estate use. */}
-              <section className="room-v2-registration" aria-label="Pendaftaran room">
-                {submittedLockForGuest ? (
-                  <div className="mx-auto w-full max-w-[520px]">
+            <div className="plp-m-room-sections">
+              <div className="plp-m-room-main">
+                <section className="plp-m-room-registration" aria-label="Pendaftaran room">
+                  {submittedLockForGuest ? (
                     <SubmittedConfirmationCard
                       lock={submittedLockForGuest}
                       players={players}
@@ -531,35 +466,27 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
                       roomCode={roomCode}
                       roomTitle={room.title}
                     />
-                  </div>
-                ) : !showTournamentCard ? (
-                  // Full-width banner-style notice on desktop. Avoids a
-                  // tiny "floating card" centered on a wide page-frame
-                  // when the room is closed/full — admin's main message
-                  // is informational, not a form.
-                  <div className="soft-card p-6 text-sm sm:p-7">
-                    <p style={{ color: "var(--ink-secondary)" }}>{state?.message}</p>
-                    {bracket?.matches.length ? (
-                      <p className="mt-2 text-xs" style={{ color: "var(--ink-muted)" }}>
-                        Cek Jadwal Match dan Daftar Player di bawah.
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="mx-auto w-full max-w-[520px] space-y-4">
-                    {/* Phase 8 — attendance check-in. Hidden when member
-                    not eligible (no RSVP). Shows expected/missing/
-                    present/late/absent/no_show variants. */}
-                    <AttendanceCheckInCard
-                      roomId={room.id}
-                      matchAtMs={room.matchAt ? new Date(room.matchAt).getTime() : null}
-                    />
-
-                    {/* Add to Calendar — pre-fills Google Calendar or
-                    downloads .ics. Hidden silently when room has no
-                    matchAt timestamp (legacy rooms). */}
-                    {room.matchAt && (
-                      <div className="flex justify-end">
+                  ) : !showTournamentCard ? (
+                    <div className="plp-m-room-panel">
+                      <p className="plp-m-subheading">{state?.message}</p>
+                      {bracket?.matches.length ? (
+                        <p className="plp-m-body-secondary">
+                          Cek Jadwal Match dan Daftar Player di bawah.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <>
+                      <AttendanceCheckInCard
+                        roomId={room.id}
+                        matchAtMs={room.matchAt ? new Date(room.matchAt).getTime() : null}
+                      />
+                      <TournamentParticipationCard
+                        room={room}
+                        roomCode={roomCode}
+                        matches={bracket?.matches ?? EMPTY_MATCHES}
+                      />
+                      {room.matchAt && (
                         <RoomAddToCalendarButton
                           roomId={room.id}
                           event={{
@@ -569,67 +496,57 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
                             location: "Discord PLP",
                           }}
                         />
-                      </div>
-                    )}
+                      )}
+                    </>
+                  )}
+                </section>
 
-                    <TournamentParticipationCard
-                      room={room}
-                      roomCode={roomCode}
-                      matches={bracket?.matches ?? EMPTY_MATCHES}
-                    />
-                  </div>
-                )}
-              </section>
-
-              {/* Public sections — visible to everyone (browse mode), per
-               * the Google-Form-style spec. Schedule first (most urgent),
-               * then the participant list (compact + collapsible so it
-               * doesn't dominate mobile). */}
-              <section className="room-v2-evidence" aria-label="Informasi pertandingan">
-                {tournamentBracketRaw === undefined && (
-                  <p className="mt-6 text-sm text-[var(--ink-muted)]">Memuat bracket…</p>
-                )}
-                {tournamentBracketRaw?.state === "published" && (
-                  <TournamentMemberBracketSection data={tournamentBracketRaw} />
-                )}
-                {tournamentBracketRaw?.state === "unpublished" && (
-                  <section className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-                    <h2 className="text-lg font-semibold">Bracket Tournament</h2>
-                    <p className="mt-2 text-sm text-[var(--ink-muted)]">
-                      Bracket belum dipublikasikan oleh admin.
+                <section className="plp-m-room-evidence" aria-label="Informasi pertandingan">
+                  {tournamentBracketRaw === undefined && (
+                    <p className="plp-m-body-secondary" aria-busy="true">
+                      Memuat bracket…
                     </p>
-                  </section>
-                )}
-                {tournamentBracketRaw?.state !== "published" && bracket && players && (
-                  <PublicBracketSection
-                    bracket={bracket.bracket}
-                    matches={bracket.matches}
-                    standings={bracket.standings ?? []}
-                    players={players}
-                    roomTitle={room.title}
-                    roomCode={roomCode}
-                    winnerPhotoLandscapeUrl={room.winnerPhotoLandscapeUrl}
-                    winnerPhotoPortraitUrl={room.winnerPhotoPortraitUrl}
-                    roomMatchAt={room.matchAt}
-                    roomTz={room.timezoneLabel}
-                  />
-                )}
-                {players && (
+                  )}
+                  {tournamentBracketRaw?.state === "published" && (
+                    <TournamentMemberBracketSection data={tournamentBracketRaw} />
+                  )}
+                  {tournamentBracketRaw?.state === "unpublished" && (
+                    <section className="plp-m-intro">
+                      <h2 className="plp-m-section-title">Bracket turnamen</h2>
+                      <p className="plp-m-body-secondary">
+                        Bracket belum dipublikasikan oleh admin.
+                      </p>
+                    </section>
+                  )}
+                  {tournamentBracketRaw?.state !== "published" && bracket && players && (
+                    <PublicBracketSection
+                      bracket={bracket.bracket}
+                      matches={bracket.matches}
+                      standings={bracket.standings ?? []}
+                      players={players}
+                      roomTitle={room.title}
+                      roomCode={roomCode}
+                      winnerPhotoLandscapeUrl={room.winnerPhotoLandscapeUrl}
+                      winnerPhotoPortraitUrl={room.winnerPhotoPortraitUrl}
+                      roomMatchAt={room.matchAt}
+                      roomTz={room.timezoneLabel}
+                    />
+                  )}
+                </section>
+              </div>
+              {players && (
+                <section className="plp-m-room-roster" aria-label="Daftar player">
                   <PublicParticipantList
                     players={players}
                     roomTitle={room.title}
                     roomCode={roomCode}
                     matches={bracket?.matches ?? EMPTY_MATCHES}
                   />
-                )}
-              </section>
-
-              <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
-                Pak Login Pak — komunitas mabar Mobile Legends.
-              </p>
-            </>
-          )}
-        </div>
+                </section>
+              )}
+            </div>
+          </>
+        )}
       </main>
     </PlayerBadgesProvider>
   );

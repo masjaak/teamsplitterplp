@@ -5,8 +5,8 @@ import { anyApi } from "convex/server";
 import { useQuery as useTanstackQuery, useQueryClient } from "@tanstack/react-query";
 import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 import { rowToRoom, type ConvexRoomWithCountRow, type Room } from "@/lib/rooms";
-import { getRoomEffectiveStatus, type EffectiveStatus } from "@/lib/roomTime";
-import { deriveCardStatus, statusBadgeClasses, type RoomCardStatus } from "@/lib/room-card-status";
+import { formatRoomSchedule, getRoomEffectiveStatus, type EffectiveStatus } from "@/lib/roomTime";
+import { deriveCardStatus, type RoomCardStatus } from "@/lib/room-card-status";
 import {
   DEFAULT_ROOM_FILTER_TAB,
   filterRoomsByTab,
@@ -147,24 +147,18 @@ function RoomListContent({
 
   return (
     <>
-      {visible && (
-        <p className="schedule-v2-count mt-3 text-xs text-[var(--ink-muted)]">
-          {visible.length} room
-        </p>
-      )}
+      {visible && <p className="plp-m-room-count">{visible.length} room</p>}
       {loading && (
-        <p className="mt-5 text-sm text-[var(--ink-muted)]">
+        <p className="plp-m-body-secondary" aria-busy="true">
           {slowLoading ? "Masih memuat daftar Room…" : "Memuat..."}
         </p>
       )}
       {sorted && sorted.length === 0 && (
-        <div className="soft-card-empty mt-5 text-sm">
-          Belum ada room mabar. Tunggu admin bikin sesi baru.
-        </div>
+        <p className="plp-m-body-secondary">Belum ada room mabar. Tunggu admin bikin sesi baru.</p>
       )}
       {sorted && sorted.length > 0 && visible && visible.length === 0 && (
-        <div className="soft-card-empty mt-5 text-sm">
-          <p>
+        <div className="plp-m-intro">
+          <p className="plp-m-body-secondary">
             {tab === "Dibuka"
               ? "Belum ada room yang sedang dibuka."
               : tab === "Berjalan"
@@ -179,21 +173,18 @@ function RoomListContent({
             <button
               type="button"
               onClick={() => setTab("Semua")}
-              className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+              className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
             >
-              Lihat semua room →
+              Lihat semua room
             </button>
           )}
         </div>
       )}
       {visible && visible.length > 0 && (
-        <>
-          <article className="schedule-v2-featured-room mt-5">
-            <div className="schedule-v2-featured-label">Featured room</div>
-            <RoomRow card={visible[0]} featured />
-          </article>
+        <div className="plp-m-room-list">
+          <FeaturedRoom card={visible[0]} />
           {visible.length > 1 && (
-            <ul className="schedule-v2-room-list mt-6 divide-y divide-[var(--line)]">
+            <ul className="plp-m-room-rows">
               {visible.slice(1).map((card) => (
                 <li key={card.room.id}>
                   <RoomRow card={card} />
@@ -201,62 +192,98 @@ function RoomListContent({
               ))}
             </ul>
           )}
-        </>
+        </div>
       )}
     </>
   );
 }
 
-function RoomRow({ card, featured = false }: { card: RoomCardData; featured?: boolean }) {
-  const { room, count, status } = card;
-  const slot = `${count}/${room.maxPlayers}`;
+// Pen status chip (e.g. C4KOP7): subtle surface, 13/600 secondary.
+function RoomStatusChip({ kind }: { kind: RoomCardStatus["kind"] }) {
   return (
-    <div
-      className={`schedule-v2-room-row flex items-center gap-2 px-4 py-4 transition-colors hover:bg-[var(--surface-frame)] ${featured ? "schedule-v2-room-row-featured" : ""}`}
-    >
-      <Link
-        to="/room/$roomCode"
-        params={{ roomCode: room.roomCode }}
-        className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-      >
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span
-              className={
-                "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider " +
-                statusBadgeClasses(status.kind)
-              }
-            >
-              {status.kind}
-            </span>
-          </div>
-          <div className="mt-1 truncate text-sm font-semibold text-[var(--ink)]">{room.title}</div>
-          <div className="mt-1 text-xs text-[var(--ink-muted)]">
-            Match {room.matchTime} WIB · Form tutup {room.registrationDeadline} WIB
-            {" · "}
-            {slot} terdaftar
-          </div>
+    <span className="plp-m-chip" data-status={kind}>
+      {kind}
+    </span>
+  );
+}
+
+function RoomCalendar({ room }: { room: Room }) {
+  if (!room.matchAt) return null;
+  return (
+    <RoomAddToCalendarButton
+      roomId={room.id}
+      variant="icon"
+      event={{
+        title: `PLP — ${room.title}`,
+        startAt: new Date(room.matchAt).getTime(),
+        description: "Tournament Pak Login Pak.",
+        location: "Discord PLP",
+      }}
+    />
+  );
+}
+
+// Pen "Room docket" TWtyi (narrow) / p8TaW (wide). The member's own registration
+// block is omitted: the list query carries no per-member registration data.
+function FeaturedRoom({ card }: { card: RoomCardData }) {
+  const { room, count, status } = card;
+  return (
+    <article className="plp-m-room-docket">
+      <div className="plp-m-room-docket-state">
+        <span className="plp-m-body-secondary">Room mabar</span>
+        <RoomStatusChip kind={status.kind} />
+      </div>
+      <h2 className="plp-m-room-docket-title">{room.title}</h2>
+      <div className="plp-m-intro">
+        <p className="plp-m-room-schedule">
+          {room.matchAt
+            ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
+            : `Match ${room.matchTime} WIB`}
+        </p>
+        <p className="plp-m-body-secondary">
+          Pendaftaran ditutup{" "}
+          {room.registrationDeadlineAt
+            ? formatRoomSchedule(room.registrationDeadlineAt, room.timezoneLabel)
+            : `${room.registrationDeadline} WIB`}
+        </p>
+      </div>
+      <hr className="plp-m-rule" />
+      <div className="plp-m-room-docket-action">
+        <p className="plp-m-body-secondary">
+          {count} dari {room.maxPlayers} slot terisi
+        </p>
+        <div className="plp-m-room-actions">
+          <RoomCalendar room={room} />
+          <Link to="/room/$roomCode" params={{ roomCode: room.roomCode }} className="plp-m-btn">
+            {status.cta}
+          </Link>
         </div>
-        <span className="shrink-0 self-end text-xs font-semibold text-[var(--ink-secondary)] sm:self-auto">
-          {status.cta} →
-        </span>
-      </Link>
-      {room.matchAt && (
-        // Wrapper stops click bubbling so popping the calendar dropdown
-        // doesn't accidentally navigate to the room detail.
-        <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-          <RoomAddToCalendarButton
-            roomId={room.id}
-            variant="icon"
-            event={{
-              title: `PLP — ${room.title}`,
-              startAt: new Date(room.matchAt).getTime(),
-              description: "Tournament Pak Login Pak.",
-              location: "Discord PLP",
-            }}
-          />
-        </div>
-      )}
-    </div>
+      </div>
+    </article>
+  );
+}
+
+// Pen "Standard room" (iMxiv): ruled row, chip, 24px title, match + form lines, secondary action.
+function RoomRow({ card }: { card: RoomCardData }) {
+  const { room, count, status } = card;
+  return (
+    <article className="plp-m-room-row">
+      <RoomStatusChip kind={status.kind} />
+      <h2 className="plp-m-section-title">{room.title}</h2>
+      <p className="plp-m-room-schedule">Match {room.matchTime} WIB</p>
+      <p className="plp-m-body-secondary">
+        Form tutup {room.registrationDeadline} WIB · {count}/{room.maxPlayers} terdaftar
+      </p>
+      <div className="plp-m-room-actions">
+        <Link
+          to="/room/$roomCode"
+          params={{ roomCode: room.roomCode }}
+          className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
+        >
+          {status.cta}
+        </Link>
+        <RoomCalendar room={room} />
+      </div>
+    </article>
   );
 }
