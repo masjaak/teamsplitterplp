@@ -1,6 +1,6 @@
 import { ClerkLoaded, Show, useAuth } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ConvexProvider } from "convex/react";
 import { Outlet, useRouter } from "@tanstack/react-router";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
@@ -34,8 +34,21 @@ import { PushSubscriptionLifecycle } from "../PushSubscriptionLifecycle";
 import { AuthPage, ExistingSessionRedirect, PendingSessionGate } from "./AuthFlowComponents";
 import { SignedInWithProfileGate } from "./SignedInWithProfileGate";
 import { ClerkBootErrorScreen } from "./RootShell";
-import { AdminRecoveryPage } from "@/features/admin/recovery/AdminRecoveryPage";
-import { MemberRecoveryPage } from "@/features/member-recovery/MemberRecoveryPage";
+const SupabaseAdminPendingRoute = lazy(() =>
+  import("@/features/admin/recovery/SupabaseAdminPendingRoute").then((m) => ({
+    default: m.SupabaseAdminPendingRoute,
+  })),
+);
+const MemberRecoveryPage = lazy(() =>
+  import("@/features/member-recovery/MemberRecoveryPage").then((m) => ({
+    default: m.MemberRecoveryPage,
+  })),
+);
+const AdminRecoveryPage = lazy(() =>
+  import("@/features/admin/recovery/AdminRecoveryPage").then((m) => ({
+    default: m.AdminRecoveryPage,
+  })),
+);
 import { isSupabaseDevRoomsRoute as ownsStagingSupabaseRoomsRoute } from "@/lib/plp-supabase-public-rooms-config";
 import { isSupabaseMemberRuntime, type MemberRuntimeEnv } from "@/lib/plp-supabase-member-core";
 import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
@@ -44,7 +57,6 @@ import {
   isSupabaseAdminShellRuntime,
   isSupabaseReadyAdminPath,
 } from "@/lib/plp-supabase-admin";
-import { SupabaseAdminPendingRoute } from "@/features/admin/recovery/SupabaseAdminPendingRoute";
 
 export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const [clientMounted, setClientMounted] = useState(false);
@@ -275,7 +287,13 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
     return (
       <QueryClientProvider client={queryClient}>
         <RouteErrorBoundary key={pathname}>
-          {pathname === "/admin/recovery" ? <Outlet /> : <AdminRecoveryPage />}
+          {pathname === "/admin/recovery" ? (
+            <Outlet />
+          ) : (
+            <Suspense fallback={<PlpLoadingScreen />}>
+              <AdminRecoveryPage />
+            </Suspense>
+          )}
         </RouteErrorBoundary>
       </QueryClientProvider>
     );
@@ -288,7 +306,9 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
             <Outlet />
           ) : clientMounted ? (
             // Admin session lives in browser storage; render after mount to match SSR.
-            <SupabaseAdminPendingRoute pathname={pathname} />
+            <Suspense fallback={<PlpLoadingScreen />}>
+              <SupabaseAdminPendingRoute pathname={pathname} />
+            </Suspense>
           ) : null}
         </RouteErrorBoundary>
       </QueryClientProvider>
@@ -298,7 +318,9 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
     return (
       <QueryClientProvider client={queryClient}>
         <RouteErrorBoundary key={pathname}>
-          <MemberRecoveryPage />
+          <Suspense fallback={<PlpLoadingScreen />}>
+            <MemberRecoveryPage />
+          </Suspense>
         </RouteErrorBoundary>
       </QueryClientProvider>
     );
