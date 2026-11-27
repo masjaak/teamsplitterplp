@@ -22,13 +22,16 @@ export function LandingPhotoStories({
   const [showAll, setShowAll] = useState(false);
   const story = stories.find((item) => item.id === selected) ?? stories[0];
 
-  const { track, stage, enhanced, select } = useStoryScroll(stories.length, (index) => {
-    const next = stories[index];
-    if (!next || next.id === selectedRef.current) return;
-    setPrevious(stories.find((item) => item.id === selectedRef.current));
-    selectedRef.current = next.id;
-    setSelected(next.id);
-  });
+  const { track, stage, enhanced, select } = useStoryScroll(
+    stories.length > 1 ? stories.length : 0,
+    (index) => {
+      const next = stories[index];
+      if (!next || next.id === selectedRef.current) return;
+      setPrevious(stories.find((item) => item.id === selectedRef.current));
+      selectedRef.current = next.id;
+      setSelected(next.id);
+    },
+  );
 
   useEffect(() => {
     if (!stories.some((item) => item.id === selectedRef.current)) {
@@ -64,7 +67,17 @@ export function LandingPhotoStories({
               role="group"
               aria-label="Pilih cerita foto"
             >
-              <span className="plp-photo-selector-placeholder" aria-hidden="true" />
+              {[0, 1, 2].map((slot) => (
+                <div
+                  key={slot}
+                  className="plp-photo-selector-slot"
+                  data-photo-slot="pending"
+                  aria-hidden="true"
+                >
+                  <span className="plp-photo-selector-placeholder" />
+                  <strong>Foto belum tersedia</strong>
+                </div>
+              ))}
               <span className="plp-photo-empty-selector-copy">
                 <span
                   className="plp-photo-empty-status"

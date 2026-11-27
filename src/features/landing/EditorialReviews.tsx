@@ -28,6 +28,7 @@ export function EditorialReviews({
   const pauseReasons = useRef(new Set<string>());
   const reducedMotion = useRef(false);
   const transitionTimer = useRef<number | undefined>(undefined);
+  const advanceReview = useRef<() => void>(() => {});
   const [selected, setSelected] = useState<string | null>(null);
   const [previous, setPrevious] = useState<PublicReview>();
   const [userPaused, setUserPaused] = useState(false);
@@ -78,6 +79,10 @@ export function EditorialReviews({
     [review, selectedKey],
   );
 
+  advanceReview.current = () => {
+    selectReview(reviews[(selectedIndex + 1) % reviews.length]);
+  };
+
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => {
@@ -108,17 +113,10 @@ export function EditorialReviews({
   }, [setPauseReason, hasReview]);
 
   useEffect(() => {
-    if (motionState !== "auto" || loading || error || reviews.length < 2 || !review) return;
-    const index = Math.max(
-      0,
-      reviews.findIndex((item) => reviewKey(item) === reviewKey(review)),
-    );
-    const timer = window.setTimeout(
-      () => selectReview(reviews[(index + 1) % reviews.length]),
-      REVIEW_AUTOPLAY_MS,
-    );
+    if (motionState !== "auto" || loading || error || reviews.length < 2 || !selectedKey) return;
+    const timer = window.setTimeout(() => advanceReview.current(), REVIEW_AUTOPLAY_MS);
     return () => window.clearTimeout(timer);
-  }, [error, loading, motionState, review, reviews, selectReview]);
+  }, [error, loading, motionState, selectedKey, reviews.length]);
 
   useEffect(
     () => () => {
@@ -219,7 +217,10 @@ export function EditorialReviews({
                 aria-posinset={firstDotIndex + index + 1}
                 aria-setsize={reviews.length}
                 aria-pressed={reviewKey(item) === reviewKey(review)}
-                onClick={() => selectReview(item)}
+                onClick={(event) => {
+                  if (event.detail > 0) setPauseReason("focus", false);
+                  selectReview(item);
+                }}
               >
                 <span />
               </button>

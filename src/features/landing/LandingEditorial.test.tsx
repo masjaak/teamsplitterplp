@@ -155,6 +155,33 @@ describe("published activity cards", () => {
 });
 
 describe("published photo stories", () => {
+  it("retains the native three pending photo slots without inventing published stories", () => {
+    render(<LandingPhotoStories collection={{ status: "empty" }} />);
+    expect(document.querySelectorAll('[data-photo-slot="pending"]')).toHaveLength(3);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByRole("status").textContent).toMatch(/belum tersedia/i);
+  });
+
+  it("keeps a single published photograph in normal flow without artificial travel", async () => {
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ height: window.innerHeight, top: 0 } as DOMRect);
+    try {
+      render(<LandingPhotoStories collection={ready(records(1))} />);
+      await act(
+        async () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      expect(document.querySelector(".plp-photo-track")?.getAttribute("data-scroll-driven")).toBe(
+        "false",
+      );
+    } finally {
+      bounds.mockRestore();
+    }
+  });
+
   it("places the editorial heading and story selector over the photo without a caption block", () => {
     const items = records(3).map((item, index) => ({
       ...item,

@@ -1,0 +1,62 @@
+[
+  {
+    "file": "qa/final-gallery-review/final-local-chromium/390/page@16f79fcedf7318e3e325935d5ae6ec4b.webm",
+    "metadata": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "vp8"
+        }
+      ],
+      "format": {
+        "duration": "61.200000"
+      }
+    }
+  },
+  {
+    "file": "qa/final-gallery-review/final-local-chromium/1440/page@103c6b5873a96f63f92d30a0d9c13f2e.webm",
+    "metadata": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "vp8"
+        }
+      ],
+      "format": {
+        "duration": "64.800000"
+      }
+    }
+  },
+  {
+    "file": "qa/final-gallery-review/final-local-firefox/390/page@3cfb965961cd0485b4b050469a3fdcf6.webm",
+    "metadata": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "vp8"
+        }
+      ],
+      "format": {
+        "duration": "64.000000"
+      }
+    }
+  },
+  {
+    "file": "qa/final-gallery-review/final-local-firefox/1440/page@a8efc021b49da5db6c8c6f8b19533adb.webm",
+    "metadata": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "vp8"
+        }
+      ],
+      "format": {
+        "duration": "63.880000"
+      }
+    }
+  }
+]

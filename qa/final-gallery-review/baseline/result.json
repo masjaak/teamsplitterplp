@@ -1,0 +1,37 @@
+{
+  "url": "https://pakloginpak.web.id/",
+  "publicReviews": 20,
+  "gallery": "absent from public payload",
+  "transitions": [
+    {
+      "index": "1",
+      "time": 1795797095010
+    },
+    {
+      "index": "2",
+      "time": 1795797102040
+    },
+    {
+      "index": "3",
+      "time": 1795797109057
+    },
+    {
+      "index": "4",
+      "time": 1795797116062
+    },
+    {
+      "index": "5",
+      "time": 1795797123070
+    }
+  ],
+  "manual": "6",
+  "after": "6",
+  "pointerResumed": false,
+  "focus": {
+    "tag": "BUTTON",
+    "label": "Ulasan Putra Pangeran",
+    "keyboardVisible": false
+  },
+  "live": "polite",
+  "errors": []
+}
