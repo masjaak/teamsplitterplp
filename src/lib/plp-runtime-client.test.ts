@@ -116,3 +116,25 @@ describe("PlpRuntimeClient (ConvexReactClient-compatible)", () => {
     expect(attempts).toBe(1);
   });
 });
+
+describe("auth arriving while a query is in flight", () => {
+  it("re-runs the query with the token instead of keeping the unauthenticated result", async () => {
+    const { PlpRuntimeClient } = await import("./plp-runtime-client");
+    const { anyApi } = await import("convex/server");
+    const pending: Array<() => void> = [];
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      const authed = new Headers(init.headers).has("Authorization");
+      await new Promise<void>((r) => pending.push(r));
+      const body = authed ? { status: "success", value: { clerkUserId: "u1" } } : { status: "error", errorMessage: "Unauthorized" };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+    const client = new PlpRuntimeClient("https://x.test/functions/v1/plp-runtime", "k", { fetcher });
+    const watch = client.watchQuery(anyApi.profiles.getMyProfile, { clerkUserId: "u1" });
+    watch.onUpdate(() => {});
+    client.setAuth(async () => "token");
+    for (let i = 0; i < 20 && pending.length; i++) { pending.shift()!(); await new Promise((r) => setTimeout(r, 0)); }
+    await new Promise((r) => setTimeout(r, 0));
+    while (pending.length) { pending.shift()!(); await new Promise((r) => setTimeout(r, 0)); }
+    expect(watch.localQueryResult()).toEqual({ clerkUserId: "u1" });
+  });
+});
