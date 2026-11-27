@@ -1,9 +1,10 @@
-import { cartoTileUrl } from "@/lib/carto-tile-url";
-import { useEffect, useRef } from "react";
-import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MapContainer, CircleMarker, Popup, useMap } from "react-leaflet";
 import type { CircleMarker as LeafletCircleMarker, LeafletMouseEvent } from "leaflet";
 import { type CityData, getMarkerColor, getMarkerRadius } from "@/services/locationAggregator";
 import { ProvinceChoropleth } from "./ProvinceChoropleth";
+import { OpenFreeMapLayer } from "./OpenFreeMapLayer";
+import type { BasemapStatus } from "@/lib/openfreemap";
 import "leaflet/dist/leaflet.css";
 
 export type MapMode = "markers" | "heatmap";
@@ -40,13 +41,16 @@ export function DistributionMap({
   const maxCount = data[0]?.count ?? 1;
   const markerRefs = useRef<Record<string, LeafletCircleMarker>>({});
   const focusKey = focusCity ? keyOf(focusCity) : null;
+  const [basemap, setBasemap] = useState<BasemapStatus>("loading");
+  const [basemapAttempt, setBasemapAttempt] = useState(0);
+  const onBasemapStatus = useCallback((status: BasemapStatus) => setBasemap(status), []);
 
   useEffect(() => {
     if (focusCity && mode === "markers") markerRefs.current[keyOf(focusCity)]?.openPopup();
   }, [focusCity, mode]);
 
   return (
-    <div className="soft-card-flat h-full min-h-[480px]">
+    <div className="soft-card-flat relative h-full min-h-[480px]">
       <MapContainer
         center={[-2.5, 118]}
         zoom={5}
@@ -55,10 +59,7 @@ export function DistributionMap({
         className="h-full min-h-[480px] w-full"
         style={{ background: "#f1f1ee" }}
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO'
-          url={cartoTileUrl(import.meta.env.VITE_CARTO_BASEMAPS_KEY)}
-        />
+        <OpenFreeMapLayer key={basemapAttempt} onStatus={onBasemapStatus} />
         <MapController focus={focusCity} />
 
         {mode === "heatmap" && membersByProvince ? (
@@ -115,6 +116,22 @@ export function DistributionMap({
           })
         )}
       </MapContainer>
+      {basemap === "unavailable" ? (
+        <div
+          data-map-fallback
+          role="status"
+          className="absolute top-3 right-3 left-3 z-[500] flex flex-wrap items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink-secondary)] sm:left-auto sm:max-w-sm"
+        >
+          <span className="flex-1">Peta dasar belum termuat. Titik kota tetap bisa dipilih.</span>
+          <button
+            type="button"
+            onClick={() => setBasemapAttempt((n) => n + 1)}
+            className="soft-button-secondary min-h-11 px-3 text-sm"
+          >
+            Muat ulang peta
+          </button>
+        </div>
+      ) : null}
 
       <style>{`
         .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); }

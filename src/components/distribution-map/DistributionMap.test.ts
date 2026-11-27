@@ -17,6 +17,7 @@ describe("DistributionMap rendering contract", () => {
 
   it("keeps the Leaflet instance outside marker/heatmap mode branches", () => {
     expect(source.indexOf("<MapContainer")).toBeLessThan(source.indexOf('mode === "heatmap"'));
-    expect(source).toContain("<TileLayer");
+    // Basemap: OpenFreeMap vector layer inside the same Leaflet map (replaced the CARTO TileLayer).
+    expect(source).toContain("<OpenFreeMapLayer");
   });
 });
