@@ -188,10 +188,8 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const [hash, setHash] = useState<string>(() =>
     typeof window === "undefined" ? "" : window.location.hash,
   );
-  // Minimum splash duration so the pop animation has time to finish
-  // even when Clerk SDK loads instantly (cached / fast network).
-  // Reduced to 800ms — gives the pop animation enough time without
-  // dragging boot perceived latency.
+  // Splash hold: while Clerk is still loading, show the splash for 800ms before the loading copy;
+  // a loaded Clerk skips it (MEMBER-PERF-001, see getRootBootState).
   const [bootHoldElapsed, setBootHoldElapsed] = useState(false);
   const [bootSlow, setBootSlow] = useState(false);
   const [bootTimedOut, setBootTimedOut] = useState(false);

@@ -61,6 +61,8 @@ describe("root Clerk boot state", () => {
       "clerk_error",
     ],
     ["explicit Clerk failure", { clerkFailed: true }, "clerk_error"],
+    // MEMBER-PERF-001: a loaded Clerk never waits out the cosmetic splash hold.
+    ["resolved Clerk during initial hold", { clerkLoaded: true }, "auth_ready"],
     ["resolved Clerk after initial hold", { bootHoldElapsed: true, clerkLoaded: true }, "auth_ready"],
     [
       "resolved Clerk wins a stale timeout",

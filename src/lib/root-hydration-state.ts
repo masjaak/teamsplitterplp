@@ -40,8 +40,10 @@ export function getRootBootState({
   terminalElapsed: boolean;
 }): RootBootState {
   if (clerkFailed) return "clerk_error";
-  if (!clientMounted || !bootHoldElapsed) return "initial_splash";
+  if (!clientMounted) return "initial_splash";
+  // The hold only picks splash vs loading copy while Clerk is still loading (MEMBER-PERF-001).
   if (clerkLoaded) return "auth_ready";
+  if (!bootHoldElapsed) return "initial_splash";
   if (terminalElapsed) return "clerk_error";
   if (slowElapsed) return "clerk_slow";
   return "clerk_loading";
