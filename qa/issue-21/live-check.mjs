@@ -11,16 +11,18 @@ async function authorizePreview(context) {
   if (!authFile) return;
   const auth = JSON.parse(await readFile(authFile, "utf8"));
   assert.equal(new URL(auth.url).origin, new URL(url).origin);
-  assert.ok((await context.request.get(auth.url)).ok());
+  assert.ok((await context.request.get(auth.url, { timeout: 60000 })).ok());
   // Manifest requests omit browser credentials; relay the real authenticated response.
   await context.route(`${new URL(url).origin}/manifest.webmanifest*`, async (route) => {
     const response = await context.request.get(route.request().url());
     await route.fulfill({ response });
   });
 }
-for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
+for (const [engine, driver] of Object.entries({ chromium, webkit, firefox }).filter(
+  ([engine]) => !process.env.QA_ENGINE || engine === process.env.QA_ENGINE,
+)) {
   const browser = await driver.launch({
-    headless: false,
+    headless: true,
     ...(engine === "chromium"
       ? { executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" }
       : {}),
@@ -33,6 +35,7 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
       const context = await browser.newContext({
         viewport: { width, height },
         reducedMotion: "no-preference",
+        serviceWorkers: authFile ? "block" : "allow",
         recordVideo: { dir, size: { width, height } },
       });
       const page = await context.newPage();
@@ -270,6 +273,7 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
       reducedMotion: "reduce",
+      serviceWorkers: authFile ? "block" : "allow",
     });
     const page = await context.newPage();
     await authorizePreview(context);
@@ -291,6 +295,12 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox })) {
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
       );
+      const contained = await page.locator(".plp-champions-artwork").evaluate((panel) => {
+        const outer = panel.getBoundingClientRect(),
+          media = panel.querySelector("img").getBoundingClientRect();
+        return media.top >= outer.top - 1 && media.bottom <= outer.bottom + 1;
+      });
+      assert.ok(contained, `${width}px artwork stays inside the native panel`);
       reduced.widths.push(width);
     }
     await page.locator("#reviews").scrollIntoViewIfNeeded();

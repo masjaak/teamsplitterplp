@@ -89,10 +89,23 @@ The corrected checker waits for data/fonts/pinned geometry, then asserts visible
 eligible reviews before testing progression. Protected Preview manifest requests
 are relayed through the actual authenticated cookie jar: the server returns the
 original HTTP 200 manifest bytes; no app response is mocked and protection remains
-on. Original Preview failures are preserved under `browser-preview/`; follow-up
-results are under `browser-preview-r2/`.
+on. Original Preview failures are preserved under `browser-preview/` and
+`browser-preview-r2/`. WebKit's protected-manifest worker requests bypassed routing;
+functional Preview verification uses real headless browsers, with service workers
+blocked only for protected Preview contexts. Production contexts allow workers and
+perform no response routing. As [Playwright documents](https://playwright.dev/docs/api/class-browsercontext#browser-context-route),
+routing disables HTTP cache, so the protected Preview check establishes reload
+behavior; real cache behavior is verified on the public production origin.
+Final Preview results are under `browser-preview-final/`.
 Final production URL, commit/deployment identity, rollback reference and real
 post-release movies are recorded in the final release report linked above.
 Protected Hero/Hall/portal, Community, Activity, Map, Merch, Closing and Footer source
 remain untouched. No backend migration, private-profile projection or fake CMS content
 is included beyond the separately authorized one-field avatar RPC correction.
+
+Tablet containment regression: actual 768px inspection found the responsive image
+keeping its auto height inside a smaller fullscreen panel and extending into copy.
+The browser assertion failed before the fix (`browser-artwork-red`) and passes in
+all three engines in normal/reduced motion (`browser-artwork-green`). The correction
+only bounds picture/image height to the existing panel; desktop/mobile visual
+treatment and all application/data logic are unchanged.

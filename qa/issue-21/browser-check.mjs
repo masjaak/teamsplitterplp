@@ -77,18 +77,16 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox }).fil
                   { timeout: 3000 },
                 );
               await page.waitForTimeout(350);
-              const read = await page
-                .locator(`#${id}`)
-                .evaluate(
-                  (e, { stage, selector }) => ({
-                    height: e.querySelector(stage).getBoundingClientRect().height,
-                    top: e.querySelector(stage).getBoundingClientRect().top,
-                    selected: [...e.querySelectorAll(selector)].findIndex(
-                      (b) => b.getAttribute("aria-pressed") === "true",
-                    ),
-                  }),
-                  { stage, selector },
-                );
+              const read = await page.locator(`#${id}`).evaluate(
+                (e, { stage, selector }) => ({
+                  height: e.querySelector(stage).getBoundingClientRect().height,
+                  top: e.querySelector(stage).getBoundingClientRect().top,
+                  selected: [...e.querySelectorAll(selector)].findIndex(
+                    (b) => b.getAttribute("aria-pressed") === "true",
+                  ),
+                }),
+                { stage, selector },
+              );
               assert.ok(Math.abs(read.height - height) < 2, `${id} full viewport`);
               if (reducedMotion === "no-preference") {
                 assert.equal(
@@ -133,6 +131,17 @@ for (const [engine, driver] of Object.entries({ chromium, webkit, firefox }).fil
             images.every((e) => e.loaded),
             "champion artwork loaded",
           );
+          const containment = await page.locator(".plp-champions-artwork").evaluate((panel) => {
+            const outer = panel.getBoundingClientRect(),
+              image = panel.querySelector("img").getBoundingClientRect();
+            return (
+              image.top >= outer.top - 1 &&
+              image.bottom <= outer.bottom + 1 &&
+              image.left >= outer.left - 1 &&
+              image.right <= outer.right + 1
+            );
+          });
+          assert.ok(containment, "champion artwork stays inside its panel");
           row.images = images;
           if (movie) {
             await page.locator("#reviews").scrollIntoViewIfNeeded();

@@ -1963,3 +1963,8 @@
   clip: auto;
   clip-path: none;
 }
+/* The fullscreen panel bounds contain media at tablet widths too. */
+.plp-champions-slide .plp-champions-artwork :is(picture, img) {
+  height: 100%;
+  min-height: 0;
+}
