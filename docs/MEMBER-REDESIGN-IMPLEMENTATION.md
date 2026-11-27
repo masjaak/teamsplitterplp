@@ -67,3 +67,12 @@ Home (`/home`) from Gux6j/OGo6M, then Passport/Edit, then remaining screens per 
 - Regression: 4627/4628 tests (only failure: `scripts/runtime/scheduler.test.ts` — pre-existing, stamps chained jobs with the real clock, fails on/after 2026-11-27; untouched by this branch), typecheck clean, build OK, route smoke 50/50, diff --check clean.
 - B4 Home review: see MEMBER-DESIGN-MAPPING "Home discoverability".
 - Next: Batch C (Rooms/Room detail, Map/History, Inbox/status, frame audit).
+
+## Batches C + D (2026-11-27) — six parallel forks, integrated by coordinator
+Commits: c0b2bf7 (scheduler test clock), ed698d0 (harness), 668abf2 (members), e3b0ab4 (tournament/bracket), b4fe3cf (map/history), c5007e3 (rooms), 39d8576 (inbox/status + MEMBER-FRAME-AUDIT.md), 40754fd (auth/onboarding), e6094fc (harness error mode).
+- Harness: http://localhost:5199/?path=/__index lists every screen × state; `?state=error`, `?errorFn=mod:fn`, `?fail=1`. Auth screens also on 5198 (`vite.auth.config.ts`).
+- Browser (synthetic only): every area captured at 320/390/768/1024/1440, no horizontal overflow, no app console errors outside intentional error states. Pen comparisons: cmp-rooms-*, cmp-map*/cmp-history*, cmp-inbox-error-390, cmp-status-review-390, cmp-edit-*.
+- Profile Edit also verified at 320/768/1024 (two columns from 768; validation, failure, unsaved dialog).
+- Scheduler test: cause confirmed — `runAfter` stamps jobs with real Date.now() while the test drove runTick with simulated 2026-11-27 times; production passes Date.now() to both. Fixed with vi.setSystemTime in the test only.
+- Gate: 4632 tests (1 import-order assertion updated for area sheets, then green), typecheck clean, build OK, route smoke 50/50, diff --check clean, `check:public-visual` desktop/mobile diff 0.000% + homepage layouts 375–1920 pass.
+- Not done: admin visual regression (no admin visual script exists), real Clerk rendering, authenticated checks (Batch F), Batch E perf.

@@ -34,9 +34,11 @@ describe("member redesign tokens (Pen V01.3)", () => {
     for (const selector of selectors) expect(selector).toContain(".plp-app-shell");
   });
 
-  it("is loaded last so it overrides the legacy v2 shell layer", () => {
+  it("is loaded after every legacy layer, followed only by member area sheets", () => {
     const imports = [...root.matchAll(/@import\s+"([^"]+)"/g)].map((m) => m[1]);
-    expect(imports.at(-1)).toBe("./styles/member-redesign.css");
+    const at = imports.indexOf("./styles/member-redesign.css");
+    expect(at).toBeGreaterThan(-1);
+    expect(imports.slice(at + 1).every((path) => path.startsWith("./styles/member/"))).toBe(true);
   });
 });
 

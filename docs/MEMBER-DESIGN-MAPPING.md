@@ -16,22 +16,24 @@ Fonts: `font/display` Bricolage Grotesque → `/fonts/plp-bricolage-700.woff2`; 
 | --- | --- | --- |
 | Shell header + nav (inside every screen; `BRyiG`/`e4H9E` desktop, `qwyXb`/`anWwR` mobile, `W25BR` icon button) | `MobileShell` (all member routes) | **Implemented (batch 2)** |
 | home → OGo6M SEfku iPcEU Gux6j hXirV K3v7N | `/home` | **Implemented (batch B1)** |
-| rooms → htbUd kLCYo eIYDX USeqB nP9ia Bz2Zv | `/jadwal`, `/room_` | pending |
-| room-detail → iuP7g q5QR0 YNTmM rGeit t0o7y ONIUT | `/room/$roomCode` | pending |
-| map → m8b3pW EHvnp xRpMF Z6wE2E H69I0 Rnpaz; selected sjZ7t r2TsB6 | `/map`, `/distribution-map` | pending |
-| history → P19DqG TFvKp oloEL Oqctj pZUKp IQvmy; detail R1iOYH gfbJz; empty g83pzu dm30S | `/history` | pending |
+| rooms → htbUd kLCYo eIYDX USeqB nP9ia Bz2Zv | `/jadwal`, `/room_` | **Implemented (C1, c5007e3)** |
+| room-detail → iuP7g q5QR0 YNTmM rGeit t0o7y ONIUT | `/room/$roomCode` | **Implemented (C1)** — embedded participation/bracket/player-list/attendance cards still legacy-styled |
+| map → m8b3pW EHvnp xRpMF Z6wE2E H69I0 Rnpaz; selected sjZ7t r2TsB6 | `/map` (member tab) | **Implemented (C2, b4fe3cf)**; `/distribution-map` is public and unchanged; vercel `/map` 308 removed |
+| history → P19DqG TFvKp oloEL Oqctj pZUKp IQvmy; detail R1iOYH gfbJz; empty g83pzu dm30S | `/history` | **Implemented (C2)** |
 | passport → S6r1I PmUbP c61z6B s63DSv sbeVv kRmUo | `/profile` | **Implemented (batch B2)** |
 | edit → lSqpv CS6am GQc2j lJ4Qn xu6G1 T5b3G1; validation a8UkbX; failure jixni; unsaved b7u1L kPHzS | `/profile` edit mode | **Implemented (B3)**: fieldsets, inline validation, save failure, unsaved dialog (also blocks router nav + reload) |
-| inbox (observed error) → s3nPVd VElCb | `/inbox` | pending |
-| review (existing fields) → pH0Fp Yi6m8 | pending-review state of `/home`/`/profile` | pending |
-| auth-expired → K88uIj RLUUB | expired-session recovery | pending |
+| inbox (observed error) → s3nPVd VElCb | `/inbox`, `/inbox/$id` | **Implemented (C3, 39d8576)** |
+| review (existing fields) → pH0Fp Yi6m8 | review form in Passport + member status screens | **Implemented (C4)** |
+| auth-expired → K88uIj RLUUB | — | **Omitted**: no expired-session state exists (Clerk signs out → /sign-in). See MEMBER-FRAME-AUDIT.md |
 
 ## Routes with NO native frame — design-system extensions (owner decision 2026-11-27)
 `sign-in`, `sign-up` (Clerk), `auth-callback`, `app-launch`, `complete-profile` (onboarding form),
 `inbox_.$notificationId`, `community-invite.$notificationId`, `members`, `merch*`, `room.$roomCode.bracket`,
 `team.$roomCode.$teamSlug`, `tournament.*`, `t`, `upcoming-event`, `PlpLoadingScreen`, `InstallAppPrompt`.
 Public SEO/landing routes (`index`, `about`, `faq`, `turnamen*`, `komunitas-*`, etc.) are out of scope.
-Decision: extend V01.3 (tokens, type, keycap buttons, feedback, plain lists, inverse/raised surfaces). Each is documented here as an extension, not a frame reproduction. Status: pending (batch D).
+Decision: extend V01.3 (tokens, type, keycap buttons, feedback, plain lists, inverse/raised surfaces). Each is documented here as an extension, not a frame reproduction. Status (batch D, 2026-11-27):
+- Implemented: sign-in/up + Clerk `appearance` (40754fd; real Clerk render unverified — no local key), auth-callback/app-launch error + loading screens, complete-profile/onboarding (progress bar replaces numbered circles), `/members` (668abf2), `/t`, `/tournament/$id`, `/tournament/$id/player/$pid`, `/room/$code/bracket` (e3b0ab4).
+- Left unchanged on purpose (public landing): `merch*`, `team.*`, `upcoming-event`, `/distribution-map`. PortalGate keeps the old loader (`surface="public"`).
 
 ## Known deviations
 - Icons: resolved — Phosphor in the member interface (owner decision 2026-11-27).
@@ -47,3 +49,6 @@ Decision: extend V01.3 (tokens, type, keycap buttons, feedback, plain lists, inv
 - Legacy class bridge: `soft-input`, `soft-card`, `soft-button*`, `eyebrow` inside `.plp-app-shell`/`.plp-m-scope` render as Pen inputs/keycaps/surfaces.
 - Profile Edit: field rows are 2 columns from 768px (Pen shows them at 1440 only; 768/1024 follow the same row grouping). "Contoh identitas disamarkan" and "Contoh formulir…" are sample-only and omitted. Field errors show inline instead of toasts; consent errors keep both. Select triggers keep the SoftSelect chevron (lucide, shared with admin) — the only non-Phosphor icon left in member UI.
 - Home discoverability (B4, 2026-11-27): active rooms → nav "Room" (desktop + mobile, every member route); history → nav + "Buka History" in Aktivitas Kamu; merch → "Buka official merch" under Tetap terhubung; profile/account → nav "Profil" + header "Akun". No Home action from the legacy page is unreachable. Aktivitas Kamu loading/empty/error/ready covered by `src/components/home/latestActivity.test.ts`. No event date is shown (no source field).
+- Known remaining legacy/shared pieces in member UI: SoftSelect chevron (lucide, admin-shared); room detail embedded cards (TournamentParticipationCard, PublicBracketSection, PublicParticipantList, SubmittedConfirmationCard, AttendanceCheckInCard, RoomAddToCalendarButton); bracket "SELESAI" chip and lineup-sheet close X; PasswordRecovery markup; dead `onboarding-v2-*` CSS in src/styles.css (harmless, not removed).
+- Section titles render slightly wider than Pen exports (Bricolage optical-size axis) — undecided.
+- Map uses the live interactive map instead of the frame's static outline; History detail shows Season (no Format field).
