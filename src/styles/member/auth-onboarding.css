@@ -1,1 +1,245 @@
 /* Member redesign — auth-onboarding. Scope every selector under body :is(.plp-app-shell, .plp-m-scope). */
+
+/* Frameless extensions (no Pen frame): sign-in/up, auth-callback, app-launch,
+ * session tasks, loading screen, complete-profile. Built only from V01.3
+ * tokens: surface/base page, raised 12px card, Bricolage titles, keycaps,
+ * feedback blocks, plain lists. No gradients, no shadows beyond keycaps. */
+
+/* Centered auth/status page. */
+body :is(.plp-app-shell, .plp-m-scope).plp-m-auth,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth {
+  display: flex;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  padding: 32px var(--m-gutter) calc(32px + env(safe-area-inset-bottom));
+  background: var(--m-surface-base);
+  color: var(--m-text-primary);
+  font-family: var(--m-font-interface);
+}
+body :is(.plp-app-shell, .plp-m-scope).plp-m-auth--overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth-frame {
+  width: 100%;
+  max-width: 440px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth-card {
+  display: flex;
+  width: 100%;
+  max-width: 440px;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid var(--m-border-default);
+  border-radius: var(--m-radius-surface);
+  padding: 24px var(--m-gutter);
+  background: var(--m-surface-raised);
+}
+@media (min-width: 768px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth-card {
+    padding: 32px;
+  }
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth-clerk {
+  width: 100%;
+  margin-top: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth-forgot {
+  width: 100%;
+  margin-top: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth-account {
+  color: var(--m-text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Clerk elements (appearance.elements → plp-clerk-*). Clerk's own variables
+ * already carry the tokens; these match the Pen keycap and input. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-clerk-primary {
+  min-height: 48px;
+  border: 1px solid var(--m-border-default);
+  border-radius: var(--m-radius-button);
+  background: var(--m-surface-inverse);
+  box-shadow: var(--m-button-shadow);
+  color: var(--m-text-inverse);
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-clerk-social {
+  min-height: 48px;
+  border: 1px solid var(--m-text-primary);
+  border-radius: var(--m-radius-button);
+  background: var(--m-surface-raised);
+  box-shadow: var(--m-button-shadow);
+  color: var(--m-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-clerk-input {
+  min-height: 48px;
+  border: 1px solid var(--m-border-control);
+  border-radius: var(--m-radius-control);
+  background: var(--m-surface-raised);
+  font-size: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-clerk-label {
+  color: var(--m-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-clerk-link {
+  color: var(--m-text-primary);
+  font-weight: 600;
+  text-decoration: underline;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-clerk-divider {
+  background: var(--m-border-default);
+}
+
+/* Loading screen (PlpLoadingScreen). */
+body :is(.plp-app-shell, .plp-m-scope).plp-m-loading,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px var(--m-gutter);
+  background: var(--m-surface-base);
+  color: var(--m-text-primary);
+  font-family: var(--m-font-interface);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-loading-body {
+  display: flex;
+  max-width: 360px;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  text-align: center;
+}
+
+/* Complete-profile: app header without nav, then the Profile Edit form column. */
+body :is(.plp-app-shell, .plp-m-scope).plp-m-onboarding,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding {
+  min-height: 100dvh;
+  background: var(--m-surface-base);
+  color: var(--m-text-primary);
+  font-family: var(--m-font-interface);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding-brand {
+  display: flex;
+  min-height: 65px;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--m-border-default);
+  padding: 10px var(--m-gutter);
+  font-size: 16px;
+  font-weight: 700;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding-body {
+  padding: 24px var(--m-gutter) calc(40px + env(safe-area-inset-bottom));
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding-form {
+  display: flex;
+  max-width: 896px;
+  flex-direction: column;
+  gap: 24px;
+  margin: 0 auto;
+}
+@media (min-width: 1024px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding-brand {
+    min-height: 81px;
+    padding: 16px 96px;
+    font-size: 18px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding-body {
+    padding: 40px 96px 56px;
+  }
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding-info > svg {
+  flex: none;
+  margin-top: 2px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding-candidate {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-top: 1px solid var(--m-border-default);
+  padding-top: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding-social {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-choices--stack {
+  grid-template-columns: 1fr;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-choice > input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Onboarding progress: 4 segments in the nav-indicator language. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-steps-meta {
+  color: var(--m-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-steps-meta strong {
+  color: var(--m-text-primary);
+  font-weight: 600;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-steps-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-steps-track li {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--m-border-default);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-steps-track li:is([data-state="done"], [data-state="current"]) {
+  background: var(--m-surface-inverse);
+}
+
+/* Second keycap in an auth action row is the secondary face (auth-callback
+ * CallbackError keeps one className per button to stay under its size cap). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth-card .plp-m-form-actions > .plp-m-btn + .plp-m-btn {
+  border-color: var(--m-text-primary);
+  background: var(--m-surface-raised);
+  color: var(--m-text-primary);
+}
+@media (min-width: 768px) {
+  /* Keycaps are 180px wide from 768 (Profile Edit rule); keep the pair left-aligned. */
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-onboarding .plp-m-form-actions--pair {
+    display: flex;
+  }
+}

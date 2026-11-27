@@ -35,7 +35,6 @@ export function ProfileFormCommunityFields({
     <>
       {staged ? (
         <div className="plp-m-intro">
-          <p className="eyebrow">Step 3: Kenalan dengan PLP</p>
           <h2 className="plp-m-section-title">Biar Admin lebih kenal</h2>
           <p className="plp-m-body-secondary">
             Jawaban ini membantu review komunitas, bukan tes atau penilaian otomatis.

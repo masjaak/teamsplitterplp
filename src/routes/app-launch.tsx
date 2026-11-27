@@ -163,13 +163,11 @@ function AppLaunchFlow({
 
   if (launchState.status === "terminal_error") {
     return (
-      <main className="fixed inset-0 z-[70] flex items-center justify-center bg-[var(--surface-frame)] px-4">
-        <section className="soft-card w-full max-w-md p-7 text-center shadow-xl">
-          <h1 className="text-lg font-bold text-[var(--ink)]">Aplikasi belum berhasil dibuka.</h1>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Coba lagi atau buka halaman utama Pak Login Pak.
-          </p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
+      <main className="plp-m-scope plp-m-auth plp-m-auth--overlay">
+        <section className="plp-m-auth-card" role="alert">
+          <h1 className="plp-m-section-title">Aplikasi belum berhasil dibuka.</h1>
+          <p className="plp-m-body-secondary">Coba lagi atau buka halaman utama Pak Login Pak.</p>
+          <div className="plp-m-form-actions">
             <button
               type="button"
               onClick={() => {
@@ -180,14 +178,14 @@ function AppLaunchFlow({
                 setRetryCycle((cycle) => cycle + 1);
                 onRetry?.();
               }}
-              className="soft-button-primary"
+              className="plp-m-btn"
             >
               Coba Lagi
             </button>
             <button
               type="button"
               onClick={() => void router.navigate({ to: "/", replace: true })}
-              className="soft-button-secondary"
+              className="plp-m-btn plp-m-btn--secondary"
             >
               Buka Halaman Utama
             </button>

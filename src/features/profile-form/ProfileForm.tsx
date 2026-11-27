@@ -13,6 +13,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { ProfileFormAboutFields, type FieldErrors } from "./ProfileFormAboutFields";
 import { ProfileFormCommunityFields } from "./ProfileFormCommunityFields";
 import { ProfileFormReviewStep } from "./ProfileFormReviewStep";
+import { OnboardingProgress } from "./OnboardingProgress";
 import { type ProfileFormProps } from "./model";
 
 export function ProfileForm({
@@ -230,40 +231,7 @@ export function ProfileForm({
 
   return (
     <form onSubmit={submit} className="plp-m-profile-form" noValidate>
-      {staged ? (
-        <div aria-label="Progress onboarding" className="border-b border-[var(--line)] pb-4">
-          <ol className="grid grid-cols-4 gap-1">
-            {["Cek Kelayakan", "Tentang Bapak", "Kenalan dengan PLP", "Review & Submit"].map(
-              (label, index) => {
-                const number = index + 1;
-                const active = number === step;
-                const complete = number < step;
-                return (
-                  <li key={label} className="text-center">
-                    <span
-                      className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
-                        active || complete
-                          ? "bg-[var(--ink)] text-[var(--surface)]"
-                          : "bg-[var(--surface-frame)] text-[var(--ink-muted)]"
-                      }`}
-                    >
-                      {complete ? "✓" : number}
-                    </span>
-                    <span
-                      className={`mt-1 block text-[10px] leading-tight ${
-                        active ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-muted)]"
-                      }`}
-                    >
-                      {label}
-                    </span>
-                  </li>
-                );
-              },
-            )}
-          </ol>
-          <p className="mt-3 text-xs text-[var(--ink-muted)]">Langkah {step} dari 4</p>
-        </div>
-      ) : null}
+      {staged ? <OnboardingProgress step={step} /> : null}
 
       {!staged || step === 2 ? (
         <ProfileFormAboutFields

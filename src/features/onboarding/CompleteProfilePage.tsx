@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
-import { RefreshCw } from "lucide-react";
+import { ArrowsClockwise } from "@phosphor-icons/react/ssr";
 import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";
 import { extractErrorMessage } from "@/lib/errors";
 import { useSlowLoading } from "@/lib/use-slow-loading";
@@ -76,9 +76,9 @@ export function CompleteProfilePage() {
 
   if (navigationFailed) {
     return (
-      <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
-        <section className="soft-card w-full max-w-md p-6 text-center">
-          <h1 className="text-lg font-semibold text-[var(--ink)]">
+      <main className="plp-m-scope plp-m-auth">
+        <section className="plp-m-feedback plp-m-feedback--error plp-m-auth-card" role="alert">
+          <h1 className="plp-m-feedback-title">
             Profil tersimpan, tetapi halaman berikutnya belum berhasil dibuka.
           </h1>
           <button
@@ -89,7 +89,7 @@ export function CompleteProfilePage() {
               setNavigationFailed(false);
               void navigateAfterOnboarding(destination);
             }}
-            className="soft-button-primary mt-5"
+            className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
           >
             Coba Lagi
           </button>
@@ -100,21 +100,21 @@ export function CompleteProfilePage() {
 
   if (!isLoaded || !user) {
     return slowLoading ? (
-      <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
-        <div className="soft-card w-full max-w-md p-6 text-center">
-          <p className="text-sm text-[var(--ink-secondary)]">Profil belum kebaca.</p>
+      <main className="plp-m-scope plp-m-auth">
+        <div className="plp-m-feedback plp-m-feedback--warning plp-m-auth-card" role="alert">
+          <p className="plp-m-feedback-title">Profil belum kebaca.</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-4 soft-button-primary"
+            className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
           >
             Refresh halaman
           </button>
         </div>
       </main>
     ) : (
-      <main className="page-shell calm flex min-h-screen items-center justify-center">
-        <p className="text-sm text-[var(--ink-muted)]">Loading...</p>
+      <main className="plp-m-scope plp-m-auth" aria-busy="true">
+        <p className="plp-m-body-secondary">Loading...</p>
       </main>
     );
   }
@@ -125,8 +125,8 @@ export function CompleteProfilePage() {
   // until we know create vs update.
   if (mode === "loading") {
     return (
-      <main className="page-shell calm flex min-h-screen items-center justify-center">
-        <p className="text-sm text-[var(--ink-muted)]">Ngecek profil lu pak...</p>
+      <main className="plp-m-scope plp-m-auth" aria-busy="true">
+        <p className="plp-m-body-secondary">Ngecek profil lu pak...</p>
       </main>
     );
   }
@@ -138,22 +138,17 @@ export function CompleteProfilePage() {
     const nickDisplay =
       existingProfile.ingameNicknameDisplay?.trim() || existingProfile.ingameNickname || "";
     return (
-      <main className="page-shell calm onboarding-v2-flow">
-        <div className="onboarding-v2-layout mx-auto max-w-[1160px] py-10">
-          <aside className="onboarding-v2-context">
-            <p className="eyebrow">PLP / member setup</p>
-            <h2>Rapikan data, lalu kembali ke room.</h2>
-            <p>Alur ini tetap memakai data profil dan verifikasi yang sama.</p>
-          </aside>
-          <div className="onboarding-v2-form">
-            <header className="mb-8 text-center">
-              <p className="eyebrow">Pak Login Pak</p>
-              <h1 className="hero-display-md mt-1">Profil Lu Udah Ada</h1>
-              <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+      <main className="plp-m-scope plp-m-onboarding">
+        <OnboardingBrand />
+        <div className="plp-m-onboarding-body">
+          <div className="plp-m-onboarding-form">
+            <header className="plp-m-intro">
+              <h1 className="plp-m-page-title">Profil Lu Udah Ada</h1>
+              <p className="plp-m-body-secondary">
                 Cek lagi datanya, update kalau perlu, terus masuk dashboard pak.
               </p>
             </header>
-            <div className="onboarding-v2-form-surface">
+            <div>
               <ProfileForm
                 initial={{
                   displayName: existingProfile.displayName ?? "",
@@ -227,33 +222,27 @@ export function CompleteProfilePage() {
 
   // mode === "create": no profile yet, use member-link onboarding flow.
   return (
-    <main className="page-shell calm onboarding-v2-flow">
-      <div className="onboarding-v2-layout mx-auto max-w-[1160px] py-10">
-        <aside className="onboarding-v2-context">
-          <p className="eyebrow">PLP / member setup</p>
-          <h2>Satu profil untuk seluruh malam main.</h2>
-          <p>Isi seperlunya. Admin tetap menjadi pemilik proses verifikasi.</p>
-        </aside>
-        <div className="onboarding-v2-form">
-          <header className="mb-8 text-center">
-            <p className="eyebrow">Pak Login Pak</p>
-            <h1 className="hero-display-md mt-1">Lengkapi Profil</h1>
-            <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+    <main className="plp-m-scope plp-m-onboarding">
+      <OnboardingBrand />
+      <div className="plp-m-onboarding-body">
+        <div className="plp-m-onboarding-form">
+          <header className="plp-m-intro">
+            <h1 className="plp-m-page-title">Lengkapi Profil</h1>
+            <p className="plp-m-body-secondary">
               Sekali isi, dipake terus buat semua tournament. Lu udah login sebagai{" "}
-              <span className="font-semibold text-[var(--ink)]">{accountLabel}</span>.
+              <strong className="plp-m-auth-account">{accountLabel}</strong>.
             </p>
             <button
               type="button"
               onClick={() => signOut({ redirectUrl: "/sign-in" })}
-              className="account-switch-button mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink-secondary)] shadow-sm transition-colors hover:border-[var(--ink-muted)] hover:bg-[var(--surface-frame)] active:border-[var(--ink-secondary)] active:bg-[var(--surface-body)] focus-visible:ring-2 focus-visible:ring-[var(--action)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-frame)] focus-visible:outline-none"
+              className="account-switch-button plp-m-btn plp-m-btn--tertiary"
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              <span>Bukan akun kamu?</span>
-              <span className="font-semibold text-[var(--ink)]">Ganti akun</span>
+              <ArrowsClockwise size={20} aria-hidden />
+              Bukan akun kamu? Ganti akun
             </button>
           </header>
 
-          <div className="onboarding-v2-form-surface">
+          <div>
             <OnboardingFlow
               clerkUserId={user.id}
               email={user.primaryEmailAddress?.emailAddress ?? undefined}
@@ -302,5 +291,16 @@ export function CompleteProfilePage() {
         </div>
       </div>
     </main>
+  );
+}
+
+// Frameless extension: the V01.3 app header (logo + name, rule) without nav,
+// since onboarding happens before the member shell is available.
+export function OnboardingBrand() {
+  return (
+    <header className="plp-m-onboarding-brand">
+      <img src="/plp-logo.png" alt="" width={32} height={32} />
+      <span>Pak Login Pak</span>
+    </header>
   );
 }

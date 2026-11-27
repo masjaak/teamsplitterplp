@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { toast } from "sonner";
-import { CheckCircle2, UserCheck, Clock, ShieldQuestion } from "lucide-react";
+import { CheckCircle, Clock, Question, UserCheck } from "@phosphor-icons/react/ssr";
 import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";
 import { extractErrorMessage } from "@/lib/errors";
 import { useSlowLoading } from "@/lib/use-slow-loading";
@@ -54,9 +54,7 @@ export function OnboardingFlow({
   const [eligibilityConfirmed, setEligibilityConfirmed] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const communitySettings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | { sosmedLinks?: Array<{ platform: string; username: string; url: string }> }
-    | null
-    | undefined;
+    { sosmedLinks?: Array<{ platform: string; username: string; url: string }> } | null | undefined;
   const slowLoading = useSlowLoading(status === undefined);
 
   const formInitial = useMemo<Partial<ProfileFormValues>>(
@@ -141,11 +139,13 @@ export function OnboardingFlow({
   // Loading.
   if (status === undefined) {
     return slowLoading ? (
-      <div className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
+      <p className="plp-m-feedback plp-m-feedback--warning" role="status">
         Ngecek data member lama…
-      </div>
+      </p>
     ) : (
-      <p className="text-center text-sm text-[var(--ink-muted)]">Loading…</p>
+      <p className="plp-m-body-secondary" aria-busy="true">
+        Loading…
+      </p>
     );
   }
 
@@ -176,11 +176,12 @@ export function OnboardingFlow({
     return (
       <>
         <InfoCard
-          icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" />}
+          icon={<CheckCircle size={20} aria-hidden />}
+          tone="success"
           title="Data member sudah tersambung."
           body="Lengkapi profil mabar lu di bawah ya, pak."
         />
-        <div className="mt-5">{manualForm}</div>
+        {manualForm}
       </>
     );
   }
@@ -189,21 +190,20 @@ export function OnboardingFlow({
   if (status.state === "auto_link_available") {
     const r = status.autoLinkRow;
     return (
-      <section className="soft-card p-5 sm:p-6">
-        <div className="flex items-center gap-2">
-          <UserCheck className="h-5 w-5 text-emerald-600" />
-          <h2 className="text-base font-bold text-[var(--ink)]">Pak, data member lu ketemu.</h2>
-        </div>
-        <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-          Kami nemu data lama yang cocok dengan akun ini.
-        </p>
+      <section className="plp-m-section">
+        <InfoCard
+          icon={<UserCheck size={20} aria-hidden />}
+          tone="success"
+          title="Pak, data member lu ketemu."
+          body="Kami nemu data lama yang cocok dengan akun ini."
+        />
         <RowPreview row={r} />
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="plp-m-form-actions">
           <button
             type="button"
             disabled={busy}
             onClick={() => handleConnect(r._id)}
-            className="soft-button-primary disabled:opacity-50"
+            className="plp-m-btn"
           >
             {busy ? "Menyambungkan…" : "Sambungkan Data Member"}
           </button>
@@ -211,7 +211,7 @@ export function OnboardingFlow({
             type="button"
             disabled={busy}
             onClick={() => setForceManual(true)}
-            className="soft-button-secondary"
+            className="plp-m-btn plp-m-btn--secondary"
           >
             Bukan punya gue
           </button>
@@ -223,20 +223,20 @@ export function OnboardingFlow({
   // State 2: claim candidates.
   if (status.state === "claim_candidates" && !claimSent) {
     return (
-      <section className="space-y-4">
+      <section className="plp-m-section">
         <InfoCard
-          icon={<ShieldQuestion className="h-5 w-5 text-sky-600" />}
+          icon={<Question size={20} aria-hidden />}
           title="Kayaknya data member lu sudah ada."
           body="Pilih data yang sesuai, nanti admin cek dulu."
         />
         {status.candidates.map((c) => (
-          <div key={c._id} className="soft-card p-4">
+          <div key={c._id} className="plp-m-onboarding-candidate">
             <RowPreview row={c} />
             <button
               type="button"
               disabled={busy}
               onClick={() => handleClaim(c._id, "nickname")}
-              className="soft-button-primary mt-3 disabled:opacity-50"
+              className="plp-m-btn plp-m-btn--fixed"
             >
               Ajukan Klaim
             </button>
@@ -245,7 +245,7 @@ export function OnboardingFlow({
         <button
           type="button"
           onClick={() => setForceManual(true)}
-          className="soft-button-secondary w-full"
+          className="plp-m-btn plp-m-btn--secondary"
         >
           Lengkapi Profil Manual
         </button>
@@ -258,11 +258,12 @@ export function OnboardingFlow({
     return (
       <>
         <InfoCard
-          icon={<Clock className="h-5 w-5 text-amber-600" />}
+          icon={<Clock size={20} aria-hidden />}
+          tone="warning"
           title="Klaim data member sedang dicek admin."
           body="Sambil nunggu, lu tetap bisa lengkapi profil manual."
         />
-        <div className="mt-5">{manualForm}</div>
+        {manualForm}
       </>
     );
   }
@@ -272,11 +273,11 @@ export function OnboardingFlow({
     return (
       <>
         <InfoCard
-          icon={<ShieldQuestion className="h-5 w-5 text-[var(--ink-muted)]" />}
+          icon={<Question size={20} aria-hidden />}
           title="Klaim sebelumnya belum disetujui."
           body="Gak apa-apa, lengkapi profil mabar lu manual dulu pak."
         />
-        <div className="mt-5">{manualForm}</div>
+        {manualForm}
       </>
     );
   }

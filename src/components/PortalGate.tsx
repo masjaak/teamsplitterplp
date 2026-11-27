@@ -34,9 +34,7 @@ type PortalGateProps = {
 
 export function PortalGate({ route, children }: PortalGateProps) {
   const settings = useQuery(anyApi.settings.getSettings, {}) as
-    | PortalSettingsLike
-    | null
-    | undefined;
+    PortalSettingsLike | null | undefined;
 
   // While settings are loading, render children — the underlying route
   // already has its own loading state and we don't want a maintenance
@@ -66,9 +64,7 @@ export function GlobalPortalGate({
   children: React.ReactNode;
 }) {
   const settings = useQuery(anyApi.settings.getSettings, {}) as
-    | PortalSettingsLike
-    | null
-    | undefined;
+    PortalSettingsLike | null | undefined;
 
   // Loading → hold user-facing routes until the canonical setting arrives.
   // This closes the hard-refresh gap where member pages could render before
@@ -76,7 +72,7 @@ export function GlobalPortalGate({
   // still render immediately so the portal can always be reopened.
   if (settings === undefined) {
     if (shouldHoldPortalGateWhileLoading(pathname)) {
-      return <PlpLoadingScreen message="Cek status portal dulu Pak..." />;
+      return <PlpLoadingScreen surface="public" message="Cek status portal dulu Pak..." />;
     }
     return <>{children}</>;
   }

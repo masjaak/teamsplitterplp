@@ -18,30 +18,60 @@ export function PlpLoadingScreen({
   title,
   message,
   action,
+  surface = "member",
 }: {
   title?: string;
   message?: string;
   action?: { label: string; onClick: () => void };
+  /** "public": the pre-redesign look, for gates that render on public landing routes. */
+  surface?: "member" | "public";
 }) {
+  if (surface === "public") {
+    return (
+      <div
+        data-plp-loading-screen
+        className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)]"
+        role="status"
+      >
+        <div className="flex flex-col items-center gap-8 px-6 text-center">
+          <SpinningCoin size={80} />
+          <div>
+            <p className="eyebrow">Pak Login Pak</p>
+            <h1 className="hero-display-md mt-1">{title ?? "Team Splitter"}</h1>
+            <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+              {message ?? "Lagi nyiapin akun lu Pak, sebentar ya..."}
+            </p>
+          </div>
+        </div>
+        <SpinningCoinKeyframes />
+      </div>
+    );
+  }
   return (
     <div
       data-plp-loading-screen
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface-frame)]"
+      className="plp-m-scope plp-m-loading"
+      role="status"
+      aria-live="polite"
     >
-      <div className="flex flex-col items-center gap-8 px-6 text-center">
-        <SpinningCoin size={80} />
-        <div>
-          <p className="eyebrow">Pak Login Pak</p>
-          <h1 className="hero-display-md mt-1">{title ?? "Team Splitter"}</h1>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+      <div className="plp-m-loading-body">
+        <SpinningCoin size={64} />
+        <div className="plp-m-intro">
+          <p className="plp-m-slide-meta">Pak Login Pak</p>
+          <h1 className="plp-m-section-title">{title ?? "Team Splitter"}</h1>
+          <p className="plp-m-body-secondary">
             {message ?? "Lagi nyiapin akun lu Pak, sebentar ya..."}
           </p>
-          {action && (
-            <button type="button" onClick={action.onClick} className="soft-button-secondary mt-5">
-              {action.label}
-            </button>
-          )}
         </div>
+        {action && (
+          <button
+            type="button"
+            onClick={action.onClick}
+            className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
+          >
+            {action.label}
+          </button>
+        )}
       </div>
       <SpinningCoinKeyframes />
     </div>
@@ -80,7 +110,7 @@ function SpinningCoin({ size }: { size: number }) {
         src={logoSrc}
         alt=""
         onError={() => setLogoSrc("/apple-touch-icon-v3.png")}
-        className="plp-coin block rounded-full object-cover shadow-lg"
+        className="plp-coin block rounded-full object-cover"
         style={{ width: size, height: size }}
         draggable={false}
       />
@@ -103,6 +133,9 @@ function SpinningCoinKeyframes() {
         transform-style: preserve-3d;
         backface-visibility: visible;
         will-change: transform;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .plp-coin { animation: none; }
       }
     `}</style>
   );

@@ -15,13 +15,34 @@ import { PasswordRecovery } from "../auth/PasswordRecovery";
 import { resolveSessionGateState } from "@/lib/auth-session-lifecycle";
 import { InternalNavigationErrorScreen } from "./MemberAccessScreens";
 
-// Strip Clerk's prebuilt chrome so its form blends into our branded card.
-const AUTH_CARD_APPEARANCE = {
+// Strip Clerk's prebuilt chrome so its form blends into our card, and map
+// Clerk's theme variables onto the member V01.3 tokens. The `plp-clerk-*`
+// element classes are styled in src/styles/member/auth-onboarding.css.
+export const AUTH_CARD_APPEARANCE = {
+  variables: {
+    colorPrimary: "#171815",
+    colorText: "#171815",
+    colorTextSecondary: "#55564f",
+    colorBackground: "#fdfcf9",
+    colorInputBackground: "#fdfcf9",
+    colorInputText: "#171815",
+    colorDanger: "#9d362a",
+    colorNeutral: "#171815",
+    fontFamily: '"PLP Member Interface", "DM Sans", system-ui, sans-serif',
+    fontSize: "16px",
+    borderRadius: "6px",
+  },
   elements: {
     rootBox: "w-full",
     cardBox: "w-full border-0 shadow-none",
     card: "w-full border-0 bg-transparent p-0 shadow-none",
     header: "hidden",
+    formButtonPrimary: "plp-clerk-primary",
+    socialButtonsBlockButton: "plp-clerk-social",
+    formFieldInput: "plp-clerk-input",
+    formFieldLabel: "plp-clerk-label",
+    footerActionLink: "plp-clerk-link",
+    dividerLine: "plp-clerk-divider",
   },
 } as const;
 
@@ -54,14 +75,16 @@ export function AuthPage({
   return (
     <>
       {isSsoCallback && <PlpLoadingScreen message="Lagi nyiapin akun lu Pak..." />}
-      <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
+      <main className="auth-shell plp-m-scope plp-m-auth">
         {!showPasswordRecovery && <ClerkIdentifierInputPatch />}
-        <div className="w-full max-w-md">
-          <div className="soft-card flex flex-col items-center px-5 py-7 sm:px-7">
+        <div className="plp-m-auth-frame">
+          <div className="plp-m-auth-card">
             <img
               src="/plp-logo.png"
               alt="Pak Login Pak"
-              className="h-16 w-16 rounded-2xl object-contain"
+              width={48}
+              height={48}
+              className="plp-m-auth-logo"
               loading="eager"
               onError={(event) => {
                 const image = event.currentTarget as HTMLImageElement;
@@ -70,16 +93,16 @@ export function AuthPage({
                 }
               }}
             />
-            <h1 className="hero-display-md mt-4 text-center">
+            <h1 className="plp-m-page-title">
               {authView === "sign-in" ? "Masuk PakLoginPak" : "Daftar dulu Pak"}
             </h1>
-            <p className="mt-2 max-w-[18rem] text-center text-sm leading-relaxed text-[var(--ink-secondary)]">
+            <p className="plp-m-body-secondary">
               {authView === "sign-in"
                 ? "Pakai email atau username yang udah lu daftarin."
                 : "Biar data mabar, jadwal match, & notif turney lu aman."}
             </p>
 
-            <div className="mt-6 w-full">
+            <div className="plp-m-auth-clerk">
               {authView === "sign-in" ? (
                 showPasswordRecovery ? (
                   <PasswordRecovery
@@ -98,7 +121,7 @@ export function AuthPage({
                     <button
                       type="button"
                       onClick={() => setShowPasswordRecovery(true)}
-                      className="mt-3 min-h-11 w-full text-sm font-medium underline"
+                      className="plp-m-btn plp-m-btn--tertiary plp-m-auth-forgot"
                     >
                       Lupa Password?
                     </button>
@@ -167,8 +190,8 @@ export function PendingSessionGate({ children }: { children: ReactNode }) {
   }
   if (state.state === "session_task_pending" && state.task !== "unknown") {
     return (
-      <main className="auth-shell page-shell calm flex min-h-screen items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md">
+      <main className="auth-shell plp-m-scope plp-m-auth">
+        <div className="plp-m-auth-card">
           {state.task === "reset-password" ? (
             <TaskResetPassword
               redirectUrlComplete="/auth-callback"
@@ -188,13 +211,13 @@ export function PendingSessionGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
-      <section className="soft-card w-full max-w-md p-6 text-center">
-        <h1 className="text-lg font-semibold text-[var(--ink)]">Sesi login perlu diselesaikan.</h1>
-        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+    <main className="plp-m-scope plp-m-auth">
+      <section className="plp-m-auth-card" role="alert">
+        <h1 className="plp-m-section-title">Sesi login perlu diselesaikan.</h1>
+        <p className="plp-m-body-secondary">
           Lanjutkan langkah keamanan Clerk sebelum membuka aplikasi.
         </p>
-        <Link to="/sign-in" className="soft-button-primary mt-5 inline-flex justify-center">
+        <Link to="/sign-in" className="plp-m-btn">
           Lanjutkan Login
         </Link>
       </section>

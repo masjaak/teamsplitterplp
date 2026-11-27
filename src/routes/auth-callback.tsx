@@ -241,16 +241,16 @@ function CallbackError({
   children?: React.ReactNode;
 }) {
   return (
-    <main className="page-shell calm flex min-h-screen items-center justify-center px-4">
-      <div className="soft-card w-full max-w-md p-6 text-center">
-        <h1 className="text-lg font-semibold text-[var(--ink)]">{title}</h1>
-        <p className="mt-2 text-sm text-[var(--ink-secondary)]">{description}</p>
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <button type="button" onClick={primaryAction.run} className="soft-button-primary">
+    <main className="plp-m-scope plp-m-auth">
+      <div className="plp-m-auth-card" role="alert">
+        <h1 className="plp-m-section-title">{title}</h1>
+        <p className="plp-m-body-secondary">{description}</p>
+        <div className="plp-m-form-actions">
+          <button type="button" onClick={primaryAction.run} className="plp-m-btn">
             {primaryAction.label}
           </button>
           {secondaryAction && (
-            <button type="button" onClick={secondaryAction.run} className="soft-button-secondary">
+            <button type="button" onClick={secondaryAction.run} className="plp-m-btn">
               {secondaryAction.label}
             </button>
           )}

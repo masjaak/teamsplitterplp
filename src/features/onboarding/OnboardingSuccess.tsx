@@ -1,4 +1,4 @@
-import { CheckCircle2, ExternalLink } from "lucide-react";
+import { ArrowSquareOut, CheckCircle } from "@phosphor-icons/react/ssr";
 
 const SOCIAL_CTA_META: Record<string, { action: string }> = {
   youtube: { action: "Subscribe YouTube" },
@@ -18,48 +18,49 @@ export function OnboardingSuccess({
 }) {
   const channels = socialLinks.filter((link) => SOCIAL_CTA_META[link.platform] && link.url);
   return (
-    <section className="soft-card space-y-5 p-6 text-center sm:p-7" role="status">
-      <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" aria-hidden="true" />
-      <div>
-        <h2 className="text-lg font-bold text-[var(--ink)]">Pendaftaran berhasil dikirim.</h2>
-        <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-          Admin akan review data Bapak dulu. Pantau Inbox PLP untuk kabar berikutnya.
-        </p>
+    <section className="plp-m-profile-form" role="status">
+      <div className="plp-m-feedback plp-m-feedback--success plp-m-onboarding-info">
+        <CheckCircle size={20} aria-hidden />
+        <div>
+          <h2 className="plp-m-feedback-title">Pendaftaran berhasil dikirim.</h2>
+          <p className="plp-m-body-secondary">
+            Admin akan review data Bapak dulu. Pantau Inbox PLP untuk kabar berikutnya.
+          </p>
+        </div>
       </div>
 
       {channels.length > 0 ? (
-        <div className="border-t border-[var(--line)] pt-5 text-left">
-          <p className="text-sm font-semibold text-[var(--ink)]">Sambil menunggu review Admin</p>
-          <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+        <div className="plp-m-section">
+          <h3 className="plp-m-subheading">Sambil menunggu review Admin</h3>
+          <p className="plp-m-body-secondary">
             Ikuti kanal resmi Pak Login Pak biar gak ketinggalan mabar, turnamen, dan pengumuman.
           </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <ul className="plp-m-list">
             {channels.map((link) => {
               const meta = SOCIAL_CTA_META[link.platform];
               return (
-                <a
-                  key={`${link.platform}-${link.url}`}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] px-4 py-3 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface)]"
-                >
-                  <span>{meta.action}</span>
-                  <ExternalLink className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
-                </a>
+                <li key={`${link.platform}-${link.url}`}>
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="plp-m-list-row plp-m-list-row--link plp-m-onboarding-social"
+                  >
+                    <span className="plp-m-subheading">{meta.action}</span>
+                    <ArrowSquareOut size={20} aria-hidden />
+                  </a>
+                </li>
               );
             })}
-          </div>
-          <p className="mt-3 text-xs text-[var(--ink-muted)]">
-            Opsional. Tidak memengaruhi hasil review membership.
-          </p>
+          </ul>
+          <p className="plp-m-field-hint">Opsional. Tidak memengaruhi hasil review membership.</p>
         </div>
       ) : null}
 
       <button
         type="button"
         onClick={() => void navigateAfterOnboarding(redirectTo)}
-        className="soft-button-primary w-full"
+        className="plp-m-btn"
       >
         Masuk ke dashboard
       </button>

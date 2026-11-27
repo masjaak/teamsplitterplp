@@ -11,5 +11,4 @@ export const onboardingSource = [
   read("../OnboardingMemberCards.tsx"),
   read("../helpers.ts"),
   read("../types.ts"),
-]
-  .join("\n");
+].join("\n");

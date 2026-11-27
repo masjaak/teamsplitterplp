@@ -9,5 +9,6 @@ export const profileFormSource = [
   read("../ProfileFormCommunityFields.tsx"),
   read("../ProfileFormReviewStep.tsx"),
   read("../ProfileFormControls.tsx"),
+  read("../OnboardingProgress.tsx"),
   read("../model.ts"),
 ].join("\n");

@@ -48,7 +48,6 @@ export function ProfileFormAboutFields({
     <>
       {staged ? (
         <div className="plp-m-intro">
-          <p className="eyebrow">Step 2: Tentang Bapak</p>
           <h2 className="plp-m-section-title">Data dasar mabar</h2>
           <p className="plp-m-body-secondary">
             Isi yang perlu saja supaya Admin gampang kenal dan verifikasi.
