@@ -60,3 +60,10 @@ Home (`/home`) from Gux6j/OGo6M, then Passport/Edit, then remaining screens per 
 - C: rooms, room detail, map, history, inbox, review/pending, auth-expired frames.
 - D: sign-in/up, callback, app-launch, complete-profile, merch, tournament, bracket, members (extensions; use `plp-m-scope`).
 - E/F: auth performance measurements, bundle/PWA work, authenticated + security regression (needs two authorized Clerk test identities).
+
+## Batch B-FINAL (2026-11-27) — commit 23876f8
+- B3 Profile Edit: Pen lJ4Qn/lSqpv layout; a8UkbX validation; jixni/WvDgz failure; b7u1L/zjcXW unsaved dialog (Batal, Kembali, nav links, beforeunload).
+- Browser (harness, synthetic data): `node qa/member-redesign/shoot-edit.mjs 390 1440` → all 8 runs: no overflow, 0 console errors; validation focuses first invalid field; failure keeps values; dialog blocks nav and discards on confirm. Evidence `qa/member-redesign/shots/cmp-edit-{390,1440}.png`, `cmp-edit-validation-390.png`.
+- Regression: 4627/4628 tests (only failure: `scripts/runtime/scheduler.test.ts` — pre-existing, stamps chained jobs with the real clock, fails on/after 2026-11-27; untouched by this branch), typecheck clean, build OK, route smoke 50/50, diff --check clean.
+- B4 Home review: see MEMBER-DESIGN-MAPPING "Home discoverability".
+- Next: Batch C (Rooms/Room detail, Map/History, Inbox/status, frame audit).

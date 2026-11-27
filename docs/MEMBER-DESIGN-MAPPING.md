@@ -21,7 +21,7 @@ Fonts: `font/display` Bricolage Grotesque → `/fonts/plp-bricolage-700.woff2`; 
 | map → m8b3pW EHvnp xRpMF Z6wE2E H69I0 Rnpaz; selected sjZ7t r2TsB6 | `/map`, `/distribution-map` | pending |
 | history → P19DqG TFvKp oloEL Oqctj pZUKp IQvmy; detail R1iOYH gfbJz; empty g83pzu dm30S | `/history` | pending |
 | passport → S6r1I PmUbP c61z6B s63DSv sbeVv kRmUo | `/profile` | **Implemented (batch B2)** |
-| edit → lSqpv CS6am GQc2j lJ4Qn xu6G1 T5b3G1; validation a8UkbX; failure jixni; unsaved b7u1L kPHzS | `/profile` edit mode | **Partial (B2)**: header, back button, Pen inputs/buttons via class bridge; fieldset layout, validation/failure/unsaved frames pending |
+| edit → lSqpv CS6am GQc2j lJ4Qn xu6G1 T5b3G1; validation a8UkbX; failure jixni; unsaved b7u1L kPHzS | `/profile` edit mode | **Implemented (B3)**: fieldsets, inline validation, save failure, unsaved dialog (also blocks router nav + reload) |
 | inbox (observed error) → s3nPVd VElCb | `/inbox` | pending |
 | review (existing fields) → pH0Fp Yi6m8 | pending-review state of `/home`/`/profile` | pending |
 | auth-expired → K88uIj RLUUB | expired-session recovery | pending |
@@ -45,3 +45,5 @@ Decision: extend V01.3 (tokens, type, keycap buttons, feedback, plain lists, inv
 - Desktop nav hides icons (design `BRyiG` is label-only).
 - Passport: badges (no frame) shown as a plain list under the folio; "Contoh tampilan · identitas disamarkan" footnote omitted (sample-only); folio "Bergabung" sits in the 2-column grid on phones instead of its own inline row.
 - Legacy class bridge: `soft-input`, `soft-card`, `soft-button*`, `eyebrow` inside `.plp-app-shell`/`.plp-m-scope` render as Pen inputs/keycaps/surfaces.
+- Profile Edit: field rows are 2 columns from 768px (Pen shows them at 1440 only; 768/1024 follow the same row grouping). "Contoh identitas disamarkan" and "Contoh formulir…" are sample-only and omitted. Field errors show inline instead of toasts; consent errors keep both. Select triggers keep the SoftSelect chevron (lucide, shared with admin) — the only non-Phosphor icon left in member UI.
+- Home discoverability (B4, 2026-11-27): active rooms → nav "Room" (desktop + mobile, every member route); history → nav + "Buka History" in Aktivitas Kamu; merch → "Buka official merch" under Tetap terhubung; profile/account → nav "Profil" + header "Akun". No Home action from the legacy page is unreachable. Aktivitas Kamu loading/empty/error/ready covered by `src/components/home/latestActivity.test.ts`. No event date is shown (no source field).
