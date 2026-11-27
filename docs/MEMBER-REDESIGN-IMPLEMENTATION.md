@@ -90,7 +90,7 @@ c2840ee (merge canonical 56e8768).
   outside the main worktree, so the comparison swapped those files in place and restored them.
 - QA-02 map: provider is CARTO `light_all`; CARTO now serves an "API KEY REQUIRED" watermark tile (HTTP 200)
   for every request incl. the production referer → public /distribution-map and member /map both affected.
-  Needs owner decision (CARTO key vs keyless provider). Privacy: member map renders city/province aggregates only (test-pinned).
+  Resolved: replaced by OpenFreeMap (docs/MAP-PROVIDER.md). Privacy: member map renders city/province aggregates only (test-pinned).
 - Gate after merge: 4651/4651 tests, typecheck clean, build OK, route smoke 50/50. Earlier full run had 3 load-timing
   failures in untouched admin/convex tests that pass in isolation (2/2 reruns).
 - Lint: repo has ~2.1k pre-existing prettier errors in 284 files; branch-changed files formatted; 21 `no-explicit-any`

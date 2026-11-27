@@ -55,3 +55,7 @@ DOMContentLoaded was flat (741→748, 750→749) except /home (787→993, within
 Cold/warm sign-in readiness with real Clerk, logout duration, logout→login form, Clerk init, Google/Discord
 OAuth callback, token readiness, profile query duration, profile→Home, LCP/INP/CLS on real data,
 PWA launch. External Google OAuth latency cannot be separated from app latency until then.
+
+## Map provider change (OpenFreeMap, see docs/MAP-PROVIDER.md)
+Initial entry unchanged (193,239 → 193,213 B gzip vs 9e046c4). MapLibre adds 299 KB gzip to the lazy
+DistributionMap chunk plus a 162 KB gzip worker, loaded only on /map and /distribution-map.

@@ -66,7 +66,15 @@ const match = (id: string, tid: string, round: string, sf: number, sa: number, r
 });
 
 export default {
+  "distributionSnapshots:listAll": [],
   "memberDirectory:getLiveMemberDistribution": {
+    // Full live shape so the public /distribution-map renders too (synthetic counts).
+    sourceVersion: "fixture",
+    sourceFingerprint: "fixture",
+    latestSourceUpdatedAt: at(2026, 11, 14),
+    totalMembers: cities.reduce((n, c) => n + c.count, 0),
+    verifiedMemberCount: cities.reduce((n, c) => n + c.count, 0),
+    provinces: [],
     generatedAt: at(2026, 11, 14),
     totalCities: cities.length,
     totalProvinces: 8,
