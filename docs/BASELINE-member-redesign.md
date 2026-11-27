@@ -93,3 +93,9 @@ Routes without listed functions delegate to feature components. Member business 
 ## Deferred performance backlog
 ### MEMBER-PERF-001 — login / Google OAuth perceived slowness (P2)
 Owner: after logout, the login page and Google login feel slow. Not a functional failure. Measure before changing (cold vs warm start, time to interactive form, logout→login ready, OAuth callback→home, profile lookup latency); then investigate Clerk init, token acquisition, profile query waterfall, bundle size/code splitting, splash minimum duration. Do not replace Clerk, weaken security, or reintroduce auth races.
+
+## Redesign entry conditions (2026-11-27)
+- Migration closed by owner; backend, Clerk, Supabase runtime, R2, Hermes are frozen contracts for the redesign.
+- Before the redesign's first production release: complete MEMBER-SEC-001, MEMBER-SEC-002, MEMBER-QA-001 (docs/MIGRATION-CLOSURE.md) and start from a canonical branch containing `dcdf26b`.
+- Regression harness: `npx vitest run` (4,593 tests), scripts/e2e/prod-admin-e2e.mjs, scripts/e2e/admin-supabase-crawl.mjs, scripts/runtime-member-e2e.mjs, scripts/runtime-concurrency.mjs.
+- Design source: the approved native Pencil.dev member design (not modified by the migration).

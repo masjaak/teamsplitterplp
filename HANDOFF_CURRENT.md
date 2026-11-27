@@ -8,6 +8,10 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ## Migration closure status (2026-11-27, Claude Code) — READ FIRST
 
+- CLOSED BY OWNER ACCEPTANCE. Formal gates 9/11; the two blocked gates are deferred (MEMBER-SEC-001/002, MEMBER-QA-001) and required before the next production release.
+- Do NOT release from origin/production/plp-canonical (4f2d1d3) until it contains dcdf26b; the visual workstream's local 96be682 has all fixes.
+- Next workstream: Member UI/UX Redesign + Performance (docs/BASELINE-member-redesign.md).
+
 - 9/11 gates. See docs/MIGRATION-CLOSURE.md. Production `dpl_APXNukLmYaUhFf3quS3Hxq3J4wHd` / `dcdf26b`.
 - <a id="hermes-fresh-delivery-2026-11-27"></a>hermes_guardian_jobs_verified PASSED: owner test member `hihu` profile kx76cqfd → hermesOutboundEvents ss7cbt2m delivered 01:54:58Z to admin group, ack persisted, 1 delivery since cutover.
 - Blocked only on owner fixtures: second member session (clerk_auth_rls_verified), Analytics-only admin (full_e2e_regression_verified).

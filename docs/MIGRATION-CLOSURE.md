@@ -1,6 +1,7 @@
 # Migration closure — Convex → Supabase + Cloudflare R2
 
-Status: **PARTIAL — 9/11 gates** (2026-11-27). Two gates wait on owner-provided test identities only.
+Operational status: **CLOSED BY OWNER ACCEPTANCE** (2026-11-27) — owner checked the app manually, no functional issues.
+Formal status: **PARTIAL — 9/11 gates.** `clerk_auth_rls_verified` and `full_e2e_regression_verified` remain `blocked` (deferred, not verified) → MEMBER-SEC-001/002, MEMBER-QA-001.
 
 ## Final architecture
 - Frontend: TanStack Start / React / Vite on Vercel (`VITE_PLP_CONVEX_RUNTIME=enabled`).
@@ -32,3 +33,14 @@ Status: **PARTIAL — 9/11 gates** (2026-11-27). Two gates wait on owner-provide
 ## Operational limitations
 - Member/bulk/noon-invite/match-reminder/push delivery intentionally OFF until owner activation.
 - Login / Google OAuth feels slow after logout → MEMBER-PERF-001 (docs/BASELINE-member-redesign.md), deferred.
+
+## Deferred verification (required before the next production release)
+| ID | Work | Gate |
+|---|---|---|
+| MEMBER-SEC-001 | Two real member sessions: A↔B read/write denial, forged clerkUserId args, unauthenticated, PostgREST on plp_runtime. Harness: scripts/runtime-member-e2e.mjs (DEV; adapt tokens for prod). | clerk_auth_rls_verified |
+| MEMBER-SEC-002 | Analytics-only admin: analytics allowed; community/media/admin-management mutations rejected server-side. Harness: scripts/e2e/prod-admin-e2e.mjs with PLP_LIMITED_USERNAME/PASSWORD. | full_e2e_regression_verified |
+| MEMBER-QA-001 | Approved member → Home/Profile, refresh, re-login; installed PWA update from an older release. | full_e2e_regression_verified |
+| MEMBER-PERF-001 | Login/logout/Google OAuth latency (see BASELINE-member-redesign.md). | — |
+
+## Release coordination (open)
+origin/production/plp-canonical (`4f2d1d3`) lacks 85620dc, 3ab8435, ba11420, dcdf26b. The visual workstream's local canonical (`96be682`) has them. **Never release from origin canonical until it contains `dcdf26b`** — that would revert the member fixes. The visual workstream pushes 96be682 (their unreleased landing work) as part of their release.
