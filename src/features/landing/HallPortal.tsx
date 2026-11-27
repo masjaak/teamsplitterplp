@@ -213,7 +213,7 @@ export function HallPortal({
       world.dataset.scenePhase = "modules";
       try {
         const assetsUrl = new URL(
-          "/assets/plp-hall/runtime/hero-assets.mjs?v=motion-17",
+          "/assets/plp-hall/runtime/hero-assets.mjs?v=motion-17-r2",
           window.location.origin,
         ).href;
         const assetsReady = import(/* @vite-ignore */ assetsUrl).then((module) =>
@@ -221,7 +221,7 @@ export function HallPortal({
         );
         // A warm service worker must not mix the old runtime with this prefetch contract.
         const runtimeUrl = new URL(
-          "/assets/plp-hall/runtime/hero-3d.mjs?v=motion-17",
+          "/assets/plp-hall/runtime/hero-3d.mjs?v=motion-17-r2",
           window.location.origin,
         ).href;
         const motionUrl = new URL(

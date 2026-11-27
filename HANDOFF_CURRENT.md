@@ -6,6 +6,32 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Landing release coordination — issue 17
+
+- PR #18 released Landing commit `0c8c6fc` as `dpl_9P2A3npPAYxNFAcTsL7hqMfja5yh`; all ten canonical gates, native comparisons, and actual production recordings completed. The later member release `ba11420` / `dpl_5xddnxCgADXRk9pwQWoXv33caRfo` replaced its Landing runtime files with the older source.
+- The forward candidate preserves the already-live member fixes unchanged and restores the reviewed Landing correction. A fresh Hall module query version protects caches populated during the intervening deployment. Deploy only the canonical union containing both workstreams; do not redeploy a checkout that omits the Landing release.
+- The owner selected “Keep Landing-only; report separately” for the observed Clerk startup / CDN cookie diagnostics. This workstream does not repair authentication or backend/migration logic.
+
+## P0 member launch/onboarding fixes released (2026-11-27, Claude Code)
+
+- PRODUCTION: `dpl_5xddnxCgADXRk9pwQWoXv33caRfo` from `ba11420`. Rollback `dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH`.
+- Root causes (reproduced on production):
+  1. /app-launch (PWA start, landing CTA) used member-core (`plp_domain.profiles`) although the canonical runtime is on. Profiles created through plp-runtime are invisible there → new members looped to registration / "Aplikasi belum berhasil dibuka". `isSupabaseMemberRuntime` now returns false when VITE_PLP_CONVEX_RUNTIME=enabled.
+  2. Clerk's nested steps (/sign-up/verify-email-address, /sign-in/factor-one, /sign-up/sso-callback) had no route → client Not Found / React #418 mid-registration. Added `sign-up.$` / `sign-in.$` catch-alls.
+  3. Missing hashed assets (old release in a cached tab/PWA) returned the SPA shell as HTTP 200; the SW cached that HTML as JS → install broken until data cleared. Rewrite now excludes /assets/ (404), SW never caches HTML for assets and bumped cache version (purges poisoned caches on activate), stale tabs reload once on vite:preloadError.
+- Verified live: 0 React errors on /, /sign-up, /home, /app-launch, nested auth paths; missing asset → 404.
+- Visual workstream: merge `migration/hermes-supabase-20261127` (contains 85620dc, 3ab8435, ba11420).
+
+## Member registration check (2026-11-27, Claude Code)
+
+- No new profile since cutover. Signed-in user "Salman" (existing Clerk user user_3ISg0…, pre-cutover record) signed in 23:18Z and has no profile → onboarding (complete-profile) not finished yet. Owner admin ran membership_reactivated on deleted profile kx77vt… 23:19Z: only updatedAt changed — deleted (anonymized) profiles stay deleted per original rules; reactivation applies to deactivated ones.
+- Hermes job execution through Supabase: member.reconciliation_scan every ~15 min writes hermesEventLog (websitePending 232, whatsappPendingRequests 0); WhatsApp connect/disconnect events logged.
+
+## Production admin E2E PASSED (2026-11-27, Claude Code)
+
+- Owner account `masjak` (password via owner-local file, deleted before the run, never printed) on dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH: session restoration PASS; R2 upload → save → refresh → signed readback → restore PASS; tampered upload token rejected PASS; 26/26 admin routes rendered with 0 Convex requests, 0 runtime errors, 0 page errors (dashboard 22 runtime calls = original widgets live). Test sessions revoked; owner sessions untouched.
+- Remaining for full_e2e_regression_verified / clerk_auth_rls_verified / hermes_guardian_jobs_verified: new member registration through the restored sign-up (fresh Hermes admin alert + verification queue + approval), second member for cross-member denial, limited-admin RBAC case.
+
 ## P0 fixes released (2026-11-27, Claude Code)
 
 - PRODUCTION: `dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH` built from `85620dc` (= deployed f38dcdc lineage + fixes; no landing changes). Rollback `dpl_Hg7dg3YYcpTjwDbULH4n3QgJkTia`.

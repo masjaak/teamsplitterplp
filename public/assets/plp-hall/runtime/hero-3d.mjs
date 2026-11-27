@@ -5,7 +5,7 @@ import { DRACOLoader } from "../three/examples/jsm/loaders/DRACOLoader.js";
 import { mix, heroState } from "./scene-state.mjs";
 import { contain } from "./team-schedule.mjs";
 import { TeamDisplayController } from "./team-display.mjs";
-import { createHeroAssets } from "./hero-assets.mjs?v=motion-17";
+import { createHeroAssets } from "./hero-assets.mjs?v=motion-17-r2";
 import { heroReveal } from "./hero-reveal.mjs";
 
 export async function createClubhouse(

@@ -14,6 +14,7 @@ export type MemberRuntimeEnv = {
   VITE_PLP_BACKEND_SOURCE?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
+  VITE_PLP_CONVEX_RUNTIME?: string;
 };
 
 type TokenGetter = () => Promise<string | null>;
@@ -76,6 +77,9 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 export function isSupabaseMemberRuntime(env: MemberRuntimeEnv): boolean {
+  // The canonical runtime serves members through the original functions (plp-runtime); member-core
+  // reads plp_domain.profiles, which never sees profiles created there.
+  if (env.VITE_PLP_CONVEX_RUNTIME === "enabled") return false;
   const staging =
     env.VITE_PLP_RUNTIME_ENVIRONMENT === "staging" &&
     (env.VITE_PLP_BACKEND_SOURCE === "supabase_dev_admin" ||
