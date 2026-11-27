@@ -26,12 +26,12 @@ Fonts: `font/display` Bricolage Grotesque → `/fonts/plp-bricolage-700.woff2`; 
 | review (existing fields) → pH0Fp Yi6m8 | pending-review state of `/home`/`/profile` | pending |
 | auth-expired → K88uIj RLUUB | expired-session recovery | pending |
 
-## Routes with NO native frame (owner decision needed before redesign)
+## Routes with NO native frame — design-system extensions (owner decision 2026-11-27)
 `sign-in`, `sign-up` (Clerk), `auth-callback`, `app-launch`, `complete-profile` (onboarding form),
 `inbox_.$notificationId`, `community-invite.$notificationId`, `members`, `merch*`, `room.$roomCode.bracket`,
 `team.$roomCode.$teamSlug`, `tournament.*`, `t`, `upcoming-event`, `PlpLoadingScreen`, `InstallAppPrompt`.
 Public SEO/landing routes (`index`, `about`, `faq`, `turnamen*`, `komunitas-*`, etc.) are out of scope.
-Plan: apply the shell + tokens only (documented component pattern), no invented layouts.
+Decision: extend V01.3 (tokens, type, keycap buttons, feedback, plain lists, inverse/raised surfaces). Each is documented here as an extension, not a frame reproduction. Status: pending (batch D).
 
 ## Known deviations
 - Icons: resolved — Phosphor in the member interface (owner decision 2026-11-27).
