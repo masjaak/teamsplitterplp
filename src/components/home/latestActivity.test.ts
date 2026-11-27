@@ -6,7 +6,17 @@ const match = (data: Record<string, unknown>) => ({
   key: "m1",
   type: "match",
   timestamp: 1,
-  data: { _id: "m1", tournamentId: "t", roomCode: "R", matchId: "x", teamName: "A", opponentTeamName: "B", roundLabel: "Round 2", result: "loss", ...data },
+  data: {
+    _id: "m1",
+    tournamentId: "t",
+    roomCode: "R",
+    matchId: "x",
+    teamName: "A",
+    opponentTeamName: "B",
+    roundLabel: "Round 2",
+    result: "loss",
+    ...data,
+  },
 });
 
 // State table (Pen TQbmM "Aktivitas Kamu"):
@@ -48,7 +58,19 @@ describe("summarizeLatestActivity", () => {
       key: "t1",
       type: "tournament",
       timestamp: 1,
-      data: { _id: "t1", tournamentId: "t", roomCode: "R", tournamentName: "PLP Season 3", seasonLabel: "S3", teamName: "A", rosterSnapshot: [], playerNameSnapshot: "p", mlbbNicknameSnapshot: "n", achievementLabels: [], createdAt: 1 },
+      data: {
+        _id: "t1",
+        tournamentId: "t",
+        roomCode: "R",
+        tournamentName: "PLP Season 3",
+        seasonLabel: "S3",
+        teamName: "A",
+        rosterSnapshot: [],
+        playerNameSnapshot: "p",
+        mlbbNicknameSnapshot: "n",
+        achievementLabels: [],
+        createdAt: 1,
+      },
     };
     expect(summarizeLatestActivity(page([item]))).toEqual({
       state: "ready",

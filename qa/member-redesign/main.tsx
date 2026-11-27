@@ -2,7 +2,12 @@ import "@/styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
 } from "@tanstack/react-router";
 import { MobileShell } from "@/components/MobileShell";
 import { HomeTab } from "@/components/HomeTab";
@@ -23,8 +28,19 @@ const rootRoute = createRootRoute({
 });
 const paths = ["/home", "/jadwal", "/map", "/history", "/profile", "/inbox"];
 const routes = paths.map((p) =>
-  createRoute({ getParentRoute: () => rootRoute, path: p, component: SCREENS[p] ?? (() => <main data-fixture-route={p} style={{ height: 1200 }} />) }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: p,
+    component: SCREENS[p] ?? (() => <main data-fixture-route={p} style={{ height: 1200 }} />),
+  }),
 );
-const router = createRouter({ routeTree: rootRoute.addChildren(routes), history: createMemoryHistory({ initialEntries: [path] }) });
+const router = createRouter({
+  routeTree: rootRoute.addChildren(routes),
+  history: createMemoryHistory({ initialEntries: [path] }),
+});
 
-createRoot(document.getElementById("root")!).render(<StrictMode><RouterProvider router={router} /></StrictMode>);
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <RouterProvider router={router} />
+  </StrictMode>,
+);

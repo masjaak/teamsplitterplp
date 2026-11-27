@@ -78,14 +78,17 @@ export function Row({ label, value }: { label: string; value: string }) {
 
 export function ProfileAdminHelpCard() {
   const settings = useQuery(anyApi.community.getCommunitySettings, {}) as
-    | CommunitySettings
-    | null
-    | undefined;
+    CommunitySettings | null | undefined;
   const adminWA = settings?.adminWhatsappNumber || "";
 
   if (!adminWA) {
     return (
-      <button type="button" className="plp-m-btn plp-m-btn--fixed" disabled title="Admin belum set nomor.">
+      <button
+        type="button"
+        className="plp-m-btn plp-m-btn--fixed"
+        disabled
+        title="Admin belum set nomor."
+      >
         Lapor admin
       </button>
     );
@@ -104,5 +107,9 @@ export function ProfileAdminHelpCard() {
 }
 
 export function ProfileAdminHelpCardFallback() {
-  return <p className="plp-m-slide-meta">Kontak admin lagi gak kebaca. Refresh halaman atau cek lagi nanti.</p>;
+  return (
+    <p className="plp-m-slide-meta">
+      Kontak admin lagi gak kebaca. Refresh halaman atau cek lagi nanti.
+    </p>
+  );
 }

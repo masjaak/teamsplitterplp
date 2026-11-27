@@ -64,4 +64,9 @@ export type ProfileFormProps = {
   submitErrorFallback?: string;
   staged?: boolean;
   onBack?: () => void;
+  /** Edit mode: renders "Batal edit" next to the submit button. */
+  onCancel?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  /** Edit mode: Pen "Akun" fieldset, rendered before the actions. */
+  accountSection?: React.ReactNode;
 };

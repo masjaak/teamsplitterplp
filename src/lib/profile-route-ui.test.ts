@@ -4,7 +4,9 @@ import { resolve } from "node:path";
 
 const ROOT = resolve(__dirname, "..", "..");
 const profileRouteSrc = readFileSync(resolve(ROOT, "src/routes/profile.tsx"), "utf-8");
-const profileSrc = readFileSync(resolve(ROOT, "src/features/profile/ProfilePage.tsx"), "utf-8");
+const profileSrc = ["ProfilePage", "ProfileEditView"]
+  .map((name) => readFileSync(resolve(ROOT, `src/features/profile/${name}.tsx`), "utf-8"))
+  .join("\n");
 const profileStatusSrc = readFileSync(
   resolve(ROOT, "src/features/profile/ProfileStatusSections.tsx"),
   "utf-8",

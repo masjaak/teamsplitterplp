@@ -7,7 +7,7 @@ import {
   NONE_VALUE,
   type ProfileFormValues,
 } from "./model";
-import { Field } from "./ProfileFormControls";
+import { Field, Fieldset } from "./ProfileFormControls";
 
 type AboutValues = Pick<
   ProfileFormValues,
@@ -27,44 +27,50 @@ type AboutValues = Pick<
 > & { currentRankStars: string };
 
 type AboutChanges = { [Key in keyof AboutValues]: (value: AboutValues[Key]) => void };
+export type FieldErrors = Partial<Record<keyof AboutValues | "reasonToJoin", string>>;
 
+const invalid = (errors: FieldErrors, key: keyof FieldErrors) =>
+  errors[key] ? { "aria-invalid": true as const, "aria-describedby": `pf-${key}-error` } : {};
+
+// Field order follows Pen lJ4Qn (390) / lSqpv (1440): Identitas → Mobile Legends → Domisili.
 export function ProfileFormAboutFields({
   staged,
   values,
   onChange,
+  errors = {},
 }: {
   staged: boolean;
   values: AboutValues;
   onChange: AboutChanges;
+  errors?: FieldErrors;
 }) {
   return (
     <>
       {staged ? (
-        <div>
+        <div className="plp-m-intro">
           <p className="eyebrow">Step 2: Tentang Bapak</p>
-          <h2 className="mt-1 text-base font-bold text-[var(--ink)]">Data dasar mabar</h2>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+          <h2 className="plp-m-section-title">Data dasar mabar</h2>
+          <p className="plp-m-body-secondary">
             Isi yang perlu saja supaya Admin gampang kenal dan verifikasi.
           </p>
         </div>
       ) : null}
-      <h3 className="pt-1 text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-        Identitas
-      </h3>
-      <Field label="Nama panggilan" required>
-        <input
-          className="soft-input"
-          placeholder="Contoh: Reza"
-          value={values.displayName}
-          onChange={(e) => onChange.displayName(e.target.value)}
-          maxLength={80}
-          required
-        />
-      </Field>
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Discord username (opsional)">
+      <Fieldset title="Identitas" description="Nickname MLBB harus unik antar member.">
+        <Field id="pf-displayName" label="Nama panggilan" required error={errors.displayName}>
           <input
+            id="pf-displayName"
+            className="soft-input"
+            placeholder="Contoh: Reza"
+            value={values.displayName}
+            onChange={(e) => onChange.displayName(e.target.value)}
+            maxLength={80}
+            required
+            {...invalid(errors, "displayName")}
+          />
+        </Field>
+        <Field id="pf-discordUsername" label="Discord username (opsional)">
+          <input
+            id="pf-discordUsername"
             className="soft-input"
             placeholder="Contoh: reza.plp"
             value={values.discordUsername}
@@ -72,9 +78,15 @@ export function ProfileFormAboutFields({
             maxLength={80}
           />
         </Field>
-
-        <Field label="Nomor WhatsApp Grup" required>
+        <Field
+          id="pf-whatsappName"
+          label="Nomor WhatsApp grup"
+          required
+          error={errors.whatsappName}
+          hint="Gunakan nomor WhatsApp aktif yang dipakai bergabung di grup PLP."
+        >
           <input
+            id="pf-whatsappName"
             className="soft-input"
             type="tel"
             inputMode="numeric"
@@ -83,34 +95,30 @@ export function ProfileFormAboutFields({
             onChange={(e) => onChange.whatsappName(e.target.value)}
             maxLength={80}
             required
+            {...invalid(errors, "whatsappName")}
           />
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Masukkan nomor WhatsApp aktif yang digunakan untuk bergabung di grup PLP agar admin
-            mudah melakukan verifikasi.
-          </p>
         </Field>
-      </div>
-
-      <Field label="Nickname MLBB" required>
-        <input
-          className="soft-input"
-          placeholder="Contoh: SenjataRahasia"
-          value={values.ingameNickname}
-          onChange={(e) => onChange.ingameNickname(e.target.value)}
-          maxLength={32}
-          required
-        />
-        <p className="mt-1 text-xs text-[var(--ink-muted)]">
-          Harus unik antar member. Nickname yang sudah dipakai tidak bisa diklaim.
-        </p>
-      </Field>
-
-      <h3 className="pt-1 text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-        Mobile Legends
-      </h3>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="ID MLBB" required>
+        <Field id="pf-ingameNickname" label="Nickname MLBB" required error={errors.ingameNickname}>
           <input
+            id="pf-ingameNickname"
+            className="soft-input"
+            placeholder="Contoh: SenjataRahasia"
+            value={values.ingameNickname}
+            onChange={(e) => onChange.ingameNickname(e.target.value)}
+            maxLength={32}
+            required
+            {...invalid(errors, "ingameNickname")}
+          />
+        </Field>
+      </Fieldset>
+
+      <Fieldset
+        title="Mobile Legends"
+        description="Data ini dipakai untuk kebutuhan mabar dan pembagian tim."
+      >
+        <Field id="pf-mlbbId" label="ID MLBB" required error={errors.mlbbId}>
+          <input
+            id="pf-mlbbId"
             className="soft-input"
             placeholder="Contoh: 579604835"
             value={values.mlbbId}
@@ -119,11 +127,17 @@ export function ProfileFormAboutFields({
             pattern="[0-9]+"
             maxLength={32}
             required
+            {...invalid(errors, "mlbbId")}
           />
         </Field>
-
-        <Field label="Server ID" required={staged}>
+        <Field
+          id="pf-mlbbServerId"
+          label={staged ? "Server ID" : "Server ID (opsional)"}
+          required={staged}
+          error={errors.mlbbServerId}
+        >
           <input
+            id="pf-mlbbServerId"
             className="soft-input"
             placeholder="Contoh: 8310"
             value={values.mlbbServerId}
@@ -132,53 +146,16 @@ export function ProfileFormAboutFields({
             pattern="[0-9]+"
             maxLength={8}
             required={staged}
+            {...invalid(errors, "mlbbServerId")}
           />
         </Field>
-      </div>
-
-      <h3 className="pt-1 text-xs font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-        Domisili
-      </h3>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Provinsi" required>
-          <input
-            className="soft-input"
-            placeholder="Contoh: Jawa Barat"
-            value={values.province}
-            onChange={(e) => onChange.province(e.target.value)}
-            maxLength={80}
-            required
-          />
-        </Field>
-
-        <Field label="Kota/Kabupaten" required>
-          <input
-            className="soft-input"
-            placeholder="Contoh: Kota Bekasi"
-            value={values.cityOrRegency}
-            onChange={(e) => onChange.cityOrRegency(e.target.value)}
-            maxLength={80}
-            required
-          />
-        </Field>
-      </div>
-
-      <Field label="Kecamatan (opsional)">
-        <input
-          className="soft-input"
-          placeholder="Contoh: Rawalumbu"
-          value={values.district}
-          onChange={(e) => onChange.district(e.target.value)}
-          maxLength={80}
-        />
-        <p className="mt-1 text-xs text-[var(--ink-muted)]">
-          Cukup domisili umum. Jangan isi alamat rumah, nomor rumah, atau titik koordinat.
-        </p>
-      </Field>
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Main role" required>
-          <SoftSelect value={values.mainRole} onValueChange={onChange.mainRole} placeholder="Pilih">
+        <Field id="pf-mainRole" label="Main role" required error={errors.mainRole}>
+          <SoftSelect
+            id="pf-mainRole"
+            value={values.mainRole}
+            onValueChange={onChange.mainRole}
+            placeholder="Pilih"
+          >
             {PROFILE_ROLES.map((r) => (
               <SoftSelectItem key={r} value={r}>
                 <span translate="no" className="notranslate">
@@ -188,9 +165,9 @@ export function ProfileFormAboutFields({
             ))}
           </SoftSelect>
         </Field>
-
-        <Field label="Secondary role (opsional)">
+        <Field id="pf-secondaryRole" label="Secondary role (opsional)">
           <SoftSelect
+            id="pf-secondaryRole"
             value={values.secondaryRole || NONE_VALUE}
             onValueChange={(v) => onChange.secondaryRole(v === NONE_VALUE ? "" : v)}
             placeholder="Tidak ada"
@@ -205,53 +182,103 @@ export function ProfileFormAboutFields({
             ))}
           </SoftSelect>
         </Field>
-      </div>
-
-      <Field label="Current rank" required>
-        <SoftSelect
-          value={values.currentRank}
-          onValueChange={(value) => {
-            onChange.currentRank(value);
-            if (!isMythicRank(value)) onChange.currentRankStars("");
-          }}
-          placeholder="Pilih"
+        <Field
+          id="pf-currentRank"
+          label="Current rank"
+          required
+          error={errors.currentRank}
+          wide={!isMythicRank(values.currentRank)}
         >
-          {PROFILE_RANKS.map((r) => (
-            <SoftSelectItem key={r} value={r}>
-              {r}
-            </SoftSelectItem>
-          ))}
-        </SoftSelect>
-      </Field>
-
-      {isMythicRank(values.currentRank) ? (
-        <Field label="Jumlah Bintang" required>
-          <input
-            className="soft-input"
-            type="number"
-            min={0}
-            max={9999}
-            step={1}
-            placeholder="Contoh: 125"
-            value={values.currentRankStars}
-            onChange={(e) => onChange.currentRankStars(e.target.value)}
-            required
-          />
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Dipakai untuk sortir pemain dengan rank Mythic ke atas.
-          </p>
+          <SoftSelect
+            id="pf-currentRank"
+            value={values.currentRank}
+            onValueChange={(value) => {
+              onChange.currentRank(value);
+              if (!isMythicRank(value)) onChange.currentRankStars("");
+            }}
+            placeholder="Pilih"
+          >
+            {PROFILE_RANKS.map((r) => (
+              <SoftSelectItem key={r} value={r}>
+                {r}
+              </SoftSelectItem>
+            ))}
+          </SoftSelect>
         </Field>
-      ) : null}
+        {isMythicRank(values.currentRank) ? (
+          <Field
+            id="pf-currentRankStars"
+            label="Jumlah bintang"
+            required
+            error={errors.currentRankStars}
+            hint="Jumlah bintang dipakai untuk sortir pemain dengan rank Mythic ke atas."
+          >
+            <input
+              id="pf-currentRankStars"
+              className="soft-input"
+              type="number"
+              min={0}
+              max={9999}
+              step={1}
+              placeholder="Contoh: 125"
+              value={values.currentRankStars}
+              onChange={(e) => onChange.currentRankStars(e.target.value)}
+              required
+              {...invalid(errors, "currentRankStars")}
+            />
+          </Field>
+        ) : null}
+        <Field id="pf-usualPlayTime" label="Biasanya login (opsional)" wide>
+          <input
+            id="pf-usualPlayTime"
+            className="soft-input"
+            placeholder="Contoh: 21.00-23.00 WIB"
+            value={values.usualPlayTime}
+            onChange={(e) => onChange.usualPlayTime(e.target.value)}
+            maxLength={80}
+          />
+        </Field>
+      </Fieldset>
 
-      <Field label="Biasanya login jam berapa? (opsional)">
-        <input
-          className="soft-input"
-          placeholder="Contoh: 21.00-23.00 WIB"
-          value={values.usualPlayTime}
-          onChange={(e) => onChange.usualPlayTime(e.target.value)}
-          maxLength={80}
-        />
-      </Field>
+      <Fieldset
+        title="Domisili"
+        description="Cukup domisili umum. Jangan isi alamat rumah atau koordinat."
+      >
+        <Field id="pf-province" label="Provinsi" required error={errors.province}>
+          <input
+            id="pf-province"
+            className="soft-input"
+            placeholder="Contoh: Jawa Barat"
+            value={values.province}
+            onChange={(e) => onChange.province(e.target.value)}
+            maxLength={80}
+            required
+            {...invalid(errors, "province")}
+          />
+        </Field>
+        <Field id="pf-cityOrRegency" label="Kota / kabupaten" required error={errors.cityOrRegency}>
+          <input
+            id="pf-cityOrRegency"
+            className="soft-input"
+            placeholder="Contoh: Kota Bekasi"
+            value={values.cityOrRegency}
+            onChange={(e) => onChange.cityOrRegency(e.target.value)}
+            maxLength={80}
+            required
+            {...invalid(errors, "cityOrRegency")}
+          />
+        </Field>
+        <Field id="pf-district" label="Kecamatan (opsional)" wide>
+          <input
+            id="pf-district"
+            className="soft-input"
+            placeholder="Contoh: Rawalumbu"
+            value={values.district}
+            onChange={(e) => onChange.district(e.target.value)}
+            maxLength={80}
+          />
+        </Field>
+      </Fieldset>
     </>
   );
 }

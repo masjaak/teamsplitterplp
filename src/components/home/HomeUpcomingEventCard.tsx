@@ -42,7 +42,13 @@ function EventAction({ title, href }: { title: string; href: string | null }) {
   const className = "plp-m-btn plp-m-btn--accent plp-m-btn--fixed";
   if (isExternalHomepageHref(href)) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className} aria-label={`Lihat detail ${title}`}>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+        aria-label={`Lihat detail ${title}`}
+      >
         Lihat detail
       </a>
     );

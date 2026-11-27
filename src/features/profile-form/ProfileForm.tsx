@@ -1,5 +1,5 @@
 // Shared profile form for onboarding and profile editing.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { isEligibleMaritalStatus } from "@/lib/onboarding-eligibility";
 import {
@@ -10,7 +10,7 @@ import { cleanRankStarsValue, isMythicRank } from "@/lib/rank-stars";
 import { validateWhatsappNumber } from "@/lib/whatsapp-number";
 import { resolveMlbbIdentity } from "@/lib/mlbb-identity";
 import { extractErrorMessage } from "@/lib/errors";
-import { ProfileFormAboutFields } from "./ProfileFormAboutFields";
+import { ProfileFormAboutFields, type FieldErrors } from "./ProfileFormAboutFields";
 import { ProfileFormCommunityFields } from "./ProfileFormCommunityFields";
 import { ProfileFormReviewStep } from "./ProfileFormReviewStep";
 import { type ProfileFormProps } from "./model";
@@ -23,6 +23,9 @@ export function ProfileForm({
   submitErrorFallback = "Pendaftaran gagal disimpan.",
   staged = false,
   onBack,
+  onCancel,
+  onDirtyChange,
+  accountSection,
 }: ProfileFormProps) {
   const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
   const [discordUsername, setDiscordUsername] = useState(initial?.discordUsername ?? "");
@@ -60,7 +63,37 @@ export function ProfileForm({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [consentErrors, setConsentErrors] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const submitInFlight = useRef(false);
+  // Unsaved-changes tracking (Pen b7u1L): compare against the first render.
+  const snapshot = JSON.stringify([
+    displayName,
+    discordUsername,
+    whatsappName,
+    ingameNickname,
+    mlbbId,
+    mlbbServerId,
+    mainRole,
+    secondaryRole,
+    currentRank,
+    currentRankStars,
+    registrationMode,
+    usualPlayTime,
+    province,
+    cityOrRegency,
+    district,
+    alreadyJoinedCommunityGroup,
+    referralName,
+    reasonToJoin,
+    cultureConsent,
+    notificationConsent,
+    allowNotifications,
+    hasChildren,
+    discoverySource,
+  ]);
+  const initialSnapshot = useRef(snapshot);
+  const dirty = snapshot !== initialSnapshot.current;
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const whatsappResult = validateWhatsappNumber(whatsappName);
   const aboutFieldsReady = Boolean(
@@ -88,55 +121,35 @@ export function ProfileForm({
     (staged && step === 3 && (!aboutFieldsReady || !communityFieldsReady)) ||
     (staged && step === 4 && (!aboutFieldsReady || !communityFieldsReady || !eligibilityReady));
 
+  // Inline errors per Pen a8UkbX: every invalid field is marked, focus goes to the first.
   function validateAboutFields() {
-    if (!displayName.trim()) {
-      toast.error("Nama panggilan wajib diisi.");
-      return false;
-    }
-    if (!ingameNickname.trim()) {
-      toast.error("Nickname MLBB wajib diisi.");
-      return false;
-    }
-    if (!whatsappResult.ok) {
-      toast.error(whatsappResult.error);
-      return false;
-    }
-    if (!/^\d+$/.test(mlbbId.trim())) {
-      toast.error("ID MLBB harus berupa angka.");
-      return false;
-    }
-    if (staged && !/^\d+$/.test(mlbbServerId.trim())) {
-      toast.error("Server ID MLBB harus berupa angka.");
-      return false;
-    }
-    if (mlbbServerId.trim() && !/^\d+$/.test(mlbbServerId.trim())) {
-      toast.error("Server ID MLBB harus berupa angka.");
-      return false;
-    }
-    if (!mainRole) {
-      toast.error("Main role wajib dipilih.");
-      return false;
-    }
-    if (!currentRank) {
-      toast.error("Rank wajib dipilih.");
-      return false;
-    }
-    if (cleanRankStarsValue(currentRankStars, currentRank) === null) {
-      toast.error("Jumlah Bintang wajib angka 0-9999.");
-      return false;
-    }
-    if (!province.trim() || !cityOrRegency.trim()) {
-      toast.error("Provinsi dan Kota/Kabupaten wajib diisi.");
-      return false;
-    }
-    return true;
+    const errors: FieldErrors = {};
+    if (!displayName.trim()) errors.displayName = "Nama panggilan wajib diisi.";
+    if (!whatsappResult.ok) errors.whatsappName = whatsappResult.error;
+    if (!ingameNickname.trim()) errors.ingameNickname = "Nickname MLBB wajib diisi.";
+    if (!/^\d+$/.test(mlbbId.trim())) errors.mlbbId = "ID MLBB harus berupa angka.";
+    if ((staged || mlbbServerId.trim()) && !/^\d+$/.test(mlbbServerId.trim()))
+      errors.mlbbServerId = "Server ID MLBB harus berupa angka.";
+    if (!mainRole) errors.mainRole = "Main role wajib dipilih.";
+    if (!currentRank) errors.currentRank = "Rank wajib dipilih.";
+    else if (cleanRankStarsValue(currentRankStars, currentRank) === null)
+      errors.currentRankStars = "Jumlah Bintang wajib angka 0-9999.";
+    if (!province.trim()) errors.province = "Provinsi wajib diisi.";
+    if (!cityOrRegency.trim()) errors.cityOrRegency = "Kota/Kabupaten wajib diisi.";
+    return reportErrors(errors);
   }
 
-  function validateCommunityFields() {
-    if (!reasonToJoin.trim()) {
-      toast.error("Alasan join wajib diisi.");
-      return false;
-    }
+  function reportErrors(errors: FieldErrors, focus = true) {
+    setFieldErrors((current) => ({ ...current, ...errors }));
+    const first = Object.keys(errors)[0];
+    if (!first) return true;
+    if (focus) document.getElementById(`pf-${first}`)?.focus();
+    return false;
+  }
+
+  function validateCommunityFields(focus = true) {
+    if (!reasonToJoin.trim())
+      return reportErrors({ reasonToJoin: "Alasan join wajib diisi." }, focus);
     const missingConsentMessages = getMissingOnboardingConsentMessages(
       cultureConsent,
       notificationConsent,
@@ -158,12 +171,13 @@ export function ProfileForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (submitInFlight.current) return;
+    setFieldErrors({});
     const aboutValid = validateAboutFields();
     if (staged && step === 2) {
       if (aboutValid) setStep(3);
       return;
     }
-    const communityValid = validateCommunityFields();
+    const communityValid = validateCommunityFields(aboutValid);
     if (staged && step === 3) {
       if (aboutValid && communityValid) setStep(4);
       return;
@@ -215,15 +229,7 @@ export function ProfileForm({
   }
 
   return (
-    <form onSubmit={submit} className="soft-card space-y-6 p-6 sm:p-7">
-      {submitError ? (
-        <p
-          className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800"
-          role="alert"
-        >
-          {submitError}
-        </p>
-      ) : null}
+    <form onSubmit={submit} className="plp-m-profile-form" noValidate>
       {staged ? (
         <div aria-label="Progress onboarding" className="border-b border-[var(--line)] pb-4">
           <ol className="grid grid-cols-4 gap-1">
@@ -278,6 +284,7 @@ export function ProfileForm({
             cityOrRegency,
             district,
           }}
+          errors={fieldErrors}
           onChange={{
             displayName: setDisplayName,
             discordUsername: setDiscordUsername,
@@ -299,6 +306,7 @@ export function ProfileForm({
       {!staged || step === 3 ? (
         <ProfileFormCommunityFields
           staged={staged}
+          reasonError={fieldErrors.reasonToJoin}
           values={{
             alreadyJoinedCommunityGroup,
             referralName,
@@ -339,27 +347,54 @@ export function ProfileForm({
           }}
         />
       ) : null}
+      {!staged ? accountSection : null}
+      {submitError ? (
+        // Pen WvDgz "Form outcome / failed": values stay in the form.
+        <section className="plp-m-feedback plp-m-feedback--error" role="alert">
+          <p className="plp-m-feedback-title">Perubahan belum tersimpan</p>
+          <p className="plp-m-body-secondary">{submitError} Isianmu tetap ada.</p>
+          {!staged ? (
+            <button
+              type="submit"
+              disabled={submitting}
+              className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
+            >
+              Coba simpan lagi
+            </button>
+          ) : null}
+        </section>
+      ) : null}
       {staged ? (
         <div
-          className={`onboarding-actions grid gap-2 ${
-            step === 4 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2"
-          }`}
+          className={`onboarding-actions plp-m-form-actions${step === 4 ? "" : " plp-m-form-actions--pair"}`}
         >
           <button
             type="button"
             onClick={() => (step === 2 ? onBack?.() : setStep(step === 4 ? 3 : 2))}
-            className="soft-button-secondary w-full"
+            className="plp-m-btn plp-m-btn--secondary"
           >
             {step === 2 ? "Kembali" : "Sebelumnya"}
           </button>
-          <button type="submit" disabled={actionDisabled} className="soft-button-primary w-full">
+          <button type="submit" disabled={actionDisabled} className="plp-m-btn">
             {submitting ? submittingLabel : step === 4 ? submitLabel : "Lanjut"}
           </button>
         </div>
       ) : (
-        <button type="submit" disabled={submitting} className="soft-button-primary">
-          {submitting ? submittingLabel : submitLabel}
-        </button>
+        <div className="plp-m-form-actions">
+          <button
+            type="submit"
+            disabled={submitting}
+            aria-busy={submitting || undefined}
+            className="plp-m-btn"
+          >
+            {submitting ? submittingLabel : submitLabel}
+          </button>
+          {onCancel ? (
+            <button type="button" onClick={onCancel} className="plp-m-btn plp-m-btn--secondary">
+              Batal edit
+            </button>
+          ) : null}
+        </div>
       )}
     </form>
   );

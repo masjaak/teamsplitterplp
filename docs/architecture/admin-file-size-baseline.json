@@ -47,11 +47,6 @@
       "targetLines": 500
     },
     {
-      "path": "src/features/profile/ProfilePage.tsx",
-      "maxLines": 552,
-      "targetLines": 500
-    },
-    {
       "path": "src/routes/about.tsx",
       "maxLines": 264,
       "targetLines": 250

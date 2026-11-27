@@ -186,7 +186,12 @@ function HomeChampionShowcaseCard({ slide }: { slide: HomeChampionShowcaseSlide 
             Lihat Hasil
           </button>
         ) : isExternalHomepageHref(href) ? (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed">
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
+          >
             {slide.ctaLabel || "Lihat Hasil"}
           </a>
         ) : (
@@ -254,8 +259,18 @@ function ChampionDetailDialog({
 
   return (
     <>
-      <button type="button" onClick={onClose} aria-label="Tutup detail tim juara" className="plp-m-scrim" />
-      <div role="dialog" aria-modal="true" aria-labelledby="champion-detail-title" className="plp-m-dialog">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Tutup detail tim juara"
+        className="plp-m-scrim"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="champion-detail-title"
+        className="plp-m-dialog"
+      >
         <div className="plp-m-dialog-head">
           {photoUrl ? (
             <img src={photoUrl} alt={`Poster ${detail.teamName}`} className="plp-m-dialog-thumb" />

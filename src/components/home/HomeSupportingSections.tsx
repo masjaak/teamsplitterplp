@@ -42,13 +42,16 @@ const SOSMED_LABEL: Record<string, string> = {
 };
 
 function useCommunitySettings() {
-  return useQuery(anyApi.community.getCommunitySettings, {}) as CommunitySettings | null | undefined;
+  return useQuery(anyApi.community.getCommunitySettings, {}) as
+    CommunitySettings | null | undefined;
 }
 
 export function HomeChampionSection() {
   const settings = useCommunitySettings();
   if (settings === undefined) {
-    return <section className="plp-m-carousel plp-m-carousel--raised plp-m-skeleton" aria-busy="true" />;
+    return (
+      <section className="plp-m-carousel plp-m-carousel--raised plp-m-skeleton" aria-busy="true" />
+    );
   }
   return (
     <HomeChampionShowcase
@@ -65,7 +68,10 @@ export function HomeSocialLinks() {
   const settings = useCommunitySettings();
   const links = settings?.sosmedLinks?.length ? settings.sosmedLinks : DEFAULT_SOSMED;
   return (
-    <section className="plp-m-section plp-m-section--tight" aria-busy={settings === undefined || undefined}>
+    <section
+      className="plp-m-section plp-m-section--tight"
+      aria-busy={settings === undefined || undefined}
+    >
       <h2 className="plp-m-subheading">Tetap terhubung</h2>
       <p className="plp-m-inline-links">
         {links.map((social, index) => (

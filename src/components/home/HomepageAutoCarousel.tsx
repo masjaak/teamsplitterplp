@@ -97,7 +97,12 @@ export function HomepageAutoCarousel<T>({
           ))}
         </CarouselContent>
       </Carousel>
-      <div className="plp-m-pager" data-tone={tone} aria-label={`${ariaLabel} selector`} data-home-carousel-dots="true">
+      <div
+        className="plp-m-pager"
+        data-tone={tone}
+        aria-label={`${ariaLabel} selector`}
+        data-home-carousel-dots="true"
+      >
         {visibleIndicatorIndices.map((index) => {
           const isActive = index === activeIndex;
           return (

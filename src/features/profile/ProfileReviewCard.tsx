@@ -88,95 +88,96 @@ export function ProfileReviewCard({
         tidak ikut disimpan.
       </p>
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed" aria-expanded={false}>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed"
+          aria-expanded={false}
+        >
           Tulis review
         </button>
       ) : null}
       {open ? (
-      <form onSubmit={handleSubmit} className="plp-m-form">
-        <label className="block">
-          <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Display name</span>
-          <input
-            value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
-            maxLength={40}
-            className="soft-input mt-1 min-h-11 text-sm"
-            aria-invalid={displayNameSuspicious}
-            required
-          />
-          {displayNameSuspicious ? (
-            <span className="mt-1 block text-xs font-semibold text-rose-700">
-              Input mengandung karakter yang tidak diizinkan. Tulis nama sebagai teks biasa.
+        <form onSubmit={handleSubmit} className="plp-m-form">
+          <label className="block">
+            <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Display name</span>
+            <input
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              maxLength={40}
+              className="soft-input mt-1 min-h-11 text-sm"
+              aria-invalid={displayNameSuspicious}
+              required
+            />
+            {displayNameSuspicious ? (
+              <span className="mt-1 block text-xs font-semibold text-rose-700">
+                Input mengandung karakter yang tidak diizinkan. Tulis nama sebagai teks biasa.
+              </span>
+            ) : null}
+          </label>
+
+          <label className="block">
+            <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Role label</span>
+            <Select
+              value={roleLabel}
+              onValueChange={(value) => setRoleLabel(value as PublicReviewRoleLabel)}
+            >
+              <SelectTrigger className="mt-1 min-h-11 rounded-[16px] border-[var(--line-strong)] bg-[var(--surface-frame)] px-3 text-sm font-semibold text-[var(--ink)] shadow-none focus:ring-2 focus:ring-[var(--ink)]/15">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="z-[80] rounded-[18px] border-[var(--line-strong)] bg-[var(--surface)] p-1.5 text-[var(--ink)] shadow-[0_18px_45px_rgba(15,23,42,0.16)]">
+                {REVIEW_ROLE_OPTIONS.map((option) => (
+                  <SelectItem
+                    key={option}
+                    value={option}
+                    className="min-h-10 rounded-xl py-2 pl-3 pr-9 text-sm font-semibold leading-5 text-[var(--ink-secondary)] focus:bg-[var(--surface-frame)] focus:text-[var(--ink)] data-[state=checked]:bg-[var(--ink)]/8 data-[state=checked]:text-[var(--ink)]"
+                  >
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+
+          <label className="block">
+            <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Review</span>
+            <textarea
+              value={reviewText}
+              onChange={(event) => setReviewText(event.target.value)}
+              maxLength={240}
+              rows={4}
+              className="soft-input mt-1 min-h-28 resize-none text-sm leading-relaxed"
+              placeholder="Tulis singkat aja pak..."
+              aria-invalid={reviewTextSuspicious}
+              required
+            />
+            <span className="mt-1 block text-right text-[11px] font-medium text-[var(--ink-muted)]">
+              {reviewText.length}/240
             </span>
-          ) : null}
-        </label>
+            {reviewTextSuspicious ? (
+              <span className="mt-1 block text-xs font-semibold text-rose-700">
+                Input mengandung karakter yang tidak diizinkan. Tulis review sebagai teks biasa.
+              </span>
+            ) : null}
+          </label>
 
-        <label className="block">
-          <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Role label</span>
-          <Select
-            value={roleLabel}
-            onValueChange={(value) => setRoleLabel(value as PublicReviewRoleLabel)}
-          >
-            <SelectTrigger className="mt-1 min-h-11 rounded-[16px] border-[var(--line-strong)] bg-[var(--surface-frame)] px-3 text-sm font-semibold text-[var(--ink)] shadow-none focus:ring-2 focus:ring-[var(--ink)]/15">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="z-[80] rounded-[18px] border-[var(--line-strong)] bg-[var(--surface)] p-1.5 text-[var(--ink)] shadow-[0_18px_45px_rgba(15,23,42,0.16)]">
-              {REVIEW_ROLE_OPTIONS.map((option) => (
-                <SelectItem
-                  key={option}
-                  value={option}
-                  className="min-h-10 rounded-xl py-2 pl-3 pr-9 text-sm font-semibold leading-5 text-[var(--ink-secondary)] focus:bg-[var(--surface-frame)] focus:text-[var(--ink)] data-[state=checked]:bg-[var(--ink)]/8 data-[state=checked]:text-[var(--ink)]"
-                >
-                  {option}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-
-        <label className="block">
-          <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Review</span>
-          <textarea
-            value={reviewText}
-            onChange={(event) => setReviewText(event.target.value)}
-            maxLength={240}
-            rows={4}
-            className="soft-input mt-1 min-h-28 resize-none text-sm leading-relaxed"
-            placeholder="Tulis singkat aja pak..."
-            aria-invalid={reviewTextSuspicious}
-            required
-          />
-          <span className="mt-1 block text-right text-[11px] font-medium text-[var(--ink-muted)]">
-            {reviewText.length}/240
-          </span>
-          {reviewTextSuspicious ? (
-            <span className="mt-1 block text-xs font-semibold text-rose-700">
-              Input mengandung karakter yang tidak diizinkan. Tulis review sebagai teks biasa.
+          <label className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-3.5">
+            <input
+              type="checkbox"
+              checked={consentPublic}
+              onChange={(event) => setConsentPublic(event.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-[var(--line)] accent-[var(--action)]"
+              required
+            />
+            <span className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Saya setuju review ini tampil di landing page PLP.
             </span>
-          ) : null}
-        </label>
+          </label>
 
-        <label className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-3.5">
-          <input
-            type="checkbox"
-            checked={consentPublic}
-            onChange={(event) => setConsentPublic(event.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-[var(--line)] accent-[var(--action)]"
-            required
-          />
-          <span className="text-xs leading-relaxed text-[var(--ink-secondary)]">
-            Saya setuju review ini tampil di landing page PLP.
-          </span>
-        </label>
-
-        <button
-          type="submit"
-          disabled={submitting || hasUnsafeInput}
-          className="plp-m-btn"
-        >
-          {submitting ? "Mengirim..." : "Kirim Review"}
-        </button>
-      </form>
+          <button type="submit" disabled={submitting || hasUnsafeInput} className="plp-m-btn">
+            {submitting ? "Mengirim..." : "Kirim Review"}
+          </button>
+        </form>
       ) : null}
     </section>
   );

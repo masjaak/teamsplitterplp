@@ -34,7 +34,9 @@ export function HomepageSlideMedia({
       <img
         src={imageUrl}
         alt={alt}
-        className={kind === "event" ? "plp-m-slide-img plp-m-slide-img--contain" : "plp-m-slide-img"}
+        className={
+          kind === "event" ? "plp-m-slide-img plp-m-slide-img--contain" : "plp-m-slide-img"
+        }
         loading="lazy"
         onError={() => setFailed(true)}
       />

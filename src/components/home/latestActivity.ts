@@ -1,10 +1,7 @@
 import { classifyHistoryPageResponse } from "@/lib/history-response";
 
 export type LatestActivity =
-  | { state: "loading" }
-  | { state: "empty" }
-  | { state: "error" }
-  | { state: "ready"; line: string };
+  { state: "loading" } | { state: "empty" } | { state: "error" } | { state: "ready"; line: string };
 
 // One-line summary of the newest History item for Home's "Aktivitas Kamu" (Pen TQbmM).
 export function summarizeLatestActivity(response: unknown): LatestActivity {

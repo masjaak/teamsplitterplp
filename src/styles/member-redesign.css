@@ -1127,3 +1127,189 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-line {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Profile edit — Pen lJ4Qn (390) / lSqpv (1440): fieldsets 32px apart with
+ * section rules, 16px inner rhythm, 2-column field rows from 768 (form 896 wide). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-profile-form {
+  display: flex;
+  width: 100%;
+  max-width: 896px;
+  flex-direction: column;
+  gap: 32px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-fieldset {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-fieldset + .plp-m-fieldset {
+  border-top: 1px solid var(--m-border-default);
+  padding-top: 32px;
+}
+/* Floated so the legend leaves the border notch and joins the 16px flow. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-fieldset > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  color: var(--m-text-primary);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-fieldset-desc {
+  color: var(--m-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-field-grid {
+  display: grid;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-field-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-field-label {
+  color: var(--m-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-field-hint {
+  color: var(--m-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--m-status-error);
+  font-size: 14px;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-field-error > svg {
+  flex: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) div.plp-m-field-error {
+  flex-direction: column;
+  gap: 4px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-choices {
+  display: grid;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-choice {
+  display: flex;
+  min-height: 48px;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--m-border-control);
+  border-radius: var(--m-radius-control);
+  padding: 16px;
+  background: var(--m-surface-raised);
+  color: var(--m-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--m-hover-duration) var(--m-easing), background-color var(--m-hover-duration) var(--m-easing);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-choice[data-checked] {
+  border-color: var(--m-text-primary);
+  background: var(--m-surface-subtle);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-choice > svg {
+  flex: none;
+  margin-top: 2px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-choice:focus-visible {
+  outline: 2px solid var(--m-text-primary);
+  outline-offset: 2px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-choice-title {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-choice-desc {
+  display: block;
+  margin-top: 4px;
+  color: var(--m-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  font-size: 16px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-check input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 2px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-form-actions--pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-btn--danger,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-btn--danger:hover {
+  background: var(--m-status-error);
+  color: var(--m-text-inverse);
+}
+@media (hover: hover) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-btn--danger:hover {
+    background: var(--m-status-error-hover);
+  }
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-dialog-actions > .plp-m-btn {
+  flex: 1 1 160px;
+}
+@media (min-width: 768px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-field-group--wide,
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-field-grid > .plp-m-choices {
+    grid-column: 1 / -1;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-form-actions {
+    flex-direction: row;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-form-actions > .plp-m-btn {
+    width: 180px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-dialog--compact {
+    inset: 50% auto auto 50%;
+    width: min(480px, calc(100vw - 64px));
+    border-radius: var(--m-radius-surface);
+    padding: 24px;
+    transform: translate(-50%, -50%);
+    animation: none;
+  }
+}

@@ -118,8 +118,7 @@ function HomeCoreGreeting() {
 
 function HomeUpcomingEventSection() {
   const upcomingEvents = useQuery(anyApi.landingAssets.listUpcomingEventPublic, {}) as
-    | HomeUpcomingEventSlide[]
-    | undefined;
+    HomeUpcomingEventSlide[] | undefined;
   if (upcomingEvents === undefined) {
     return (
       <section className="plp-m-carousel plp-m-carousel--inverse plp-m-skeleton" aria-busy="true">
@@ -146,8 +145,7 @@ function HomeUpcomingEventSection() {
 
 function HomeAnnouncementsSection() {
   const announcements = useQuery(anyApi.push.listLatestAnnouncements, { limit: 3 }) as
-    | MemberAnnouncement[]
-    | undefined;
+    MemberAnnouncement[] | undefined;
   return (
     <section className="plp-m-section" aria-busy={announcements === undefined || undefined}>
       <h2 className="plp-m-section-title">Pengumuman PLP</h2>
@@ -172,7 +170,10 @@ function AnnouncementRow({ announcement }: { announcement: MemberAnnouncement })
   const content = (
     <>
       <span className="plp-m-list-meta">
-        {new Date(announcement.sentAt).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}
+        {new Date(announcement.sentAt).toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "short",
+        })}
       </span>
       <span className="plp-m-subheading">{announcement.title}</span>
       <span className="plp-m-body-secondary plp-m-clamp-2">{announcement.body}</span>

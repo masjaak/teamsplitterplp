@@ -1,32 +1,73 @@
+import { Circle, RadioButton, WarningCircle } from "@phosphor-icons/react/ssr";
+
 export function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-      <dt className="text-xs font-semibold text-[var(--ink-muted)]">{label}</dt>
-      <dd className="text-right text-[var(--ink)]">{value}</dd>
+    <div className="plp-m-field">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
     </div>
   );
 }
 
-export function Field({
-  label,
-  required,
+// Pen fieldset (e.g. n3GpB "Identitas fieldset"): 24px display heading,
+// 14px secondary description, then field groups. Rules sit between fieldsets.
+export function Fieldset({
+  title,
+  description,
   children,
 }: {
-  label: string;
-  required?: boolean;
+  title: string;
+  description?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div>
-      <p className="mb-1 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+    <fieldset className="plp-m-fieldset">
+      <legend className="plp-m-section-title">{title}</legend>
+      {description ? <p className="plp-m-fieldset-desc">{description}</p> : null}
+      <div className="plp-m-field-grid">{children}</div>
+    </fieldset>
+  );
+}
+
+// Pen field group: 14/600 label above the control; error state (a8UkbX)
+// adds a warning-circle line in status/error under the control.
+export function Field({
+  id,
+  label,
+  required,
+  error,
+  wide,
+  hint,
+  children,
+}: {
+  id?: string;
+  label: string;
+  required?: boolean;
+  error?: string;
+  wide?: boolean;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={wide ? "plp-m-field-group plp-m-field-group--wide" : "plp-m-field-group"}>
+      <label htmlFor={id} className="plp-m-field-label">
         {label}
-        {required && <span className="ml-1 text-destructive">*</span>}
-      </p>
+        {required ? " *" : null}
+      </label>
       {children}
+      {error ? (
+        <p className="plp-m-field-error" id={id ? `${id}-error` : undefined}>
+          <WarningCircle size={20} aria-hidden />
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="plp-m-field-hint">{hint}</p>
+      ) : null}
     </div>
   );
 }
 
+// Pen choice card (mQ8ov selected / d3fRYs default): radio-button vs circle icon.
 export function RadioCard({
   checked,
   onSelect,
@@ -38,32 +79,21 @@ export function RadioCard({
   title: string;
   desc: string;
 }) {
+  const Icon = checked ? RadioButton : Circle;
   return (
     <button
       type="button"
+      role="radio"
+      aria-checked={checked}
       onClick={onSelect}
-      className={
-        "rounded-2xl border p-4 text-left transition-colors " +
-        (checked
-          ? "border-[var(--ink)] bg-[var(--surface-frame)]"
-          : "border-[var(--line)] hover:border-[var(--line-strong)]")
-      }
-      aria-pressed={checked}
+      className="plp-m-choice"
+      data-checked={checked || undefined}
     >
-      <div className="flex items-start gap-3">
-        <span
-          className={
-            "mt-0.5 inline-block h-4 w-4 shrink-0 rounded-full border-2 " +
-            (checked
-              ? "border-[var(--ink)] bg-[var(--ink)]"
-              : "border-[var(--line-strong)] bg-transparent")
-          }
-        />
-        <div>
-          <p className="text-sm font-semibold text-[var(--ink)]">{title}</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-secondary)]">{desc}</p>
-        </div>
-      </div>
+      <Icon size={20} aria-hidden weight={checked ? "fill" : "regular"} />
+      <span>
+        <span className="plp-m-choice-title">{title}</span>
+        <span className="plp-m-choice-desc">{desc}</span>
+      </span>
     </button>
   );
 }

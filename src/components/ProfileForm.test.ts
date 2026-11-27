@@ -3,22 +3,23 @@ import { profileFormSource as source } from "../features/profile-form/__tests__/
 
 describe("ProfileForm simplified member identity fields", () => {
   it("collects and validates a numeric WhatsApp number", () => {
-    expect(source).toContain('Field label="Nomor WhatsApp Grup" required');
+    expect(source).toContain('label="Nomor WhatsApp grup"');
     expect(source).toContain('placeholder="Contoh: 081234567890"');
     expect(source).toContain('type="tel"');
     expect(source).toContain('inputMode="numeric"');
     expect(source.replace(/\s+/g, " ")).toContain(
-      "Masukkan nomor WhatsApp aktif yang digunakan untuk bergabung di grup PLP agar admin mudah melakukan verifikasi.",
+      "Gunakan nomor WhatsApp aktif yang dipakai bergabung di grup PLP.",
     );
     expect(source).toContain("validateWhatsappNumber(whatsappName)");
     expect(source).toContain("whatsappName: whatsappResult.value");
   });
 
   it("leaves the other onboarding identity fields unchanged", () => {
-    expect(source).toContain('Field label="Discord username (opsional)"');
-    expect(source).toContain('Field label="Nickname MLBB" required');
-    expect(source).toContain('Field label="ID MLBB" required');
-    expect(source).toContain('Field label="Server ID" required');
+    // Labels follow Pen lJ4Qn; "Server ID" is required only in staged onboarding.
+    expect(source).toContain('label="Discord username (opsional)"');
+    expect(source).toContain('label="Nickname MLBB"');
+    expect(source).toContain('label="ID MLBB"');
+    expect(source).toContain('staged ? "Server ID" : "Server ID (opsional)"');
     expect(source).toContain("mlbbId: mlbbId.trim()");
     expect(source).toContain("mlbbServerId: mlbbServerId.trim()");
     expect(source).not.toContain('Field label="Username PLP"');
