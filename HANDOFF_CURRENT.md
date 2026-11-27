@@ -7,6 +7,10 @@ Read this file before starting any new task. Update the **Recent changes** secti
 ---
 
 ## Member app redesign (in progress, 2026-11-27, Claude Code) — NOT released
+- **Release candidate (2026-11-28): `bb56ecf`** on `redesign/member-app-v01` (local only, not pushed). origin canonical `c119130` is an ancestor → integration = fast-forward. Hotfixes 85620dc/3ab8435/ba11420/dcdf26b present.
+  - Checks on `bb56ecf`: 4656/4656 tests, typecheck, build, route smoke 52/52 (incl. /map, /distribution-map), diff --check, public visual 0.000%; `/distribution-map` 320px overflow fixed (4bbae19). `RELEASE_SCOPE=PUBLIC_UI_CHANGE npm run release:check`: all tests pass, then stops at the production build here (no production env) — must run from the canonical checkout.
+  - Production today (read-only, 2026-11-28): canonical host `pakloginpak.web.id` (www → apex 308); live `/map` still 308s to `/distribution-map`; live CSP has no OpenFreeMap → both change with this release. Current deployment = rollback target (record its dpl ID in Vercel before promoting).
+  - NOT done: authenticated E2E / MEMBER-SEC-001/002 / MEMBER-QA-001 (no test identities) → gates still 9/11; owner visual acceptance; real-phone PWA update; production deploy.
 
 - Branch `redesign/member-app-v01`, worktree `/Users/masjak/Developer/teamsplitterplp-member-redesign`, based on local canonical `96be682`; head `HEAD` (see git log). Not pushed, not deployed.
 - Source: `PLP-Member-App-V01.3.pen` (read directly, no Pencil MCP). Compare only against `evidence/v01.3/*` exports.
