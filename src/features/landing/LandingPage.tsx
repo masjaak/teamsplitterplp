@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { PublicLandingContent } from "@/features/landing/LandingPageContent";
 import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
-import type { LandingStats, Tournament } from "@/features/landing/landingTypes";
+import type { LandingStats, Tournament, PublicLandingProps } from "@/features/landing/landingTypes";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
 import { publicLandingAssetUrl } from "./publicLandingMedia";
 import { landingPublicApiConfig } from "@/features/landing/landingPublicApi";
@@ -44,6 +44,8 @@ type PublicLandingSnapshot = LandingStats & {
   tournaments?: Tournament[];
   reviews?: PublicReview[];
   sourceSnapshotDate?: string;
+  photoStories?: PublicLandingProps["photoStories"];
+  championShowcases?: NonNullable<PublicLandingProps["settings"]>["championShowcases"];
 };
 
 export function PublicLanding() {
@@ -110,6 +112,12 @@ export function PublicLanding() {
         stats={snapshot ?? undefined}
         tournaments={snapshot?.tournaments ?? []}
         reviews={snapshot ? (snapshot.reviews ?? []) : undefined}
+        photoStories={snapshot?.photoStories}
+        settings={
+          snapshot?.championShowcases
+            ? { sosmedLinks: [], championShowcases: snapshot.championShowcases }
+            : undefined
+        }
         upcomingEventSlides={[]}
       />
     </RouteErrorBoundary>

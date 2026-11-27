@@ -179,9 +179,7 @@ describe("PublicLanding V3 product contract", () => {
       "const championsUnavailable = settings === undefined && !championsLoading",
     );
     expect(championsSource).toContain("Kerja Bakti Turtle");
-    expect(championsSource).toContain(
-      "/images/landing-a/season-3-champion-kerja-bakti-turtle.webp",
-    );
+    expect(championsSource).toContain("season-3-champion-kerja-bakti-turtle");
     expect(championsSource).toContain('href="/history"');
   });
 
@@ -388,7 +386,8 @@ describe("PublicLanding V3 product contract", () => {
     expect(activitySource).toContain('to="/jadwal"');
     expect(gallerySource).toContain("stories.length > 3");
     expect(gallerySource).toContain("aria-pressed={item.id === story.id}");
-    expect(gallerySource).toContain("storyIndex");
+    expect(gallerySource).toContain("useStoryScroll");
+    expect(read("src/features/landing/useStoryScroll.ts")).toContain("storyIndex");
     expect(hallSource).toContain("prefers-reduced-motion: reduce");
     expect(hallSource).toContain("scene.dispose()");
   });

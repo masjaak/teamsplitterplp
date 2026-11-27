@@ -33,6 +33,7 @@ export function EditorialReviews({
   const [userPaused, setUserPaused] = useState(false);
   const [motionState, setMotionState] = useState<ReviewMotionState>("auto");
   const review = reviews.find((item) => reviewKey(item) === selected) ?? reviews[0];
+  const hasReview = Boolean(review);
   const selectedKey = review ? reviewKey(review) : null;
   const selectedIndex = Math.max(
     0,
@@ -63,11 +64,7 @@ export function EditorialReviews({
   );
 
   const selectReview = useCallback(
-    (next: PublicReview, manual = true) => {
-      if (manual) {
-        setUserPaused(true);
-        setPauseReason("manual", true);
-      }
+    (next: PublicReview) => {
       const nextKey = reviewKey(next);
       if (nextKey === selectedKey) return;
       if (transitionTimer.current !== undefined) window.clearTimeout(transitionTimer.current);
@@ -78,7 +75,7 @@ export function EditorialReviews({
         REVIEW_CROSSFADE_MS,
       );
     },
-    [review, selectedKey, setPauseReason],
+    [review, selectedKey],
   );
 
   useEffect(() => {
@@ -108,7 +105,7 @@ export function EditorialReviews({
       observer?.disconnect();
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [setPauseReason]);
+  }, [setPauseReason, hasReview]);
 
   useEffect(() => {
     if (motionState !== "auto" || loading || error || reviews.length < 2 || !review) return;
@@ -117,7 +114,7 @@ export function EditorialReviews({
       reviews.findIndex((item) => reviewKey(item) === reviewKey(review)),
     );
     const timer = window.setTimeout(
-      () => selectReview(reviews[(index + 1) % reviews.length], false),
+      () => selectReview(reviews[(index + 1) % reviews.length]),
       REVIEW_AUTOPLAY_MS,
     );
     return () => window.clearTimeout(timer);
@@ -166,11 +163,6 @@ export function EditorialReviews({
       role="region"
       aria-label="Ulasan member PLP"
       aria-roledescription="carousel"
-      onPointerEnter={(event) => setPauseReason("pointer", !isRotationControl(event.target))}
-      onPointerMove={(event) => {
-        if (isRotationControl(event.target)) setPauseReason("pointer", false);
-      }}
-      onPointerLeave={() => setPauseReason("pointer", false)}
       onFocusCapture={(event) => setPauseReason("focus", !isRotationControl(event.target))}
       onBlurCapture={(event) => {
         const next = event.relatedTarget;
@@ -204,7 +196,7 @@ export function EditorialReviews({
         <div className="plp-editorial-review-controls">
           {motionState !== "reduced" ? (
             <button
-              className="plp-editorial-rotation"
+              className="plp-editorial-rotation sr-only"
               type="button"
               data-rotation-control="true"
               aria-label={userPaused ? "Lanjutkan putar ulasan" : "Jeda putar ulasan"}
@@ -221,7 +213,7 @@ export function EditorialReviews({
           <div className="plp-editorial-dots" role="group" aria-label="Pilih ulasan">
             {visibleReviews.map((item, index) => (
               <button
-                key={reviewKey(item)}
+                key={index}
                 type="button"
                 aria-label={`Ulasan ${item.displayName}`}
                 aria-posinset={firstDotIndex + index + 1}

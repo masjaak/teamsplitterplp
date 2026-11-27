@@ -1,0 +1,20 @@
+[
+  {
+    "id": "gallery",
+    "forward": [
+      0,
+      1,
+      2
+    ],
+    "reverse": 0
+  },
+  {
+    "id": "champions",
+    "forward": [
+      0,
+      1,
+      2
+    ],
+    "reverse": 0
+  }
+]
