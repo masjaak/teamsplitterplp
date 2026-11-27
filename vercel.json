@@ -14,11 +14,6 @@
       ],
       "destination": "https://pakloginpak.web.id/:path*",
       "permanent": true
-    },
-    {
-      "source": "/map",
-      "destination": "/distribution-map",
-      "permanent": true
     }
   ],
   "rewrites": [

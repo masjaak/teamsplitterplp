@@ -1,15 +1,8 @@
-import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { MemberMapPage } from "@/features/member-map/MemberMapPage";
 
-export const MAP_LEGACY_NAVIGATION = {
-  to: "/distribution-map",
-  replace: true,
-} as const;
-
+// Member Map tab (Pen "06 / Community Map"). The public dashboard stays at /distribution-map.
 export const Route = createFileRoute("/map")({
-  head: () => ({ meta: [{ title: "Member Distribution — Team Splitter" }] }),
-  component: LegacyMapRedirect,
+  head: () => ({ meta: [{ title: "Map — Pak Login Pak" }] }),
+  component: MemberMapPage,
 });
-
-function LegacyMapRedirect() {
-  return <Navigate {...MAP_LEGACY_NAVIGATION} />;
-}

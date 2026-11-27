@@ -1,1 +1,382 @@
 /* Member redesign — map-history. Scope every selector under body :is(.plp-app-shell, .plp-m-scope). */
+/* Shared by Map + History: Pen segmented tabs (BRyiG active / e4H9E default). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-tabs {
+  display: flex;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-tabs > button {
+  flex: 1 1 0;
+  min-height: 48px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--m-radius-button);
+  padding: 10px 16px;
+  background: transparent;
+  color: var(--m-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  transition: background-color var(--m-hover-duration) var(--m-easing);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--m-text-primary);
+  background: var(--m-accent-primary);
+}
+@media (hover: hover) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-tabs > button[aria-selected="false"]:hover {
+    background: var(--m-surface-subtle);
+  }
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-tabs > button:focus-visible {
+  outline: 2px solid var(--m-text-primary);
+  outline-offset: 2px;
+}
+/* Status tag (Pen ZAtzK / aYjbz): 13/600, 4px radius. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-status {
+  display: inline-flex;
+  align-self: flex-start;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-status--success {
+  background: var(--m-status-success-surface);
+  color: var(--m-status-success);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-status--neutral {
+  background: var(--m-surface-subtle);
+  color: var(--m-text-secondary);
+}
+/* Empty state (Pen NtYoj): icon, title, copy, primary action. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  border-radius: var(--m-radius-surface);
+  padding: 24px;
+  background: var(--m-surface-subtle);
+}
+
+/* ---------------- History — Pen P19DqG … IQvmy ---------------- */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-loading {
+  display: grid;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-loading > :last-child {
+  min-height: 180px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-records,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-matches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-record {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-top: 1px solid var(--m-border-default);
+  padding: 24px 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-date {
+  color: var(--m-text-secondary);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-identity {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-identity h3 {
+  overflow-wrap: anywhere;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-context {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 24px;
+  background: var(--m-surface-subtle);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  border-radius: 8px;
+  padding: 24px;
+  background: var(--m-surface-subtle);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-match-id {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-score {
+  font-family: var(--m-font-display);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+@media (min-width: 768px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-history .plp-m-tabs {
+    max-width: 460px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-record {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 32px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-date {
+    flex: 0 0 100px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-match-id {
+    flex-basis: 0;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-score {
+    width: 160px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------------- Map — Pen m8b3pW … Rnpaz, selected sjZ7t / r2TsB6 ---------------- */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-filters {
+  display: grid;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-viewport {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  border-radius: var(--m-radius-surface);
+  padding: 16px;
+  background: var(--m-surface-subtle);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-viewport.plp-m-skeleton {
+  min-height: 320px;
+}
+/* The shared Leaflet map carries a 480px floor for the public page; the member frame is 240/400. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-canvas {
+  height: 240px;
+  overflow: hidden;
+  border-radius: var(--m-radius-control);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-canvas[data-expanded] {
+  height: min(70dvh, 640px);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-canvas > *,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-canvas .leaflet-container {
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-canvas .plp-m-skeleton {
+  height: 100%;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* Phones: the city list sits right below the map, so the jump button is desktop-only (Pen DPJiS). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-to-list {
+  display: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid var(--m-border-control);
+  border-radius: var(--m-radius-surface);
+  padding: 24px;
+  background: var(--m-surface-raised);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-table {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  scroll-margin-top: 96px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-table h2 {
+  padding-bottom: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-table ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-row {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--m-border-default);
+  padding: 14px 0;
+  background: transparent;
+  color: var(--m-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-row > span:first-child {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-row[aria-pressed="true"] .plp-m-subheading {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-row:focus-visible {
+  outline: 2px solid var(--m-text-primary);
+  outline-offset: 2px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-count {
+  flex: none;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-pagination > p {
+  flex: 1 1 160px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-pagination > .plp-m-btn {
+  width: 150px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-radius: var(--m-radius-surface);
+  padding: 24px;
+  background: var(--m-surface-inverse);
+  color: var(--m-text-inverse-secondary);
+  font-size: 16px;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-summary :is(h2, .plp-m-subheading) {
+  color: var(--m-text-inverse);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-summary hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--m-border-default);
+}
+@media (min-width: 768px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-mode {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-mode .plp-m-tabs {
+    flex: 0 0 360px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-mode > p {
+    text-align: right;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-viewport {
+    padding: 24px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-canvas {
+    height: 400px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-legend {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-to-list {
+    display: inline-flex;
+  }
+}
+@media (min-width: 1024px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-stage[data-selected] {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-detail {
+    flex: 0 0 340px;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-lists {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-map-summary {
+    flex: 0 0 320px;
+  }
+}
+/* Detail replaces the page intro (Pen R1iOYH starts with "Kembali ke History"). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history:has(.plp-m-history-detail) > .plp-m-intro {
+  display: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-history-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+body :is(.plp-app-shell, .plp-m-scope) :is(.plp-m-history-records, .plp-m-history-matches) {
+  align-self: stretch;
+  width: 100%;
+}

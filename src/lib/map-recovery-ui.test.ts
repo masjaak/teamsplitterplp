@@ -6,24 +6,26 @@ const vercelConfig = JSON.parse(readFileSync("vercel.json", "utf8")) as {
   redirects?: Array<{ source?: string; destination?: string; permanent?: boolean }>;
 };
 
-describe("/map legacy route", () => {
-  it("redirects to the canonical live Distribution Map", () => {
-    expect(source).toContain('import { createFileRoute, Navigate } from "@tanstack/react-router";');
-    expect(source).toContain('to: "/distribution-map"');
-    expect(source).toContain("replace: true");
-    expect(source).toContain("<Navigate {...MAP_LEGACY_NAVIGATION} />");
+const memberMapSource = readFileSync("src/features/member-map/MemberMapPage.tsx", "utf8");
+
+describe("/map member route", () => {
+  it("renders the member Map tab from the live aggregate (Pen 06 / Community Map)", () => {
+    expect(source).toContain("component: MemberMapPage");
+    expect(memberMapSource).toContain("anyApi.memberDirectory.getLiveMemberDistribution");
   });
 
   it("does not keep the retired Database Member projection", () => {
-    expect(source).not.toContain("getMemberDistributionFromDatabase");
-    expect(source).not.toContain("useQuery");
+    expect(source + memberMapSource).not.toContain("getMemberDistributionFromDatabase");
   });
 
-  it("redirects direct legacy requests before the app auth boundary", () => {
-    expect(vercelConfig.redirects).toContainEqual({
-      source: "/map",
-      destination: "/distribution-map",
-      permanent: true,
-    });
+  it("never renders member identities, only city aggregates", () => {
+    expect(memberMapSource).not.toMatch(/\.members\.(map|join)|city\.members/);
+  });
+
+  // /map is the member Map tab (Pen m8b3pW…); the old 308 to /distribution-map is gone.
+  it("lets direct /map loads reach the member map tab", () => {
+    expect(vercelConfig.redirects ?? []).not.toContainEqual(
+      expect.objectContaining({ source: "/map" }),
+    );
   });
 });

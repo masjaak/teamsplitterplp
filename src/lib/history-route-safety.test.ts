@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { rootApplicationSource } from "./__tests__/root-source";
 
 const ROOT = resolve(__dirname, "..", "..");
-const historySrc = readFileSync(resolve(ROOT, "src/routes/history.tsx"), "utf-8");
+const historySrc = ["src/routes/history.tsx", "src/features/history/HistoryRecords.tsx"]
+  .map((file) => readFileSync(resolve(ROOT, file), "utf-8"))
+  .join("\n");
 const classifierSrc = readFileSync(resolve(ROOT, "src/lib/history-response.ts"), "utf-8");
 const rootSrc = rootApplicationSource;
 const memberShellSrc = readFileSync(resolve(ROOT, "src/lib/member-shell.ts"), "utf-8");
@@ -28,12 +30,12 @@ describe("/history route safety", () => {
   it("classifies undefined as loading and renders a local skeleton", () => {
     expect(historySrc).toContain("classifyHistoryPageResponse(isLoaded ? queryResult : undefined)");
     expect(historySrc).toContain('classification.state === "initial_loading"');
-    expect(historySrc).toContain("animate-pulse");
+    expect(historySrc).toContain("plp-m-skeleton"); // Pen skeleton (was animate-pulse)
   });
 
   it("uses the genuine-empty copy only for an explicit empty classification", () => {
     expect(historySrc).toContain('classification.state === "genuine_empty"');
-    expect(historySrc).toContain("Belum ada aktivitas atau event yang tercatat.");
+    expect(historySrc).toContain("Belum ada partisipasi"); // Pen g83pzu empty copy
   });
 
   it("does not coerce missing or invalid required collections to empty arrays", () => {
@@ -82,7 +84,7 @@ describe("/history route safety", () => {
 
   it("keeps the route shell and tab state outside the query boundary", () => {
     const boundaryIndex = historySrc.indexOf("<RouteErrorBoundary");
-    expect(historySrc.indexOf("History Match")).toBeLessThan(boundaryIndex);
+    expect(historySrc.indexOf("Jejak mainmu.")).toBeLessThan(boundaryIndex);
     expect(historySrc.indexOf("const [activeTab")).toBeLessThan(boundaryIndex);
     expect(historySrc.indexOf("const queryResult = useQuery")).toBeGreaterThan(boundaryIndex);
   });
