@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, Megaphone, Sparkles, Trophy, X } from "lucide-react";
+import { Bell, CalendarDots, Megaphone, Sparkle, Trophy, X } from "@phosphor-icons/react/ssr";
 import type React from "react";
 import type { PlpNotificationType } from "@/lib/in-app-notifications";
 
@@ -29,7 +29,7 @@ const TYPE_META: Record<
   },
   match_schedule: {
     label: "Jadwal Match",
-    Icon: CalendarClock,
+    Icon: CalendarDots,
     accent: "text-emerald-700",
     bg: "bg-emerald-600/10",
   },
@@ -47,7 +47,7 @@ const TYPE_META: Record<
   },
   system: {
     label: "PLP Update",
-    Icon: Sparkles,
+    Icon: Sparkle,
     accent: "text-sky-700",
     bg: "bg-sky-600/10",
   },

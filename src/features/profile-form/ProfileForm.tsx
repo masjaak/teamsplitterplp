@@ -333,9 +333,7 @@ export function ProfileForm({
         </section>
       ) : null}
       {staged ? (
-        <div
-          className={`onboarding-actions plp-m-form-actions${step === 4 ? "" : " plp-m-form-actions--pair"}`}
-        >
+        <div className={`plp-m-form-actions${step === 4 ? "" : " plp-m-form-actions--pair"}`}>
           <button
             type="button"
             onClick={() => (step === 2 ? onBack?.() : setStep(step === 4 ? 3 : 2))}

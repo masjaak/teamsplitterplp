@@ -26,7 +26,7 @@ documentation board, not an app screen.
 | b7u1L kPHzS | Unsaved profile dialog | `/profile` edit | B | Implemented |
 | s3nPVd VElCb | Inbox observed error | `/inbox` | C3 | **Implemented**; list, empty, loading, detail are extensions |
 | pH0Fp Yi6m8 | Review form ("Cerita untuk PLP") | `/profile` review card | C4 | **Implemented** inline (collapsed card), not a separate page — see deviations |
-| K88uIj RLUUB | Authentication expired (proposed) | — | C4 | **Omitted**: no runtime state exists. An expired Clerk session signs the member out and the root gate redirects to `/sign-in`; adding a screen would need new auth detection logic. Pattern reused for status screens below. |
+| K88uIj RLUUB | Authentication expired (proposed) | `PendingSessionGate` | REFINE-02 | **Implemented (copy + action) where the real state exists**: Clerk `session.status` ∈ expired/ended/revoked/removed/abandoned/replaced → `resolveSessionGateState` → `session_ended` → "Sesimu berakhir." + "Masuk kembali" (/sign-in). Previously these fell into the generic terminal screen. A session Clerk has already cleared (`session === null`) stays `signed_out` and redirects to sign-in as before — no state is fabricated. Deviation: rendered inside the auth card, not the full-page frame layout. Evidence `qa/member-redesign/shots/refine02-session-ended-{390,1440}.png`. |
 
 ## Spec boards (22) — not app screens
 
@@ -47,7 +47,7 @@ rule are unchanged.
 
 ## Counts
 
-- App screen frames: 58 → implemented 26 (B 22 + C3/C4 4), owned by C1/C2 30, omitted 2 (K88uIj, RLUUB).
+- App screen frames: 58 → implemented 26 (B 22 + C3/C4 4), owned by C1/C2 30, omitted 0 (K88uIj/RLUUB now cover the real Clerk ended-session state; see row above).
 - Spec boards: 22.
 
 ## Deviations

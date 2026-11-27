@@ -205,14 +205,14 @@ export function PasswordRecovery({
   };
 
   return (
-    <section aria-live="polite">
+    <section aria-live="polite" className="plp-m-recovery">
       {step === "email" && (
-        <form onSubmit={sendCode}>
+        <form onSubmit={sendCode} className="plp-m-recovery-step">
           <RecoveryHeading
             title="Reset Password"
             description="Masukkan email yang digunakan untuk akun Pak Login Pak."
           />
-          <label htmlFor="recovery-email" className="mt-5 block text-sm font-medium">
+          <label htmlFor="recovery-email" className="plp-m-field-label">
             Email
           </label>
           <input
@@ -222,10 +222,10 @@ export function PasswordRecovery({
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="soft-input mt-1.5 w-full"
+            className="soft-input"
           />
           <RecoveryError message={error} />
-          <button type="submit" disabled={busy} className="soft-button-primary mt-5 min-h-11 w-full">
+          <button type="submit" disabled={busy} className="plp-m-btn">
             {action === "sending" ? "Mengirim kode..." : "Kirim Kode Reset"}
           </button>
           <BackToLogin onClick={backToLogin} disabled={busy} />
@@ -233,15 +233,13 @@ export function PasswordRecovery({
       )}
 
       {step === "code" && (
-        <form onSubmit={verifyCode}>
+        <form onSubmit={verifyCode} className="plp-m-recovery-step">
           <RecoveryHeading
             title="Masukkan Kode Verifikasi"
             description="Kami mengirimkan kode ke email akun tersebut."
           />
-          <p className="mt-3 text-xs text-[var(--ink-secondary)]">
-            Jika email terdaftar, kode reset akan dikirimkan.
-          </p>
-          <label htmlFor="recovery-code" className="mt-5 block text-sm font-medium">
+          <p className="plp-m-field-hint">Jika email terdaftar, kode reset akan dikirimkan.</p>
+          <label htmlFor="recovery-code" className="plp-m-field-label">
             Kode Verifikasi
           </label>
           <input
@@ -253,17 +251,17 @@ export function PasswordRecovery({
             required
             value={code}
             onChange={(event) => setCode(event.target.value)}
-            className="soft-input mt-1.5 w-full"
+            className="soft-input"
           />
           <RecoveryError message={error} />
-          <button type="submit" disabled={busy} className="soft-button-primary mt-5 min-h-11 w-full">
+          <button type="submit" disabled={busy} className="plp-m-btn">
             {action === "verifying" ? "Memverifikasi..." : "Verifikasi Kode"}
           </button>
           <button
             type="button"
             disabled={busy || resendSeconds > 0}
             onClick={() => void resendCode()}
-            className="soft-button-secondary mt-3 min-h-11 w-full"
+            className="plp-m-btn plp-m-btn--secondary"
           >
             {action === "resending"
               ? "Mengirim ulang..."
@@ -271,7 +269,12 @@ export function PasswordRecovery({
                 ? `Kirim ulang dalam ${resendSeconds} detik`
                 : "Kirim Ulang Kode"}
           </button>
-          <button type="button" disabled={busy} onClick={changeEmail} className="mt-3 min-h-11 w-full text-sm underline">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={changeEmail}
+            className="plp-m-btn plp-m-btn--tertiary"
+          >
             Ganti Email
           </button>
           <BackToLogin onClick={backToLogin} disabled={busy} />
@@ -279,7 +282,7 @@ export function PasswordRecovery({
       )}
 
       {step === "password" && (
-        <form onSubmit={savePassword}>
+        <form onSubmit={savePassword} className="plp-m-recovery-step">
           <RecoveryHeading
             title="Buat Password Baru"
             description="Gunakan password baru untuk akun Pak Login Pak."
@@ -301,16 +304,21 @@ export function PasswordRecovery({
           <button
             type="button"
             onClick={() => setShowPassword((current) => !current)}
-            className="mt-3 min-h-11 text-sm underline"
+            className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed"
             aria-pressed={showPassword}
           >
             {showPassword ? "Sembunyikan password" : "Tampilkan password"}
           </button>
           <RecoveryError message={error} />
-          <button type="submit" disabled={busy} className="soft-button-primary mt-4 min-h-11 w-full">
+          <button type="submit" disabled={busy} className="plp-m-btn">
             {action === "saving" ? "Menyimpan password..." : "Simpan Password Baru"}
           </button>
-          <button type="button" disabled={busy} onClick={changeEmail} className="mt-3 min-h-11 w-full text-sm underline">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={changeEmail}
+            className="plp-m-btn plp-m-btn--tertiary"
+          >
             Ganti Email
           </button>
           <BackToLogin onClick={backToLogin} disabled={busy} />
@@ -318,7 +326,7 @@ export function PasswordRecovery({
       )}
 
       {step === "success" && (
-        <div className="text-center">
+        <div className="plp-m-recovery-step">
           <RecoveryHeading
             title="Password berhasil diperbarui."
             description="Silakan lanjut masuk ke akun Pak Login Pak."
@@ -328,7 +336,7 @@ export function PasswordRecovery({
             type="button"
             disabled={busy}
             onClick={() => void finalizeSession()}
-            className="soft-button-primary mt-5 min-h-11 w-full"
+            className="plp-m-btn"
           >
             {action === "finalizing" ? "Mengaktifkan sesi..." : "Lanjut Masuk"}
           </button>
@@ -340,16 +348,16 @@ export function PasswordRecovery({
 
 function RecoveryHeading({ title, description }: { title: string; description: string }) {
   return (
-    <div className="text-center">
-      <h2 className="text-lg font-semibold text-[var(--ink)]">{title}</h2>
-      <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">{description}</p>
+    <div className="plp-m-intro">
+      <h2 className="plp-m-section-title">{title}</h2>
+      <p className="plp-m-body-secondary">{description}</p>
     </div>
   );
 }
 
 function RecoveryError({ message }: { message: string | null }) {
   return message ? (
-    <p role="alert" className="mt-3 text-sm text-destructive">
+    <p role="alert" className="plp-m-feedback plp-m-feedback--error">
       {message}
     </p>
   ) : null;
@@ -357,7 +365,12 @@ function RecoveryError({ message }: { message: string | null }) {
 
 function BackToLogin({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className="mt-3 min-h-11 w-full text-sm underline">
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="plp-m-btn plp-m-btn--tertiary"
+    >
       Kembali ke Login
     </button>
   );
@@ -377,7 +390,7 @@ function PasswordField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label htmlFor={id} className="mt-5 block text-sm font-medium">
+    <label htmlFor={id} className="plp-m-field-group plp-m-field-label">
       {label}
       <input
         id={id}
@@ -386,7 +399,7 @@ function PasswordField({
         required
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="soft-input mt-1.5 w-full"
+        className="soft-input"
       />
     </label>
   );

@@ -613,13 +613,6 @@ select.dialog-input option {
   cursor: not-allowed;
 }
 
-/* Onboarding navigation uses a balanced two-column action row. */
-.onboarding-actions .soft-button-primary,
-.onboarding-actions .soft-button-secondary {
-  min-height: 48px;
-  border-radius: 14px;
-}
-
 .pending-review-cta {
   width: 100%;
   min-height: 48px;
@@ -2799,8 +2792,7 @@ body::before,
 .room-v2-stage,
 .map-v2-stage,
 .history-v2-archive,
-.profile-v2-dossier,
-.onboarding-v2-flow {
+.profile-v2-dossier {
   background: var(--plp-v2-paper);
   color: var(--plp-v2-ink);
   font-family: var(--plp-v2-display);
@@ -2832,8 +2824,7 @@ body::before,
 .room-v2-stage .soft-card,
 .map-v2-stage .soft-card,
 .history-v2-archive .soft-card,
-.profile-v2-dossier .soft-card,
-.onboarding-v2-flow .soft-card {
+.profile-v2-dossier .soft-card {
   border-color: var(--plp-v2-hairline);
   border-radius: 16px;
   background: var(--plp-v2-elevated);
@@ -3082,7 +3073,6 @@ body::before,
 .map-v2-stage h1,
 .history-v2-archive h1,
 .profile-v2-dossier h1,
-.onboarding-v2-flow h1,
 .room-v2-stage h1 {
   font-family: var(--plp-v2-display);
   font-size: clamp(2rem, 4vw, 2.75rem);
@@ -3375,62 +3365,6 @@ body::before,
   padding-block: 18px !important;
 }
 
-/* Onboarding: one editorial column plus a context rail, while ProfileForm
- * continues to own all field state and eligibility transitions. */
-.onboarding-v2-layout {
-  display: grid;
-  grid-template-columns: minmax(190px, 0.42fr) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(28px, 7vw, 104px);
-}
-
-.onboarding-v2-context {
-  position: sticky;
-  top: 96px;
-  padding-top: 12px;
-}
-
-.onboarding-v2-context h2 {
-  max-width: 12ch;
-  margin-top: 14px;
-  font-family: var(--plp-v2-display);
-  font-size: clamp(1.7rem, 3.4vw, 2.35rem);
-  font-weight: 600;
-  letter-spacing: -0.05em;
-  line-height: 1.05;
-}
-
-.onboarding-v2-context p:last-child {
-  max-width: 28ch;
-  margin-top: 16px;
-  color: var(--plp-v2-muted);
-  font-size: 0.875rem;
-  line-height: 1.6;
-}
-
-.onboarding-v2-form {
-  min-width: 0;
-}
-
-.onboarding-v2-form > header {
-  text-align: left;
-}
-
-.onboarding-v2-form > header h1 {
-  max-width: 16ch;
-}
-
-.onboarding-v2-form-surface > .soft-card,
-.onboarding-v2-form-surface > form {
-  border-radius: 16px;
-  box-shadow: none;
-}
-
-.onboarding-v2-form-surface > form {
-  border: 1px solid var(--plp-v2-hairline);
-  background: var(--plp-v2-elevated);
-}
-
 @media (min-width: 1024px) {
   .plp-app-shell .plp-app-content {
     padding-bottom: 0 !important;
@@ -3439,13 +3373,8 @@ body::before,
 
 @media (max-width: 1023px) {
   .member-v2-command,
-  .profile-v2-shell,
-  .onboarding-v2-layout {
+  .profile-v2-shell {
     grid-template-columns: 1fr;
-  }
-
-  .onboarding-v2-context {
-    position: static !important;
   }
 
   .profile-v2-identity {
@@ -3456,14 +3385,6 @@ body::before,
     width: 100%;
     max-width: 1080px;
     margin-inline: auto;
-  }
-
-  .onboarding-v2-context {
-    max-width: 560px;
-  }
-
-  .onboarding-v2-context h2 {
-    max-width: 18ch;
   }
 
   .member-v2-community-stage > section:first-child {
@@ -3593,16 +3514,6 @@ body::before,
   .profile-v2-actions {
     width: 100%;
     align-self: stretch;
-  }
-
-  .onboarding-v2-layout {
-    gap: 28px;
-    padding-inline: 16px;
-    padding-block: 30px;
-  }
-
-  .onboarding-v2-form > header {
-    margin-bottom: 28px;
   }
 }
 

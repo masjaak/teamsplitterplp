@@ -33,6 +33,11 @@ const Loading = lazy(async () => {
   return { default: () => <PlpLoadingScreen message="Menyelesaikan sesi login..." /> };
 });
 
+const SessionEnded = lazy(async () => {
+  const { PendingSessionGate } = await import("@/components/root/AuthFlowComponents");
+  return { default: () => <PendingSessionGate>{null}</PendingSessionGate> };
+});
+
 const onboardingStates = [
   "onboarding",
   "onboarding-found",
@@ -45,5 +50,12 @@ export const screens: Screen[] = [
   { path: "/sign-up", component: AuthSignIn, bare: true, states: ["verified"] },
   { path: "/complete-profile", component: CompleteProfile, bare: true, states: onboardingStates },
   { path: "/auth-callback", component: CallbackError, bare: true, label: "/auth-callback (error)" },
+  {
+    path: "/session-ended",
+    component: SessionEnded,
+    bare: true,
+    states: ["expired"],
+    label: "Session ended (Clerk status expired)",
+  },
   { path: "/app-launch", component: Loading, bare: true, label: "/app-launch (loading)" },
 ];

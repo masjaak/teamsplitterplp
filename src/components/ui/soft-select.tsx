@@ -25,6 +25,7 @@
 import * as React from "react";
 import * as Select from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
+import { CaretDown } from "@phosphor-icons/react/ssr";
 
 function cn(...c: Array<string | undefined | false | null>): string {
   return c.filter(Boolean).join(" ");
@@ -95,14 +96,16 @@ export function SoftSelect({
         )}
       >
         <Select.Value placeholder={placeholder} />
-        <Select.Icon asChild>
+        <Select.Icon className="plp-select-icon">
           <ChevronDown
             className={cn(
-              "shrink-0 text-[var(--ink-muted)] transition-transform data-[state=open]:rotate-180",
+              "plp-select-icon-legacy shrink-0 text-[var(--ink-muted)] transition-transform data-[state=open]:rotate-180",
               size === "sm" ? "size-3.5" : "size-4",
             )}
             aria-hidden
           />
+          {/* Member pages swap in the Phosphor caret via scoped CSS; hidden everywhere else. */}
+          <CaretDown display="none" size={16} className="plp-select-icon-member" aria-hidden />
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>

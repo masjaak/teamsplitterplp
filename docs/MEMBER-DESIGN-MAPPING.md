@@ -9,7 +9,7 @@
 ## Tokens
 Pen `variables` → `src/styles/member-redesign.css` as `--m-*` custom properties scoped to `.plp-app-shell`
 (e.g. `surface/base` → `--m-surface-base`). The test `src/styles/member-redesign.test.ts` asserts the values.
-Fonts: `font/display` Bricolage Grotesque → `/fonts/plp-bricolage-700.woff2`; `font/interface` DM Sans → `/fonts/plp-dm-regular.woff2` (variable 100–900). Both already shipped; no new assets.
+Fonts: `font/display` Bricolage Grotesque Bold (96pt cut) → `/fonts/plp-bricolage-96-bold.woff2` (member only; the landing `plp-bricolage-700.woff2` is actually the ExtraBold cut, ~13% wider — confirmed 2026-11-27 by glyph metrics M 939 vs 809 and Pen title width 160px vs 183px); `font/interface` DM Sans → `/fonts/plp-dm-regular.woff2` (variable 100–900). Both already shipped; no new assets.
 
 ## Frame → route
 | Pen screen (manifest key → frame ids at 1440/1024/768/390/360/320) | Route(s) | Status |

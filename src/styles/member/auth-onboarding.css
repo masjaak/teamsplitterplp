@@ -243,3 +243,16 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-auth-card .plp-m-form-actions > .p
     display: flex;
   }
 }
+
+/* Password recovery — extension: auth card column, Profile Edit field rhythm. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-recovery-step {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-recovery-step > .plp-m-btn {
+  width: 100%;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-recovery-step > .plp-m-field-label + .soft-input {
+  margin-top: -8px;
+}

@@ -106,7 +106,7 @@ export function EligibilityStep({
         </p>
       ) : null}
 
-      <div className="onboarding-actions plp-m-form-actions plp-m-form-actions--pair">
+      <div className="plp-m-form-actions plp-m-form-actions--pair">
         <button type="button" onClick={onExit} className="plp-m-btn plp-m-btn--secondary">
           Keluar
         </button>

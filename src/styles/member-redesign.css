@@ -5,7 +5,8 @@
 
 @font-face {
   font-family: "PLP Member Display";
-  src: url("/fonts/plp-bricolage-700.woff2") format("woff2");
+  /* Real 96pt Bold (Pen font/display). The landing's plp-bricolage-700 file is the ExtraBold cut. */
+  src: url("/fonts/plp-bricolage-96-bold.woff2") format("woff2");
   font-weight: 700;
   font-display: swap;
 }
@@ -1312,4 +1313,14 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-dialog-actions > .plp-m-btn {
     transform: translate(-50%, -50%);
     animation: none;
   }
+}
+
+/* SoftSelect (shared with admin): Phosphor caret inside member pages only. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-select-icon-legacy {
+  display: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-select-icon-member {
+  display: block;
+  flex: none;
+  color: var(--m-text-secondary);
 }
