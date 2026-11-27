@@ -234,17 +234,11 @@ function PublicTeamGroupCard({
           </span>
           <span className="flex shrink-0 items-center gap-3">
             <span className="plp-m-slide-meta">{players.length} player</span>
-            <span className="plp-m-team-toggle-label">
-              {expanded ? "Tutup" : "Lihat"}
-            </span>
+            <span className="plp-m-team-toggle-label">{expanded ? "Tutup" : "Lihat"}</span>
           </span>
         </button>
         {showCopyLineup && (
-          <button
-            type="button"
-            onClick={onCopyLineup}
-            className="plp-m-btn plp-m-btn--tertiary"
-          >
+          <button type="button" onClick={onCopyLineup} className="plp-m-btn plp-m-btn--tertiary">
             Copy lineup
           </button>
         )}
@@ -310,9 +304,7 @@ function PlayerCompactRow({ player }: { player: Player }) {
   const secondary = getDisplaySecondary(player);
   const topBadge = topBadgeOf(usePlayerBadgesFor(player.nickname));
   return (
-    <li
-      className={"plp-m-player-row" + (topBadge ? " " + BADGE_STYLE[topBadge.tier].ring : "")}
-    >
+    <li className={"plp-m-player-row" + (topBadge ? " " + BADGE_STYLE[topBadge.tier].ring : "")}>
       <div className="plp-m-player-line">
         <div className="min-w-0">
           <div className="plp-m-player-name">

@@ -60,7 +60,10 @@ export function ProfileActiveTournaments() {
 
   // Pen DRND4 "Partisipasi turnamen": plain rows under the passport heading.
   return (
-    <section aria-labelledby="profile-active-tournaments" className="plp-m-section plp-m-section--tight">
+    <section
+      aria-labelledby="profile-active-tournaments"
+      className="plp-m-section plp-m-section--tight"
+    >
       <h3 id="profile-active-tournaments" className="plp-m-list-meta">
         Turnamen Aktif
       </h3>
@@ -72,7 +75,8 @@ export function ProfileActiveTournaments() {
             <li key={tournament.tournamentId} className="plp-m-list-row">
               <span className="plp-m-subheading">{tournament.tournamentName}</span>
               <span className="plp-m-body-secondary">
-                {tournament.roomTitle} · {tournament.participantMode === "team" ? "Team" : "Individual"} ·{" "}
+                {tournament.roomTitle} ·{" "}
+                {tournament.participantMode === "team" ? "Team" : "Individual"} ·{" "}
                 {TOURNAMENT_STATUS_LABEL[tournament.tournamentStatus]}
               </span>
               <span className="plp-m-slide-meta">
@@ -83,7 +87,8 @@ export function ProfileActiveTournaments() {
               </span>
               {tournament.status === "waitlisted" ? (
                 <span className="plp-m-slide-meta">
-                  Waiting list · antrean {tournament.queueOrder ?? "—"}. Menunggu promosi dari admin.
+                  Waiting list · antrean {tournament.queueOrder ?? "—"}. Menunggu promosi dari
+                  admin.
                 </span>
               ) : tournament.participantMode === "team" ? (
                 tournament.team ? (
@@ -93,7 +98,10 @@ export function ProfileActiveTournaments() {
                     ) : null}
                     <span>
                       <span className="plp-m-feedback-title">{tournament.team.teamName}</span>
-                      <span className="plp-m-slide-meta"> · Role: {tournament.team.assignedRole ?? "Belum tersedia"}</span>
+                      <span className="plp-m-slide-meta">
+                        {" "}
+                        · Role: {tournament.team.assignedRole ?? "Belum tersedia"}
+                      </span>
                     </span>
                   </span>
                 ) : (

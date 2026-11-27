@@ -24,7 +24,9 @@ export function TournamentSoloRegistrationStatus({
   return (
     <section className="plp-m-reg-panel" aria-label="Status pendaftaran tournament">
       <div className="plp-m-reg-head">
-        {joined ? <CheckCircle size={24} weight="fill" className="plp-m-reg-icon" aria-hidden /> : null}
+        {joined ? (
+          <CheckCircle size={24} weight="fill" className="plp-m-reg-icon" aria-hidden />
+        ) : null}
         <div>
           <p className="plp-m-slide-meta">Pendaftaran solo</p>
           <h2 className="plp-m-section-title">
@@ -52,9 +54,7 @@ export function TournamentSoloRegistrationStatus({
               : "Pendaftaran sedang ditutup."}
       </p>
       {waiting && (
-        <p className="plp-m-subheading">
-          Nomor antrean: {participation.queueOrder ?? "—"}
-        </p>
+        <p className="plp-m-subheading">Nomor antrean: {participation.queueOrder ?? "—"}</p>
       )}
       {locked && (
         <p className="plp-m-feedback plp-m-feedback--warning plp-m-feedback-title">
@@ -71,7 +71,12 @@ export function TournamentSoloRegistrationStatus({
       )}
       <div className="plp-m-reg-actions">
         {!waiting && !joined && participation.canEdit && !locked && (
-          <button type="button" className="plp-m-btn" onClick={() => void onRegister()} disabled={busy}>
+          <button
+            type="button"
+            className="plp-m-btn"
+            onClick={() => void onRegister()}
+            disabled={busy}
+          >
             {busy ? "Mendaftar…" : "Daftar solo"}
           </button>
         )}

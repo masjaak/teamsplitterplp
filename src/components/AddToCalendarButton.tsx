@@ -96,10 +96,7 @@ export function AddToCalendarButton({
         {variant !== "icon" && <span>Tambah ke Kalender</span>}
       </button>
       {open && (
-        <div
-          role="menu"
-          className="plp-m-menu"
-        >
+        <div role="menu" className="plp-m-menu">
           <a
             href={googleUrl}
             target="_blank"
@@ -111,12 +108,7 @@ export function AddToCalendarButton({
             <ArrowSquareOut size={20} aria-hidden />
             <span>Google Calendar</span>
           </a>
-          <button
-            type="button"
-            onClick={handleIcs}
-            role="menuitem"
-            className="plp-m-menu-item"
-          >
+          <button type="button" onClick={handleIcs} role="menuitem" className="plp-m-menu-item">
             <DownloadSimple size={20} aria-hidden />
             <span>Apple / Outlook (.ics)</span>
           </button>

@@ -13,7 +13,11 @@ const BASE_BOOT_INPUT = {
 describe("root hydration state", () => {
   it("keeps a member route neutral until after the first client render", () => {
     expect(
-      getRootHydrationPhase({ clientMounted: false, clerkLoaded: true, canRenderWithoutAuth: false }),
+      getRootHydrationPhase({
+        clientMounted: false,
+        clerkLoaded: true,
+        canRenderWithoutAuth: false,
+      }),
     ).toBe("neutral");
   });
 
@@ -26,19 +30,31 @@ describe("root hydration state", () => {
 
   it("keeps public and admin routes neutral for the shared shell render", () => {
     expect(
-      getRootHydrationPhase({ clientMounted: false, clerkLoaded: false, canRenderWithoutAuth: true }),
+      getRootHydrationPhase({
+        clientMounted: false,
+        clerkLoaded: false,
+        canRenderWithoutAuth: true,
+      }),
     ).toBe("neutral");
   });
 
   it("renders public and admin routes after mount without waiting for Clerk", () => {
     expect(
-      getRootHydrationPhase({ clientMounted: true, clerkLoaded: false, canRenderWithoutAuth: true }),
+      getRootHydrationPhase({
+        clientMounted: true,
+        clerkLoaded: false,
+        canRenderWithoutAuth: true,
+      }),
     ).toBe("public");
   });
 
   it("enters the auth branch only after mount and Clerk resolution", () => {
     expect(
-      getRootHydrationPhase({ clientMounted: true, clerkLoaded: true, canRenderWithoutAuth: false }),
+      getRootHydrationPhase({
+        clientMounted: true,
+        clerkLoaded: true,
+        canRenderWithoutAuth: false,
+      }),
     ).toBe("auth-ready");
   });
 });
@@ -50,11 +66,7 @@ describe("root Clerk boot state", () => {
     ["first client render", { clientMounted: false, clerkLoaded: true }, "initial_splash"],
     ["unresolved during initial hold", {}, "initial_splash"],
     ["unresolved after initial hold", { bootHoldElapsed: true }, "clerk_loading"],
-    [
-      "unresolved after slow threshold",
-      { bootHoldElapsed: true, slowElapsed: true },
-      "clerk_slow",
-    ],
+    ["unresolved after slow threshold", { bootHoldElapsed: true, slowElapsed: true }, "clerk_slow"],
     [
       "unresolved after terminal threshold",
       { bootHoldElapsed: true, slowElapsed: true, terminalElapsed: true },
@@ -63,7 +75,11 @@ describe("root Clerk boot state", () => {
     ["explicit Clerk failure", { clerkFailed: true }, "clerk_error"],
     // MEMBER-PERF-001: a loaded Clerk never waits out the cosmetic splash hold.
     ["resolved Clerk during initial hold", { clerkLoaded: true }, "auth_ready"],
-    ["resolved Clerk after initial hold", { bootHoldElapsed: true, clerkLoaded: true }, "auth_ready"],
+    [
+      "resolved Clerk after initial hold",
+      { bootHoldElapsed: true, clerkLoaded: true },
+      "auth_ready",
+    ],
     [
       "resolved Clerk wins a stale timeout",
       { bootHoldElapsed: true, clerkLoaded: true, terminalElapsed: true },
@@ -99,9 +115,15 @@ describe("root Clerk boot state", () => {
 describe("SPA shell hydration path", () => {
   it("hydrates the Vercel /_shell.html document with the masked /spa-shell path, then the real path", async () => {
     const { getRootRenderPath } = await import("./root-hydration-state");
-    expect(getRootRenderPath({ pathname: "/admin", clientMounted: false, shellDocument: true })).toBe("/spa-shell");
-    expect(getRootRenderPath({ pathname: "/admin", clientMounted: true, shellDocument: true })).toBe("/admin");
+    expect(
+      getRootRenderPath({ pathname: "/admin", clientMounted: false, shellDocument: true }),
+    ).toBe("/spa-shell");
+    expect(
+      getRootRenderPath({ pathname: "/admin", clientMounted: true, shellDocument: true }),
+    ).toBe("/admin");
     // Real SSR (dev server, prerendered "/") already rendered the actual path.
-    expect(getRootRenderPath({ pathname: "/admin", clientMounted: false, shellDocument: false })).toBe("/admin");
+    expect(
+      getRootRenderPath({ pathname: "/admin", clientMounted: false, shellDocument: false }),
+    ).toBe("/admin");
   });
 });

@@ -59,27 +59,16 @@ export function SubmittedConfirmationCard({
   return (
     <div className="plp-m-reg-panel">
       {/* Top: title */}
-      <p className="plp-m-section-title">
-        Data kamu sudah masuk list mabar.
-      </p>
+      <p className="plp-m-section-title">Data kamu sudah masuk list mabar.</p>
 
       {/* Middle: logo column (HasTeam only) + user info block.
        * Grid keeps logo and text aligned; min-w-0 on the text cell
        * lets long team names wrap inside their column without
        * pushing the logo off-axis. */}
-      <div
-        className={
-          vm.kind === "HasTeam"
-            ? "plp-m-confirm-grid"
-            : undefined
-        }
-      >
+      <div className={vm.kind === "HasTeam" ? "plp-m-confirm-grid" : undefined}>
         {vm.kind === "HasTeam" && <TeamLogo team={vm.teamName} size="xl" />}
         <div className="min-w-0">
-          <p
-            className="plp-m-subheading"
-            style={{ overflowWrap: "anywhere" }}
-          >
+          <p className="plp-m-subheading" style={{ overflowWrap: "anywhere" }}>
             {vm.nickname}
           </p>
           <div>
@@ -89,9 +78,7 @@ export function SubmittedConfirmationCard({
             <dl className="plp-m-fields">
               <div className="plp-m-field">
                 <dt>Team</dt>
-                <dd style={{ overflowWrap: "anywhere" }}>
-                  {vm.teamName}
-                </dd>
+                <dd style={{ overflowWrap: "anywhere" }}>{vm.teamName}</dd>
               </div>
               <div className="plp-m-field">
                 <dt>Role final</dt>
@@ -132,9 +119,7 @@ export function SubmittedConfirmationCard({
       </div>
 
       {/* Bottom: helper / what's next. */}
-      <p className="plp-m-body-secondary">
-        {tail}
-      </p>
+      <p className="plp-m-body-secondary">{tail}</p>
 
       {/* Share My Team — only when the user has an active team
        * assignment AND the bracket is generated. Cadangan / Waiting /
@@ -313,11 +298,7 @@ function ShareMyTeamButton({
 
   return (
     <div className="plp-m-reg-actions">
-      <button
-        type="button"
-        onClick={onCopy}
-        className="plp-m-btn plp-m-btn--secondary"
-      >
+      <button type="button" onClick={onCopy} className="plp-m-btn plp-m-btn--secondary">
         Share team gue
       </button>
       <button

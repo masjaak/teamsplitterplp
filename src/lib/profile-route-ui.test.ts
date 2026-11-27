@@ -42,9 +42,7 @@ describe("/profile route UI", () => {
   });
 
   it("renders the completion CTA when no profile exists instead of a dead-end empty state", () => {
-    expect(profileSrc).toContain(
-      '<Link to="/complete-profile" className="plp-m-btn">',
-    );
+    expect(profileSrc).toContain('<Link to="/complete-profile" className="plp-m-btn">');
     expect(profileSrc).not.toContain("Profil belum dibuat.");
   });
 

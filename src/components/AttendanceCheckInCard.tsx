@@ -19,11 +19,7 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { CheckCircle, Clock, ShieldWarning, UserCheck, UserMinus } from "@phosphor-icons/react/ssr";
 import { toast } from "sonner";
-import {
-  deriveAttendanceState,
-  type AttendanceRecord,
-  type Rsvp,
-} from "@/lib/attendance-state";
+import { deriveAttendanceState, type AttendanceRecord, type Rsvp } from "@/lib/attendance-state";
 import { extractErrorMessage } from "@/lib/errors";
 
 type Props = {
@@ -39,16 +35,12 @@ export function AttendanceCheckInCard({ roomId, matchAtMs }: Props) {
 
   const myRsvp = useQuery(
     anyApi.tournamentResponses.getMyResponse,
-    isLoaded && user
-      ? { clerkUserId: user.id, roomId: roomId as never }
-      : "skip",
+    isLoaded && user ? { clerkUserId: user.id, roomId: roomId as never } : "skip",
   ) as RsvpResult | undefined;
 
   const myAttendance = useQuery(
     anyApi.attendance.getMyAttendance,
-    isLoaded && user
-      ? { clerkUserId: user.id, roomId: roomId as never }
-      : "skip",
+    isLoaded && user ? { clerkUserId: user.id, roomId: roomId as never } : "skip",
   ) as AttendanceRecord | undefined;
 
   const selfCheckIn = useMutation(anyApi.attendance.selfCheckIn);
@@ -86,9 +78,7 @@ export function AttendanceCheckInCard({ roomId, matchAtMs }: Props) {
         roomId: roomId as never,
       });
       toast.success(
-        result.status === "late"
-          ? "Hadir tercatat (terlambat)."
-          : "Hadir tercatat. Mantap pak.",
+        result.status === "late" ? "Hadir tercatat (terlambat)." : "Hadir tercatat. Mantap pak.",
       );
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal check-in."));
@@ -138,12 +128,19 @@ export function AttendanceCheckInCard({ roomId, matchAtMs }: Props) {
 
   if (state.kind === "absent") {
     return (
-      <AttendanceFeedback tone="neutral" Icon={ShieldWarning} title="Absent (excused)" body={state.reason} />
+      <AttendanceFeedback
+        tone="neutral"
+        Icon={ShieldWarning}
+        title="Absent (excused)"
+        body={state.reason}
+      />
     );
   }
 
   // no_show
-  return <AttendanceFeedback tone="error" Icon={UserMinus} title="Tidak hadir" body={state.reason} />;
+  return (
+    <AttendanceFeedback tone="error" Icon={UserMinus} title="Tidak hadir" body={state.reason} />
+  );
 }
 
 function AttendanceFeedback({

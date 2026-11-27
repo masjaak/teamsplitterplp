@@ -1,10 +1,6 @@
 export type RootHydrationPhase = "neutral" | "public" | "auth-ready";
 export type RootBootState =
-  | "initial_splash"
-  | "clerk_loading"
-  | "clerk_slow"
-  | "clerk_error"
-  | "auth_ready";
+  "initial_splash" | "clerk_loading" | "clerk_slow" | "clerk_error" | "auth_ready";
 
 export function getRootHydrationPhase({
   clientMounted,

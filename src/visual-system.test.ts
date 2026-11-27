@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const styles = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
-const publicStyles = readFileSync(new URL("./features/landing/publicLanding.css", import.meta.url), "utf8");
+const publicStyles = readFileSync(
+  new URL("./features/landing/publicLanding.css", import.meta.url),
+  "utf8",
+);
 const mobileShell = readFileSync(new URL("./components/MobileShell.tsx", import.meta.url), "utf8");
 
 describe("PLP / AFTER HOURS visual contract", () => {

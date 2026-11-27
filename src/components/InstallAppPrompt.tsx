@@ -16,10 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DeviceMobile, DownloadSimple, Export, X } from "@phosphor-icons/react/ssr";
-import {
-  detectInstallPlatform,
-  type InstallPlatform,
-} from "@/lib/pwa-install";
+import { detectInstallPlatform, type InstallPlatform } from "@/lib/pwa-install";
 
 const DISMISS_KEY = "plp-install-banner-dismissed-at";
 const DISMISS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -63,8 +60,7 @@ export function InstallAppPrompt() {
     const w = window as unknown as {
       matchMedia?: (q: string) => { matches: boolean };
     };
-    const isStandaloneDisplay =
-      !!w.matchMedia?.("(display-mode: standalone)").matches;
+    const isStandaloneDisplay = !!w.matchMedia?.("(display-mode: standalone)").matches;
     const nav = navigator as unknown as { standalone?: boolean };
     const p = detectInstallPlatform({
       userAgent: navigator.userAgent ?? "",
@@ -139,23 +135,32 @@ export function InstallAppPrompt() {
   return (
     <>
       <section className="plp-m-feedback plp-m-feedback--dismissible">
-        <button type="button" onClick={handleDismiss} className="plp-m-feedback-close" aria-label="Tutup banner install">
+        <button
+          type="button"
+          onClick={handleDismiss}
+          className="plp-m-feedback-close"
+          aria-label="Tutup banner install"
+        >
           <X size={20} aria-hidden />
         </button>
         <DeviceMobile size={20} aria-hidden />
         <p className="plp-m-feedback-title">Pasang PLP di home screen</p>
         <p className="plp-m-body-secondary">
-          Akses cepat tanpa buka browser, plus dapet notif tournament langsung di device. Cuma sekali pasang.
+          Akses cepat tanpa buka browser, plus dapet notif tournament langsung di device. Cuma
+          sekali pasang.
         </p>
-        <button type="button" onClick={handleInstall} disabled={busy} className="plp-m-btn plp-m-btn--secondary">
+        <button
+          type="button"
+          onClick={handleInstall}
+          disabled={busy}
+          className="plp-m-btn plp-m-btn--secondary"
+        >
           <DownloadSimple size={20} aria-hidden />
           {busy ? "Lagi proses…" : platform === "ios" ? "Cara Pasang" : "Pasang Sekarang"}
         </button>
       </section>
 
-      {showIosModal && (
-        <IosInstallModal onClose={() => setShowIosModal(false)} />
-      )}
+      {showIosModal && <IosInstallModal onClose={() => setShowIosModal(false)} />}
     </>
   );
 }
@@ -164,7 +169,12 @@ function IosInstallModal({ onClose }: { onClose: () => void }) {
   return (
     <>
       <button type="button" className="plp-m-scrim" onClick={onClose} aria-label="Tutup" />
-      <div className="plp-m-dialog" role="dialog" aria-modal="true" aria-labelledby="ios-install-title">
+      <div
+        className="plp-m-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ios-install-title"
+      >
         <div className="plp-m-dialog-head">
           <div className="plp-m-dialog-titles">
             <p className="plp-m-list-meta">Install PWA</p>
@@ -182,7 +192,8 @@ function IosInstallModal({ onClose }: { onClose: () => void }) {
             title="Tap tombol Share"
             body={
               <>
-                Di Safari, tap tombol <Export size={16} aria-hidden className="inline align-text-bottom" /> Share di
+                Di Safari, tap tombol{" "}
+                <Export size={16} aria-hidden className="inline align-text-bottom" /> Share di
                 toolbar bawah.
               </>
             }
@@ -200,8 +211,8 @@ function IosInstallModal({ onClose }: { onClose: () => void }) {
         </ol>
         <p className="plp-m-feedback plp-m-feedback--warning">
           <span>
-            <strong>Penting</strong>: Buka aplikasi dari icon home screen biar notif push jalan. Notif gak jalan kalau
-            buka via Safari biasa.
+            <strong>Penting</strong>: Buka aplikasi dari icon home screen biar notif push jalan.
+            Notif gak jalan kalau buka via Safari biasa.
           </span>
         </p>
         <button type="button" onClick={onClose} className="plp-m-btn">
@@ -212,15 +223,7 @@ function IosInstallModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Step({
-  n,
-  title,
-  body,
-}: {
-  n: number;
-  title: string;
-  body: React.ReactNode;
-}) {
+function Step({ n, title, body }: { n: number; title: string; body: React.ReactNode }) {
   return (
     <li className="plp-m-step">
       <span className="plp-m-step-n">{n}</span>

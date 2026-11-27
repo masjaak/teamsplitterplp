@@ -9,7 +9,9 @@ const useQueryMock = vi.fn((ref: unknown, args: unknown) =>
   args === "skip" ? undefined : data[getFunctionName(ref as never)],
 );
 
-vi.mock("convex/react", () => ({ useQuery: (...a: unknown[]) => useQueryMock(...(a as [unknown, unknown])) }));
+vi.mock("convex/react", () => ({
+  useQuery: (...a: unknown[]) => useQueryMock(...(a as [unknown, unknown])),
+}));
 vi.mock("@clerk/tanstack-react-start", () => ({
   useUser: () => ({ isLoaded: true, user: { id: "user_1", fullName: "Bapak Test" } }),
 }));
@@ -20,10 +22,17 @@ vi.mock("@tanstack/react-router", async () => {
       R.createElement("a", { href: to ?? "#", ...p }, children),
   };
 });
-vi.mock("./PushOptInBanner", () => ({ PushOptInBanner: () => React.createElement("div", { "data-push-banner": "true" }) }));
-vi.mock("./InstallAppPrompt", () => ({ InstallAppPrompt: () => React.createElement("div", { "data-install-prompt": "true" }) }));
+vi.mock("./PushOptInBanner", () => ({
+  PushOptInBanner: () => React.createElement("div", { "data-push-banner": "true" }),
+}));
+vi.mock("./InstallAppPrompt", () => ({
+  InstallAppPrompt: () => React.createElement("div", { "data-install-prompt": "true" }),
+}));
 vi.mock("@/lib/member-display-name", () => ({ getPreferredMemberDisplayName: () => "Bapak Test" }));
-vi.mock("@/lib/in-app-notifications", () => ({ clearPlpAppBadge: vi.fn(), markInAppNotificationSeen: vi.fn() }));
+vi.mock("@/lib/in-app-notifications", () => ({
+  clearPlpAppBadge: vi.fn(),
+  markInAppNotificationSeen: vi.fn(),
+}));
 
 import { HomeTab } from "./HomeTab";
 
@@ -37,14 +46,33 @@ const settings = {
   championShowcases: [],
 };
 const event = (over: Record<string, unknown> = {}) => ({
-  id: "e1", title: "Charity Match", subtitle: "Fun Match Amal bareng Tim Anomali.",
-  desktopImageUrl: "https://img/e1.webp", mobileImageUrl: null, actionUrl: null, order: 0, updatedAt: 1, ...over,
+  id: "e1",
+  title: "Charity Match",
+  subtitle: "Fun Match Amal bareng Tim Anomali.",
+  desktopImageUrl: "https://img/e1.webp",
+  mobileImageUrl: null,
+  actionUrl: null,
+  order: 0,
+  updatedAt: 1,
+  ...over,
 });
 const showcase = (over: Record<string, unknown> = {}) => ({
-  id: "s3", seasonLabel: "Season 3", title: "", subtitle: "Juara turnamen PLP Season 3.",
-  championTeamName: "Kerja Bakti Turtle", imageUrl: "https://img/s3.png", mobileImageUrl: null,
-  ctaLabel: null, ctaHref: null, isActive: true, sortOrder: 0, createdAt: 1, updatedAt: 1,
-  hasImage: true, willAppearOnHomepage: true, ...over,
+  id: "s3",
+  seasonLabel: "Season 3",
+  title: "",
+  subtitle: "Juara turnamen PLP Season 3.",
+  championTeamName: "Kerja Bakti Turtle",
+  imageUrl: "https://img/s3.png",
+  mobileImageUrl: null,
+  ctaLabel: null,
+  ctaHref: null,
+  isActive: true,
+  sortOrder: 0,
+  createdAt: 1,
+  updatedAt: 1,
+  hasImage: true,
+  willAppearOnHomepage: true,
+  ...over,
 });
 
 const render = () => renderToStaticMarkup(React.createElement(HomeTab));
@@ -64,7 +92,14 @@ describe("Home (Pen V01.3)", () => {
     data["landingAssets:listUpcomingEventPublic"] = [event()];
     data["community:getCommunitySettings"] = { ...settings, championShowcases: [showcase()] };
     const html = render();
-    const order = ["Halo, Bapak Test.", "UPCOMING EVENTS", "HALL OF CHAMPIONS", "Pengumuman PLP", "Aktivitas Kamu", "Tetap terhubung"];
+    const order = [
+      "Halo, Bapak Test.",
+      "UPCOMING EVENTS",
+      "HALL OF CHAMPIONS",
+      "Pengumuman PLP",
+      "Aktivitas Kamu",
+      "Tetap terhubung",
+    ];
     const positions = order.map((t) => html.indexOf(t));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
@@ -94,7 +129,9 @@ describe("Home (Pen V01.3)", () => {
   it("event card: a real action URL becomes the primary button", () => {
     data["landingAssets:listUpcomingEventPublic"] = [event({ actionUrl: "/jadwal" })];
     const html = render();
-    expect(html).toMatch(/<a[^>]*href="\/jadwal"[^>]*class="plp-m-btn[^"]*"[^>]*>Lihat detail<\/a>/);
+    expect(html).toMatch(
+      /<a[^>]*href="\/jadwal"[^>]*class="plp-m-btn[^"]*"[^>]*>Lihat detail<\/a>/,
+    );
     expect(html).not.toContain("Detail belum tersedia");
   });
 
@@ -111,7 +148,11 @@ describe("Home (Pen V01.3)", () => {
   });
 
   it("legacy single champion still opens the roster dialog", () => {
-    data["community:getCommunitySettings"] = { ...settings, championTeamName: "KREDIT IMMORTAL", championPhotoUrl: "https://img/c.png" };
+    data["community:getCommunitySettings"] = {
+      ...settings,
+      championTeamName: "KREDIT IMMORTAL",
+      championPhotoUrl: "https://img/c.png",
+    };
     const html = render();
     expect(html).toContain("KREDIT IMMORTAL");
     expect(html).toContain("Lihat roster");
@@ -119,13 +160,33 @@ describe("Home (Pen V01.3)", () => {
 
   it("announcements: Pen empty copy, and list items when present", () => {
     expect(render()).toContain("Belum ada pengumuman di luar agenda turnamen.");
-    data["push:listLatestAnnouncements"] = [{ _id: "a1", title: "Server maintenance", body: "Malam ini.", sentAt: 1 }];
+    data["push:listLatestAnnouncements"] = [
+      { _id: "a1", title: "Server maintenance", body: "Malam ini.", sentAt: 1 },
+    ];
     expect(render()).toContain("Server maintenance");
   });
 
   it("activity: latest match line and the History tertiary button", () => {
     data["playerHistory:getPlayerHistoryPage"] = {
-      items: [{ key: "m", type: "match", timestamp: 1, data: { _id: "m", tournamentId: "t", roomCode: "R", matchId: "x", teamName: "A", opponentTeamName: "B", roundLabel: "Round 2", result: "loss", scoreFor: 0, scoreAgainst: 1 } }],
+      items: [
+        {
+          key: "m",
+          type: "match",
+          timestamp: 1,
+          data: {
+            _id: "m",
+            tournamentId: "t",
+            roomCode: "R",
+            matchId: "x",
+            teamName: "A",
+            opponentTeamName: "B",
+            roundLabel: "Round 2",
+            result: "loss",
+            scoreFor: 0,
+            scoreAgainst: 1,
+          },
+        },
+      ],
       nextCursor: null,
       hasMore: false,
     };
@@ -136,7 +197,9 @@ describe("Home (Pen V01.3)", () => {
 
   it("activity: asks for history only with limit 1", () => {
     render();
-    const call = useQueryMock.mock.calls.find(([ref]) => getFunctionName(ref as never) === "playerHistory:getPlayerHistoryPage");
+    const call = useQueryMock.mock.calls.find(
+      ([ref]) => getFunctionName(ref as never) === "playerHistory:getPlayerHistoryPage",
+    );
     expect(call?.[1]).toEqual({ limit: 1 });
   });
 

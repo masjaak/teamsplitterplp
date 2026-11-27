@@ -53,7 +53,9 @@ describe("member shell matches the Pen header/nav frames", () => {
   });
 
   it("uses 56px mobile destinations with the 14px button radius", () => {
-    expect(css).toMatch(/\.plp-mobile-nav a\s*\{[^}]*min-height:\s*56px;[^}]*border-radius:\s*var\(--m-radius-button\);/s);
+    expect(css).toMatch(
+      /\.plp-mobile-nav a\s*\{[^}]*min-height:\s*56px;[^}]*border-radius:\s*var\(--m-radius-button\);/s,
+    );
   });
 
   it("respects reduced motion", () => {
@@ -65,7 +67,14 @@ describe("batch A: Phosphor icons, Akun button, shared button", () => {
   it("uses Phosphor (selective SSR imports) instead of lucide in the shell", () => {
     expect(shell).not.toContain('from "lucide-react"');
     expect(shell).toMatch(/from "@phosphor-icons\/react\/ssr"/);
-    for (const icon of ["House", "GameController", "MapTrifold", "Clock", "IdentificationCard", "Bell"])
+    for (const icon of [
+      "House",
+      "GameController",
+      "MapTrifold",
+      "Clock",
+      "IdentificationCard",
+      "Bell",
+    ])
       expect(shell).toContain(icon);
   });
 

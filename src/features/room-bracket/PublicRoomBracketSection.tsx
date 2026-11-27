@@ -153,35 +153,24 @@ function PublicBracketSectionImpl({
     <section className="plp-m-section plp-m-board">
       <div className="plp-m-section-head">
         <h2 className="plp-m-section-title">Jadwal Match</h2>
-        <button
-          type="button"
-          onClick={onCopySchedule}
-          className="plp-m-btn plp-m-btn--tertiary"
-        >
+        <button type="button" onClick={onCopySchedule} className="plp-m-btn plp-m-btn--tertiary">
           Copy jadwal
         </button>
       </div>
       {isDraftPublic && <span className="plp-m-status plp-m-status--neutral">Belum dimulai</span>}
       {isDraftPublic && publicDisplay.kind === "draft" && (
-        <p className="plp-m-feedback plp-m-feedback--neutral">
-          {publicDisplay.message}
-        </p>
+        <p className="plp-m-feedback plp-m-feedback--neutral">{publicDisplay.message}</p>
       )}
       {/* Board / List toggle. Two-button pill, NOT a native select.
        *  Board is the default for true tournament data; List is the
        *  default + only useful view for legacy single-round data. */}
       {!legacy && !isRoundRobin && (
-        <div
-          role="tablist"
-          aria-label="Tampilan jadwal"
-          className="plp-m-segmented"
-        >
+        <div role="tablist" aria-label="Tampilan jadwal" className="plp-m-segmented">
           <button
             role="tab"
             type="button"
             aria-selected={viewMode === "board"}
             onClick={() => setViewMode("board")}
-
           >
             Board
           </button>
@@ -190,7 +179,6 @@ function PublicBracketSectionImpl({
             type="button"
             aria-selected={viewMode === "list"}
             onClick={() => setViewMode("list")}
-
           >
             List
           </button>

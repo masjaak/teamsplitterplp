@@ -345,9 +345,7 @@ export function TournamentParticipationCard({
 
       {participationView.memberProfile && (
         <div className="plp-m-reg-player">
-          <p className="plp-m-subheading">
-            {participationView.memberProfile.ingameNickname}
-          </p>
+          <p className="plp-m-subheading">{participationView.memberProfile.ingameNickname}</p>
           <p className="plp-m-slide-meta">
             {participationView.memberProfile.mainRole} ·{" "}
             {participationView.memberProfile.currentRank}
@@ -360,10 +358,7 @@ export function TournamentParticipationCard({
           <p className="plp-m-field-label">Temen pilihan</p>
           <div className="plp-m-chip-row">
             {participationView.preferredTeammates.map((m) => (
-              <span
-                key={m._id}
-                className="plp-m-status plp-m-status--neutral"
-              >
+              <span key={m._id} className="plp-m-status plp-m-status--neutral">
                 {m.ingameNickname}
               </span>
             ))}
@@ -372,7 +367,11 @@ export function TournamentParticipationCard({
       )}
 
       {participationView.canEdit && (
-        <div className={teamJoinAllowed ? "plp-m-reg-actions plp-m-reg-actions--pair" : "plp-m-reg-actions"}>
+        <div
+          className={
+            teamJoinAllowed ? "plp-m-reg-actions plp-m-reg-actions--pair" : "plp-m-reg-actions"
+          }
+        >
           <button
             type="button"
             onClick={submitSolo}
@@ -412,9 +411,7 @@ export function TournamentParticipationCard({
             {options === undefined ? (
               <p className="plp-m-body-secondary">Memuat member...</p>
             ) : options.length === 0 ? (
-              <p className="plp-m-body-secondary">
-                Belum ada member lain yang bisa dipilih.
-              </p>
+              <p className="plp-m-body-secondary">Belum ada member lain yang bisa dipilih.</p>
             ) : (
               options.map((m) => {
                 const active = selected.includes(m._id);
@@ -429,9 +426,7 @@ export function TournamentParticipationCard({
                     data-checked={active || undefined}
                   >
                     <span>
-                      <span className="plp-m-choice-title">
-                        {m.ingameNickname}
-                      </span>
+                      <span className="plp-m-choice-title">{m.ingameNickname}</span>
                       <span className="plp-m-choice-desc">
                         {m.mainRole} · {m.currentRank}
                         {m.joinedThisTournament ? " · sudah ikut" : " · prefer"}
@@ -477,9 +472,7 @@ export function TournamentParticipationCard({
         </p>
       )}
       {matches.length > 0 && (
-        <p className="plp-m-slide-meta">
-          Jadwal match sudah tersedia di bawah.
-        </p>
+        <p className="plp-m-slide-meta">Jadwal match sudah tersedia di bawah.</p>
       )}
     </section>
   );

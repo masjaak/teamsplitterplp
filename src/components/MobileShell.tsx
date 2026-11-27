@@ -148,7 +148,11 @@ export function MobileShell({
 function AccountButton() {
   const clerk = useClerk();
   return (
-    <button type="button" className="plp-m-btn plp-m-btn--secondary plp-m-account" onClick={() => clerk.openUserProfile()}>
+    <button
+      type="button"
+      className="plp-m-btn plp-m-btn--secondary plp-m-account"
+      onClick={() => clerk.openUserProfile()}
+    >
       Akun
     </button>
   );
@@ -167,11 +171,7 @@ function InboxBell() {
       className="plp-m-inbox relative inline-flex h-11 w-11 shrink-0 items-center justify-center"
     >
       <Bell size={20} aria-hidden />
-      {badge ? (
-        <span className="plp-m-badge">
-          {badge}
-        </span>
-      ) : null}
+      {badge ? <span className="plp-m-badge">{badge}</span> : null}
     </Link>
   );
 }

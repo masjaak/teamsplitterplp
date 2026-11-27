@@ -545,7 +545,12 @@ function NotificationStatusCard({
   return (
     <section className="plp-m-feedback plp-m-feedback--dismissible">
       {onDismiss && (
-        <button type="button" onClick={onDismiss} className="plp-m-feedback-close" aria-label="Tutup banner notifikasi">
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="plp-m-feedback-close"
+          aria-label="Tutup banner notifikasi"
+        >
           <X size={20} aria-hidden />
         </button>
       )}
@@ -559,7 +564,12 @@ function NotificationStatusCard({
       {(actionLabel || secondaryActionLabel) && (
         <div className="plp-m-actions">
           {actionLabel && onAction && (
-            <button type="button" onClick={onAction} disabled={actionDisabled} className="plp-m-btn">
+            <button
+              type="button"
+              onClick={onAction}
+              disabled={actionDisabled}
+              className="plp-m-btn"
+            >
               <Bell size={20} aria-hidden />
               {actionLabel}
             </button>
