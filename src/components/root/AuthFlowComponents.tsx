@@ -210,15 +210,20 @@ export function PendingSessionGate({ children }: { children: ReactNode }) {
     );
   }
 
+  const ended = state.state === "session_ended";
   return (
     <main className="plp-m-scope plp-m-auth">
       <section className="plp-m-auth-card" role="alert">
-        <h1 className="plp-m-section-title">Sesi login perlu diselesaikan.</h1>
+        <h1 className="plp-m-section-title">
+          {ended ? "Sesimu berakhir." : "Sesi login perlu diselesaikan."}
+        </h1>
         <p className="plp-m-body-secondary">
-          Lanjutkan langkah keamanan Clerk sebelum membuka aplikasi.
+          {ended
+            ? "Masuk kembali untuk membuka informasi akun dan partisipasimu."
+            : "Lanjutkan langkah keamanan Clerk sebelum membuka aplikasi."}
         </p>
         <Link to="/sign-in" className="plp-m-btn">
-          Lanjutkan Login
+          {ended ? "Masuk kembali" : "Lanjutkan Login"}
         </Link>
       </section>
     </main>

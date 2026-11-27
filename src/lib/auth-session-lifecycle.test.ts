@@ -8,6 +8,8 @@ const rootSource = rootApplicationSource;
 // Clerk session gate transition table:
 // waiting_for_clerk -> signed_out | session_task_pending | session_ready
 // session_task_pending --task_completed--> session_ready
+// expired | ended | revoked | removed | abandoned | replaced -> session_ended (sign in again)
+// any other status -> terminal_error
 // Side effects remain Clerk-owned: the matching prebuilt task component resolves the task.
 describe("email signup session gate", () => {
   it("keeps unresolved Clerk state visible instead of treating it as signed out", () => {
@@ -35,6 +37,21 @@ describe("email signup session gate", () => {
     expect(
       resolveSessionGateState({ clerkLoaded: true, sessionStatus: "pending", task: undefined }),
     ).toEqual({ state: "session_task_pending", task: "unknown" });
+  });
+
+  it.each(["expired", "ended", "revoked", "removed", "abandoned", "replaced"])(
+    "classifies a %s Clerk session as ended, never as active",
+    (sessionStatus) => {
+      expect(
+        resolveSessionGateState({ clerkLoaded: true, sessionStatus, task: undefined }),
+      ).toEqual({ state: "session_ended" });
+    },
+  );
+
+  it("keeps unknown session statuses on the terminal screen", () => {
+    expect(
+      resolveSessionGateState({ clerkLoaded: true, sessionStatus: "mystery", task: undefined }),
+    ).toEqual({ state: "terminal_error" });
   });
 
   it("allows only an active session to continue to Convex and Profile resolution", () => {
