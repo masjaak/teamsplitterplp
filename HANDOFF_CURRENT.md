@@ -8,9 +8,9 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ## Member app redesign (in progress, 2026-11-27, Claude Code) — NOT released
 
-- Branch `redesign/member-app-v01`, worktree `/Users/masjak/Developer/teamsplitterplp-member-redesign`, based on local canonical `96be682`; head `f4cd5c5`. Not pushed, not deployed.
+- Branch `redesign/member-app-v01`, worktree `/Users/masjak/Developer/teamsplitterplp-member-redesign`, based on local canonical `96be682`; head `52de787`. Not pushed, not deployed.
 - Source: `PLP-Member-App-V01.3.pen` (read directly, no Pencil MCP). Compare only against `evidence/v01.3/*` exports.
-- Done: tokens + shell (Phosphor, Akun), Home, Player Passport. Logs: `docs/MEMBER-REDESIGN-IMPLEMENTATION.md`, mapping: `docs/MEMBER-DESIGN-MAPPING.md`.
+- Done: tokens + shell (Phosphor, Akun), Home, Player Passport, Profile Edit (all states). Pending: batches C (rooms, map, history, inbox, status), D (frameless routes), E (perf), F (QA). Known pre-existing failure: `scripts/runtime/scheduler.test.ts` (real-clock dependency). Logs: `docs/MEMBER-REDESIGN-IMPLEMENTATION.md`, mapping: `docs/MEMBER-DESIGN-MAPPING.md`.
 - Visual harness: `npx vite --config qa/member-redesign/vite.config.ts` (synthetic fixtures, not in app build).
 
 ## Landing release coordination — issue 17
