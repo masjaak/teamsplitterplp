@@ -18,6 +18,8 @@ export const CRITICAL_ROUTES = [
   "/room/turney17agus",
   "/profile",
   "/history",
+  "/map",
+  "/distribution-map",
   "/admin",
   "/admin/recovery",
   "/admin/hermes",

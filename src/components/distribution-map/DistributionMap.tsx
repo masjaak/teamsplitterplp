@@ -1,3 +1,4 @@
+import { cartoTileUrl } from "@/lib/carto-tile-url";
 import { useEffect, useRef } from "react";
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
 import type { CircleMarker as LeafletCircleMarker, LeafletMouseEvent } from "leaflet";
@@ -56,7 +57,7 @@ export function DistributionMap({
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO'
-          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+          url={cartoTileUrl(import.meta.env.VITE_CARTO_BASEMAPS_KEY)}
         />
         <MapController focus={focusCity} />
 
