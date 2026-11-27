@@ -1866,3 +1866,105 @@
   background: rgb(23 24 21 / 65%);
   backdrop-filter: blur(14px);
 }
+
+/* Fullscreen owner revision, issue 21. Internal artwork follows native SiKbc. */
+.plp-public.plp-home :is(#gallery, #champions) {
+  margin: 0;
+  padding: 0;
+}
+.plp-public.plp-home #champions {
+  display: block;
+}
+.plp-champions-track[data-scroll-driven="true"] {
+  height: calc(var(--plp-story-stage-height, 100svh) + var(--plp-story-travel, 0px));
+}
+.plp-champions-stage {
+  height: 100svh;
+  background: #171815;
+}
+.plp-champions-track[data-scroll-driven="true"] .plp-champions-stage {
+  position: sticky;
+  top: 0;
+}
+.plp-champions-slide {
+  display: grid;
+  grid-template-columns: minmax(0, 784fr) minmax(0, 448fr);
+  align-items: center;
+  gap: 48px;
+  max-width: 1440px;
+  height: 100%;
+  margin-inline: auto;
+  padding: clamp(24px, 5.56vw, 80px);
+}
+.plp-champions-slide :is(.plp-champions-artwork, .plp-champions-result) {
+  animation: plp-review-in 180ms ease-out;
+}
+.plp-champions-slide .plp-champions-artwork {
+  height: min(601px, calc(100svh - 96px));
+}
+.plp-champions-slide .plp-champions-copy {
+  gap: clamp(12px, 2svh, 24px);
+}
+.plp-editorial-rotation.sr-only:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 959px) {
+  .plp-champions-slide {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 20px;
+    padding: 24px;
+  }
+  .plp-champions-slide .plp-champions-artwork {
+    height: clamp(120px, 27svh, 300px);
+  }
+  .plp-champions-slide .plp-champions-selectors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .plp-champions-slide .plp-champions-selectors button {
+    min-height: 44px;
+    padding: 8px;
+    overflow-wrap: anywhere;
+  }
+  .plp-champions-slide .plp-champions-selectors span {
+    font-size: 12px;
+  }
+  .plp-champions-slide .plp-champions-selectors strong {
+    font-size: 14px;
+  }
+  .plp-public.plp-home .plp-champions-slide h2 {
+    font-size: clamp(32px, 6vw, 44px);
+  }
+}
+/* Short screens keep all controls reachable in normal flow instead of clipping. */
+@media (max-height: 650px), (prefers-reduced-motion: reduce) {
+  .plp-champions-slide :is(.plp-champions-artwork, .plp-champions-result) {
+    animation: none;
+  }
+}
+@media (max-height: 650px) {
+  .plp-champions-stage {
+    height: auto;
+    min-height: 100svh;
+  }
+}
+.plp-editorial-rotation.sr-only:focus-visible {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+}
+/* The fullscreen panel bounds contain media at tablet widths too. */
+.plp-champions-slide .plp-champions-artwork :is(picture, img) {
+  height: 100%;
+  min-height: 0;
+}

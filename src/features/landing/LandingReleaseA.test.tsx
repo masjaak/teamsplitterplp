@@ -151,12 +151,11 @@ describe("Release A editorial selection states", () => {
     render(<EditorialReviews reviews={[]} loading={false} error />);
     expect(screen.getByRole("alert").textContent).toMatch(/ulasan tidak dapat dimuat/i);
   });
-  it("auto-advances with a crossfade and pauses for hover and manual keyboard control", () => {
+  it("auto-advances with a crossfade and honors explicit stop and resume controls", () => {
     vi.useFakeTimers();
     vi.stubGlobal("IntersectionObserver", undefined);
     try {
       const { container } = render(<EditorialReviews reviews={reviews} loading={false} />);
-      const carousel = screen.getByRole("region", { name: "Ulasan member PLP" });
 
       expect(screen.getByText("Ulasan pertama")).toBeTruthy();
       act(() => vi.advanceTimersByTime(7000));
@@ -168,10 +167,10 @@ describe("Release A editorial selection states", () => {
           ?.textContent,
       ).toBe("Ulasan kedua");
 
-      fireEvent.pointerEnter(carousel);
+      fireEvent.click(screen.getByRole("button", { name: "Jeda putar ulasan" }));
       act(() => vi.advanceTimersByTime(14000));
       expect(screen.getByText("Ulasan kedua")).toBeTruthy();
-      fireEvent.pointerLeave(carousel);
+      fireEvent.click(screen.getByRole("button", { name: "Lanjutkan putar ulasan" }));
       act(() => vi.advanceTimersByTime(7000));
       expect(screen.getByText("Ulasan pertama")).toBeTruthy();
 
@@ -183,8 +182,6 @@ describe("Release A editorial selection states", () => {
         container.querySelector(".plp-editorial-review-story:not([aria-hidden='true']) blockquote")
           ?.textContent,
       ).toBe("Ulasan kedua");
-      const resume = screen.getByRole("button", { name: "Lanjutkan putar ulasan" });
-      fireEvent.click(resume);
       act(() => vi.advanceTimersByTime(7000));
       expect(screen.getByText("Ulasan pertama")).toBeTruthy();
     } finally {
@@ -277,6 +274,10 @@ describe("Release A editorial selection states", () => {
     rerender(<LandingChampions slides={[]} />);
     expect(screen.getByRole("status").textContent).toMatch(/riwayat juara terbaru belum tersedia/i);
     expect(
+      screen.getByRole("img", { name: /Push Rank RT.*Season 1/i }).getAttribute("src"),
+    ).toContain("season-1-champion-push-rank-rt");
+    fireEvent.click(screen.getByRole("button", { name: /Kerja Bakti Turtle/ }));
+    expect(
       screen.getByRole("img", { name: /Kerja Bakti Turtle.*Season 3/i }).getAttribute("src"),
     ).toContain("season-3-champion-kerja-bakti-turtle");
     expect(screen.getByRole("heading", { name: "Kerja Bakti Turtle" })).toBeTruthy();
@@ -301,9 +302,9 @@ describe("Release A canonical content", () => {
   it("keeps the same artwork structure for the verified fallback and published champions", () => {
     const { container, rerender } = render(<LandingChampions slides={[]} />);
     expect(container.querySelector(".plp-champions-artwork picture img")).not.toBeNull();
-    expect(
-      screen.getByRole("button", { name: /Kerja Bakti Turtle/ }).getAttribute("aria-pressed"),
-    ).toBe("true");
+    expect(screen.getByRole("button", { name: /Push Rank RT/ }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
     rerender(<LandingChampions slides={[]} loading />);
     expect(container.querySelector(".plp-champions-artwork picture img")).not.toBeNull();
   });

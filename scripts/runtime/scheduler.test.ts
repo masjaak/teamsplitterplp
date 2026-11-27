@@ -1,9 +1,11 @@
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { actionGeneric, anyApi, internalMutationGeneric } from "convex/server";
 import { v } from "convex/values";
 import { MemoryStore } from "../../supabase/runtime/database";
 import { buildRegistry } from "../../supabase/runtime/invoke";
 import { runTick, type CronSpec } from "../../supabase/runtime/scheduler";
+
+afterEach(() => vi.restoreAllMocks());
 
 let actionRuns = 0;
 const modules = {
@@ -112,23 +114,17 @@ describe("runtime scheduler tick", () => {
       { name: "every-15", path: "jobs:bump", schedule: { type: "interval", minutes: 15 } },
       { name: "noon", path: "jobs:chain", schedule: { type: "daily", hourUTC: 5, minuteUTC: 0 } },
     ];
-    // Jobs scheduled inside a tick use the real clock (runAfter → Date.now()), as in
-    // production where runTick also defaults to Date.now(); pin both to the simulated time.
-    const tickAt = (at: number) => {
-      vi.setSystemTime(at);
-      return runTick(registry, deps, crons, at);
-    };
-    vi.useFakeTimers({ toFake: ["Date"] });
-    onTestFinished(() => vi.useRealTimers());
     const t0 = Date.UTC(2026, 10, 27, 4, 0);
-    await tickAt(t0);
-    await tickAt(t0 + 60_000);
+    // Chained runAfter jobs must share the fixture clock, regardless of the real date.
+    vi.spyOn(Date, "now").mockReturnValue(t0);
+    await runTick(registry, deps, crons, t0);
+    await runTick(registry, deps, crons, t0 + 60_000);
     expect(await store.scan("auditLogs")).toHaveLength(1); // interval ran once, noon not yet due
-    await tickAt(Date.UTC(2026, 10, 27, 5, 1));
-    await tickAt(Date.UTC(2026, 10, 27, 5, 2));
+    await runTick(registry, deps, crons, Date.UTC(2026, 10, 27, 5, 1));
+    await runTick(registry, deps, crons, Date.UTC(2026, 10, 27, 5, 2));
     // second interval run + noon chain's scheduled bump
     expect(await store.scan("auditLogs")).toHaveLength(3);
-    await tickAt(Date.UTC(2026, 10, 27, 6, 0));
+    await runTick(registry, deps, crons, Date.UTC(2026, 10, 27, 6, 0));
     const noonRuns = (await store.scan("_scheduled_functions")).filter(
       (j) => j.name === "jobs:chain",
     );
