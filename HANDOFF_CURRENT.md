@@ -10,7 +10,7 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 - Branch `redesign/member-app-v01`, worktree `/Users/masjak/Developer/teamsplitterplp-member-redesign`, based on local canonical `96be682`; head `HEAD` (see git log). Not pushed, not deployed.
 - Source: `PLP-Member-App-V01.3.pen` (read directly, no Pencil MCP). Compare only against `evidence/v01.3/*` exports.
-- Done: tokens + shell (Phosphor, Akun), Home, Player Passport, Profile Edit (all states). Batches C and D done (see MEMBER-REDESIGN-IMPLEMENTATION.md). Pending: E (perf), F (authenticated QA, MEMBER-SEC-001/002, MEMBER-QA-001, real Clerk render). Scheduler test fixed (c0b2bf7). Release note: vercel `/map` redirect removed on this branch. Logs: `docs/MEMBER-REDESIGN-IMPLEMENTATION.md`, mapping: `docs/MEMBER-DESIGN-MAPPING.md`.
+- Done: tokens + shell (Phosphor, Akun), Home, Player Passport, Profile Edit (all states). Batches C, D, D-FINAL and E done; F done except authenticated checks (see MEMBER-REDESIGN-IMPLEMENTATION.md, MEMBER-PERFORMANCE-REPORT.md). Canonical 56e8768 merged into the branch (c2840ee). Owner decisions open: CARTO map tiles now require an API key (prod map shows watermark); test identities for QA-03/04. Scheduler test fixed (c0b2bf7). Release note: vercel `/map` redirect removed on this branch. Logs: `docs/MEMBER-REDESIGN-IMPLEMENTATION.md`, mapping: `docs/MEMBER-DESIGN-MAPPING.md`.
 - Visual harness: `npx vite --config qa/member-redesign/vite.config.ts` (synthetic fixtures, not in app build).
 
 ## Landing release coordination — issue 17

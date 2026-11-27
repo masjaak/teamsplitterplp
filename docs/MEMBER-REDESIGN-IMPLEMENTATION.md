@@ -76,3 +76,24 @@ Commits: c0b2bf7 (scheduler test clock), ed698d0 (harness), 668abf2 (members), e
 - Scheduler test: cause confirmed — `runAfter` stamps jobs with real Date.now() while the test drove runTick with simulated 2026-11-27 times; production passes Date.now() to both. Fixed with vi.setSystemTime in the test only.
 - Gate: 4632 tests (1 import-order assertion updated for area sheets, then green), typecheck clean, build OK, route smoke 50/50, diff --check clean, `check:public-visual` desktop/mobile diff 0.000% + homepage layouts 375–1920 pass.
 - Not done: admin visual regression (no admin visual script exists), real Clerk rendering, authenticated checks (Batch F), Batch E perf.
+
+## D-FINAL, E, F (2026-11-27)
+Commits: 1b1f639 (room/bracket embeds), e44c54b (session ended state), f6ad0be (recovery, carets, title font, dead CSS),
+c9242ee + d1988d4 (perf), 73878c7 (perf report), 6f119dc (sweep), ee8efd1 (smoke screenshots), b956037 (prettier on branch files),
+c2840ee (merge canonical 56e8768).
+- QA-01 sweep (`node qa/member-redesign/sweep.mjs`): 536 screen × state × width checks at 320/375/390/430/768/1024/1440/1920:
+  0 horizontal overflow, 0 unexpected console errors, 0 controls under 24px tall. Synthetic fixtures only.
+- Landing: `check:public-visual` desktop/mobile 0.000%, homepage layouts 375–1920 pass.
+- Admin (fixture, not authenticated): route smoke captured 30 admin routes with the admin-shared files
+  (PlpLoadingScreen, RouteErrorBoundary, BracketBoardNode/View, soft-select, styles.css) at ed698d0 vs HEAD →
+  0.000% pixel difference on all 30. Clean-checkout builds of 96be682/ed698d0 fail the sandboxed prerender
+  outside the main worktree, so the comparison swapped those files in place and restored them.
+- QA-02 map: provider is CARTO `light_all`; CARTO now serves an "API KEY REQUIRED" watermark tile (HTTP 200)
+  for every request incl. the production referer → public /distribution-map and member /map both affected.
+  Needs owner decision (CARTO key vs keyless provider). Privacy: member map renders city/province aggregates only (test-pinned).
+- Gate after merge: 4651/4651 tests, typecheck clean, build OK, route smoke 50/50. Earlier full run had 3 load-timing
+  failures in untouched admin/convex tests that pass in isolation (2/2 reruns).
+- Lint: repo has ~2.1k pre-existing prettier errors in 284 files; branch-changed files formatted; 21 `no-explicit-any`
+  remain in two tournament routes, unchanged from base.
+- Not run (needs authorized identities): QA-03 authenticated regression, QA-04 MEMBER-SEC-001/002, MEMBER-QA-001,
+  real Clerk render, PWA install/update on device.
