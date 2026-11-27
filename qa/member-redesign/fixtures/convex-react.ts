@@ -176,7 +176,9 @@ export function useQuery(ref: unknown, args?: unknown) {
   // ?state=error → every query throws (route error boundaries); ?errorFn=a:b → only that function.
   const name = getFunctionName(ref as never);
   const errorFn = new URLSearchParams(location.search).get("errorFn");
-  if (scenario === "error" || errorFn === name) throw new Error(`fixture query failed: ${name}`);
+  // Shell queries stay up under ?state=error so page-level fallbacks render inside the shell.
+  const shellQuery = name === "notifications:unreadSummary" || name === "push:listLatestAnnouncements";
+  if ((scenario === "error" && !shellQuery) || errorFn === name) throw new Error(`fixture query failed: ${name}`);
   return fixtures[getFunctionName(ref as never)];
 }
 // ?fail=1 makes every mutation reject, to render save-failure states.
