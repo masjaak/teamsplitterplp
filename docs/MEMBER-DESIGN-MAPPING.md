@@ -1,0 +1,39 @@
+# Member design mapping (Pen V01.3 → app routes)
+
+## Design source
+- Native file: `/Users/masjak/Documents/PAKLOGINPAK/plp-member-app-design-v01/PLP-Member-App-V01.3.pen` (open in Pen 1.2.24 on 2026-11-27, `isDirty:false`).
+- Access: **no Pencil.dev MCP server is connected to this agent session.** The `.pen` document was read directly (read-only JSON: `variables`, frame tree). The master was not modified.
+- Not verified: that the shared link `app.pen.dev/s/AsnuI_…` resolves to this exact file. Inferred from it being the only member-app document open in Pen.
+- Reference renders exported earlier by the design workstream: `…/plp-member-app-design-v01/evidence/final/*.png` and `evidence/recovery/*.png` (file name = frame id).
+
+## Tokens
+Pen `variables` → `src/styles/member-redesign.css` as `--m-*` custom properties scoped to `.plp-app-shell`
+(e.g. `surface/base` → `--m-surface-base`). The test `src/styles/member-redesign.test.ts` asserts the values.
+Fonts: `font/display` Bricolage Grotesque → `/fonts/plp-bricolage-700.woff2`; `font/interface` DM Sans → `/fonts/plp-dm-regular.woff2` (variable 100–900). Both already shipped; no new assets.
+
+## Frame → route
+| Pen screen (manifest key → frame ids at 1440/1024/768/390/360/320) | Route(s) | Status |
+| --- | --- | --- |
+| Shell header + nav (inside every screen; `BRyiG`/`e4H9E` desktop, `qwyXb`/`anWwR` mobile, `W25BR` icon button) | `MobileShell` (all member routes) | **Implemented (batch 2)** |
+| home → OGo6M SEfku iPcEU Gux6j hXirV K3v7N | `/home` | pending |
+| rooms → htbUd kLCYo eIYDX USeqB nP9ia Bz2Zv | `/jadwal`, `/room_` | pending |
+| room-detail → iuP7g q5QR0 YNTmM rGeit t0o7y ONIUT | `/room/$roomCode` | pending |
+| map → m8b3pW EHvnp xRpMF Z6wE2E H69I0 Rnpaz; selected sjZ7t r2TsB6 | `/map`, `/distribution-map` | pending |
+| history → P19DqG TFvKp oloEL Oqctj pZUKp IQvmy; detail R1iOYH gfbJz; empty g83pzu dm30S | `/history` | pending |
+| passport → S6r1I PmUbP c61z6B s63DSv sbeVv kRmUo | `/profile` | pending |
+| edit → lSqpv CS6am GQc2j lJ4Qn xu6G1 T5b3G1; validation a8UkbX; failure jixni; unsaved b7u1L kPHzS | `/profile` edit mode | pending |
+| inbox (observed error) → s3nPVd VElCb | `/inbox` | pending |
+| review (existing fields) → pH0Fp Yi6m8 | pending-review state of `/home`/`/profile` | pending |
+| auth-expired → K88uIj RLUUB | expired-session recovery | pending |
+
+## Routes with NO native frame (owner decision needed before redesign)
+`sign-in`, `sign-up` (Clerk), `auth-callback`, `app-launch`, `complete-profile` (onboarding form),
+`inbox_.$notificationId`, `community-invite.$notificationId`, `members`, `merch*`, `room.$roomCode.bracket`,
+`team.$roomCode.$teamSlug`, `tournament.*`, `t`, `upcoming-event`, `PlpLoadingScreen`, `InstallAppPrompt`.
+Public SEO/landing routes (`index`, `about`, `faq`, `turnamen*`, `komunitas-*`, etc.) are out of scope.
+Plan: apply the shell + tokens only (documented component pattern), no invented layouts.
+
+## Known deviations
+- **Icons:** Pen uses the Phosphor library (`house`, `game-controller`, `map-trifold`, `clock`, `identification-card`, `bell`); the app ships `lucide-react`. Kept lucide for now — switching needs a new dependency (`@phosphor-icons/react`) → owner decision.
+- **Desktop "Akun" button** (`uRkMV`, Clerk account modal) is in the design header but not in the current shell. Not added in batch 2 (functional addition; needs Clerk `UserButton` wiring).
+- Desktop nav hides icons (design `BRyiG` is label-only).

@@ -30,6 +30,6 @@ describe("PLP / AFTER HOURS visual contract", () => {
     expect(styles).toContain("@media (prefers-reduced-motion: reduce)");
     expect(mobileShell).toContain('className="plp-mobile-nav');
     expect(mobileShell).toContain('className="plp-desktop-nav');
-    expect(mobileShell).toContain("PLP / ONLINE");
+    expect(mobileShell).not.toContain("PLP / ONLINE"); // removed by member redesign (no Pen V01.3 frame)
   });
 });

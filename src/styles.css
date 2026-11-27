@@ -2,6 +2,7 @@
 @source "../src";
 @import "tw-animate-css";
 @import "./features/landing/publicLanding.css";
+@import "./styles/member-redesign.css";
 
 @theme inline {
   --radius-sm: 6px;

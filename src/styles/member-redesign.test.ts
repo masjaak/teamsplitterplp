@@ -1,0 +1,60 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// Values copied from PLP-Member-App-V01.3.pen `variables` (native design source).
+const PEN_TOKENS: Record<string, string> = {
+  "--m-surface-base": "#F5F4F0",
+  "--m-surface-raised": "#FDFCF9",
+  "--m-surface-subtle": "#ECEBE6",
+  "--m-surface-inverse": "#171815",
+  "--m-text-primary": "#171815",
+  "--m-text-secondary": "#55564F",
+  "--m-border-default": "#C6C6BA",
+  "--m-border-control": "#73756A",
+  "--m-accent-primary": "#FFDE50",
+  "--m-accent-hover": "#FFE77B",
+  "--m-status-error": "#9D362A",
+  "--m-radius-control": "6px",
+  "--m-radius-surface": "12px",
+  "--m-radius-button": "14px",
+  "--m-radius-feature": "20px",
+};
+
+const css = readFileSync(new URL("./member-redesign.css", import.meta.url), "utf8");
+const root = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const shell = readFileSync(new URL("../components/MobileShell.tsx", import.meta.url), "utf8");
+
+describe("member redesign tokens (Pen V01.3)", () => {
+  it.each(Object.entries(PEN_TOKENS))("%s = %s", (name, value) => {
+    expect(css).toMatch(new RegExp(`${name}:\\s*${value};`, "i"));
+  });
+
+  it("is scoped to the member shell so landing and admin stay untouched", () => {
+    const selectors = css.match(/^[^@\s/*}][^{}]*\{/gm) ?? [];
+    for (const selector of selectors) expect(selector).toContain(".plp-app-shell");
+  });
+
+  it("is loaded last so it overrides the legacy v2 shell layer", () => {
+    const imports = [...root.matchAll(/@import\s+"([^"]+)"/g)].map((m) => m[1]);
+    expect(imports.at(-1)).toBe("./styles/member-redesign.css");
+  });
+});
+
+describe("member shell matches the Pen header/nav frames", () => {
+  it("drops the legacy status marker that has no design frame", () => {
+    expect(shell).not.toContain("plp-status-marker");
+  });
+
+  it("renders the persistent selected indicator on the active mobile item", () => {
+    expect(shell).toContain("plp-m-nav-indicator");
+    expect(css).toMatch(/\.plp-m-nav-indicator\s*\{[^}]*width:\s*20px;[^}]*height:\s*2px;/s);
+  });
+
+  it("uses 56px mobile destinations with the 14px button radius", () => {
+    expect(css).toMatch(/\.plp-mobile-nav a\s*\{[^}]*min-height:\s*56px;[^}]*border-radius:\s*var\(--m-radius-button\);/s);
+  });
+
+  it("respects reduced motion", () => {
+    expect(css).toContain("prefers-reduced-motion: reduce");
+  });
+});

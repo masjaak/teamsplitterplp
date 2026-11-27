@@ -1,0 +1,218 @@
+/* PLP member app redesign — source: PLP-Member-App-V01.3.pen (variables + frames
+ * Gux6j/OGo6M header, RCCPq mobile nav, BRyiG/e4H9E desktop nav, W25BR icon button).
+ * `body` prefix: this file is imported before the legacy v2 shell rules, so it needs
+ * one extra level of specificity to win without reordering styles.css. */
+
+@font-face {
+  font-family: "PLP Member Display";
+  src: url("/fonts/plp-bricolage-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PLP Member Interface";
+  src: url("/fonts/plp-dm-regular.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+body .plp-app-shell {
+  --m-surface-base: #f5f4f0;
+  --m-surface-raised: #fdfcf9;
+  --m-surface-subtle: #ecebe6;
+  --m-surface-inverse: #171815;
+  --m-text-primary: #171815;
+  --m-text-secondary: #55564f;
+  --m-text-inverse: #f5f4f0;
+  --m-text-inverse-secondary: #bfc0b8;
+  --m-border-default: #c6c6ba;
+  --m-border-control: #73756a;
+  --m-accent-primary: #ffde50;
+  --m-accent-hover: #ffe77b;
+  --m-status-success: #285b3d;
+  --m-status-success-surface: #e5eee7;
+  --m-status-error: #9d362a;
+  --m-status-error-hover: #852c22;
+  --m-status-error-surface: #f8eae5;
+  --m-status-warning: #745412;
+  --m-status-warning-surface: #f7eecf;
+  --m-font-display: "PLP Member Display", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --m-font-interface: "PLP Member Interface", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --m-radius-control: 6px;
+  --m-radius-surface: 12px;
+  --m-radius-button: 14px;
+  --m-radius-feature: 20px;
+  --m-motion-fast: 150ms;
+  --m-motion-overlay: 220ms;
+  --m-hover-duration: 180ms;
+  --m-easing: cubic-bezier(0.2, 0, 0, 1);
+  --m-button-shadow: 0 2px 2px #1718151a;
+  --m-gutter: 16px;
+
+  background: var(--m-surface-base);
+  color: var(--m-text-primary);
+  font-family: var(--m-font-interface);
+}
+
+/* Header — Gux6j "App header" (mobile) / OGo6M "App header" (desktop). */
+body .plp-app-shell .plp-app-header {
+  height: auto !important;
+  border-bottom: 1px solid var(--m-border-default) !important;
+  background: var(--m-surface-base) !important;
+  backdrop-filter: none !important;
+}
+
+body .plp-app-shell .plp-app-header-inner {
+  max-width: none;
+  min-height: 64px;
+  gap: 10px;
+  padding: 10px var(--m-gutter);
+}
+
+body .plp-app-shell .plp-app-brand {
+  gap: 10px;
+  color: var(--m-text-primary);
+  font-family: var(--m-font-interface);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+body .plp-app-shell .plp-app-brand img {
+  flex-basis: 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 0;
+}
+
+/* Desktop navigation — BRyiG (active) / e4H9E (default). */
+body .plp-app-shell .plp-desktop-nav {
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 4px;
+}
+
+body .plp-app-shell .plp-desktop-nav a {
+  min-width: 84px;
+  min-height: 48px;
+  justify-content: center;
+  border-radius: var(--m-radius-button);
+  border-bottom: 2px solid transparent;
+  padding: 10px 16px;
+  background: transparent;
+  color: var(--m-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  transition: background-color var(--m-hover-duration) var(--m-easing);
+}
+
+body .plp-app-shell .plp-desktop-nav a svg {
+  display: none;
+}
+
+body .plp-app-shell .plp-desktop-nav a:hover {
+  background: var(--m-surface-subtle);
+}
+
+body .plp-app-shell .plp-desktop-nav a[aria-current="page"] {
+  border-bottom-color: var(--m-text-primary);
+  background: var(--m-accent-primary);
+}
+
+/* Icon-only compact button — W25BR (48 box, 44 face). */
+body .plp-app-shell .plp-app-header-actions a,
+body .plp-app-shell .plp-app-header-actions button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--m-border-control);
+  border-radius: var(--m-radius-button);
+  background: var(--m-surface-raised);
+  color: var(--m-text-primary);
+  box-shadow: var(--m-button-shadow);
+}
+
+/* Mobile navigation — RCCPq; items qwyXb (selected) / anWwR (default). */
+body .plp-app-shell .plp-mobile-nav {
+  border-top: 0 !important;
+  padding: 8px 8px calc(16px + env(safe-area-inset-bottom)) !important;
+  background: var(--m-surface-raised) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+body .plp-app-shell .plp-mobile-nav ul {
+  max-width: none;
+  gap: 4px;
+}
+
+body .plp-app-shell .plp-mobile-nav a {
+  position: relative;
+  min-height: 56px;
+  gap: 4px;
+  border-radius: var(--m-radius-button);
+  background: var(--m-surface-raised);
+  color: var(--m-text-primary);
+  transition: background-color var(--m-motion-fast) var(--m-easing);
+}
+
+body .plp-app-shell .plp-mobile-nav a svg,
+body .plp-app-shell .plp-mobile-nav a span {
+  opacity: 1;
+}
+
+body .plp-app-shell .plp-mobile-nav a span:not(.plp-m-nav-indicator) {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+body .plp-app-shell .plp-mobile-nav a[aria-current="page"] {
+  background: var(--m-accent-primary);
+}
+
+body .plp-app-shell .plp-m-nav-indicator {
+  display: block;
+  width: 20px;
+  height: 2px;
+  background: var(--m-text-primary);
+}
+
+/* Focus ring — 2px primary with 3px clear offset (W25BR focus layer). */
+body .plp-app-shell a:focus-visible,
+body .plp-app-shell button:focus-visible {
+  outline: 2px solid var(--m-text-primary);
+  outline-offset: 3px;
+}
+
+/* layout/gutter-* tokens. */
+@media (min-width: 768px) {
+  body .plp-app-shell {
+    --m-gutter: 32px;
+  }
+}
+@media (min-width: 1024px) {
+  body .plp-app-shell {
+    --m-gutter: 48px;
+  }
+  body .plp-app-shell .plp-app-header-inner {
+    gap: 20px;
+    padding-block: 16px;
+  }
+  body .plp-app-shell .plp-app-brand {
+    font-size: 18px;
+  }
+}
+@media (min-width: 1440px) {
+  body .plp-app-shell {
+    --m-gutter: 96px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .plp-app-shell .plp-desktop-nav a,
+  body .plp-app-shell .plp-mobile-nav a {
+    transition: none;
+  }
+}

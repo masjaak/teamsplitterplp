@@ -73,7 +73,7 @@ export function MobileShell({
           <header className="plp-app-header plp-v2-header sticky top-0 z-30 h-14 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
             <div className="plp-app-header-inner mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-8">
               <Link to="/home" preload={false} className="plp-app-brand" aria-label="Pak Login Pak">
-                <img src="/plp-logo.png" alt="" />
+                <img src="/plp-logo.png" alt="" width={32} height={32} />
                 <span>Pak Login Pak</span>
               </Link>
               <nav className="plp-desktop-nav plp-v2-desktop-nav" aria-label="Navigasi member">
@@ -94,9 +94,6 @@ export function MobileShell({
                 })}
               </nav>
               <div className="plp-app-header-actions flex items-center gap-2">
-                <span className="plp-status-marker" aria-label="PLP online">
-                  PLP / ONLINE
-                </span>
                 <RouteErrorBoundary fallback={null}>
                   <InboxBell />
                 </RouteErrorBoundary>
@@ -137,6 +134,7 @@ export function MobileShell({
                     >
                       {tab.label}
                     </span>
+                    {active && <span className="plp-m-nav-indicator" aria-hidden />}
                   </Link>
                 </li>
               );
