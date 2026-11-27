@@ -278,9 +278,11 @@ function BracketStatusBadge({
         ? "bg-[var(--surface-frame)] text-[var(--ink-muted)]"
         : "bg-[var(--surface-frame)] text-[var(--ink-secondary)]";
   return (
+    // plp-bracket-status + data-tone: hooks for member-scoped restyling; admin keeps these classes.
     <span
+      data-tone={tone}
       className={
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider " +
+        "plp-bracket-status inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider " +
         cls
       }
     >

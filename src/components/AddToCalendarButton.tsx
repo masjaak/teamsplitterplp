@@ -7,7 +7,7 @@
 // No OAuth, no backend — pure URL generation + browser download.
 
 import { useState, useRef, useEffect } from "react";
-import { Calendar, Download, ExternalLink } from "lucide-react";
+import { ArrowSquareOut, CalendarPlus, DownloadSimple } from "@phosphor-icons/react/ssr";
 import {
   buildGoogleCalendarUrl,
   buildIcsContent,
@@ -73,12 +73,12 @@ export function AddToCalendarButton({
   const buttonClass = (() => {
     switch (variant) {
       case "primary":
-        return "soft-button-primary inline-flex items-center gap-2";
+        return "plp-m-btn";
       case "icon":
-        return "inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]";
+        return "plp-m-icon-btn";
       case "ghost":
       default:
-        return "soft-button-secondary inline-flex items-center gap-2";
+        return "plp-m-btn plp-m-btn--secondary";
     }
   })();
 
@@ -92,13 +92,13 @@ export function AddToCalendarButton({
         aria-expanded={open}
         title="Tambah ke kalender"
       >
-        <Calendar className={variant === "icon" ? "h-4 w-4" : "h-4 w-4"} aria-hidden />
+        <CalendarPlus size={20} aria-hidden />
         {variant !== "icon" && <span>Tambah ke Kalender</span>}
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-lg"
+          className="plp-m-menu"
         >
           <a
             href={googleUrl}
@@ -106,18 +106,18 @@ export function AddToCalendarButton({
             rel="noopener noreferrer"
             onClick={handleGoogle}
             role="menuitem"
-            className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
+            className="plp-m-menu-item"
           >
-            <ExternalLink className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+            <ArrowSquareOut size={20} aria-hidden />
             <span>Google Calendar</span>
           </a>
           <button
             type="button"
             onClick={handleIcs}
             role="menuitem"
-            className="flex w-full items-center gap-2 border-t border-[var(--line)] px-4 py-3 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
+            className="plp-m-menu-item"
           >
-            <Download className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden />
+            <DownloadSimple size={20} aria-hidden />
             <span>Apple / Outlook (.ics)</span>
           </button>
         </div>

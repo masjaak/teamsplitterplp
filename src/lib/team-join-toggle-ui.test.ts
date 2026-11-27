@@ -26,7 +26,9 @@ describe("Member registration card — per-room team-join toggle", () => {
 
   it("renders solo-only copy and a gap-free layout when team join is OFF", () => {
     expect(roomSource).toContain('"Turnamen ini hanya membuka pendaftaran solo."');
-    expect(roomSource).toContain('teamJoinAllowed ? "mt-5 grid gap-2 sm:grid-cols-2" : "mt-5"');
+    expect(roomSource).toContain(
+      'teamJoinAllowed ? "plp-m-reg-actions plp-m-reg-actions--pair" : "plp-m-reg-actions"',
+    );
   });
 
   it("fails closed (solo only) when the effective setting is missing or errored", () => {

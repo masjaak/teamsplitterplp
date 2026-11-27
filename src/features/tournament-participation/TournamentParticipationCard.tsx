@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
+import { CheckSquare, Square } from "@phosphor-icons/react/ssr";
 import { TeamLogo } from "@/components/ui/team-badge";
 import { extractErrorMessage, getDomainErrorCode } from "@/lib/errors";
 import type { BracketMatchRow } from "@/lib/brackets";
@@ -174,7 +175,7 @@ export function TournamentParticipationCard({
 
   if (!isLoaded || participationView === undefined) {
     return (
-      <section className="soft-card p-6 text-sm text-[var(--ink-muted)] sm:p-7">
+      <section className="plp-m-reg-panel plp-m-body-secondary" aria-busy="true">
         Memuat status turney...
       </section>
     );
@@ -182,23 +183,23 @@ export function TournamentParticipationCard({
 
   if (!user || !participationView.isLoggedIn) {
     return (
-      <section className="soft-card p-6 sm:p-7">
-        <p className="eyebrow">Masuk Turney</p>
-        <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Login dulu pak</h2>
+      <section className="plp-m-reg-panel">
+        <p className="plp-m-slide-meta">Masuk Turney</p>
+        <h2 className="plp-m-section-title">Login dulu pak</h2>
         <RoomTournamentSummaryCard summary={tournamentSummary} />
-        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+        <p className="plp-m-body-secondary">
           Biar bisa ikut turney, cek jadwal, dan dapet notif match.
         </p>
         <button
           type="button"
           onClick={() => openSignIn({ fallbackRedirectUrl: `/room/${roomCode}` })}
-          className="soft-button-primary mt-5"
+          className="plp-m-btn"
         >
           Login dengan Gmail
         </button>
         <a
           href={`/sign-up?redirectTo=${encodeURIComponent(`/room/${roomCode}`)}`}
-          className="soft-button-secondary mt-2 inline-flex w-full justify-center"
+          className="plp-m-btn plp-m-btn--secondary"
         >
           Daftar pakai email
         </a>
@@ -208,16 +209,16 @@ export function TournamentParticipationCard({
 
   if (participationView.status === "missing_profile") {
     return (
-      <section className="soft-card p-6 sm:p-7">
-        <p className="eyebrow">Profil Member</p>
-        <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Lengkapi profil dulu pak</h2>
+      <section className="plp-m-reg-panel">
+        <p className="plp-m-slide-meta">Profil Member</p>
+        <h2 className="plp-m-section-title">Lengkapi profil dulu pak</h2>
         <RoomTournamentSummaryCard summary={tournamentSummary} />
-        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+        <p className="plp-m-body-secondary">
           Cukup isi data member PLP sekali aja. Habis itu ikut turney tinggal pilih cara masuk.
         </p>
         <a
           href={`/complete-profile?redirectTo=${encodeURIComponent(`/room/${roomCode}`)}`}
-          className="soft-button-primary mt-5 inline-flex justify-center"
+          className="plp-m-btn"
         >
           Lengkapi Profil
         </a>
@@ -232,40 +233,38 @@ export function TournamentParticipationCard({
       participationView.assignedTeam ??
       "Team";
     return (
-      <section className="soft-card p-6 sm:p-7">
-        <p className="eyebrow">Masuk Turney</p>
-        <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">Team Kamu</h2>
+      <section className="plp-m-reg-panel">
+        <p className="plp-m-slide-meta">Masuk Turney</p>
+        <h2 className="plp-m-section-title">Team Kamu</h2>
         <RoomTournamentSummaryCard summary={tournamentSummary} />
-        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+        <p className="plp-m-body-secondary">
           Tinggal siap-siap match pak. Kalau mau ubah, hubungi admin.
         </p>
-        <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
-          <div className="flex items-center gap-3">
+        <div className="plp-m-reg-team">
+          <div className="plp-m-team-line">
             <TeamLogo team={teamIdentity} size="md" />
             <div>
-              <p className="text-xs text-[var(--ink-muted)]">Nama Team</p>
-              <p className="font-bold text-[var(--ink)]">
+              <p className="plp-m-slide-meta">Nama Team</p>
+              <p className="plp-m-subheading">
                 {participationView.team?.teamName ?? participationView.assignedTeam}
               </p>
               {participationView.team && (
-                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                <p className="plp-m-slide-meta">
                   {participationView.team.rosterCount}/{participationView.team.teamSize} member
                 </p>
               )}
             </div>
           </div>
           {participationView.team && (
-            <div className="mt-4 border-t border-[var(--line)] pt-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                Roster Team
-              </p>
-              <ul className="mt-2 space-y-1 text-sm text-[var(--ink-secondary)]">
+            <div className="plp-m-reg-roster">
+              <p className="plp-m-field-label">Roster Team</p>
+              <ul className="plp-m-player-list">
                 {participationView.team.roster.map((member) => (
                   <li key={`${member.displayName}-${member.isCurrentMember ? "me" : "member"}`}>
                     {member.displayName}
                     {member.assignedRole ? ` · ${member.assignedRole}` : " · Role belum tersedia"}
                     {member.isCurrentMember && (
-                      <span className="ml-2 text-xs font-semibold text-[var(--action)]">Kamu</span>
+                      <span className="plp-m-status plp-m-status--success">Kamu</span>
                     )}
                   </li>
                 ))}
@@ -273,11 +272,11 @@ export function TournamentParticipationCard({
             </div>
           )}
         </div>
-        <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          <a href="#daftar-player" className="soft-button-secondary inline-flex justify-center">
+        <div className="plp-m-reg-actions">
+          <a href="#daftar-player" className="plp-m-btn plp-m-btn--secondary">
             Lihat Team
           </a>
-          <Link to="/jadwal" className="soft-button-primary inline-flex justify-center">
+          <Link to="/jadwal" className="plp-m-btn">
             Cek Jadwal
           </Link>
         </div>
@@ -310,9 +309,9 @@ export function TournamentParticipationCard({
     participationView.tournamentMode === "team" && participationView.teamJoinEnabled === true;
 
   return (
-    <section className="soft-card p-6 sm:p-7">
-      <p className="eyebrow">Masuk Turney</p>
-      <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">
+    <section className="plp-m-reg-panel">
+      <p className="plp-m-slide-meta">Masuk Turney</p>
+      <h2 className="plp-m-section-title">
         {partyMode
           ? "Lu Ikut Bareng Temen"
           : joined
@@ -322,7 +321,7 @@ export function TournamentParticipationCard({
             : "Pilih Cara Ikut Turney"}
       </h2>
       <RoomTournamentSummaryCard summary={tournamentSummary} />
-      <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+      <p className="plp-m-body-secondary">
         {partyMode
           ? "Admin/system bakal coba masukin lu bareng pilihan temen di bawah."
           : joined
@@ -345,11 +344,11 @@ export function TournamentParticipationCard({
       </p>
 
       {participationView.memberProfile && (
-        <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 text-sm">
-          <p className="font-bold text-[var(--ink)]">
+        <div className="plp-m-reg-player">
+          <p className="plp-m-subheading">
             {participationView.memberProfile.ingameNickname}
           </p>
-          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+          <p className="plp-m-slide-meta">
             {participationView.memberProfile.mainRole} ·{" "}
             {participationView.memberProfile.currentRank}
           </p>
@@ -358,14 +357,12 @@ export function TournamentParticipationCard({
 
       {partyMode && participationView.preferredTeammates.length > 0 && (
         <div className="mt-4">
-          <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Temen pilihan
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <p className="plp-m-field-label">Temen pilihan</p>
+          <div className="plp-m-chip-row">
             {participationView.preferredTeammates.map((m) => (
               <span
                 key={m._id}
-                className="rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-3 py-1 text-xs font-semibold text-[var(--ink-secondary)]"
+                className="plp-m-status plp-m-status--neutral"
               >
                 {m.ingameNickname}
               </span>
@@ -375,12 +372,12 @@ export function TournamentParticipationCard({
       )}
 
       {participationView.canEdit && (
-        <div className={teamJoinAllowed ? "mt-5 grid gap-2 sm:grid-cols-2" : "mt-5"}>
+        <div className={teamJoinAllowed ? "plp-m-reg-actions plp-m-reg-actions--pair" : "plp-m-reg-actions"}>
           <button
             type="button"
             onClick={submitSolo}
             disabled={busy !== null}
-            className={joined && !partyMode ? "soft-button-secondary" : "soft-button-primary"}
+            className={joined && !partyMode ? "plp-m-btn plp-m-btn--secondary" : "plp-m-btn"}
           >
             {busy === "solo" ? "Nyimpen..." : partyMode ? "Ubah Jadi Solo" : "Ikut Solo"}
           </button>
@@ -389,7 +386,7 @@ export function TournamentParticipationCard({
               type="button"
               onClick={() => setPartyOpen((v) => !v)}
               disabled={busy !== null}
-              className="soft-button-secondary"
+              className="plp-m-btn plp-m-btn--secondary"
             >
               {partyMode ? "Edit Temen" : joined ? "Ubah Jadi Bareng Temen" : "Bareng Temen"}
             </button>
@@ -398,9 +395,9 @@ export function TournamentParticipationCard({
       )}
 
       {partyOpen && (
-        <div className="mt-5 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
-          <h3 className="font-bold text-[var(--ink)]">Pilih Temen Mabar</h3>
-          <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+        <div className="plp-m-reg-picker">
+          <h3 className="plp-m-subheading">Pilih Temen Mabar</h3>
+          <p className="plp-m-body-secondary">
             Maksimal pilih 4 orang. Pilihan ini tidak mendaftarkan mereka otomatis; temanmu perlu
             daftar sendiri agar masuk pool turnamen.
           </p>
@@ -408,13 +405,14 @@ export function TournamentParticipationCard({
             value={memberSearch}
             onChange={(e) => setMemberSearch(e.target.value)}
             placeholder="Cari nickname atau nama..."
-            className="soft-input mt-3 w-full"
+            className="soft-input"
+            aria-label="Cari member"
           />
-          <div className="mt-3 max-h-72 space-y-2 overflow-auto pr-1">
+          <div className="plp-m-reg-options">
             {options === undefined ? (
-              <p className="py-4 text-center text-sm text-[var(--ink-muted)]">Memuat member...</p>
+              <p className="plp-m-body-secondary">Memuat member...</p>
             ) : options.length === 0 ? (
-              <p className="py-4 text-center text-sm text-[var(--ink-muted)]">
+              <p className="plp-m-body-secondary">
                 Belum ada member lain yang bisa dipilih.
               </p>
             ) : (
@@ -426,32 +424,24 @@ export function TournamentParticipationCard({
                     type="button"
                     onClick={() => toggleMember(m._id)}
                     disabled={busy !== null}
-                    className={
-                      "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 " +
-                      (active
-                        ? "border-[var(--action)] bg-[var(--action)]/10"
-                        : "border-[var(--line)] bg-white/60 hover:bg-white")
-                    }
+                    aria-pressed={active}
+                    className="plp-m-choice plp-m-reg-option"
+                    data-checked={active || undefined}
                   >
                     <span>
-                      <span className="block text-sm font-bold text-[var(--ink)]">
+                      <span className="plp-m-choice-title">
                         {m.ingameNickname}
                       </span>
-                      <span className="block text-xs text-[var(--ink-muted)]">
+                      <span className="plp-m-choice-desc">
                         {m.mainRole} · {m.currentRank}
                         {m.joinedThisTournament ? " · sudah ikut" : " · prefer"}
                       </span>
                     </span>
-                    <span
-                      className={
-                        "grid h-5 w-5 place-items-center rounded-full border text-[11px] font-bold " +
-                        (active
-                          ? "border-[var(--action)] bg-[var(--action)] text-white"
-                          : "border-[var(--line-strong)] text-transparent")
-                      }
-                    >
-                      ✓
-                    </span>
+                    {active ? (
+                      <CheckSquare size={20} weight="fill" aria-hidden />
+                    ) : (
+                      <Square size={20} aria-hidden />
+                    )}
                   </button>
                 );
               })
@@ -461,7 +451,7 @@ export function TournamentParticipationCard({
             type="button"
             onClick={submitParty}
             disabled={busy !== null || selected.length === 0}
-            className="soft-button-primary mt-4 w-full disabled:opacity-50"
+            className="plp-m-btn"
           >
             {busy === "party" ? "Nyimpen..." : "Simpan Pilihan"}
           </button>
@@ -473,21 +463,21 @@ export function TournamentParticipationCard({
           type="button"
           onClick={leave}
           disabled={busy !== null}
-          className="soft-button-destructive mt-4"
+          className="plp-m-btn plp-m-btn--danger"
         >
           {busy === "leave" ? "Keluar..." : "Keluar dari Turney"}
         </button>
       )}
 
       {!joined && !cancelled && (
-        <p className="mt-4 text-xs text-[var(--ink-muted)]">
+        <p className="plp-m-slide-meta">
           {participationView.tournamentMode === "individual"
             ? "Pendaftaran lu sebagai peserta individual."
             : "Pilihan ini buat bantu admin/system bagi team. Masih bisa diubah sebelum team dikunci."}
         </p>
       )}
       {matches.length > 0 && (
-        <p className="mt-3 text-xs text-[var(--ink-muted)]">
+        <p className="plp-m-slide-meta">
           Jadwal match sudah tersedia di bawah.
         </p>
       )}

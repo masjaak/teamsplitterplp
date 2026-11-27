@@ -61,16 +61,16 @@ function PublicParticipantListImpl({
   }, [players]);
 
   if (players.length === 0) {
-    return <div className="soft-card-empty mt-6">Belum ada player yang masuk list.</div>;
+    return <p className="plp-m-body-secondary">Belum ada player yang masuk list.</p>;
   }
 
   const hasTeams = groups.teamGroups.length > 0;
 
   return (
-    <section id="daftar-player" className="mt-6">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold text-[var(--ink)]">Daftar Player</h2>
-        <span className="text-xs text-[var(--ink-muted)]">{players.length} player</span>
+    <section id="daftar-player" className="plp-m-section plp-m-players">
+      <div className="plp-m-section-head">
+        <h2 className="plp-m-section-title">Daftar Player</h2>
+        <span className="plp-m-slide-meta">{players.length} player</span>
       </div>
 
       {hasTeams ? (
@@ -108,7 +108,7 @@ function PublicTeamGroupAccordion({
   }, []);
 
   return (
-    <div className="soft-card-flat mt-3 divide-y divide-[var(--line)]">
+    <div className="plp-m-team-list">
       {teamGroups.map((g) => {
         const id = `team:${g.teamName}`;
         return (
@@ -218,12 +218,12 @@ function PublicTeamGroupCard({
        * wrapper that grew to include the expanded roster) ended up
        * floating in the middle of the player list when the team
        * was expanded. */}
-      <div className="flex items-center gap-2 px-2 py-1 sm:gap-3 sm:px-3">
+      <div className="plp-m-team-row">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
-          className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-[var(--surface-frame)]"
+          className="plp-m-team-toggle"
         >
           <span className="flex min-w-0 items-center gap-3">
             {unassigned ? (
@@ -233,10 +233,8 @@ function PublicTeamGroupCard({
             )}
           </span>
           <span className="flex shrink-0 items-center gap-3">
-            <span className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-              {players.length} player
-            </span>
-            <span className="text-xs font-semibold text-[var(--ink-secondary)]">
+            <span className="plp-m-slide-meta">{players.length} player</span>
+            <span className="plp-m-team-toggle-label">
               {expanded ? "Tutup" : "Lihat"}
             </span>
           </span>
@@ -245,7 +243,7 @@ function PublicTeamGroupCard({
           <button
             type="button"
             onClick={onCopyLineup}
-            className="shrink-0 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)]"
+            className="plp-m-btn plp-m-btn--tertiary"
           >
             Copy lineup
           </button>
@@ -255,8 +253,8 @@ function PublicTeamGroupCard({
        * teams stay DOM-light, which is the whole point of this UX
        * change (page no longer balloons on mobile). */}
       {expanded && (
-        <div className="px-3 pb-3">
-          <ul className="space-y-1.5">
+        <div className="plp-m-team-roster">
+          <ul className="plp-m-player-list">
             {players.map((p) => (
               <PlayerCompactRow key={p.id} player={p} />
             ))}
@@ -265,9 +263,9 @@ function PublicTeamGroupCard({
             <Link
               to="/team/$roomCode/$teamSlug"
               params={{ roomCode, teamSlug: teamName }}
-              className="mt-2 inline-flex text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
+              className="plp-m-text-link"
             >
-              Lihat halaman tim →
+              Lihat halaman tim
             </Link>
           )}
         </div>
@@ -283,7 +281,7 @@ function PublicFlatPlayerList({ players }: { players: Player[] }) {
   const hasMore = players.length > PREVIEW_COUNT;
   return (
     <>
-      <ul className="mt-3 space-y-1.5">
+      <ul className="plp-m-player-list">
         {visible.map((p) => (
           <PlayerCompactRow key={p.id} player={p} />
         ))}
@@ -292,7 +290,7 @@ function PublicFlatPlayerList({ players }: { players: Player[] }) {
         <button
           type="button"
           onClick={() => setShowAll((v) => !v)}
-          className="soft-button-secondary mt-3 w-full"
+          className="plp-m-btn plp-m-btn--secondary"
         >
           {showAll
             ? "Sembunyikan daftar"
@@ -313,26 +311,19 @@ function PlayerCompactRow({ player }: { player: Player }) {
   const topBadge = topBadgeOf(usePlayerBadgesFor(player.nickname));
   return (
     <li
-      className={
-        "rounded-lg border bg-[var(--surface-frame)] px-3 py-2 " +
-        (topBadge
-          ? BADGE_STYLE[topBadge.tier].ring +
-            " border-transparent " +
-            BADGE_STYLE[topBadge.tier].glow
-          : "border-[var(--line)]")
-      }
+      className={"plp-m-player-row" + (topBadge ? " " + BADGE_STYLE[topBadge.tier].ring : "")}
     >
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="plp-m-player-line">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+          <div className="plp-m-player-name">
             <span className="truncate">{primary}</span>
             <PlayerBadgeChip nickname={player.nickname} size="xs" />
           </div>
-          {secondary && <div className="truncate text-xs text-[var(--ink-muted)]">{secondary}</div>}
+          {secondary && <div className="plp-m-player-meta">{secondary}</div>}
         </div>
-        <span className="shrink-0 text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+        <span className="plp-m-player-meta plp-m-player-rank">
           {player.rank}
-          {!player.is_valid && <span className="ml-1 text-destructive">· Invalid</span>}
+          {!player.is_valid && <span className="plp-m-player-invalid"> · Invalid</span>}
         </span>
       </div>
     </li>

@@ -266,3 +266,21 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-board {
 body :is(.plp-app-shell, .plp-m-scope) .plp-m-board .rounded-2xl {
   border-radius: var(--m-radius-surface);
 }
+
+/* Shared bracket status chip ("SELESAI", "BYE"): Pen status tag inside member
+ * pages only; admin keeps the original pill via its own classes. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-board .plp-bracket-status {
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-board .plp-bracket-status[data-tone="success"] {
+  background: var(--m-status-success-surface);
+  color: var(--m-status-success);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-board .plp-bracket-status:not([data-tone="success"]) {
+  background: var(--m-surface-subtle);
+  color: var(--m-text-secondary);
+}

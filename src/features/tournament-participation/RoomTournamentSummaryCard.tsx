@@ -22,25 +22,38 @@ export function RoomTournamentSummaryCard({
 }) {
   if (!summary) return null;
 
+  // Pen rGeit "Registration metadata": label/value pairs, no inner card.
   return (
-    <div className="mb-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
-      <p className="eyebrow">Turnamen</p>
-      <h3 className="mt-1 break-words font-bold text-[var(--ink)]">{summary.tournamentName}</h3>
-      <div className="mt-2 space-y-1 text-xs text-[var(--ink-secondary)]">
-        <p>Mode: {summary.participantMode === "team" ? "Team" : "Individual"}</p>
-        <p>
-          Status: {TOURNAMENT_STATUS_LABEL[summary.tournamentStatus] ?? summary.tournamentStatus}
-        </p>
-        <p>Pendaftaran: {summary.registrationStatus === "open" ? "Dibuka" : "Ditutup"}</p>
+    <div className="plp-m-reg-summary">
+      <p className="plp-m-body-secondary">
+        {summary.teamGenerationExpectation === "after_registration_closes"
+          ? "Team akan dibagi setelah pendaftaran ditutup."
+          : "Tidak ada pembagian team untuk mode individual."}
+      </p>
+      <dl className="plp-m-fields">
+        <div className="plp-m-field">
+          <dt>Turnamen</dt>
+          <dd>{summary.tournamentName}</dd>
+        </div>
+        <div className="plp-m-field">
+          <dt>Mode turnamen</dt>
+          <dd>{summary.participantMode === "team" ? "Team" : "Individual"}</dd>
+        </div>
+        <div className="plp-m-field">
+          <dt>Status</dt>
+          <dd>{TOURNAMENT_STATUS_LABEL[summary.tournamentStatus] ?? summary.tournamentStatus}</dd>
+        </div>
+        <div className="plp-m-field">
+          <dt>Pendaftaran</dt>
+          <dd>{summary.registrationStatus === "open" ? "Dibuka" : "Ditutup"}</dd>
+        </div>
         {summary.registrationDeadline ? (
-          <p>Batas pendaftaran: {formatDeadline(summary.registrationDeadline)}</p>
+          <div className="plp-m-field">
+            <dt>Batas pendaftaran</dt>
+            <dd>{formatDeadline(summary.registrationDeadline)}</dd>
+          </div>
         ) : null}
-        <p>
-          {summary.teamGenerationExpectation === "after_registration_closes"
-            ? "Team akan dibagi setelah pendaftaran ditutup."
-            : "Tidak ada pembagian team untuk mode individual."}
-        </p>
-      </div>
+      </dl>
     </div>
   );
 }

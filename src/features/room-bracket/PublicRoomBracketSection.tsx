@@ -150,26 +150,20 @@ function PublicBracketSectionImpl({
   }
 
   return (
-    <section className="mt-6">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-[var(--ink)]">
-          Jadwal Match
-          {isDraftPublic && (
-            <span className="ml-2 inline-flex items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-              Belum dimulai
-            </span>
-          )}
-        </h2>
+    <section className="plp-m-section plp-m-board">
+      <div className="plp-m-section-head">
+        <h2 className="plp-m-section-title">Jadwal Match</h2>
         <button
           type="button"
           onClick={onCopySchedule}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)]"
+          className="plp-m-btn plp-m-btn--tertiary"
         >
           Copy jadwal
         </button>
       </div>
+      {isDraftPublic && <span className="plp-m-status plp-m-status--neutral">Belum dimulai</span>}
       {isDraftPublic && publicDisplay.kind === "draft" && (
-        <p className="mt-2 rounded-[10px] border border-dashed border-[var(--line-strong)] bg-[var(--surface-frame)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
+        <p className="plp-m-feedback plp-m-feedback--neutral">
           {publicDisplay.message}
         </p>
       )}
@@ -180,19 +174,14 @@ function PublicBracketSectionImpl({
         <div
           role="tablist"
           aria-label="Tampilan jadwal"
-          className="mt-3 inline-flex rounded-full border border-[color:var(--line-strong)] bg-[var(--surface)] p-0.5 text-xs font-semibold"
+          className="plp-m-segmented"
         >
           <button
             role="tab"
             type="button"
             aria-selected={viewMode === "board"}
             onClick={() => setViewMode("board")}
-            className={
-              "rounded-full px-3 py-1 transition-colors " +
-              (viewMode === "board"
-                ? "bg-[var(--surface-frame)] text-[var(--ink)]"
-                : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
-            }
+
           >
             Board
           </button>
@@ -201,12 +190,7 @@ function PublicBracketSectionImpl({
             type="button"
             aria-selected={viewMode === "list"}
             onClick={() => setViewMode("list")}
-            className={
-              "rounded-full px-3 py-1 transition-colors " +
-              (viewMode === "list"
-                ? "bg-[var(--surface-frame)] text-[var(--ink)]"
-                : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
-            }
+
           >
             List
           </button>
@@ -215,7 +199,7 @@ function PublicBracketSectionImpl({
       {bracket.status === "Finished" &&
         bracket.championTeamName &&
         (winnerPhotoLandscapeUrl || winnerPhotoPortraitUrl ? (
-          <figure className="mt-3 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+          <figure className="plp-m-room-champion-photo">
             <picture>
               {winnerPhotoPortraitUrl && (
                 <source media="(orientation: portrait)" srcSet={winnerPhotoPortraitUrl} />
@@ -227,8 +211,8 @@ function PublicBracketSectionImpl({
                 loading="lazy"
               />
             </picture>
-            <figcaption className="flex items-center justify-between gap-2 border-t border-[var(--line)] px-3 py-2">
-              <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">Juara</span>
+            <figcaption className="plp-m-room-champion">
+              <span className="plp-m-slide-meta">Juara</span>
               <button
                 type="button"
                 onClick={() => setLineupTeam(bracket.championTeamName ?? null)}
@@ -240,8 +224,8 @@ function PublicBracketSectionImpl({
             </figcaption>
           </figure>
         ) : (
-          <div className="soft-card mt-3 flex items-baseline justify-between">
-            <span className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">Juara</span>
+          <div className="plp-m-room-champion">
+            <span className="plp-m-slide-meta">Juara</span>
             <button
               type="button"
               onClick={() => setLineupTeam(bracket.championTeamName ?? null)}

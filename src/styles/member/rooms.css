@@ -243,3 +243,306 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-panel {
     transition: none;
   }
 }
+
+/* REFINE-01 — embedded room components (participation, schedule, players,
+ * attendance, confirmation, calendar). All member-only callers. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-detail {
+  /* Legacy tokens still read by nested bracket/team badges. */
+  --surface: var(--m-surface-raised);
+  --surface-frame: var(--m-surface-subtle);
+  --line: var(--m-border-default);
+  --line-strong: var(--m-border-control);
+  --ink: var(--m-text-primary);
+  --ink-secondary: var(--m-text-secondary);
+  --ink-muted: var(--m-text-secondary);
+}
+/* Pen XrU99 "Own registration": subtle surface, 12 radius, 24 padding, 16 gap. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-radius: var(--m-radius-surface);
+  padding: 24px;
+  background: var(--m-surface-subtle);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-icon {
+  flex: none;
+  color: var(--m-status-success);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-summary,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-player,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-roster,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-team,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-summary .plp-m-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-team,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-picker {
+  gap: 12px;
+  border-top: 1px solid var(--m-border-default);
+  padding-top: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-actions > .plp-m-btn,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-panel > .plp-m-btn {
+  flex: 1 1 180px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-options {
+  display: flex;
+  max-height: 18rem;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-option {
+  justify-content: space-between;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-attendance {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-attendance > .plp-m-btn {
+  align-self: stretch;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-confirm-grid {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-panel .plp-m-fields,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-confirm-grid .plp-m-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Section heads for "Jadwal Match" / "Daftar Player". */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* Board/List view switch — same treatment as the desktop room filter tabs. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-segmented > button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--m-radius-control);
+  padding: 0 16px;
+  background: transparent;
+  color: var(--m-text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-segmented > button[aria-selected="true"] {
+  border-color: var(--m-text-primary);
+  background: var(--m-accent-primary);
+  color: var(--m-text-primary);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-segmented > button:focus-visible {
+  outline: 2px solid var(--m-text-primary);
+  outline-offset: 2px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-champion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--m-border-default);
+  border-bottom: 1px solid var(--m-border-default);
+  padding: 12px 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-champion-photo {
+  overflow: hidden;
+  margin: 0;
+  border-radius: var(--m-radius-surface);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-champion-photo img {
+  display: block;
+  width: 100%;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-champion-photo .plp-m-room-champion {
+  border-top: 0;
+  padding: 12px 16px;
+  background: var(--m-surface-raised);
+}
+
+/* Pen g7Sob "Roster preview": ruled rows, 12px vertical padding. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--m-border-default);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-list > * {
+  border-bottom: 1px solid var(--m-border-default);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-toggle {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--m-text-primary);
+  text-align: left;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-toggle:focus-visible {
+  outline: 2px solid var(--m-text-primary);
+  outline-offset: 2px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-toggle > span:last-child {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-toggle-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-player-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-player-row {
+  border-bottom: 1px solid var(--m-border-default);
+  padding: 12px 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-player-row:last-child {
+  border-bottom: 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-player-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-player-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-player-name > .truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-player-meta {
+  overflow: hidden;
+  color: var(--m-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-player-rank {
+  flex: none;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-player-invalid {
+  color: var(--m-status-error);
+}
+
+/* Calendar menu (Tambah ke Kalender): raised surface, ruled items. */
+/* Both callers put the button at the start of a row, so open toward the end. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-menu {
+  position: absolute;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  width: 240px;
+  flex-direction: column;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--m-border-control);
+  border-radius: var(--m-radius-surface);
+  background: var(--m-surface-raised);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-menu-item {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  padding: 0 16px;
+  background: transparent;
+  color: var(--m-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-menu-item + .plp-m-menu-item {
+  border-top: 1px solid var(--m-border-default);
+}
+@media (hover: hover) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-menu-item:hover {
+    background: var(--m-surface-subtle);
+  }
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-menu-item:focus-visible {
+  outline: 2px solid var(--m-text-primary);
+  outline-offset: -2px;
+}
+/* The bracket board scrolls inside itself; keep its min-content from widening the page. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-detail .plp-m-board,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-detail .plp-m-board > * {
+  min-width: 0;
+  max-width: 100%;
+}
+/* plp-m-section aligns children to start; these rows span the column. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-detail :is(.plp-m-section-head, .plp-m-room-champion, .plp-m-room-champion-photo, .plp-m-team-list) {
+  align-self: stretch;
+}

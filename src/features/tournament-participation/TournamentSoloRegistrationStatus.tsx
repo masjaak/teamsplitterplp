@@ -1,5 +1,4 @@
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { CheckCircle } from "@phosphor-icons/react/ssr";
 import { RoomTournamentSummaryCard } from "./RoomTournamentSummaryCard";
 import type { RoomTournamentSummary, TournamentParticipationView } from "./types";
 
@@ -23,11 +22,12 @@ export function TournamentSoloRegistrationStatus({
   const locked = participation.rosterStatus === "locked";
   const profile = participation.memberProfile;
   return (
-    <section className="soft-card p-4 sm:p-6" aria-label="Status pendaftaran tournament">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="plp-m-reg-panel" aria-label="Status pendaftaran tournament">
+      <div className="plp-m-reg-head">
+        {joined ? <CheckCircle size={24} weight="fill" className="plp-m-reg-icon" aria-hidden /> : null}
         <div>
-          <p className="eyebrow">Pendaftaran solo</p>
-          <h2 className="mt-1 text-xl font-bold text-[var(--ink)]">
+          <p className="plp-m-slide-meta">Pendaftaran solo</p>
+          <h2 className="plp-m-section-title">
             {waiting
               ? "Kamu masuk waiting list"
               : joined
@@ -35,12 +35,12 @@ export function TournamentSoloRegistrationStatus({
                 : "Daftar tournament"}
           </h2>
         </div>
-        <Badge variant="outline">
-          {waiting ? "Waiting list" : joined ? "Peserta utama" : "Solo"}
-        </Badge>
       </div>
+      <span className={`plp-m-status plp-m-status--${joined ? "success" : "neutral"}`}>
+        {waiting ? "Waiting list" : joined ? "Peserta utama" : "Solo"}
+      </span>
       <RoomTournamentSummaryCard summary={summary} />
-      <p className="mt-3 text-sm text-[var(--ink-secondary)]">
+      <p className="plp-m-body-secondary">
         {waiting
           ? "Kuota utama penuh. Admin memilih peserta untuk promosi saat ada tempat kosong. Promosi tidak otomatis."
           : joined
@@ -52,38 +52,43 @@ export function TournamentSoloRegistrationStatus({
               : "Pendaftaran sedang ditutup."}
       </p>
       {waiting && (
-        <p className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-sm font-semibold">
+        <p className="plp-m-subheading">
           Nomor antrean: {participation.queueOrder ?? "—"}
         </p>
       )}
       {locked && (
-        <p className="mt-3 text-sm font-semibold">
+        <p className="plp-m-feedback plp-m-feedback--warning plp-m-feedback-title">
           Roster terkunci. Hubungi admin untuk perubahan peserta.
         </p>
       )}
       {profile && (
-        <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-sm">
-          <p className="font-semibold">{profile.ingameNickname}</p>
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        <div className="plp-m-reg-player">
+          <p className="plp-m-subheading">{profile.ingameNickname}</p>
+          <p className="plp-m-body-secondary">
             {profile.mainRole} · {profile.currentRank}
           </p>
         </div>
       )}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="plp-m-reg-actions">
         {!waiting && !joined && participation.canEdit && !locked && (
-          <Button onClick={() => void onRegister()} disabled={busy}>
+          <button type="button" className="plp-m-btn" onClick={() => void onRegister()} disabled={busy}>
             {busy ? "Mendaftar…" : "Daftar solo"}
-          </Button>
+          </button>
         )}
         {(waiting || joined) && participation.canLeave && !locked && (
-          <Button variant="destructive" onClick={() => void onCancel()} disabled={busy}>
+          <button
+            type="button"
+            className="plp-m-btn plp-m-btn--danger"
+            onClick={() => void onCancel()}
+            disabled={busy}
+          >
             Batalkan pendaftaran
-          </Button>
+          </button>
         )}
         {hasMatches && (
-          <Button asChild variant="outline">
-            <a href="#tournament-bracket">Lihat jadwal & bracket</a>
-          </Button>
+          <a href="#tournament-bracket" className="plp-m-btn plp-m-btn--secondary">
+            Lihat jadwal & bracket
+          </a>
         )}
       </div>
     </section>

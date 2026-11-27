@@ -57,9 +57,9 @@ export function SubmittedConfirmationCard({
   }
 
   return (
-    <div className="soft-card p-6 text-sm sm:p-7">
+    <div className="plp-m-reg-panel">
       {/* Top: title */}
-      <p className="font-semibold" style={{ color: "var(--ink)" }}>
+      <p className="plp-m-section-title">
         Data kamu sudah masuk list mabar.
       </p>
 
@@ -70,62 +70,59 @@ export function SubmittedConfirmationCard({
       <div
         className={
           vm.kind === "HasTeam"
-            ? "mt-4 grid grid-cols-[80px_minmax(0,1fr)] items-start gap-4 sm:gap-5"
-            : "mt-4"
+            ? "plp-m-confirm-grid"
+            : undefined
         }
       >
         {vm.kind === "HasTeam" && <TeamLogo team={vm.teamName} size="xl" />}
         <div className="min-w-0">
           <p
-            className="text-base font-semibold"
-            style={{ color: "var(--ink)", overflowWrap: "anywhere" }}
+            className="plp-m-subheading"
+            style={{ overflowWrap: "anywhere" }}
           >
             {vm.nickname}
           </p>
-          <div className="mt-1">
+          <div>
             <PlayerBadgeChip nickname={vm.nickname} />
           </div>
           {vm.kind === "HasTeam" && (
-            <dl className="mt-2 space-y-1 text-sm">
-              <div className="flex flex-wrap gap-x-2">
-                <dt className="text-[var(--ink-muted)]">Team:</dt>
-                <dd
-                  className="font-semibold text-[var(--ink)]"
-                  style={{ overflowWrap: "anywhere" }}
-                >
+            <dl className="plp-m-fields">
+              <div className="plp-m-field">
+                <dt>Team</dt>
+                <dd style={{ overflowWrap: "anywhere" }}>
                   {vm.teamName}
                 </dd>
               </div>
-              <div className="flex flex-wrap gap-x-2">
-                <dt className="text-[var(--ink-muted)]">Role final:</dt>
-                <dd className="font-semibold text-[var(--ink)]">{vm.finalRole}</dd>
+              <div className="plp-m-field">
+                <dt>Role final</dt>
+                <dd>{vm.finalRole}</dd>
               </div>
             </dl>
           )}
           {vm.kind === "Cadangan" && (
-            <dl className="mt-2 space-y-1 text-sm">
-              <div className="flex flex-wrap gap-x-2">
-                <dt className="text-[var(--ink-muted)]">Status:</dt>
-                <dd className="font-semibold text-[var(--ink)]">Cadangan</dd>
+            <dl className="plp-m-fields">
+              <div className="plp-m-field">
+                <dt>Status</dt>
+                <dd>Cadangan</dd>
               </div>
               {vm.preferRoles && (
-                <div className="flex flex-wrap gap-x-2">
-                  <dt className="text-[var(--ink-muted)]">Prefer role:</dt>
-                  <dd className="font-medium text-[var(--ink)]">{vm.preferRoles}</dd>
+                <div className="plp-m-field">
+                  <dt>Prefer role</dt>
+                  <dd>{vm.preferRoles}</dd>
                 </div>
               )}
             </dl>
           )}
           {vm.kind === "Waiting" && (
-            <dl className="mt-2 space-y-1 text-sm">
-              <div className="flex flex-wrap gap-x-2">
-                <dt className="text-[var(--ink-muted)]">Status:</dt>
-                <dd className="font-semibold text-[var(--ink)]">Menunggu admin split team</dd>
+            <dl className="plp-m-fields">
+              <div className="plp-m-field">
+                <dt>Status</dt>
+                <dd>Menunggu admin split team</dd>
               </div>
               {vm.preferRoles && (
-                <div className="flex flex-wrap gap-x-2">
-                  <dt className="text-[var(--ink-muted)]">Prefer role:</dt>
-                  <dd className="font-medium text-[var(--ink)]">{vm.preferRoles}</dd>
+                <div className="plp-m-field">
+                  <dt>Prefer role</dt>
+                  <dd>{vm.preferRoles}</dd>
                 </div>
               )}
             </dl>
@@ -135,7 +132,7 @@ export function SubmittedConfirmationCard({
       </div>
 
       {/* Bottom: helper / what's next. */}
-      <p className="mt-4 text-xs" style={{ color: "var(--ink-muted)" }}>
+      <p className="plp-m-body-secondary">
         {tail}
       </p>
 
@@ -315,11 +312,11 @@ function ShareMyTeamButton({
   }
 
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
+    <div className="plp-m-reg-actions">
       <button
         type="button"
         onClick={onCopy}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)]"
+        className="plp-m-btn plp-m-btn--secondary"
       >
         Share team gue
       </button>
@@ -327,7 +324,7 @@ function ShareMyTeamButton({
         type="button"
         onClick={onDownload}
         disabled={downloading}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-frame)] disabled:cursor-not-allowed disabled:opacity-60"
+        className="plp-m-btn plp-m-btn--secondary"
       >
         {downloading ? "Membuat card..." : "Download card"}
       </button>
