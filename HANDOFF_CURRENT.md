@@ -6,6 +6,14 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Migration closure status (2026-11-27, Claude Code) — READ FIRST
+
+- 9/11 gates. See docs/MIGRATION-CLOSURE.md. Production `dpl_APXNukLmYaUhFf3quS3Hxq3J4wHd` / `dcdf26b`.
+- <a id="hermes-fresh-delivery-2026-11-27"></a>hermes_guardian_jobs_verified PASSED: owner test member `hihu` profile kx76cqfd → hermesOutboundEvents ss7cbt2m delivered 01:54:58Z to admin group, ack persisted, 1 delivery since cutover.
+- Blocked only on owner fixtures: second member session (clerk_auth_rls_verified), Analytics-only admin (full_e2e_regression_verified).
+- Canonical: visual workstream local `96be682` contains all migration hotfixes; origin/production/plp-canonical does not — they push/release it.
+- Next workstream: member redesign per docs/BASELINE-member-redesign.md (incl. MEMBER-PERF-001). Delivery beyond admin-group alerts stays OFF until owner activates.
+
 ## "Loading profil lu Pak..." fix released (2026-11-27, Claude Code)
 
 - Root cause: SignedInWithProfileGate subscribes getMyProfile in a child effect, before ConvexProviderWithClerk's setAuth effect, so the first request carried no token ("Unauthorized"). When the token arrived, PlpRuntimeClient.invalidate() reused that still-in-flight request (`inFlight ??=`) and the gate kept the unauthenticated result. Fix `dcdf26b`: invalidation during a flight marks the watch stale and refetches. Regression test in plp-runtime-client.test.ts.

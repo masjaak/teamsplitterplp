@@ -84,3 +84,12 @@ Routes without listed functions delegate to feature components. Member business 
 - Keep identity on the server (Clerk token); never send identity fields as authorization.
 - Keep `RootApp` SPA-shell hydration logic (`getRootRenderPath`) and the `/` landing untouched.
 - Verify with `npm test`, the admin crawl (`scripts/e2e/admin-supabase-crawl.mjs`) and member E2E before release.
+
+## Production baseline update (2026-11-27)
+- Deployment `dpl_APXNukLmYaUhFf3quS3Hxq3J4wHd` / `dcdf26b`. Member fixes since baseline: signed-out redirect to /sign-up?redirectTo (85620dc); app-launch uses the canonical runtime, Clerk nested routes `sign-up.$`/`sign-in.$`, assets 404 + SW HTML guard + preload reload (ba11420); runtime client refetches queries invalidated mid-flight — fixes "Loading profil lu Pak..." (dcdf26b).
+- Profile gate contract: `undefined` = loading, `null` = confirmed absent → complete-profile, error → RouteErrorBoundary (never treated as absent). Queries may start before Clerk auth; the client re-runs them when auth arrives.
+- Redesign must keep: route files `sign-up.$.tsx`/`sign-in.$.tsx`, `public/sw.js` HTML guard + CACHE_VERSION bump per SW change, `vercel.json` rewrite excluding `/assets/`.
+
+## Deferred performance backlog
+### MEMBER-PERF-001 — login / Google OAuth perceived slowness (P2)
+Owner: after logout, the login page and Google login feel slow. Not a functional failure. Measure before changing (cold vs warm start, time to interactive form, logout→login ready, OAuth callback→home, profile lookup latency); then investigate Clerk init, token acquisition, profile query waterfall, bundle size/code splitting, splash minimum duration. Do not replace Clerk, weaken security, or reintroduce auth races.
