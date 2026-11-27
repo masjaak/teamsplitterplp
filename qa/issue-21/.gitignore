@@ -1,0 +1,5 @@
+browser*/
+native/
+*.png
+*.webm
+firefox-diagnostic.json

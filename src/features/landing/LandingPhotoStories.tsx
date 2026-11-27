@@ -1,12 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import {
-  rebaseStoryProgress,
-  storyIndex,
-  storyTravel,
-  type ManualStoryAnchor,
-} from "./photoStoryProgress";
+import { useStoryScroll } from "./useStoryScroll";
 import type { LandingEditorialCollection, PhotoStory } from "./landingEditorialTypes";
 
 const EMPTY_STORIES: PhotoStory[] = [];
@@ -19,12 +14,7 @@ export function LandingPhotoStories({
   children?: ReactNode;
 }) {
   const stories = collection.status === "ready" ? collection.items : EMPTY_STORIES;
-  const track = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const physical = useRef(0);
-  const anchor = useRef<ManualStoryAnchor | undefined>(undefined);
   const selectedRef = useRef<string | undefined>(undefined);
-  const [enhanced, setEnhanced] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [previous, setPrevious] = useState<PhotoStory | undefined>(undefined);
   const [pending, setPending] = useState<PhotoStory | undefined>(undefined);
@@ -32,57 +22,17 @@ export function LandingPhotoStories({
   const [showAll, setShowAll] = useState(false);
   const story = stories.find((item) => item.id === selected) ?? stories[0];
 
-  useEffect(() => {
-    if (!stories.length) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    const read = () => {
-      frame = 0;
-      if (!track.current || !stage.current) return;
-      const height = stage.current.getBoundingClientRect().height;
-      const travel = storyTravel(stories.length, height);
-      track.current.style.setProperty("--plp-story-stage-height", `${height}px`);
-      track.current.style.setProperty("--plp-story-travel", `${travel}px`);
-      const enabled = !reduceMotion.matches && stories.length > 0;
-      setEnhanced((current) => (current === enabled ? current : enabled));
-      if (!enabled) return;
-      const raw = -track.current.getBoundingClientRect().top / Math.max(1, travel);
-      const progress = Math.max(0, Math.min(1, raw));
-      physical.current = progress;
-      if ((raw < 0 || raw > 1) && anchor.current) return;
-      const next =
-        stories[storyIndex(rebaseStoryProgress(progress, anchor.current), stories.length)];
-      if (next && next.id !== selectedRef.current) {
-        const old = stories.find((item) => item.id === selectedRef.current);
-        setPrevious(old);
-        selectedRef.current = next.id;
-        setSelected(next.id);
-      }
-    };
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(read);
-    };
-    const observer =
-      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(schedule);
-    if (stage.current) observer?.observe(stage.current);
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    reduceMotion.addEventListener("change", schedule);
-    schedule();
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer?.disconnect();
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      reduceMotion.removeEventListener("change", schedule);
-    };
-  }, [stories]);
+  const { track, stage, enhanced, select } = useStoryScroll(stories.length, (index) => {
+    const next = stories[index];
+    if (!next || next.id === selectedRef.current) return;
+    setPrevious(stories.find((item) => item.id === selectedRef.current));
+    selectedRef.current = next.id;
+    setSelected(next.id);
+  });
 
   useEffect(() => {
     if (!stories.some((item) => item.id === selectedRef.current)) {
       const next = stories[0];
-      anchor.current = undefined;
-      physical.current = 0;
       selectedRef.current = next?.id;
       setSelected(next?.id);
       setPrevious(undefined);
@@ -151,17 +101,7 @@ export function LandingPhotoStories({
     setPending(item);
   };
   const commit = (item: PhotoStory) => {
-    const height = stage.current?.getBoundingClientRect().height ?? window.innerHeight;
-    const travel = storyTravel(stories.length, height);
-    const progress = track.current
-      ? Math.max(0, Math.min(1, -track.current.getBoundingClientRect().top / Math.max(1, travel)))
-      : physical.current;
-    const index = stories.findIndex((story) => story.id === item.id);
-    physical.current = progress;
-    anchor.current = { physical: progress, selected: (index + 0.5) / stories.length };
-    setPrevious(story);
-    selectedRef.current = item.id;
-    setSelected(item.id);
+    select(stories.findIndex((story) => story.id === item.id));
     setPending(undefined);
     setMessage(undefined);
   };
@@ -231,6 +171,19 @@ export function LandingPhotoStories({
               </div>
             ) : null}
           </div>
+          {stories
+            .filter((_, index) => Math.abs(index - selectedIndex) === 1)
+            .map((item) =>
+              item.imageUrl ? (
+                <link
+                  key={item.id}
+                  rel="preload"
+                  as="image"
+                  fetchPriority="low"
+                  href={item.imageUrl}
+                />
+              ) : null,
+            )}
           {pending ? (
             <>
               <p className="plp-photo-status" role="status">
@@ -317,7 +270,7 @@ function Story({
           alt={story.altText}
           width={1280}
           height={640}
-          loading="lazy"
+          loading="eager"
           decoding="async"
           style={{ objectPosition: story.objectPosition ?? "center" }}
           onError={() => {

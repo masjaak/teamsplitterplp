@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { actionGeneric, anyApi, internalMutationGeneric } from "convex/server";
 import { v } from "convex/values";
 import { MemoryStore } from "../../supabase/runtime/database";
 import { buildRegistry } from "../../supabase/runtime/invoke";
 import { runTick, type CronSpec } from "../../supabase/runtime/scheduler";
+
+afterEach(() => vi.restoreAllMocks());
 
 let actionRuns = 0;
 const modules = {
@@ -113,6 +115,8 @@ describe("runtime scheduler tick", () => {
       { name: "noon", path: "jobs:chain", schedule: { type: "daily", hourUTC: 5, minuteUTC: 0 } },
     ];
     const t0 = Date.UTC(2026, 10, 27, 4, 0);
+    // Chained runAfter jobs must share the fixture clock, regardless of the real date.
+    vi.spyOn(Date, "now").mockReturnValue(t0);
     await runTick(registry, deps, crons, t0);
     await runTick(registry, deps, crons, t0 + 60_000);
     expect(await store.scan("auditLogs")).toHaveLength(1); // interval ran once, noon not yet due

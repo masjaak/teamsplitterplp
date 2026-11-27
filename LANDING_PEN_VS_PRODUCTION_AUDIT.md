@@ -49,3 +49,15 @@ Production baseline audit: 2026-11-24. Final frontend QA: 2026-11-25. Production
 - The authenticated Vercel project has 10 public `VITE_*` environment bindings scoped only to Preview deployments for `fix/plp-pen-native-production-sync`, copied from the existing READY staging branch configuration authorized in PR #11. No Production targets or values were changed. The final Preview at `8298cdb` is READY; the PR remains unmerged pending owner visual acceptance.
 - Frontend regression evidence: 4,445 tests passed in the full serial Vitest suite; the CSP and Champion fallback focused suites pass, as do targeted ESLint and typecheck. The production build, artifact contract, desktop/mobile visual contract (0.000% diff at 375, 390, 430, 768, 1280, 1440, and 1920px), env safety, stable-route checks, and 50-route smoke all passed. Route smoke used reduced motion because its isolated Chromium blocks WebGL; normal-motion local and deployed previews separately rendered one WebGL2 canvas.
 - The production release guard was not satisfied from this isolated feature branch. It fails closed without `.vercel/project.json` and is explicitly restricted to the canonical production worktree and branch. The PR remains unmerged, and production was not changed.
+
+## Issue 21 implementation — 2026-11-27
+
+The current correction preserves the live `0394a83e` protected sections and adds
+fullscreen Champions Season 1–3 with native-verified artwork, shared reversible
+Gallery/Champions scroll ownership, author-resolved public avatars, and review
+rotation that recovers after manual selection and delayed data arrival. The
+standalone visible pause control is replaced by a focus-visible accessible control.
+Gallery sourcing was skipped at the owner's direction; its honest fullscreen
+empty state is retained. Final release status and actual browser results are
+recorded in `qa/issue-21/README.md`; prior audit PASS labels do not establish
+acceptance of this new correction.

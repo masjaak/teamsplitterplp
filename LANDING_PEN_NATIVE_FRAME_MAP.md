@@ -48,3 +48,34 @@ Verified 2026-11-24 through the authenticated Pen.dev MCP connection. Native `.p
 - No V06.3-F or V06.3-G `.pen` was found. V06.1 is the latest inspected native Hero/Hall specification; V06.3-G is an implementation prototype only.
 - No native Gallery frame supersedes `S7yH8`/`AEO5j`. The owner direction from 2026-11-23, restated in this task, is the source for the latest Gallery outer layout.
 - No backend CMS projection was added or changed. The exact public fields still needed for Gallery, per-region map data, current Champions, and merch remain with the integration owner.
+
+## Issue 21 correction — 2026-11-27
+
+Native Middle V02 was reopened through authenticated Pen MCP, including Gallery
+`rxYu9`, `S7yH8`, `cuD9C`, `TymLC`, `AEO5j`, Champions `SiKbc`, and Reviews
+`pUI0r` / `MrDJt` in `l064k`. No newer Testimonials composition was present.
+Owner fullscreen and autoplay feedback supersedes older static/mobile/no-autoplay
+motion annotations; native typography, artwork panel, padding and attribution remain authoritative.
+
+- `LandingPhotoStories` and `LandingChampions` share `useStoryScroll`: one viewport
+  of travel per actual story, final hold, reversible progress and anchored manual
+  selection. Empty Gallery remains fullscreen in normal flow. Reduced motion and
+  content taller than the viewport use accessible manual selection in normal flow.
+- Champions fills a 100svh dark stage. The bordered artwork treatment is confirmed
+  by `SiKbc`, rather than inferred from an implementation screenshot. Native member
+  V01.3 `ibCf3`, `v1bm9`, and `j2mXhj` verify the approved Season 1–3 assets:
+  Push Rank RT, Kredit Immortal, Kerja Bakti Turtle. Landing order is 1 → 2 → 3,
+  as explicitly requested, with `/history` retained.
+- Reviews retains native quote/byline geometry and 180ms whole-story crossfade.
+  Manual navigation resumes after transient focus/visibility stops clear; explicit
+  pause/resume remains available to keyboard and screen-reader users and appears
+  on keyboard focus only. Resting a pointer over the quote does not permanently pause it.
+- The owner authorized the one-field public RPC correction. Avatar identity is
+  resolved inside the existing consent/publication boundary by exact author ID,
+  with only the public Clerk image URL projected. Author IDs/private profiles are
+  never sent to the browser. RLS, Clerk and R2 configuration are unchanged.
+- The owner chose to skip sourcing unavailable Gallery media. No photographs or
+  CMS records were fabricated. QA-only synthetic slideshow media stays under `qa/`,
+  excluded from Vercel deployment and the production import graph.
+
+Current evidence and limitations: `qa/issue-21/README.md` and comparison viewer.
