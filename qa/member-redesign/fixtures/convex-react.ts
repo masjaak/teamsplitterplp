@@ -158,6 +158,14 @@ export const fixtures: Record<string, unknown> = {
     hasMore: false,
   },
 };
+// Per-area fixtures (fixtures/areas/<area>.ts): `default` adds functions, `applyScenario` adjusts them.
+type Area = {
+  default?: Record<string, unknown>;
+  applyScenario?: (f: Record<string, unknown>, scenario: string) => void;
+};
+const areas = Object.values(import.meta.glob<Area>("./areas/*.ts", { eager: true }));
+for (const area of areas) Object.assign(fixtures, area.default);
+for (const area of areas) area.applyScenario?.(fixtures, scenario);
 if (scenario === "empty") {
   fixtures["landingAssets:listUpcomingEventPublic"] = [];
   fixtures["playerHistory:getPlayerHistoryPage"] = { items: [], nextCursor: null, hasMore: false };
@@ -165,6 +173,10 @@ if (scenario === "empty") {
 
 export function useQuery(ref: unknown, args?: unknown) {
   if (scenario === "loading" || args === "skip") return undefined;
+  // ?state=error → every query throws (route error boundaries); ?errorFn=a:b → only that function.
+  const name = getFunctionName(ref as never);
+  const errorFn = new URLSearchParams(location.search).get("errorFn");
+  if (scenario === "error" || errorFn === name) throw new Error(`fixture query failed: ${name}`);
   return fixtures[getFunctionName(ref as never)];
 }
 // ?fail=1 makes every mutation reject, to render save-failure states.
@@ -177,3 +189,11 @@ export const useMutation = () => async () => {
 export const useAction = () => async () => null;
 export const useConvex = () => ({});
 export const ConvexProvider = ({ children }: { children: unknown }) => children;
+export const useConvexAuth = () => ({ isLoading: scenario === "loading", isAuthenticated: true });
+export const useConvexConnectionState = () => ({ isWebSocketConnected: true, hasInflightRequests: false });
+export const useConvexQuery = useQuery;
+export function usePaginatedQuery(ref: unknown, args: unknown) {
+  const page = useQuery(ref, args) as { items?: unknown[]; page?: unknown[] } | unknown[] | undefined;
+  const results = Array.isArray(page) ? page : (page?.page ?? page?.items ?? []);
+  return { results, status: page === undefined ? "LoadingFirstPage" : "Exhausted", isLoading: page === undefined, loadMore: () => {} };
+}
