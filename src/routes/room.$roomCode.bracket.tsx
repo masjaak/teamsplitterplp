@@ -1,13 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Crown } from "@phosphor-icons/react/ssr";
 import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
-import {
-  rowToPlayer,
-  type ConvexPlayerRow,
-  type Player,
-} from "@/lib/players";
+import { rowToPlayer, type ConvexPlayerRow, type Player } from "@/lib/players";
 import {
   groupByRound,
   roundLabel,
@@ -37,14 +34,9 @@ function PublicBracket() {
   const { roomCode } = Route.useParams();
 
   const queryArgs = roomCode ? { roomCode } : "skip";
-  const roomRow = useQuery(
-    anyApi.rooms.getRoomByCode,
-    queryArgs as { roomCode: string },
-  ) as ConvexRoomRow | null | undefined;
-  const board = useQuery(
-    anyApi.brackets.getBracketBoard,
-    queryArgs as { roomCode: string },
-  ) as
+  const roomRow = useQuery(anyApi.rooms.getRoomByCode, queryArgs as { roomCode: string }) as
+    ConvexRoomRow | null | undefined;
+  const board = useQuery(anyApi.brackets.getBracketBoard, queryArgs as { roomCode: string }) as
     | {
         bracket: BracketRow | null;
         matches: BracketMatchRow[];
@@ -74,182 +66,159 @@ function PublicBracket() {
   const standings = board?.standings ?? [];
 
   const grouped = useMemo(() => groupByRound(matches), [matches]);
-  const totalRounds =
-    matches.length === 0 ? 0 : Math.max(...grouped.keys());
+  const totalRounds = matches.length === 0 ? 0 : Math.max(...grouped.keys());
   const publicDisplay = useMemo(
     () => computeBracketPublicDisplay(bracket, matches),
     [bracket, matches],
   );
   const isDraftPublic = publicDisplay.kind === "draft";
 
+  // Frameless member route — V01.3 extension. `plp-m-board` re-themes the
+  // shared TeamLineupSheet through its CSS variables (admin keeps its look).
   return (
-    <main className="page-shell">
-      <div className="page-frame mx-auto w-full max-w-2xl md:max-w-3xl lg:max-w-5xl xl:max-w-[1120px]">
-        {loading ? (
-          slowLoading ? (
-            <div className="soft-card border-dashed p-6 text-center text-sm text-muted-foreground">
-              <p>Bracket belum kebaca dari staging.</p>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="mt-3 text-xs font-semibold text-[var(--ink-secondary)] underline-offset-2 hover:underline"
-              >
-                Refresh halaman
-              </button>
-            </div>
-          ) : (
-            <div className="soft-card border-dashed p-6 text-center text-sm text-muted-foreground">
-              Memuat bracket...
-            </div>
-          )
-        ) : missing || !room ? (
-          <div className="soft-card p-5 text-sm">
-            Room mabar tidak ditemukan.
-          </div>
+    <main className="plp-m-page plp-m-tournament plp-m-board">
+      {loading ? (
+        slowLoading ? (
+          <section className="plp-m-feedback plp-m-feedback--error" role="alert">
+            <p className="plp-m-feedback-title">Bracket belum kebaca dari staging.</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
+            >
+              Refresh halaman
+            </button>
+          </section>
         ) : (
-          <>
-            <header className="mb-6">
-              <p className="text-xs uppercase tracking-wide text-[var(--ink-muted)]">
-                ROOM {room.roomCode.toUpperCase()}
-              </p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--ink)]">
-                {room.title}
-              </h1>
-              <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                Bracket mabar — papan jadwal &amp; hasil.
-              </p>
-            </header>
+          <div className="plp-m-skeleton" aria-busy="true">
+            <span className="sr-only">Memuat bracket...</span>
+          </div>
+        )
+      ) : missing || !room ? (
+        <section className="plp-m-intro">
+          <h1 className="plp-m-page-title">Room mabar tidak ditemukan.</h1>
+          <p className="plp-m-body-secondary">Cek lagi kode room dari menu Room.</p>
+        </section>
+      ) : (
+        <>
+          <section className="plp-m-intro">
+            <p className="plp-m-list-meta">ROOM {room.roomCode.toUpperCase()}</p>
+            <h1 className="plp-m-page-title">{room.title}</h1>
+            <p className="plp-m-body-secondary">Bracket mabar — papan jadwal &amp; hasil.</p>
+          </section>
 
-            {!bracket || matches.length === 0 ? (
-              <div className="soft-card p-5 text-sm">
-                Bracket belum dibuat admin.
-              </div>
-            ) : getTournamentFormat(bracket) === "round_robin" ? (
-              <RoundRobinPublicBoard
-                bracket={bracket}
-                matches={matches}
-                standings={standings}
-                onTeamClick={setLineupTeam}
-              />
-            ) : (
-              <div className="space-y-4">
-                {isDraftPublic && publicDisplay.kind === "draft" && (
-                  <div className="soft-card border-dashed bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-secondary)]">
-                    <div className="mb-0.5 inline-flex items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                      Belum dimulai
-                    </div>
-                    <div className="mt-1">{publicDisplay.message}</div>
-                  </div>
-                )}
-                {bracket.status === "Finished" && bracket.championTeamName && (
-                  <div className="soft-card bg-secondary/40 p-4">
-                    <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                      Juara
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLineupTeam(bracket.championTeamName ?? null)
-                      }
-                      className="mt-1 inline-block text-lg font-semibold underline-offset-4 hover:underline"
-                      title="Lihat lineup juara"
-                    >
-                      {bracket.championTeamName}
-                    </button>
-                  </div>
-                )}
-
-                {[...grouped.keys()]
-                  .sort((a, b) => a - b)
-                  .map((round) => (
-                    <div
-                      key={round}
-                      className="soft-card p-4"
-                    >
-                      <h2 className="mb-3 text-base font-semibold">
-                        {roundLabel(round, totalRounds)}
-                      </h2>
-                      <ul className="space-y-2 text-sm">
-                        {(grouped.get(round) ?? []).map((m) => (
-                          <li
-                            key={m._id}
-                            className="flex flex-col gap-1 rounded-md border border-border p-2"
-                          >
-                            {m.status === "Bye" ? (
-                              <div>
-                                <span className="text-xs text-muted-foreground">
-                                  Match {m.matchNumber}:
-                                </span>{" "}
-                                <TeamNameButton
-                                  name={m.byeTeamName}
-                                  onClick={setLineupTeam}
-                                  bold
-                                />{" "}
-                                <span className="text-xs text-muted-foreground">
-                                  mendapat BYE
-                                </span>
-                              </div>
-                            ) : m.status === "Finished" && m.winnerTeamName ? (
-                              <>
-                                <div className="flex items-baseline justify-between gap-2">
-                                  <TeamNameButton
-                                    name={m.teamAName}
-                                    onClick={setLineupTeam}
-                                  />
-                                  <span className="text-xs text-muted-foreground">
-                                    {m.teamAScore ?? 0} - {m.teamBScore ?? 0}
-                                  </span>
-                                  <TeamNameButton
-                                    name={m.teamBName}
-                                    onClick={setLineupTeam}
-                                    align="right"
-                                  />
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                  Pemenang:{" "}
-                                  <TeamNameButton
-                                    name={m.winnerTeamName}
-                                    onClick={setLineupTeam}
-                                    bold
-                                  />
-                                </div>
-                              </>
-                            ) : (
-                              <div className="flex items-baseline justify-between gap-2">
-                                <TeamNameButton
-                                  name={m.teamAName}
-                                  onClick={setLineupTeam}
-                                />
-                                <span className="text-xs text-muted-foreground">
-                                  vs
-                                </span>
-                                <TeamNameButton
-                                  name={m.teamBName}
-                                  onClick={setLineupTeam}
-                                  align="right"
-                                />
-                              </div>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-              </div>
-            )}
-
-            <p className="mt-6 text-center text-xs text-[var(--ink-muted)]">
-              Pak Login Pak — komunitas mabar Mobile Legends.
-            </p>
-            <TeamLineupSheet
-              teamName={lineupTeam}
-              players={players}
-              onClose={() => setLineupTeam(null)}
+          {!bracket || matches.length === 0 ? (
+            <p className="plp-m-body-secondary">Bracket belum dibuat admin.</p>
+          ) : getTournamentFormat(bracket) === "round_robin" ? (
+            <RoundRobinPublicBoard
+              bracket={bracket}
+              matches={matches}
+              standings={standings}
+              onTeamClick={setLineupTeam}
             />
-          </>
-        )}
-      </div>
+          ) : (
+            <>
+              {isDraftPublic && publicDisplay.kind === "draft" && (
+                <section className="plp-m-feedback plp-m-feedback--warning">
+                  <p className="plp-m-feedback-title">Belum dimulai</p>
+                  <p className="plp-m-body-secondary">{publicDisplay.message}</p>
+                </section>
+              )}
+              {bracket.status === "Finished" && bracket.championTeamName && (
+                <ChampionLine
+                  label="Juara"
+                  teamName={bracket.championTeamName}
+                  onTeamClick={setLineupTeam}
+                />
+              )}
+              {[...grouped.keys()]
+                .sort((a, b) => a - b)
+                .map((round) => (
+                  <RoundSection
+                    key={round}
+                    title={roundLabel(round, totalRounds)}
+                    matches={grouped.get(round) ?? []}
+                    onTeamClick={setLineupTeam}
+                  />
+                ))}
+            </>
+          )}
+
+          <TeamLineupSheet
+            teamName={lineupTeam}
+            players={players}
+            onClose={() => setLineupTeam(null)}
+          />
+        </>
+      )}
     </main>
+  );
+}
+
+function ChampionLine({
+  label,
+  teamName,
+  onTeamClick,
+}: {
+  label: string;
+  teamName: string;
+  onTeamClick: (teamName: string) => void;
+}) {
+  return (
+    <section className="plp-m-champion-line">
+      <Crown size={24} weight="fill" aria-hidden />
+      <span>
+        <span className="plp-m-list-meta">{label}</span>
+        <TeamNameButton name={teamName} onClick={onTeamClick} bold />
+      </span>
+    </section>
+  );
+}
+
+// One round as a plain match list; byes and finished matches keep their wording.
+function RoundSection({
+  title,
+  matches,
+  onTeamClick,
+}: {
+  title: string;
+  matches: BracketMatchRow[];
+  onTeamClick: (teamName: string) => void;
+}) {
+  return (
+    <section className="plp-m-section">
+      <h2 className="plp-m-section-title">{title}</h2>
+      <ul className="plp-m-list">
+        {matches.map((m) => (
+          <li key={m._id} className="plp-m-list-row">
+            {m.status === "Bye" ? (
+              <span className="plp-m-match-line">
+                <span className="plp-m-list-meta">Match {m.matchNumber}</span>
+                <TeamNameButton name={m.byeTeamName} onClick={onTeamClick} bold />
+                <span className="plp-m-list-meta">mendapat BYE</span>
+              </span>
+            ) : (
+              <>
+                <span className="plp-m-versus">
+                  <TeamNameButton name={m.teamAName} onClick={onTeamClick} />
+                  <span className="plp-m-versus-mid tabular-nums">
+                    {m.status === "Finished" && m.winnerTeamName
+                      ? `${m.teamAScore ?? 0} - ${m.teamBScore ?? 0}`
+                      : "vs"}
+                  </span>
+                  <TeamNameButton name={m.teamBName} onClick={onTeamClick} align="right" />
+                </span>
+                {m.status === "Finished" && m.winnerTeamName ? (
+                  <span className="plp-m-list-meta">
+                    Pemenang: <TeamNameButton name={m.winnerTeamName} onClick={onTeamClick} bold />
+                  </span>
+                ) : null}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -266,87 +235,68 @@ function RoundRobinPublicBoard({
 }) {
   const grouped = useMemo(() => groupByRound(matches), [matches]);
   return (
-    <div className="space-y-4">
+    <>
       {bracket.status === "Finished" && bracket.championTeamName && (
-        <div className="soft-card bg-secondary/40 p-4">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">
-            Peringkat 1
-          </div>
-          <button
-            type="button"
-            onClick={() => onTeamClick(bracket.championTeamName ?? "")}
-            className="mt-1 inline-block text-lg font-semibold underline-offset-4 hover:underline"
-          >
-            {bracket.championTeamName}
-          </button>
-        </div>
+        <ChampionLine
+          label="Peringkat 1"
+          teamName={bracket.championTeamName}
+          onTeamClick={onTeamClick}
+        />
       )}
-      <div className="soft-card overflow-x-auto p-4">
-        <h2 className="mb-3 text-base font-semibold">Standings</h2>
-        <table className="w-full min-w-[520px] text-sm">
-          <thead className="text-left text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-            <tr>
-              <th className="py-2 pr-3">Rank</th>
-              <th className="py-2 pr-3">Team</th>
-              <th className="py-2 pr-3 text-right">P</th>
-              <th className="py-2 pr-3 text-right">W</th>
-              <th className="py-2 pr-3 text-right">L</th>
-              <th className="py-2 pr-3 text-right">Pts</th>
-              <th className="py-2 text-right">Diff</th>
-            </tr>
-          </thead>
-          <tbody>
-            {standings.map((row) => (
-              <tr key={row.teamName} className="border-t border-[var(--line)]">
-                <td className="py-2 pr-3 font-semibold">{row.rank}</td>
-                <td className="py-2 pr-3">
-                  <TeamNameButton name={row.teamName} onClick={onTeamClick} bold />
-                </td>
-                <td className="py-2 pr-3 text-right">{row.played}</td>
-                <td className="py-2 pr-3 text-right">{row.win}</td>
-                <td className="py-2 pr-3 text-right">{row.loss}</td>
-                <td className="py-2 pr-3 text-right font-semibold">{row.points}</td>
-                <td className="py-2 text-right">{row.scoreDiff}</td>
+      <section className="plp-m-section">
+        <h2 className="plp-m-section-title">Standings</h2>
+        <div className="plp-m-scroll-x" tabIndex={0} role="region" aria-label="Standings">
+          <table className="plp-m-table">
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Team</th>
+                <th scope="col" className="plp-m-num">
+                  P
+                </th>
+                <th scope="col" className="plp-m-num">
+                  W
+                </th>
+                <th scope="col" className="plp-m-num">
+                  L
+                </th>
+                <th scope="col" className="plp-m-num">
+                  Pts
+                </th>
+                <th scope="col" className="plp-m-num">
+                  Diff
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {standings.map((row) => (
+                <tr key={row.teamName}>
+                  <td>{row.rank}</td>
+                  <td>
+                    <TeamNameButton name={row.teamName} onClick={onTeamClick} bold />
+                  </td>
+                  <td className="plp-m-num">{row.played}</td>
+                  <td className="plp-m-num">{row.win}</td>
+                  <td className="plp-m-num">{row.loss}</td>
+                  <td className="plp-m-num">{row.points}</td>
+                  <td className="plp-m-num">{row.scoreDiff}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
       {[...grouped.keys()]
         .sort((a, b) => a - b)
         .map((round) => (
-          <div key={round} className="soft-card p-4">
-            <h2 className="mb-3 text-base font-semibold">Round {round}</h2>
-            <ul className="space-y-2 text-sm">
-              {(grouped.get(round) ?? []).map((m) => (
-                <li key={m._id} className="rounded-md border border-border p-2">
-                  {m.status === "Finished" && m.winnerTeamName ? (
-                    <>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <TeamNameButton name={m.teamAName} onClick={onTeamClick} />
-                        <span className="text-xs text-muted-foreground">
-                          {m.teamAScore ?? 0} - {m.teamBScore ?? 0}
-                        </span>
-                        <TeamNameButton name={m.teamBName} onClick={onTeamClick} align="right" />
-                      </div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        Pemenang:{" "}
-                        <TeamNameButton name={m.winnerTeamName} onClick={onTeamClick} bold />
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex items-baseline justify-between gap-2">
-                      <TeamNameButton name={m.teamAName} onClick={onTeamClick} />
-                      <span className="text-xs text-muted-foreground">vs</span>
-                      <TeamNameButton name={m.teamBName} onClick={onTeamClick} align="right" />
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <RoundSection
+            key={round}
+            title={`Round ${round}`}
+            matches={grouped.get(round) ?? []}
+            onTeamClick={onTeamClick}
+          />
         ))}
-    </div>
+    </>
   );
 }
 
@@ -367,22 +317,14 @@ function TeamNameButton({
   align?: "right";
 }) {
   const cls =
-    "truncate" +
-    (align === "right" ? " text-right" : "") +
-    (bold ? " font-medium text-foreground" : "");
+    "plp-m-team-name" +
+    (align === "right" ? " plp-m-team-name--end" : "") +
+    (bold ? " plp-m-team-name--strong" : "");
   if (!name) {
     return <span className={cls}>—</span>;
   }
   return (
-    <button
-      type="button"
-      onClick={() => onClick(name)}
-      className={
-        cls +
-        " cursor-pointer underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/40 rounded"
-      }
-      title="Lihat lineup tim"
-    >
+    <button type="button" onClick={() => onClick(name)} className={cls} title="Lihat lineup tim">
       {name}
     </button>
   );

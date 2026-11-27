@@ -197,3 +197,10 @@ export function usePaginatedQuery(ref: unknown, args: unknown) {
   const results = Array.isArray(page) ? page : (page?.page ?? page?.items ?? []);
   return { results, status: page === undefined ? "LoadingFirstPage" : "Exhausted", isLoading: page === undefined, loadMore: () => {} };
 }
+// Modules like src/lib/convex.ts construct a client at import; harness never connects.
+export class ConvexReactClient {
+  constructor(..._args: unknown[]) {}
+  setAuth() {}
+  clearAuth() {}
+  close() {}
+}

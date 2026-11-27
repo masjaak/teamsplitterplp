@@ -160,9 +160,13 @@ export const BracketBoardView = memo(function BracketBoardView({
        *  point where headers wrapped to two lines and the Edit button
        *  visually overflowed the card border (see DE-16 lower
        *  bracket regression). */}
+      {/* Focusable region so keyboard users can scroll wide brackets with arrow keys. */}
       <div
-        className="-mx-1 flex items-stretch snap-x snap-mandatory overflow-x-auto"
+        className="plp-bracket-scroll -mx-1 flex items-stretch snap-x snap-mandatory overflow-x-auto"
         style={{ gap: "0" }}
+        tabIndex={0}
+        role="region"
+        aria-label="Bracket, geser ke samping untuk round berikutnya"
       >
         {(() => {
           const columns = pairMatchesByNext(allMatchesFlat);

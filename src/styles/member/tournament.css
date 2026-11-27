@@ -1,1 +1,268 @@
 /* Member redesign — tournament. Scope every selector under body :is(.plp-app-shell, .plp-m-scope). */
+
+/* Tournament, player, /t portal and room bracket — frameless V01.3 extensions.
+ * Built from Passport/Home primitives: page intro, plain lists, keycaps, feedback. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-tournament {
+  width: 100%;
+  max-width: 1248px;
+  margin: 0 auto;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-tournament-head {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (min-width: 768px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-tournament-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-stage,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-stage-block {
+  width: 100%;
+  align-items: stretch;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-stage-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Stage segments — same yellow active treatment as the nav (Pen BRyiG). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-segment {
+  min-height: 44px;
+  border: 1px solid var(--m-border-control);
+  border-radius: var(--m-radius-control);
+  padding: 0 16px;
+  background: var(--m-surface-raised);
+  color: var(--m-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color var(--m-hover-duration) var(--m-easing);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-segment[aria-pressed="true"] {
+  border-color: var(--m-text-primary);
+  background: var(--m-accent-primary);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-segment:focus-visible,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-scroll-x:focus-visible,
+body :is(.plp-app-shell, .plp-m-scope) .plp-bracket-scroll:focus-visible,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-name:focus-visible {
+  outline: 2px solid var(--m-text-primary);
+  outline-offset: 2px;
+}
+
+/* Tables: plain rows, tabular numbers, scroll inside the section only. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-scroll-x {
+  width: 100%;
+  overflow-x: auto;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-table th {
+  border-bottom: 1px solid var(--m-border-control);
+  padding: 8px 12px 8px 0;
+  color: var(--m-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-table td {
+  border-bottom: 1px solid var(--m-border-default);
+  padding: 10px 12px 10px 0;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-table .plp-m-num {
+  text-align: right;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-table .plp-m-text-link {
+  min-height: 0;
+  font-weight: 600;
+}
+
+/* Match cells (round robin grid, next match). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-match-grid {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-match-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-match-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-match {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--m-border-default);
+  border-radius: var(--m-radius-surface);
+  padding: 16px;
+  background: var(--m-surface-raised);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-match--wide {
+  width: 100%;
+  max-width: 560px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-match-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: baseline;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-match-name {
+  overflow: hidden;
+  color: var(--m-text-primary);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body :is(.plp-app-shell, .plp-m-scope) a.plp-m-match-name:hover {
+  text-decoration: underline;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-match-score {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Player match history row: opponent left, score + result right. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-result-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-result-row > span:first-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-result {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-result-tag {
+  border: 1px solid var(--m-border-control);
+  border-radius: var(--m-radius-control);
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-result-tag[data-won] {
+  border-color: var(--m-text-primary);
+  background: var(--m-surface-inverse);
+  color: var(--m-text-inverse);
+}
+
+/* /t portal row outcome line. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-portal-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--m-text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Room bracket: champion line, versus rows, tappable team names. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-champion-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--m-radius-surface);
+  padding: 16px;
+  background: var(--m-surface-inverse);
+  color: var(--m-text-inverse);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-champion-line > span {
+  display: flex;
+  flex-direction: column;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-champion-line .plp-m-list-meta {
+  color: inherit;
+  opacity: 0.8;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-champion-line .plp-m-team-name {
+  color: inherit;
+  font-family: var(--m-font-display);
+  font-size: 24px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-versus-mid {
+  color: var(--m-text-secondary);
+  font-size: 14px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-match-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-name {
+  overflow: hidden;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--m-radius-control);
+  padding: 0;
+  background: none;
+  color: var(--m-text-primary);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: var(--m-border-control);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+body :is(.plp-app-shell, .plp-m-scope) span.plp-m-team-name {
+  text-decoration: none;
+  cursor: default;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-name--end {
+  text-align: right;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-team-name--strong {
+  font-weight: 600;
+}
+
+/* Shared bracket board + lineup sheet: re-themed through their own CSS
+ * variables, so admin (outside .plp-m-board) keeps the original look. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-board {
+  --surface: var(--m-surface-raised);
+  --surface-frame: var(--m-surface-subtle);
+  --line: var(--m-border-default);
+  --line-strong: var(--m-border-control);
+  --ink: var(--m-text-primary);
+  --ink-secondary: var(--m-text-secondary);
+  --ink-muted: var(--m-text-secondary);
+  width: 100%;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-board .rounded-2xl {
+  border-radius: var(--m-radius-surface);
+}

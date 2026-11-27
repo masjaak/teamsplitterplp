@@ -1,8 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/tournament/$tournamentId/player/$participantId")({
   head: ({ params }) => ({
@@ -14,23 +12,27 @@ export const Route = createFileRoute("/tournament/$tournamentId/player/$particip
   component: PlayerPage,
 });
 
+// Frameless member route — V01.3 extension: intro + record line, next match,
+// match history as a plain list with W/L in text (not colour alone).
 function PlayerPage() {
   const { tournamentId, participantId } = Route.useParams();
   const data = useQuery(anyApi.tournaments.getPublic, { tournamentId }) as any;
 
   if (data === undefined) {
     return (
-      <main className="page-shell calm">
-        <p>Memuat data player…</p>
+      <main className="plp-m-page plp-m-tournament" aria-busy="true">
+        <p className="plp-m-body-secondary">Memuat data player…</p>
+        <div className="plp-m-skeleton" />
       </main>
     );
   }
   if (!data) {
     return (
-      <main className="page-shell calm">
-        <div className="soft-card mx-auto max-w-2xl p-6">
-          <h1 className="text-xl font-bold">Tournament tidak tersedia</h1>
-        </div>
+      <main className="plp-m-page plp-m-tournament">
+        <h1 className="plp-m-page-title">Tournament tidak tersedia</h1>
+        <Link to="/jadwal" className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed">
+          Lihat room
+        </Link>
       </main>
     );
   }
@@ -38,18 +40,18 @@ function PlayerPage() {
   const player = data.participants.find((p: any) => p._id === participantId);
   if (!player) {
     return (
-      <main className="page-shell calm">
-        <div className="soft-card mx-auto max-w-2xl p-6">
-          <h1 className="text-xl font-bold">Player tidak ditemukan</h1>
-          <p className="mt-2 text-sm text-[var(--ink-muted)]">
-            Participant tidak terdaftar di tournament ini.
-          </p>
-          <Button asChild className="mt-4" variant="outline">
-            <Link to="/tournament/$tournamentId" params={{ tournamentId }}>
-              Kembali ke Tournament
-            </Link>
-          </Button>
-        </div>
+      <main className="plp-m-page plp-m-tournament">
+        <section className="plp-m-intro">
+          <h1 className="plp-m-page-title">Player tidak ditemukan</h1>
+          <p className="plp-m-body-secondary">Participant tidak terdaftar di tournament ini.</p>
+        </section>
+        <Link
+          to="/tournament/$tournamentId"
+          params={{ tournamentId }}
+          className="plp-m-btn plp-m-btn--secondary plp-m-btn--fixed"
+        >
+          Kembali ke Tournament
+        </Link>
       </main>
     );
   }
@@ -66,97 +68,84 @@ function PlayerPage() {
   );
 
   return (
-    <main className="page-shell calm">
-      <div className="mx-auto max-w-4xl space-y-5">
-        <header className="soft-card p-5 sm:p-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <p className="text-xs text-[var(--ink-muted)]">
-                <Link
-                  to="/tournament/$tournamentId"
-                  params={{ tournamentId }}
-                  className="hover:underline"
-                >
-                  {data.tournament.name}
-                </Link>
-              </p>
-              <h1 className="mt-1 text-2xl font-bold">{player.displayName}</h1>
-              <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                {wins}W / {losses}L · Seed #{player.seed ?? "—"}
-              </p>
+    <main className="plp-m-page plp-m-tournament">
+      <Link
+        to="/tournament/$tournamentId"
+        params={{ tournamentId }}
+        className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed"
+      >
+        Bracket Board
+      </Link>
+      <section className="plp-m-intro">
+        <p className="plp-m-list-meta">{data.tournament.name}</p>
+        <h1 className="plp-m-page-title">{player.displayName}</h1>
+        <p className="plp-m-body-secondary">
+          {wins}W / {losses}L · Seed #{player.seed ?? "—"}
+        </p>
+      </section>
+
+      {nextMatch && (
+        <section className="plp-m-section">
+          <h2 className="plp-m-section-title">Next Match</h2>
+          <div className="plp-m-match plp-m-match--wide">
+            <p className="plp-m-list-meta">
+              R{nextMatch.round} M{nextMatch.matchNumber}
+              {nextMatch.group ? ` · Group ${nextMatch.group}` : ""}
+            </p>
+            <div className="plp-m-match-side">
+              <span className="plp-m-match-name">
+                {participants.get(nextMatch.participantAId)?.displayName ?? "TBD"}
+              </span>
+              <strong className="plp-m-match-score">{nextMatch.scoreA ?? "—"}</strong>
             </div>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/tournament/$tournamentId" params={{ tournamentId }}>
-                Bracket Board
-              </Link>
-            </Button>
+            <div className="plp-m-match-side">
+              <span className="plp-m-match-name">
+                {participants.get(nextMatch.participantBId)?.displayName ?? "TBD"}
+              </span>
+              <strong className="plp-m-match-score">{nextMatch.scoreB ?? "—"}</strong>
+            </div>
           </div>
-        </header>
-
-        {nextMatch && (
-          <section className="soft-card p-5">
-            <h2 className="text-sm font-semibold">Next Match</h2>
-            <div className="mt-3 rounded-xl border border-[var(--line)] p-4">
-              <p className="text-xs text-[var(--ink-muted)]">
-                R{nextMatch.round} M{nextMatch.matchNumber}
-                {nextMatch.group ? ` · Group ${nextMatch.group}` : ""}
-              </p>
-              <div className="mt-2 grid grid-cols-[minmax(0,1fr)_32px] gap-2">
-                <span className="truncate font-semibold">
-                  {participants.get(nextMatch.participantAId)?.displayName ?? "TBD"}
-                </span>
-                <strong className="text-right">{nextMatch.scoreA ?? "—"}</strong>
-                <span className="truncate font-semibold">
-                  {participants.get(nextMatch.participantBId)?.displayName ?? "TBD"}
-                </span>
-                <strong className="text-right">{nextMatch.scoreB ?? "—"}</strong>
-              </div>
-            </div>
-          </section>
-        )}
-
-        <section className="soft-card p-5">
-          <h2 className="text-sm font-semibold">Match History</h2>
-          {matchHistory.length === 0 ? (
-            <p className="mt-3 text-sm text-[var(--ink-muted)]">Belum ada match selesai.</p>
-          ) : (
-            <div className="mt-3 space-y-2">
-              {matchHistory
-                .sort((a: any, b: any) => b.round - a.round)
-                .map((match: any) => {
-                  const won = match.winnerParticipantId === participantId;
-                  const opponentId =
-                    match.participantAId === participantId
-                      ? match.participantBId
-                      : match.participantAId;
-                  return (
-                    <div
-                      key={match._id}
-                      className="flex items-center justify-between rounded-xl border border-[var(--line)] p-3 text-sm"
-                    >
-                      <div>
-                        <p className="text-xs text-[var(--ink-muted)]">
-                          R{match.round} M{match.matchNumber}
-                        </p>
-                        <span className="font-semibold">
-                          vs {participants.get(opponentId)?.displayName ?? "—"}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="tabular-nums">
-                          {match.scoreA ?? "—"} – {match.scoreB ?? "—"}
-                        </span>
-                        <Badge variant={won ? "default" : "secondary"}>
-                          {won ? "W" : "L"}
-                        </Badge>
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          )}
         </section>
-      </div>
+      )}
+
+      <section className="plp-m-section">
+        <h2 className="plp-m-section-title">Match History</h2>
+        {matchHistory.length === 0 ? (
+          <p className="plp-m-body-secondary">Belum ada match selesai.</p>
+        ) : (
+          <ul className="plp-m-list">
+            {matchHistory
+              .sort((a: any, b: any) => b.round - a.round)
+              .map((match: any) => {
+                const won = match.winnerParticipantId === participantId;
+                const opponentId =
+                  match.participantAId === participantId
+                    ? match.participantBId
+                    : match.participantAId;
+                return (
+                  <li key={match._id} className="plp-m-list-row plp-m-result-row">
+                    <span>
+                      <span className="plp-m-list-meta">
+                        R{match.round} M{match.matchNumber}
+                      </span>
+                      <span className="plp-m-subheading">
+                        vs {participants.get(opponentId)?.displayName ?? "—"}
+                      </span>
+                    </span>
+                    <span className="plp-m-result">
+                      <span className="tabular-nums">
+                        {match.scoreA ?? "—"} – {match.scoreB ?? "—"}
+                      </span>
+                      <span className="plp-m-result-tag" data-won={won || undefined}>
+                        {won ? "Menang" : "Kalah"}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }
