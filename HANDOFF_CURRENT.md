@@ -6,6 +6,11 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## "Loading profil lu Pak..." fix released (2026-11-27, Claude Code)
+
+- Root cause: SignedInWithProfileGate subscribes getMyProfile in a child effect, before ConvexProviderWithClerk's setAuth effect, so the first request carried no token ("Unauthorized"). When the token arrived, PlpRuntimeClient.invalidate() reused that still-in-flight request (`inFlight ??=`) and the gate kept the unauthenticated result. Fix `dcdf26b`: invalidation during a flight marks the watch stale and refetches. Regression test in plp-runtime-client.test.ts.
+- Not verified with a real signed-in session (no browser session available to the agent; Clerk bot protection).
+
 ## P0 member launch/onboarding fixes released (2026-11-27, Claude Code)
 
 - PRODUCTION: `dpl_5xddnxCgADXRk9pwQWoXv33caRfo` from `ba11420`. Rollback `dpl_B9e7zkkYAhUkfMkkZeXyQYobmNDH`.
