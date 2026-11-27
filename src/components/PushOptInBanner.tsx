@@ -15,7 +15,7 @@ import type React from "react";
 import { useUser } from "@clerk/tanstack-react-start";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
-import { Bell, CheckCircle2, Info, RotateCcw, X } from "lucide-react";
+import { Bell, CheckCircle, Info, ArrowCounterClockwise, X } from "@phosphor-icons/react/ssr";
 import { toast } from "sonner";
 import {
   getNotificationPermission,
@@ -368,7 +368,7 @@ export function PushOptInBanner() {
   if (permission === "unsupported") {
     return (
       <NotificationStatusCard
-        icon={<Info className="h-5 w-5" aria-hidden />}
+        icon={<Info size={20} aria-hidden />}
         title="Notif mabar belum bisa di browser ini"
         body="Native push belum didukung di browser/device ini. Info penting tetap muncul di Home PLP."
         supportLabel={supportLabel}
@@ -382,7 +382,7 @@ export function PushOptInBanner() {
   if (!pushReady) {
     return (
       <NotificationStatusCard
-        icon={<Info className="h-5 w-5" aria-hidden />}
+        icon={<Info size={20} aria-hidden />}
         title="Push native belum siap"
         body="Announcement tetap tersimpan dan muncul di Home member. Admin perlu melengkapi VAPID environment sebelum push native aktif."
         supportLabel={supportLabel}
@@ -398,7 +398,7 @@ export function PushOptInBanner() {
   if (uiState === "syncing" && permission === "granted") {
     return (
       <NotificationStatusCard
-        icon={<Bell className="h-5 w-5" aria-hidden />}
+        icon={<Bell size={20} aria-hidden />}
         title="Menyinkronkan notifikasi..."
         body="Sebentar pak, app lagi nyambungin ulang device ini."
         supportLabel={supportLabel}
@@ -412,7 +412,7 @@ export function PushOptInBanner() {
   if (uiState === "active") {
     return (
       <NotificationStatusCard
-        icon={<CheckCircle2 className="h-5 w-5" aria-hidden />}
+        icon={<CheckCircle size={20} aria-hidden />}
         title="Notifikasi aktif"
         body="Device ini sudah tersambung untuk menerima update PLP."
         supportLabel={supportLabel}
@@ -435,7 +435,7 @@ export function PushOptInBanner() {
   if (uiState === "blocked" || permission === "denied") {
     return (
       <NotificationStatusCard
-        icon={<Info className="h-5 w-5" aria-hidden />}
+        icon={<Info size={20} aria-hidden />}
         title="Notifikasi diblokir"
         body="Permission notifikasi untuk pakloginpak.web.id sedang diblokir. Aktifkan dulu dari setting browser/app."
         supportLabel={supportLabel}
@@ -454,7 +454,7 @@ export function PushOptInBanner() {
   if (lastErrorMessage) {
     return (
       <NotificationStatusCard
-        icon={<Info className="h-5 w-5" aria-hidden />}
+        icon={<Info size={20} aria-hidden />}
         title="Notifikasi belum sync"
         body="App belum berhasil menyambungkan notifikasi di device ini."
         supportLabel={supportLabel}
@@ -477,7 +477,7 @@ export function PushOptInBanner() {
   if (!shouldShowPrompt) {
     return (
       <NotificationStatusCard
-        icon={<Bell className="h-5 w-5" aria-hidden />}
+        icon={<Bell size={20} aria-hidden />}
         title="Aktifkan notifikasi"
         body="Aktifkan supaya info mabar, announcement, dan turnamen bisa masuk ke device ini."
         supportLabel={supportLabel}
@@ -496,7 +496,7 @@ export function PushOptInBanner() {
 
   return (
     <NotificationStatusCard
-      icon={<Bell className="h-5 w-5" aria-hidden />}
+      icon={<Bell size={20} aria-hidden />}
       title="Aktifkan notifikasi"
       body="Aktifkan supaya info mabar, announcement, dan turnamen bisa masuk ke device ini."
       supportLabel={supportLabel}
@@ -543,62 +543,40 @@ function NotificationStatusCard({
   onDismiss?: () => void;
 }) {
   return (
-    <section className="relative rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-sm">
+    <section className="plp-m-feedback plp-m-feedback--dismissible">
       {onDismiss && (
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-black/5 hover:text-[var(--ink)]"
-          aria-label="Tutup banner notifikasi"
-        >
-          <X className="h-4 w-4" />
+        <button type="button" onClick={onDismiss} className="plp-m-feedback-close" aria-label="Tutup banner notifikasi">
+          <X size={20} aria-hidden />
         </button>
       )}
-      <div className="flex items-start gap-3 pr-7">
-        <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1F3A5F]/10 text-[#1F3A5F]">
-          {icon}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-[var(--ink)]">{title}</p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">{body}</p>
-          <div className="mt-3 flex flex-wrap gap-1.5 text-[10px]">
-            <StatusPill value={supportLabel} />
-            <StatusPill value={permissionLabel} />
-            <StatusPill value={subscriptionLabel} />
-          </div>
-          {platformHint && (
-            <p className="mt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">
-              {platformHint}
-            </p>
+      {icon}
+      <p className="plp-m-feedback-title">{title}</p>
+      <p className="plp-m-body-secondary">{body}</p>
+      <p className="plp-m-list-meta">
+        {supportLabel} · {permissionLabel} · {subscriptionLabel}
+      </p>
+      {platformHint && <p className="plp-m-slide-meta">{platformHint}</p>}
+      {(actionLabel || secondaryActionLabel) && (
+        <div className="plp-m-actions">
+          {actionLabel && onAction && (
+            <button type="button" onClick={onAction} disabled={actionDisabled} className="plp-m-btn">
+              <Bell size={20} aria-hidden />
+              {actionLabel}
+            </button>
           )}
-          {(actionLabel || secondaryActionLabel) && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {actionLabel && onAction && (
-                <button
-                  type="button"
-                  onClick={onAction}
-                  disabled={actionDisabled}
-                  className="soft-button-primary inline-flex items-center gap-2 disabled:opacity-50"
-                >
-                  <Bell className="h-4 w-4" />
-                  {actionLabel}
-                </button>
-              )}
-              {secondaryActionLabel && onSecondaryAction && (
-                <button
-                  type="button"
-                  onClick={onSecondaryAction}
-                  disabled={secondaryActionDisabled}
-                  className="soft-button inline-flex items-center gap-2 disabled:opacity-50"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  {secondaryActionLabel}
-                </button>
-              )}
-            </div>
+          {secondaryActionLabel && onSecondaryAction && (
+            <button
+              type="button"
+              onClick={onSecondaryAction}
+              disabled={secondaryActionDisabled}
+              className="plp-m-btn plp-m-btn--secondary"
+            >
+              <ArrowCounterClockwise size={20} aria-hidden />
+              {secondaryActionLabel}
+            </button>
           )}
         </div>
-      </div>
+      )}
     </section>
   );
 }
@@ -644,12 +622,4 @@ function logPushActivation(
     endpointPresent: diagnostics?.endpointPresent ?? null,
     environment: diagnostics?.environment ?? null,
   });
-}
-
-function StatusPill({ value }: { value: string }) {
-  return (
-    <span className="rounded-full border border-[var(--line)] bg-[var(--surface-frame)] px-2 py-1 font-semibold text-[var(--ink-muted)]">
-      {value}
-    </span>
-  );
 }

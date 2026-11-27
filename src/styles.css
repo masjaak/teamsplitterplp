@@ -3061,63 +3061,6 @@ body::before,
   grid-column: 1 / -1;
 }
 
-/* Quiet, reference-inspired member navigation. */
-.plp-v2-header {
-  border-bottom-color: var(--plp-v2-hairline);
-  background: rgb(250 248 243 / 92%);
-}
-
-.plp-v2-header .plp-app-header-inner {
-  max-width: 1240px;
-}
-
-.plp-v2-header .plp-app-brand {
-  font-family: var(--plp-v2-display);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
-
-.plp-v2-header .plp-app-brand img {
-  border-radius: 50%;
-}
-
-.plp-v2-desktop-nav a {
-  border-radius: 0;
-  color: var(--plp-v2-muted);
-}
-
-.plp-v2-desktop-nav a[aria-current="page"] {
-  background: transparent;
-  color: var(--plp-v2-ink);
-  box-shadow: inset 0 -2px var(--plp-v2-red);
-}
-
-.plp-v2-mobile-nav {
-  border-top-color: var(--plp-v2-hairline);
-  background: rgb(250 248 243 / 96%);
-}
-
-.plp-v2-mobile-nav-link {
-  position: relative;
-  border-radius: 0 !important;
-  background: transparent !important;
-}
-
-.plp-v2-mobile-nav-link[aria-current="page"] {
-  color: var(--plp-v2-ink) !important;
-}
-
-.plp-v2-mobile-nav-link[aria-current="page"]::before {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 18px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--plp-v2-red);
-  content: "";
-  transform: translateX(-50%);
-}
 
 /* Schedule board. */
 .schedule-v2-intro {
@@ -3636,18 +3579,6 @@ body::before,
 }
 
 @media (min-width: 1024px) {
-  .plp-v2-header {
-    height: 68px !important;
-  }
-
-  .plp-v2-desktop-nav {
-    display: flex;
-  }
-
-  .plp-v2-mobile-nav {
-    display: none !important;
-  }
-
   .plp-app-shell .plp-app-content {
     padding-bottom: 0 !important;
   }
@@ -3824,9 +3755,7 @@ body::before,
 
 @media (prefers-reduced-motion: reduce) {
   .member-v2-command-links a,
-  .member-v2-feature-links a,
-  .plp-v2-desktop-nav a,
-  .plp-v2-mobile-nav-link {
+  .member-v2-feature-links a {
     transition: none;
   }
 }

@@ -15,7 +15,7 @@
 // nag every visit.
 
 import { useEffect, useRef, useState } from "react";
-import { Download, Share2, Smartphone, X } from "lucide-react";
+import { DeviceMobile, DownloadSimple, Export, X } from "@phosphor-icons/react/ssr";
 import {
   detectInstallPlatform,
   type InstallPlatform,
@@ -138,40 +138,19 @@ export function InstallAppPrompt() {
 
   return (
     <>
-      <section className="relative overflow-hidden rounded-2xl border border-[var(--ink)]/15 bg-gradient-to-br from-[var(--ink)] to-[var(--ink)]/85 p-4 text-[var(--surface)] shadow-md">
-        <button
-          type="button"
-          onClick={handleDismiss}
-          className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
-          aria-label="Tutup banner install"
-        >
-          <X className="h-4 w-4" />
+      <section className="plp-m-feedback plp-m-feedback--dismissible">
+        <button type="button" onClick={handleDismiss} className="plp-m-feedback-close" aria-label="Tutup banner install">
+          <X size={20} aria-hidden />
         </button>
-        <div className="flex items-start gap-3 pr-6">
-          <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
-            <Smartphone className="h-5 w-5" aria-hidden />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold">Pasang PLP di home screen</p>
-            <p className="mt-1 text-xs text-white/80">
-              Akses cepat tanpa buka browser, plus dapet notif tournament
-              langsung di device. Cuma sekali pasang.
-            </p>
-            <button
-              type="button"
-              onClick={handleInstall}
-              disabled={busy}
-              className="mt-3 inline-flex items-center gap-2 rounded-full bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] shadow transition-transform hover:scale-105 disabled:opacity-50"
-            >
-              <Download className="h-4 w-4" />
-              {busy
-                ? "Lagi proses…"
-                : platform === "ios"
-                  ? "Cara Pasang"
-                  : "Pasang Sekarang"}
-            </button>
-          </div>
-        </div>
+        <DeviceMobile size={20} aria-hidden />
+        <p className="plp-m-feedback-title">Pasang PLP di home screen</p>
+        <p className="plp-m-body-secondary">
+          Akses cepat tanpa buka browser, plus dapet notif tournament langsung di device. Cuma sekali pasang.
+        </p>
+        <button type="button" onClick={handleInstall} disabled={busy} className="plp-m-btn plp-m-btn--secondary">
+          <DownloadSimple size={20} aria-hidden />
+          {busy ? "Lagi proses…" : platform === "ios" ? "Cara Pasang" : "Pasang Sekarang"}
+        </button>
       </section>
 
       {showIosModal && (
@@ -183,39 +162,28 @@ export function InstallAppPrompt() {
 
 function IosInstallModal({ onClose }: { onClose: () => void }) {
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-4 sm:items-center"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        className="w-full max-w-md rounded-2xl bg-[var(--surface)] p-6 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="eyebrow">Install PWA</p>
-            <h2 className="hero-display-md mt-1">Pasang di iPhone</h2>
+    <>
+      <button type="button" className="plp-m-scrim" onClick={onClose} aria-label="Tutup" />
+      <div className="plp-m-dialog" role="dialog" aria-modal="true" aria-labelledby="ios-install-title">
+        <div className="plp-m-dialog-head">
+          <div className="plp-m-dialog-titles">
+            <p className="plp-m-list-meta">Install PWA</p>
+            <h2 id="ios-install-title" className="plp-m-section-title">
+              Pasang di iPhone
+            </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-frame)]"
-            aria-label="Tutup"
-          >
-            <X className="h-5 w-5" />
+          <button type="button" onClick={onClose} className="plp-m-icon-btn" aria-label="Tutup">
+            <X size={20} aria-hidden />
           </button>
         </div>
-        <ol className="mt-5 space-y-4">
+        <ol className="plp-m-steps">
           <Step
             n={1}
             title="Tap tombol Share"
             body={
               <>
-                Di Safari, tap tombol{" "}
-                <Share2 className="inline h-4 w-4 align-text-bottom" /> Share
-                di toolbar bawah.
+                Di Safari, tap tombol <Export size={16} aria-hidden className="inline align-text-bottom" /> Share di
+                toolbar bawah.
               </>
             }
           />
@@ -230,19 +198,17 @@ function IosInstallModal({ onClose }: { onClose: () => void }) {
             body="Konfirmasi nama (default: PLP). Icon Pak Login Pak bakal muncul di home screen lu."
           />
         </ol>
-        <p className="mt-5 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
-          <strong>Penting</strong>: Buka aplikasi dari icon home screen biar
-          notif push jalan. Notif gak jalan kalau buka via Safari biasa.
+        <p className="plp-m-feedback plp-m-feedback--warning">
+          <span>
+            <strong>Penting</strong>: Buka aplikasi dari icon home screen biar notif push jalan. Notif gak jalan kalau
+            buka via Safari biasa.
+          </span>
         </p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="soft-button-primary mt-4 w-full"
-        >
+        <button type="button" onClick={onClose} className="plp-m-btn">
           Oke, Paham
         </button>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -256,13 +222,11 @@ function Step({
   body: React.ReactNode;
 }) {
   return (
-    <li className="flex items-start gap-3">
-      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-xs font-bold text-[var(--surface)]">
-        {n}
-      </span>
+    <li className="plp-m-step">
+      <span className="plp-m-step-n">{n}</span>
       <div>
-        <p className="text-sm font-bold text-[var(--ink)]">{title}</p>
-        <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">{body}</p>
+        <p className="plp-m-feedback-title">{title}</p>
+        <p className="plp-m-body-secondary">{body}</p>
       </div>
     </li>
   );

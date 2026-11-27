@@ -4,35 +4,24 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync("src/components/HomeTab.tsx", "utf8");
 
 describe("Home section query recovery", () => {
-  it("moves every Home query into its owning child section", () => {
-    const homeBody = source.slice(
-      source.indexOf("export function HomeTab()"),
-      source.indexOf("function HomeSectionBoundary"),
-    );
-
+  it("keeps every query inside its owning section, never in the page body", () => {
+    const homeBody = source.slice(source.indexOf("export function HomeTab"), source.indexOf("function HomeSectionBoundary"));
     expect(homeBody).not.toContain("useQuery(");
-    expect(source).toContain("function HomeCoreGreeting");
-    expect(source).toContain("function HomeUpcomingEventSection");
-    expect(source).toContain("function HomeCommunityStatsSection");
-    expect(source).toContain("function HomeRoomSummarySection");
-    expect(source).toContain("function HomeAnnouncementsSection");
+    for (const owner of ["HomeCoreGreeting", "HomeUpcomingEventSection", "HomeAnnouncementsSection", "HomeActivitySection"])
+      expect(source).toContain(`function ${owner}`);
   });
 
-  it("isolates core and optional owners without changing the canonical event query", () => {
-    expect(source.match(/<HomeSectionBoundary/g)?.length).toBeGreaterThanOrEqual(8);
+  it("wraps each section in a local retry boundary with the canonical event query", () => {
     expect(source).toContain("<RouteErrorBoundary fallback={(retry) =>");
-    expect(source).toContain("Bagian ini belum berhasil dimuat.");
-    expect(source).toContain("Upcoming Event belum berhasil dimuat.");
-    expect(source).toContain("Pengumuman belum berhasil dimuat.");
-    expect(source).toContain("Statistik komunitas belum berhasil dimuat.");
-    expect(source).toContain("Room terbaru belum berhasil dimuat.");
+    for (const title of ["Home member belum berhasil dimuat.", "Upcoming Event belum berhasil dimuat.", "Hall of Champions belum berhasil dimuat.", "Pengumuman belum berhasil dimuat.", "Aktivitas belum berhasil dimuat."])
+      expect(source).toContain(title);
     expect(source).toContain("anyApi.landingAssets.listUpcomingEventPublic");
     expect(source).not.toContain("communitySettings.upcomingEvents");
   });
 
-  it("keeps loading, empty, error, and retry copy local", () => {
+  it("keeps loading, empty, error and retry copy local", () => {
     expect(source).toContain("Memuat Upcoming Event…");
-    expect(source).toContain("Belum ada announcement baru.");
+    expect(source).toContain("Belum ada pengumuman di luar agenda turnamen.");
     expect(source).toContain("Coba lagi tanpa perlu memuat ulang seluruh halaman.");
     expect(source).toContain("Coba Lagi");
     expect(source).not.toContain("window.location.reload()");

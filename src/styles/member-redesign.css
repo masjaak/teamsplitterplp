@@ -279,3 +279,529 @@ body .plp-app-shell .plp-app-header-actions .plp-m-account {
     display: inline-flex;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Shared page primitives — Pen "Main content" frames (Gux6j SU46D / OGo6M j4AeVV).
+ * ------------------------------------------------------------------------- */
+body .plp-app-shell .plp-m-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px var(--m-gutter) 40px;
+  font-family: var(--m-font-interface);
+  color: var(--m-text-primary);
+}
+body .plp-app-shell .plp-m-intro,
+body .plp-app-shell .plp-m-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+body .plp-app-shell .plp-m-section {
+  gap: 12px;
+}
+body .plp-app-shell .plp-m-page-title {
+  font-family: var(--m-font-display);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+body .plp-app-shell .plp-m-section-title {
+  font-family: var(--m-font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+body .plp-app-shell .plp-m-subheading {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+body .plp-app-shell .plp-m-body-secondary {
+  color: var(--m-text-secondary);
+  font-size: 16px;
+  line-height: 1.5;
+}
+body .plp-app-shell .plp-m-clamp-2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+body .plp-app-shell .plp-m-rule {
+  width: 100%;
+  height: 1px;
+  border: 0;
+  background: var(--m-border-default);
+}
+body .plp-app-shell .plp-m-skeleton {
+  min-height: 72px;
+  border-radius: var(--m-radius-surface);
+  background: var(--m-surface-subtle);
+}
+body .plp-app-shell .plp-m-inline-links {
+  color: var(--m-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+body .plp-app-shell .plp-m-inline-links a,
+body .plp-app-shell .plp-m-text-link {
+  color: var(--m-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--m-border-control);
+  text-underline-offset: 3px;
+}
+body .plp-app-shell .plp-m-text-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 14px;
+}
+
+/* Plain lists (announcements, roster) — DESIGN-SYSTEM: "plain lists, not cards". */
+body .plp-app-shell .plp-m-list {
+  width: 100%;
+  border-top: 1px solid var(--m-border-default);
+}
+body .plp-app-shell .plp-m-list-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--m-border-default);
+  color: inherit;
+  text-decoration: none;
+}
+body .plp-app-shell .plp-m-list-row--link:hover .plp-m-subheading {
+  text-decoration: underline;
+}
+body .plp-app-shell .plp-m-list-meta {
+  color: var(--m-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Button variants beyond Cbevr/ZtxZk. */
+body .plp-app-shell .plp-m-btn--tertiary {
+  border-color: var(--m-border-control);
+  background: var(--m-surface-subtle);
+  color: var(--m-text-primary);
+}
+/* Extension: primary action on the inverse event card uses the accent face (Pen hover face). */
+body .plp-app-shell .plp-m-btn--accent {
+  border-color: var(--m-text-primary);
+  background: var(--m-accent-primary);
+  color: var(--m-text-primary);
+}
+body .plp-app-shell .plp-m-btn--fixed {
+  width: 220px;
+  max-width: 100%;
+}
+/* Pen h0VdS disabled: subtle face, secondary label, no depth. */
+body .plp-app-shell .plp-m-btn:disabled {
+  border-color: var(--m-border-default);
+  background: var(--m-surface-subtle);
+  color: var(--m-text-secondary);
+  box-shadow: none;
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------------------
+ * Home carousels — Pen wccE4 (events, inverse) and ibCf3 (champions, raised).
+ * ------------------------------------------------------------------------- */
+body .plp-app-shell .plp-m-home-carousels {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+body .plp-app-shell .plp-m-carousel {
+  overflow: hidden;
+  border-radius: var(--m-radius-feature);
+  min-width: 0;
+}
+body .plp-app-shell .plp-m-carousel--inverse {
+  background: var(--m-surface-inverse);
+  color: var(--m-text-inverse);
+}
+body .plp-app-shell .plp-m-carousel--raised {
+  border: 1px solid var(--m-border-default);
+  background: var(--m-surface-raised);
+}
+body .plp-app-shell .plp-m-carousel.plp-m-skeleton {
+  aspect-ratio: 16 / 13;
+  background: var(--m-surface-subtle);
+}
+body .plp-app-shell .plp-m-slide-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--m-surface-inverse);
+}
+body .plp-app-shell .plp-m-slide-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+body .plp-app-shell .plp-m-slide-img--contain {
+  object-fit: contain;
+}
+body .plp-app-shell .plp-m-slide-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--m-text-inverse-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+body .plp-app-shell .plp-m-slide-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px;
+}
+body .plp-app-shell .plp-m-slide-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--m-text-secondary);
+}
+body .plp-app-shell .plp-m-slide-title {
+  font-family: var(--m-font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+body .plp-app-shell .plp-m-slide-text {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--m-text-secondary);
+}
+body .plp-app-shell .plp-m-slide-meta {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--m-text-secondary);
+}
+body .plp-app-shell .plp-m-carousel--inverse .plp-m-slide-label,
+body .plp-app-shell .plp-m-carousel--inverse .plp-m-slide-meta {
+  color: var(--m-text-inverse-secondary);
+}
+body .plp-app-shell .plp-m-carousel--inverse .plp-m-slide-text {
+  color: var(--m-text-inverse);
+}
+body .plp-app-shell .plp-m-carousel--inverse .plp-m-slide-title {
+  font-size: 32px;
+}
+
+/* Pagination — reserved 52px row; 44px hit areas, 8px apart; dot sizes per V01.3 polish. */
+body .plp-app-shell .plp-m-pager {
+  display: flex;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 8px;
+}
+body .plp-app-shell .plp-m-pager button {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+body .plp-app-shell .plp-m-pager span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--m-border-control);
+  transition:
+    width 160ms var(--m-easing),
+    height 160ms var(--m-easing),
+    background-color 160ms var(--m-easing);
+}
+body .plp-app-shell .plp-m-pager button:hover span {
+  width: 8px;
+}
+body .plp-app-shell .plp-m-pager button:active span {
+  width: 8px;
+  height: 8px;
+}
+body .plp-app-shell .plp-m-pager button[aria-pressed="true"] span {
+  width: 20px;
+  height: 6px;
+  background: var(--m-text-primary);
+}
+body .plp-app-shell .plp-m-pager[data-tone="inverse"] button[aria-pressed="true"] span {
+  background: var(--m-accent-primary);
+}
+body .plp-app-shell .plp-m-pager[data-tone="inverse"] button:focus-visible {
+  outline-color: var(--m-text-inverse);
+}
+
+/* Dialog — Pen dialog surface: raised, 12px radius; bottom sheet on phones. */
+body .plp-app-shell .plp-m-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  border: 0;
+  background: rgb(23 24 21 / 0.45);
+}
+body .plp-app-shell .plp-m-dialog {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 50;
+  display: flex;
+  max-height: 88dvh;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--m-border-default);
+  border-radius: var(--m-radius-surface) var(--m-radius-surface) 0 0;
+  padding: 24px var(--m-gutter) calc(24px + env(safe-area-inset-bottom));
+  background: var(--m-surface-raised);
+  animation: plp-m-sheet-in var(--m-motion-overlay) var(--m-easing);
+}
+body .plp-app-shell .plp-m-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+body .plp-app-shell .plp-m-dialog-titles {
+  flex: 1;
+  min-width: 0;
+}
+body .plp-app-shell .plp-m-dialog-thumb {
+  width: 96px;
+  height: 54px;
+  border-radius: var(--m-radius-control);
+  object-fit: cover;
+}
+body .plp-app-shell .plp-m-icon-btn {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--m-border-control);
+  border-radius: var(--m-radius-button);
+  background: var(--m-surface-raised);
+  box-shadow: var(--m-button-shadow);
+}
+@keyframes plp-m-sheet-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+@media (min-width: 768px) {
+  body .plp-app-shell .plp-m-page {
+    gap: 32px;
+    padding: 40px var(--m-gutter) 56px;
+  }
+  body .plp-app-shell .plp-m-page-title {
+    font-size: 40px;
+  }
+  body .plp-app-shell .plp-m-home-carousels {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  body .plp-app-shell .plp-m-home-carousels > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  body .plp-app-shell .plp-m-home-carousels > .plp-m-carousel--raised {
+    flex: 0 0 232px;
+  }
+  body .plp-app-shell .plp-m-dialog {
+    inset: 0;
+    width: min(560px, calc(100% - 64px));
+    height: fit-content;
+    margin: auto;
+    border-radius: var(--m-radius-surface);
+    padding: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  body .plp-app-shell .plp-m-home-carousels > .plp-m-carousel--raised {
+    flex-basis: 320px;
+  }
+  body .plp-app-shell .plp-m-carousel--inverse .plp-m-slide-body {
+    min-height: 280px;
+    padding: 32px;
+  }
+  body .plp-app-shell .plp-m-carousel--inverse .plp-m-slide-title {
+    font-size: 40px;
+  }
+  body .plp-app-shell .plp-m-carousel--raised .plp-m-slide-body {
+    min-height: 260px;
+  }
+}
+@media (min-width: 1440px) {
+  body .plp-app-shell .plp-m-home-carousels > .plp-m-carousel--raised {
+    flex-basis: 400px;
+  }
+  body .plp-app-shell .plp-m-carousel--raised .plp-m-slide-title {
+    font-size: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .plp-app-shell .plp-m-pager span {
+    transition: none;
+  }
+  body .plp-app-shell .plp-m-dialog {
+    animation: none;
+  }
+}
+
+/* Unread badge on the W25BR inbox button — extension: status/error token, 20px. */
+body .plp-app-shell .plp-m-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  min-width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--m-surface-base);
+  border-radius: 999px;
+  padding: 0 4px;
+  background: var(--m-status-error);
+  color: var(--m-text-inverse);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+@media (hover: hover) {
+  body .plp-app-shell .plp-app-header-actions .plp-m-inbox:hover {
+    background: var(--m-accent-primary);
+  }
+}
+
+/* Feedback — Pen a6cRM/YXS7Y/kdmxX/z4IFx: 8px radius, 24px padding, 20px icon, 16/600 title. */
+body .plp-app-shell .plp-m-feedback {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  border-radius: 8px;
+  padding: 24px;
+  background: var(--m-surface-subtle);
+  color: var(--m-text-primary);
+}
+body .plp-app-shell .plp-m-feedback--dismissible {
+  padding-right: 64px;
+}
+body .plp-app-shell .plp-m-feedback--error {
+  background: var(--m-status-error-surface);
+}
+body .plp-app-shell .plp-m-feedback--success {
+  background: var(--m-status-success-surface);
+}
+body .plp-app-shell .plp-m-feedback--warning {
+  background: var(--m-status-warning-surface);
+  font-size: 14px;
+  line-height: 1.5;
+}
+body .plp-app-shell .plp-m-feedback-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+body .plp-app-shell .plp-m-feedback-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--m-radius-button);
+  background: transparent;
+  color: var(--m-text-secondary);
+}
+body .plp-app-shell .plp-m-feedback-close:hover {
+  background: var(--m-surface-base);
+  color: var(--m-text-primary);
+}
+body .plp-app-shell .plp-m-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body .plp-app-shell .plp-m-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+body .plp-app-shell .plp-m-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+body .plp-app-shell .plp-m-step-n {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--m-surface-inverse);
+  color: var(--m-text-inverse);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+body .plp-app-shell .plp-m-slide-label {
+  text-transform: uppercase;
+}
+/* Pen ZmsAF: socials and merch are plain secondary text; underline only on hover. */
+body .plp-app-shell .plp-m-inline-links a,
+body .plp-app-shell .plp-m-text-link {
+  color: var(--m-text-secondary);
+  text-decoration: none;
+}
+body .plp-app-shell .plp-m-inline-links a:hover,
+body .plp-app-shell .plp-m-text-link:hover {
+  color: var(--m-text-primary);
+  text-decoration: underline;
+}
+body .plp-app-shell .plp-m-text-link {
+  min-height: 24px;
+  font-size: 13px;
+}
+/* App footer — Pen eD5RS: 1px rule, 20px vertical padding, 13px secondary. */
+body .plp-app-shell .plp-m-footer {
+  display: none;
+  border-top: 1px solid var(--m-border-default);
+  padding: 20px var(--m-gutter);
+  color: var(--m-text-secondary);
+  font-family: var(--m-font-interface);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (min-width: 768px) {
+  body .plp-app-shell .plp-m-footer {
+    display: block;
+  }
+}

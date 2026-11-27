@@ -1,2 +1,3 @@
 shots/*
 !shots/cmp-*.png
+fixtures/*.png

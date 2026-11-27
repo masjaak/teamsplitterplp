@@ -1080,7 +1080,8 @@ describe("repository architecture contract", () => {
       expect(source).not.toMatch(/from ["']@\/routes\//);
       expect(source).not.toMatch(/from ["']@\/features\/admin\//);
     }
-    expect(page).toContain("<HomeSupportingSections");
+    expect(page).toContain("<HomeChampionSection"); // owners split for the Pen V01.3 Home
+    expect(page).toContain("<HomeSocialLinks");
     expect(page).toContain("<HomeUpcomingEventCard");
   });
 

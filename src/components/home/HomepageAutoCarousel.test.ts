@@ -25,6 +25,8 @@ function renderCarousel(slideCount: number) {
     React.createElement(StringCarousel, {
       slides,
       ariaLabel: "Test carousel",
+      tone: "raised" as const,
+      intervalMs: 7000,
       getDotLabel: (_slide: string, index: number) => `Tampilkan item ${index + 1}`,
       renderSlide: (slide: string) => React.createElement("article", null, slide),
     }),
@@ -54,53 +56,35 @@ describe("HomepageAutoCarousel indicators", () => {
     expect(indicatorCount(renderCarousel(10))).toBe(3);
   });
 
-  it("styles the active item as a light pill and inactive items as compact dots", () => {
+  it("renders Pen pagination below the slides with 44px dot buttons (CSS)", () => {
     const html = renderCarousel(3);
     expect(html).toContain('data-home-carousel-indicator="active"');
     expect(html).toContain('data-home-carousel-indicator="inactive"');
-    expect(html).toContain("w-6");
-    expect(html).toContain("w-1.5");
-    expect(html).toContain("bg-white/95");
-    expect(html).toContain("bg-white/55");
+    expect(html).toContain('aria-label="Tampilkan item 1"');
+    expect(html.indexOf("plp-m-pager")).toBeGreaterThan(html.indexOf("Slide 3"));
   });
 
-  it("places the indicator wrapper inside Carousel without the old external margin", () => {
-    const carouselStart = source.indexOf("<Carousel");
-    const selectorStart = source.indexOf("data-home-carousel-placement={");
-    const carouselEnd = source.indexOf("</Carousel>", carouselStart);
-    expect(carouselStart).toBeGreaterThan(-1);
-    expect(selectorStart).toBeGreaterThan(carouselStart);
-    expect(selectorStart).toBeLessThan(carouselEnd);
-    expect(source).not.toContain("mt-2.5 flex items-center justify-center");
+  it("uses V01.3 timing: 7s events, 9s champions starting 2s later", () => {
+    expect(homeSource).toContain("intervalMs={7000}");
+    expect(championSource).toContain("intervalMs={9000}");
+    expect(championSource).toContain("startDelayMs={2000}");
   });
 
-  it("keeps indicators interactive and autoplay timing unchanged", () => {
-    const html = renderCarousel(2);
-    expect(html).toContain('aria-label="Buka slide 1: Tampilkan item 1"');
-    expect(source).toContain("onClick={() => api?.scrollTo(index)}");
-    expect(source).toContain("}, 5000);");
-  });
-
-  it("supports member-home event dots inside the poster without changing the default carousel", () => {
-    expect(source).toContain('indicatorVariant?: "default" | "memberHomeEvent"');
-    expect(source).toContain("data-home-carousel-variant={indicatorVariant}");
-    expect(source).toContain("bottom-[60px]");
-    expect(source).toContain("h-11 w-11");
-    expect(source).toContain("rounded-full bg-[var(--action)]");
-    expect(source).toContain("rounded-full bg-white/70");
-    expect(homeSource).toContain('indicatorVariant="memberHomeEvent"');
+  it("stops autoplay for the visit after a manual pick and skips ticks while hidden", () => {
+    expect(source).toMatch(/onClick=\{\(\) => \{\s*setIsStopped\(true\);/);
+    expect(source).toContain("if (document.hidden) return;");
+    expect(source).toContain('event.key === "Tab" && setIsStopped(true)');
   });
 
   it("syncs the active dot after swipe/select and preserves reduced-motion behavior", () => {
     expect(source).toContain("setActiveIndex(api.selectedScrollSnap())");
     expect(source).toContain('api.on("select", syncSelected)');
     expect(source).toContain('window.matchMedia("(prefers-reduced-motion: reduce)")');
-    expect(source).toContain("prefersReducedMotion");
+    expect(source).toContain("api?.scrollTo(index, prefersReducedMotion)");
   });
 
   it("keeps Upcoming Event and Champion Showcase on the same shared carousel shell", () => {
     expect(homeSource.match(/<HomepageAutoCarousel/g)).toHaveLength(1);
     expect(championSource.match(/<HomepageAutoCarousel/g)).toHaveLength(1);
-    expect(homeSource.match(/indicatorVariant="memberHomeEvent"/g)).toHaveLength(1);
   });
 });

@@ -37,3 +37,13 @@ Home (`/home`) from Gux6j/OGo6M, then Passport/Edit, then remaining screens per 
 - Bundle: shell entry chunk +15,971 B raw / +4,237 B gzip vs canonical `96be682` (Phosphor SSR icons carry all weights).
 - Shared keycap button `.plp-m-btn` / `--secondary` (Pen Cbevr/ZtxZk: 48px face, hover accent, 1px press).
 - Checks: 4624/4624 tests, typecheck, build, route-smoke 50/50.
+
+## Batch B1 — Home (Pen Gux6j/K3v7N/iPcEU/SEfku/OGo6M)
+- `HomeTab.tsx` recomposed: intro → events (wccE4) + champions (ibCf3) → Pengumuman PLP → Aktivitas Kamu (new, `playerHistory.getPlayerHistoryPage {limit:1}`) → Tetap terhubung. All prior queries kept; each section keeps its own retry boundary.
+- `latestActivity.ts`: state table loading/empty/error/ready with tests; malformed payload → error, never "empty".
+- Carousel: V01.3 timing 7s events / 9s champions (+2s), pager row under content, manual pick or keyboard Tab stops autoplay, hidden tab skips ticks, reduced motion jumps.
+- Feedback pattern (`plp-m-feedback`, Pen a6cRM/YXS7Y/kdmxX/z4IFx) used for section errors, install prompt, push banner; push diagnostic pills → one metadata line.
+- Shell: removed dead `plp-v2-header/desktop-nav/mobile-nav` CSS that forced a transparent active mobile item; app footer eD5RS at ≥768; badge uses `status/error`.
+- Evidence: `qa/member-redesign/shots/cmp-home-{320,390,768,1440}.png` (left Pen V01.3 export, right harness). Widths 320–1440: no horizontal overflow, 0 console errors; states verified/empty/loading/pending captured.
+- Checks: 4629 tests (1 flaky `convex/bracketAccess.integration.test.ts` passed on rerun), typecheck, build, route-smoke 50/50.
+- Harness fixture images are copied from the design `assets/` folder and git-ignored: `cp …/plp-member-app-design-v01/assets/{charity-match,season-3-champion}-v011.png qa/member-redesign/fixtures/`.

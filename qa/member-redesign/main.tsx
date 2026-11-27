@@ -5,6 +5,9 @@ import {
   createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider,
 } from "@tanstack/react-router";
 import { MobileShell } from "@/components/MobileShell";
+import { HomeTab } from "@/components/HomeTab";
+
+const SCREENS: Record<string, () => JSX.Element> = { "/home": HomeTab };
 
 const params = new URLSearchParams(location.search);
 const path = params.get("path") ?? "/home";
@@ -19,7 +22,7 @@ const rootRoute = createRootRoute({
 });
 const paths = ["/home", "/jadwal", "/map", "/history", "/profile", "/inbox"];
 const routes = paths.map((p) =>
-  createRoute({ getParentRoute: () => rootRoute, path: p, component: () => <main data-fixture-route={p} style={{ height: 1200 }} /> }),
+  createRoute({ getParentRoute: () => rootRoute, path: p, component: SCREENS[p] ?? (() => <main data-fixture-route={p} style={{ height: 1200 }} />) }),
 );
 const router = createRouter({ routeTree: rootRoute.addChildren(routes), history: createMemoryHistory({ initialEntries: [path] }) });
 

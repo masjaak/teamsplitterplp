@@ -78,13 +78,13 @@ export function MobileShell({
       <div className="plp-app-shell">
         {/* Content scrolls; bottom nav reserves 4rem on mobile. */}
         <div className="plp-app-content min-h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]">
-          <header className="plp-app-header plp-v2-header sticky top-0 z-30 h-14 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
-            <div className="plp-app-header-inner mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-8">
+          <header className="plp-app-header sticky top-0 z-30">
+            <div className="plp-app-header-inner flex items-center">
               <Link to="/home" preload={false} className="plp-app-brand" aria-label="Pak Login Pak">
                 <img src="/plp-logo.png" alt="" width={32} height={32} />
                 <span>Pak Login Pak</span>
               </Link>
-              <nav className="plp-desktop-nav plp-v2-desktop-nav" aria-label="Navigasi member">
+              <nav className="plp-desktop-nav" aria-label="Navigasi member">
                 {visibleTabs.map((tab) => {
                   const active = activeTab === tab.id;
                   const Icon = tab.icon;
@@ -101,7 +101,7 @@ export function MobileShell({
                   );
                 })}
               </nav>
-              <div className="plp-app-header-actions flex items-center gap-2">
+              <div className="plp-app-header-actions">
                 <RouteErrorBoundary fallback={null}>
                   <InboxBell />
                 </RouteErrorBoundary>
@@ -110,14 +110,16 @@ export function MobileShell({
             </div>
           </header>
           {children}
+          {/* Pen eD5RS "App footer" — present from 768 (iPcEU) upward. */}
+          <footer className="plp-m-footer">Pak Login Pak · Waktu keluarga tetap utama.</footer>
         </div>
 
         <nav
           role="navigation"
           aria-label="Navigasi utama"
-          className="plp-mobile-nav plp-v2-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:px-4"
+          className="plp-mobile-nav fixed inset-x-0 bottom-0 z-40"
         >
-          <ul className="mx-auto flex max-w-2xl items-stretch justify-around">
+          <ul className="flex items-stretch">
             {visibleTabs.map((tab) => {
               const active = activeTab === tab.id;
               const Icon = tab.icon;
@@ -127,22 +129,10 @@ export function MobileShell({
                     to={tab.to as never}
                     preload={false}
                     aria-current={active ? "page" : undefined}
-                    className={
-                      "plp-v2-mobile-nav-link flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 transition-colors " +
-                      (active
-                        ? "bg-[var(--surface-frame)] text-[var(--ink)]"
-                        : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")
-                    }
+                    className="flex flex-col items-center justify-center"
                   >
                     <Icon size={20} aria-hidden />
-                    <span
-                      className={
-                        "text-[10px] font-semibold leading-none tracking-wide " +
-                        (active ? "" : "opacity-80")
-                      }
-                    >
-                      {tab.label}
-                    </span>
+                    <span>{tab.label}</span>
                     {active && <span className="plp-m-nav-indicator" aria-hidden />}
                   </Link>
                 </li>
@@ -174,11 +164,11 @@ function InboxBell() {
       to="/inbox"
       preload={false}
       aria-label={unreadInboxLabel(current)}
-      className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
+      className="plp-m-inbox relative inline-flex h-11 w-11 shrink-0 items-center justify-center"
     >
       <Bell size={20} aria-hidden />
       {badge ? (
-        <span className="absolute right-0 top-0 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
+        <span className="plp-m-badge">
           {badge}
         </span>
       ) : null}

@@ -1,21 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
 import { isExternalHomepageHref } from "@/lib/homepage-slides";
 import type { HomeUpcomingEventSlide } from "./homeTypes";
 import { HomepageSlideMedia } from "./HomeCarouselMedia";
 
+// Pen wccE4 "PLP / Carousel / Upcoming Events": 16:9 poster (contain) on the
+// inverse surface, then label, title, description and the action row.
 export function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide }) {
   const title = slide.title.trim() || "Upcoming Event";
+  const description = slide.subtitle?.trim();
 
   return (
-    <article
-      className="plp-home-upcoming-card overflow-hidden rounded-[24px] border border-[var(--line)] bg-[var(--surface)] shadow-[0_8px_20px_rgba(15,23,42,0.08)] sm:rounded-[26px]"
-      data-home-upcoming-card="memberHome"
-    >
-      <div
-        className="relative aspect-[16/9] w-full overflow-hidden bg-[#132537]"
-        data-home-event-media="true"
-      >
+    <article className="plp-m-slide" data-home-upcoming-card="memberHome">
+      <div className="plp-m-slide-media">
         <HomepageSlideMedia
           imageUrl={slide.desktopImageUrl}
           mobileImageUrl={slide.mobileImageUrl ?? null}
@@ -24,59 +20,36 @@ export function HomeUpcomingEventCard({ slide }: { slide: HomeUpcomingEventSlide
           kind="event"
         />
       </div>
-      <HomeUpcomingEventTitleRow title={title} href={slide.actionUrl} />
+      <div className="plp-m-slide-body">
+        <p className="plp-m-slide-label">UPCOMING EVENTS</p>
+        <h2 className="plp-m-slide-title">{title}</h2>
+        {description && <p className="plp-m-slide-text">{description}</p>}
+        <EventAction title={title} href={slide.actionUrl} />
+      </div>
     </article>
   );
 }
 
-function HomeUpcomingEventTitleRow({ title, href }: { title: string; href: string | null }) {
-  const className =
-    "flex h-12 min-w-0 items-center gap-3 px-4 text-left text-[15px] font-semibold text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--action)] sm:text-base";
-  const content = (
-    <>
-      <span className="truncate min-w-0 flex-1">{title}</span>
-      <ChevronRight
-        className="h-4 w-4 shrink-0 text-[var(--ink-muted)]"
-        aria-hidden="true"
-        data-home-event-chevron="true"
-      />
-    </>
-  );
-
+function EventAction({ title, href }: { title: string; href: string | null }) {
+  // Pen h0VdS: without a verified URL the action stays visible but disabled.
   if (!href) {
     return (
-      <div
-        className="flex h-12 min-w-0 items-center px-4 text-[15px] font-semibold text-[var(--ink)] sm:text-base"
-        data-home-event-title-row="informational"
-      >
-        <span className="truncate min-w-0 flex-1">{title}</span>
-      </div>
+      <button type="button" className="plp-m-btn plp-m-btn--fixed" disabled>
+        Detail belum tersedia
+      </button>
     );
   }
-
+  const className = "plp-m-btn plp-m-btn--accent plp-m-btn--fixed";
   if (isExternalHomepageHref(href)) {
     return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={className}
-        aria-label={`Buka ${title}`}
-        data-home-event-title-row="action"
-      >
-        {content}
+      <a href={href} target="_blank" rel="noopener noreferrer" className={className} aria-label={`Lihat detail ${title}`}>
+        Lihat detail
       </a>
     );
   }
-
   return (
-    <Link
-      to={href}
-      className={className}
-      aria-label={`Buka ${title}`}
-      data-home-event-title-row="action"
-    >
-      {content}
+    <Link to={href} className={className} aria-label={`Lihat detail ${title}`}>
+      Lihat detail
     </Link>
   );
 }

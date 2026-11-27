@@ -4,7 +4,7 @@
 - Native file: `/Users/masjak/Documents/PAKLOGINPAK/plp-member-app-design-v01/PLP-Member-App-V01.3.pen` (open in Pen 1.2.24 on 2026-11-27, `isDirty:false`).
 - Access: **no Pencil.dev MCP server is connected to this agent session.** The `.pen` document was read directly (read-only JSON: `variables`, frame tree). The master was not modified.
 - Not verified: that the shared link `app.pen.dev/s/AsnuI_…` resolves to this exact file. Inferred from it being the only member-app document open in Pen.
-- Reference renders exported earlier by the design workstream: `…/plp-member-app-design-v01/evidence/final/*.png` and `evidence/recovery/*.png` (file name = frame id).
+- **Reference renders: use `…/plp-member-app-design-v01/evidence/v01.3/{final,responsive,support,carousels,buttons}/<frameId>.png`.** The older `evidence/final` and `evidence/recovery` PNGs are V01 (room-docket Home) and do NOT match V01.3; do not compare against them.
 
 ## Tokens
 Pen `variables` → `src/styles/member-redesign.css` as `--m-*` custom properties scoped to `.plp-app-shell`
@@ -15,7 +15,7 @@ Fonts: `font/display` Bricolage Grotesque → `/fonts/plp-bricolage-700.woff2`; 
 | Pen screen (manifest key → frame ids at 1440/1024/768/390/360/320) | Route(s) | Status |
 | --- | --- | --- |
 | Shell header + nav (inside every screen; `BRyiG`/`e4H9E` desktop, `qwyXb`/`anWwR` mobile, `W25BR` icon button) | `MobileShell` (all member routes) | **Implemented (batch 2)** |
-| home → OGo6M SEfku iPcEU Gux6j hXirV K3v7N | `/home` | pending |
+| home → OGo6M SEfku iPcEU Gux6j hXirV K3v7N | `/home` | **Implemented (batch B1)** |
 | rooms → htbUd kLCYo eIYDX USeqB nP9ia Bz2Zv | `/jadwal`, `/room_` | pending |
 | room-detail → iuP7g q5QR0 YNTmM rGeit t0o7y ONIUT | `/room/$roomCode` | pending |
 | map → m8b3pW EHvnp xRpMF Z6wE2E H69I0 Rnpaz; selected sjZ7t r2TsB6 | `/map`, `/distribution-map` | pending |
@@ -34,6 +34,12 @@ Public SEO/landing routes (`index`, `about`, `faq`, `turnamen*`, `komunitas-*`, 
 Plan: apply the shell + tokens only (documented component pattern), no invented layouts.
 
 ## Known deviations
-- **Icons:** Pen uses the Phosphor library (`house`, `game-controller`, `map-trifold`, `clock`, `identification-card`, `bell`); the app ships `lucide-react`. Kept lucide for now — switching needs a new dependency (`@phosphor-icons/react`) → owner decision.
-- **Desktop "Akun" button** (`uRkMV`, Clerk account modal) is in the design header but not in the current shell. Not added in batch 2 (functional addition; needs Clerk `UserButton` wiring).
+- Icons: resolved — Phosphor in the member interface (owner decision 2026-11-27).
+- Akun: resolved — `ZtxZk` secondary keycap, Clerk `openUserProfile()`.
+- Home, data-driven differences from the static frame:
+  - Greeting uses the member's preferred display name (`Halo, <name>.`); the frame's "Halo, Pak." is the sample.
+  - "Jadwal belum diumumkan." line omitted: event slides carry no date field, so the app cannot tell "unannounced" from "on the poster".
+  - Primary event action (when a URL exists) uses the accent face on the inverse card — extension; the frame only shows the disabled state.
+  - Removed legacy sections with no frame: hero image, "Apa itu PLP" stats, feature rail, active-room summary. All destinations stay reachable from the nav (Room, History, Profil) and "Buka official merch".
+  - Install and push prompts stay (frame note: "Promosi instalasi/notifikasi hanya ditampilkan secara kontekstual"), restyled to Pen feedback `kdmxX`.
 - Desktop nav hides icons (design `BRyiG` is label-only).

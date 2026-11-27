@@ -1,510 +1,155 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { getFunctionName } from "convex/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const useQueryMock = vi.fn();
-const useUserMock = vi.fn();
+// Home follows Pen V01.3 frames Gux6j (390) / OGo6M (1440). Data contracts are unchanged.
+let data: Record<string, unknown> = {};
+const useQueryMock = vi.fn((ref: unknown, args: unknown) =>
+  args === "skip" ? undefined : data[getFunctionName(ref as never)],
+);
 
-vi.mock("convex/react", () => ({
-  useQuery: (...args: unknown[]) => useQueryMock(...args),
-}));
-
+vi.mock("convex/react", () => ({ useQuery: (...a: unknown[]) => useQueryMock(...(a as [unknown, unknown])) }));
 vi.mock("@clerk/tanstack-react-start", () => ({
-  useUser: (...args: unknown[]) => useUserMock(...args),
+  useUser: () => ({ isLoaded: true, user: { id: "user_1", fullName: "Bapak Test" } }),
 }));
-
 vi.mock("@tanstack/react-router", async () => {
-  const ReactModule = await import("react");
+  const R = await import("react");
   return {
-    Link: ({
-      children,
-      to,
-      href,
-      ...props
-    }: {
-      children: React.ReactNode;
-      to?: string;
-      href?: string;
-    }) => ReactModule.createElement("a", { href: to ?? href ?? "#", ...props }, children),
+    Link: ({ children, to, ...p }: { children: React.ReactNode; to?: string }) =>
+      R.createElement("a", { href: to ?? "#", ...p }, children),
   };
 });
-
-vi.mock("./PushOptInBanner", () => ({
-  PushOptInBanner: () => React.createElement("div", { "data-push-banner": "true" }),
-}));
-
-vi.mock("./InstallAppPrompt", () => ({
-  InstallAppPrompt: () => React.createElement("div", { "data-install-prompt": "true" }),
-}));
-
-vi.mock("./home/HomepageAutoCarousel", () => ({
-  HomepageAutoCarousel: ({
-    slides,
-    renderSlide,
-  }: {
-    slides: unknown[];
-    renderSlide: (slide: unknown, index: number) => React.ReactNode;
-  }) =>
-    React.createElement(
-      "div",
-      { "data-home-carousel-mock": "true" },
-      slides.map((slide, index) =>
-        React.createElement("div", { key: index }, renderSlide(slide, index)),
-      ),
-      slides.length > 1 ? React.createElement("div", { "data-home-carousel-dots": "true" }) : null,
-    ),
-}));
-
-vi.mock("@/lib/member-display-name", () => ({
-  getPreferredMemberDisplayName: () => "Bapak Test",
-}));
-
-vi.mock("@/lib/homepage-slides", async () => {
-  const actual =
-    await vi.importActual<typeof import("../lib/homepage-slides")>("../lib/homepage-slides");
-  return actual;
-});
-
-vi.mock("@/lib/in-app-notifications", () => ({
-  clearPlpAppBadge: vi.fn(),
-  markInAppNotificationSeen: vi.fn(),
-}));
+vi.mock("./PushOptInBanner", () => ({ PushOptInBanner: () => React.createElement("div", { "data-push-banner": "true" }) }));
+vi.mock("./InstallAppPrompt", () => ({ InstallAppPrompt: () => React.createElement("div", { "data-install-prompt": "true" }) }));
+vi.mock("@/lib/member-display-name", () => ({ getPreferredMemberDisplayName: () => "Bapak Test" }));
+vi.mock("@/lib/in-app-notifications", () => ({ clearPlpAppBadge: vi.fn(), markInAppNotificationSeen: vi.fn() }));
 
 import { HomeTab } from "./HomeTab";
 
-const baseSettings = {
+const settings = {
   heroImageUrl: null,
   introText: null,
   sosmedLinks: [],
-  adminWhatsappNumber: null,
   championPhotoUrl: null,
   championTeamName: null,
   championCaption: null,
-  upcomingEvents: [],
   championShowcases: [],
 };
-
-beforeEach(() => {
-  useQueryMock.mockReset();
-  useUserMock.mockReset();
-  useUserMock.mockReturnValue({
-    isLoaded: true,
-    user: {
-      id: "user_1",
-      fullName: "Bapak Test",
-      firstName: "Bapak",
-      username: "bapak-test",
-      primaryEmailAddress: { emailAddress: "bapak@example.com" },
-    },
-  });
+const event = (over: Record<string, unknown> = {}) => ({
+  id: "e1", title: "Charity Match", subtitle: "Fun Match Amal bareng Tim Anomali.",
+  desktopImageUrl: "https://img/e1.webp", mobileImageUrl: null, actionUrl: null, order: 0, updatedAt: 1, ...over,
+});
+const showcase = (over: Record<string, unknown> = {}) => ({
+  id: "s3", seasonLabel: "Season 3", title: "", subtitle: "Juara turnamen PLP Season 3.",
+  championTeamName: "Kerja Bakti Turtle", imageUrl: "https://img/s3.png", mobileImageUrl: null,
+  ctaLabel: null, ctaHref: null, isActive: true, sortOrder: 0, createdAt: 1, updatedAt: 1,
+  hasImage: true, willAppearOnHomepage: true, ...over,
 });
 
-function renderHomeTab({
-  profile = null,
-  settings = baseSettings,
-  stats,
-  announcements = [],
-}: {
-  profile?: unknown;
-  settings?: unknown;
-  stats?: unknown;
-  announcements?: unknown[];
-} = {}) {
-  const legacyFixtureEvents = Array.isArray(
-    (settings as { upcomingEvents?: unknown[] } | null)?.upcomingEvents,
-  )
-    ? (settings as { upcomingEvents: Array<Record<string, unknown>> }).upcomingEvents.map(
-        (event) => ({
-          ...event,
-          desktopImageUrl: event.imageUrl ?? null,
-          actionUrl: event.ctaHref ?? null,
-          order: event.sortOrder ?? 0,
-        }),
-      )
-    : [];
-  useQueryMock
-    .mockImplementationOnce(() => settings)
-    .mockImplementationOnce(() => legacyFixtureEvents)
-    .mockImplementationOnce(() => profile)
-    .mockImplementationOnce(() => settings)
-    .mockImplementationOnce(() => stats)
-    .mockImplementationOnce(() => stats)
-    .mockImplementationOnce(() => announcements)
-    .mockImplementationOnce(() => settings);
+const render = () => renderToStaticMarkup(React.createElement(HomeTab));
 
-  return renderToStaticMarkup(React.createElement(HomeTab));
-}
+beforeEach(() => {
+  data = {
+    "community:getCommunitySettings": settings,
+    "landingAssets:listUpcomingEventPublic": [],
+    "profiles:getMyProfile": { ingameNickname: "bapak" },
+    "push:listLatestAnnouncements": [],
+    "playerHistory:getPlayerHistoryPage": { items: [], nextCursor: null, hasMore: false },
+  };
+});
 
-describe("HomeTab homepage content", () => {
-  it("keeps existing homepage content visible", () => {
-    const html = renderHomeTab();
-
-    expect(html).toContain("Pak Login Pak");
-    expect(html).toContain("Home PLP");
-    expect(html).toContain("Jadwal mabar");
-    expect(html).toContain("Komunitas PLP");
+describe("Home (Pen V01.3)", () => {
+  it("renders the Pen section order: intro, carousels, Pengumuman, Aktivitas, Tetap terhubung", () => {
+    data["landingAssets:listUpcomingEventPublic"] = [event()];
+    data["community:getCommunitySettings"] = { ...settings, championShowcases: [showcase()] };
+    const html = render();
+    const order = ["Halo, Bapak Test.", "UPCOMING EVENTS", "HALL OF CHAMPIONS", "Pengumuman PLP", "Aktivitas Kamu", "Tetap terhubung"];
+    const positions = order.map((t) => html.indexOf(t));
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    expect(html).toContain("Agenda, para juara, dan jejak mainmu.");
   });
 
-  it("hides the Upcoming Event section when no active slide exists", () => {
-    const html = renderHomeTab();
-
-    expect(html).not.toContain('data-home-upcoming-section="true"');
+  it("drops the legacy hero, stats and feature rail that have no Pen frame", () => {
+    const html = render();
+    expect(html).not.toContain("Apa itu Pak Login Pak?");
+    expect(html).not.toContain("What happens after login");
+    expect(html).not.toContain("member-v2");
   });
 
-  it("renders the Upcoming Event section when active slide data exists", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        upcomingEvents: [
-          {
-            id: "event-1",
-            title: "Season 8 Grand Final",
-            subtitle: "Best of 7 bracket night",
-            imageUrl: "https://cdn.example.com/event-1.png",
-            mobileImageUrl: null,
-            badge: "Final Night",
-            ctaLabel: "Lihat detail",
-            ctaHref: "/jadwal",
-            isActive: true,
-            sortOrder: 1,
-            startsAt: null,
-            endsAt: null,
-          },
-        ],
-      },
-    });
-
-    expect(html).toContain('data-home-upcoming-section="true"');
-    expect(html).toContain("Season 8 Grand Final");
-    expect(html).toContain("Agenda yang lagi disiapin");
+  it("keeps contextual install and push prompts", () => {
+    const html = render();
+    expect(html).toContain('data-install-prompt="true"');
+    expect(html).toContain('data-push-banner="true"');
   });
 
-  it("keeps member-home event poster artwork unobstructed and moves the title below it", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        upcomingEvents: [
-          {
-            id: "event-1",
-            title: "Season 8 Grand Final dengan judul yang sangat panjang",
-            subtitle: "Description that must stay out of the poster",
-            imageUrl: "https://cdn.example.com/event-1.png",
-            mobileImageUrl: null,
-            badge: "Final Night",
-            ctaLabel: "Lihat detail",
-            ctaHref: "/jadwal",
-            isActive: true,
-            sortOrder: 1,
-            startsAt: null,
-            endsAt: null,
-          },
-        ],
-      },
-    });
-
-    const mediaIndex = html.indexOf('data-home-event-media="true"');
-    const titleRowIndex = html.indexOf('data-home-event-title-row="action"');
-
-    expect(mediaIndex).toBeGreaterThan(-1);
-    expect(titleRowIndex).toBeGreaterThan(mediaIndex);
-    expect(html).toContain('data-home-upcoming-card="memberHome"');
-    expect(html).toContain('class="truncate');
-    expect(html).toContain("h-12");
-    expect(html).toContain("object-contain");
-    expect(html).toContain('href="/jadwal"');
-    expect(html).toContain(
-      'aria-label="Buka Season 8 Grand Final dengan judul yang sangat panjang"',
-    );
-    expect(html).toContain('data-home-event-chevron="true"');
-    expect(html).not.toContain('data-home-slide-copy="event"');
-    expect(html).not.toContain('data-home-slide-badge="event"');
-    expect(html).not.toContain('data-home-slide-subtitle="event"');
-    expect(html).not.toContain('data-home-slide-cta="true"');
-    expect(html).not.toContain("Description that must stay out of the poster");
-    expect(html).not.toContain("Final Night");
-    expect(html).not.toContain("Lihat detail");
+  it("event card: description below the poster and a disabled detail button without a URL", () => {
+    data["landingAssets:listUpcomingEventPublic"] = [event()];
+    const html = render();
+    expect(html).toContain("Fun Match Amal bareng Tim Anomali.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Detail belum tersedia<\/button>/);
   });
 
-  it("renders a static upcoming event card when only one slide exists", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        upcomingEvents: [
-          {
-            id: "event-1",
-            title: "Solo Slide",
-            subtitle: null,
-            imageUrl: "https://cdn.example.com/event-1.png",
-            mobileImageUrl: null,
-            badge: null,
-            ctaLabel: null,
-            ctaHref: null,
-            isActive: true,
-            sortOrder: 1,
-            startsAt: null,
-            endsAt: null,
-          },
-        ],
-      },
-    });
-
-    expect(html).toContain("Solo Slide");
-    expect(html).not.toContain('data-home-carousel-dots="true"');
-    expect(html).not.toContain('data-home-slide-subtitle="event"');
+  it("event card: a real action URL becomes the primary button", () => {
+    data["landingAssets:listUpcomingEventPublic"] = [event({ actionUrl: "/jadwal" })];
+    const html = render();
+    expect(html).toMatch(/<a[^>]*href="\/jadwal"[^>]*class="plp-m-btn[^"]*"[^>]*>Lihat detail<\/a>/);
+    expect(html).not.toContain("Detail belum tersedia");
   });
 
-  it("renders the champion showcase carousel when multiple showcase slides exist", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        championShowcases: [
-          {
-            id: "champ-1",
-            seasonLabel: "Season 1",
-            title: "Juara pembuka",
-            subtitle: "Roster perdana PLP",
-            championTeamName: "KREDIT IMMORTAL",
-            imageUrl: "https://cdn.example.com/champ-1.png",
-            mobileImageUrl: null,
-            ctaLabel: "Lihat roster",
-            ctaHref: "/history",
-            isActive: true,
-            sortOrder: 1,
-          },
-          {
-            id: "champ-2",
-            seasonLabel: "Season 2",
-            title: "Juara kedua",
-            subtitle: "Comeback playoff",
-            championTeamName: "Night Fathers",
-            imageUrl: "https://cdn.example.com/champ-2.png",
-            mobileImageUrl: null,
-            ctaLabel: "Detail season",
-            ctaHref: "/jadwal",
-            isActive: true,
-            sortOrder: 2,
-          },
-        ],
-      },
-    });
-
-    expect(html).toContain('data-home-champion-section="true"');
-    expect(html).toContain("Hall of fame lintas season");
-    expect(html).toContain('data-home-carousel-dots="true"');
+  it("hides the events carousel when there is no active event", () => {
+    expect(render()).not.toContain("UPCOMING EVENTS");
   });
 
-  it("keeps the member event row and champion overlay independently compact", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        upcomingEvents: [
-          {
-            id: "event-1",
-            title: "Season 8 Grand Final",
-            subtitle: "Best of 7 bracket night dengan rundown padat sampai larut",
-            imageUrl: "https://cdn.example.com/event-1.png",
-            mobileImageUrl: null,
-            badge: "Final Night",
-            ctaLabel: "Lihat detail",
-            ctaHref: "/jadwal",
-            isActive: true,
-            sortOrder: 1,
-            startsAt: null,
-            endsAt: null,
-          },
-        ],
-        championShowcases: [
-          {
-            id: "champ-1",
-            seasonLabel: "Season 1",
-            title: "Juara pembuka yang langsung bikin nama",
-            subtitle: "Roster perdana PLP yang sapu bracket sampai grand final",
-            championTeamName: "KREDIT IMMORTAL",
-            imageUrl: "https://cdn.example.com/champ-1.png",
-            mobileImageUrl: null,
-            ctaLabel: "Lihat roster",
-            ctaHref: "/history",
-            isActive: true,
-            sortOrder: 1,
-          },
-        ],
-      },
-    });
-
-    expect(html).toContain('data-home-event-title-row="action"');
-    expect(html).toContain('data-home-slide-copy="champion"');
-    expect(html).not.toContain('data-home-slide-title="event"');
-    expect(html).toContain('data-home-slide-title="champion"');
-    expect(html).toContain("max-w-[74%]");
-    expect(html).toContain("text-[1.06rem]");
-    expect(html).toContain("hidden max-w-[26ch] line-clamp-1");
-    expect(html).toContain("min-[390px]:block");
+  it("champion card: season label, team title, disabled results without a link", () => {
+    data["community:getCommunitySettings"] = { ...settings, championShowcases: [showcase()] };
+    const html = render();
+    expect(html).toContain("HALL OF CHAMPIONS · Season 3");
+    expect(html).toContain("Kerja Bakti Turtle");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Lihat Hasil<\/button>/);
   });
 
-  it("renders no fake interaction or chevron when an event has no action", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        upcomingEvents: [
-          {
-            id: "event-1",
-            title: "Informational Event",
-            subtitle: "Extra detail",
-            imageUrl: "https://cdn.example.com/event-1.png",
-            mobileImageUrl: null,
-            badge: "Category",
-            ctaLabel: null,
-            ctaHref: null,
-            isActive: true,
-            sortOrder: 1,
-            startsAt: null,
-            endsAt: null,
-          },
-        ],
-      },
-    });
-
-    expect(html).toContain('data-home-event-title-row="informational"');
-    expect(html).not.toContain('data-home-event-title-row="action"');
-    expect(html).not.toContain('data-home-event-chevron="true"');
-    expect(html).not.toContain('aria-label="Buka Informational Event"');
-    expect(html).not.toContain("Extra detail");
-    expect(html).not.toContain("Category");
-  });
-
-  it("falls back to a compact champion label when the admin title repeats the team name", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        championShowcases: [
-          {
-            id: "champ-1",
-            seasonLabel: "Season 3",
-            title: "Juara KREDIT IMMORTAL",
-            subtitle: "Grand final 3-1",
-            championTeamName: "KREDIT IMMORTAL",
-            imageUrl: "https://cdn.example.com/champ-1.png",
-            mobileImageUrl: null,
-            ctaLabel: "Lihat roster",
-            ctaHref: "/history",
-            isActive: true,
-            sortOrder: 1,
-          },
-        ],
-      },
-    });
-
-    expect(html).toMatch(/data-home-slide-label="champion"[^>]*>Champion Season 3</);
-    expect(html).toMatch(/data-home-slide-title="champion"[^>]*>KREDIT IMMORTAL</);
-  });
-
-  it("falls back to the legacy champion card when no managed showcase slides exist", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        championPhotoUrl: "https://cdn.example.com/legacy-champion.png",
-        championTeamName: "KREDIT IMMORTAL",
-        championCaption: "Juara Season 2",
-        championShowcases: [],
-      },
-    });
-
-    expect(html).not.toContain('data-home-champion-section="true"');
+  it("legacy single champion still opens the roster dialog", () => {
+    data["community:getCommunitySettings"] = { ...settings, championTeamName: "KREDIT IMMORTAL", championPhotoUrl: "https://img/c.png" };
+    const html = render();
     expect(html).toContain("KREDIT IMMORTAL");
-    expect(html).toContain("Juara Season 2");
+    expect(html).toContain("Lihat roster");
   });
 
-  it("hides the champion section safely when no managed or legacy fallback data exists", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        championPhotoUrl: null,
-        championTeamName: null,
-        championCaption: null,
-        championShowcases: [],
-      },
-    });
-
-    expect(html).not.toContain('data-home-champion-section="true"');
-    expect(html).not.toContain("Hall of Fame");
-    expect(html).not.toContain("Juara Komunitas");
+  it("announcements: Pen empty copy, and list items when present", () => {
+    expect(render()).toContain("Belum ada pengumuman di luar agenda turnamen.");
+    data["push:listLatestAnnouncements"] = [{ _id: "a1", title: "Server maintenance", body: "Malam ini.", sentAt: 1 }];
+    expect(render()).toContain("Server maintenance");
   });
 
-  it("does not crash when upcomingEvents is undefined or malformed", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        upcomingEvents: undefined,
-      },
-    });
-
-    expect(html).toContain("Halo, Bapak Test");
-    expect(html).not.toContain('data-home-upcoming-section="true"');
+  it("activity: latest match line and the History tertiary button", () => {
+    data["playerHistory:getPlayerHistoryPage"] = {
+      items: [{ key: "m", type: "match", timestamp: 1, data: { _id: "m", tournamentId: "t", roomCode: "R", matchId: "x", teamName: "A", opponentTeamName: "B", roundLabel: "Round 2", result: "loss", scoreFor: 0, scoreAgainst: 1 } }],
+      nextCursor: null,
+      hasMore: false,
+    };
+    const html = render();
+    expect(html).toContain("Match terakhir · Round 2 · 0–1");
+    expect(html).toMatch(/href="\/history"[^>]*class="plp-m-btn plp-m-btn--tertiary/);
   });
 
-  it("uses controlled poster and title fallbacks for incomplete active slides", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        upcomingEvents: [
-          {
-            id: "event-1",
-            title: "",
-            subtitle: null,
-            imageUrl: null,
-            mobileImageUrl: null,
-            badge: null,
-            ctaLabel: null,
-            ctaHref: null,
-            isActive: true,
-            sortOrder: 1,
-            startsAt: null,
-            endsAt: null,
-          },
-        ],
-      },
-    });
-
-    expect(html).toContain("Halo, Bapak Test");
-    expect(html).toContain('data-home-upcoming-section="true"');
-    expect(html).toContain('data-home-event-media="true"');
-    expect(html).toContain("Upcoming Event");
-    expect(html).toContain('data-home-event-title-row="informational"');
-    expect(html).toContain("lucide-calendar");
+  it("activity: asks for history only with limit 1", () => {
+    render();
+    const call = useQueryMock.mock.calls.find(([ref]) => getFunctionName(ref as never) === "playerHistory:getPlayerHistoryPage");
+    expect(call?.[1]).toEqual({ limit: 1 });
   });
 
-  it("does not render a broken CTA when href is empty", () => {
-    const html = renderHomeTab({
-      settings: {
-        ...baseSettings,
-        upcomingEvents: [
-          {
-            id: "event-1",
-            title: "No CTA",
-            subtitle: null,
-            imageUrl: "https://cdn.example.com/event-1.png",
-            mobileImageUrl: null,
-            badge: null,
-            ctaLabel: "CTA Unik",
-            ctaHref: null,
-            isActive: true,
-            sortOrder: 1,
-            startsAt: null,
-            endsAt: null,
-          },
-        ],
-      },
-    });
-
-    expect(html).toContain("No CTA");
-    expect(html).not.toContain("CTA Unik");
-    expect(html).not.toContain('data-home-slide-cta="true"');
+  it("socials from settings fall back to PLP defaults, plus the merch link", () => {
+    const html = render();
+    expect(html).toContain("https://discord.gg/pakloginpak");
+    expect(html).toContain('href="/merch"');
+    expect(html).toContain("Buka official merch");
   });
 
-  it("does not expose raw Clerk identifiers in homepage markup", () => {
-    const html = renderHomeTab();
-
-    expect(html).not.toContain("user_1");
-    expect(html).not.toContain("bapak@example.com");
+  it("loading: sections reserve space instead of collapsing", () => {
+    data = {};
+    const html = render();
+    expect(html).toContain('aria-busy="true"');
   });
 });
