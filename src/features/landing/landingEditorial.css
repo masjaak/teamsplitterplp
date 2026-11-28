@@ -349,6 +349,12 @@
   color: #f5f4f0;
 }
 
+#gallery
+  .plp-photo-stage:has(.plp-photo-story:not([aria-hidden]) .plp-photo-placeholder)
+  .plp-photo-selectors {
+  background: rgb(23 24 21 / 50%);
+}
+
 .plp-photo-overlay {
   position: absolute;
   z-index: 2;
