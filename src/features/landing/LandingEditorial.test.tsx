@@ -158,11 +158,11 @@ describe("published photo stories", () => {
   it("retains the native three pending photo slots without inventing published stories", () => {
     render(<LandingPhotoStories collection={{ status: "empty" }} />);
     expect(document.querySelectorAll('[data-photo-slot="pending"]')).toHaveLength(3);
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryAllByRole("button")).toHaveLength(3);
     expect(screen.getByRole("status").textContent).toMatch(/belum tersedia/i);
   });
 
-  it("keeps a single published photograph in normal flow without artificial travel", async () => {
+  it("keeps three presentation states when only one photograph is published", async () => {
     const bounds = vi
       .spyOn(HTMLElement.prototype, "getBoundingClientRect")
       .mockReturnValue({ height: window.innerHeight, top: 0 } as DOMRect);
@@ -175,7 +175,7 @@ describe("published photo stories", () => {
           ),
       );
       expect(document.querySelector(".plp-photo-track")?.getAttribute("data-scroll-driven")).toBe(
-        "false",
+        "true",
       );
     } finally {
       bounds.mockRestore();
@@ -243,10 +243,10 @@ describe("published photo stories", () => {
     for (const collection of [{ status: "empty" as const }, ready([])]) {
       rerender(<LandingPhotoStories collection={collection} />);
       const section = document.querySelector<HTMLElement>("#gallery");
-      const stage = section?.querySelector<HTMLElement>(".plp-photo-stage--status");
+      const stage = section?.querySelector<HTMLElement>(".plp-photo-stage");
       expect(section).not.toBeNull();
-      expect(section?.querySelector(".plp-photo-track")).toBeNull();
-      expect(stage?.getAttribute("data-gallery-state")).toBe("empty");
+      expect(section?.querySelector(".plp-photo-track")).not.toBeNull();
+      expect(["empty", "ready"]).toContain(stage?.getAttribute("data-gallery-state"));
       expect(stage?.contains(screen.getByRole("heading", { name: "KEGIATAN MEMBER." }))).toBe(true);
       expect(screen.getByRole("status").textContent).toMatch(/belum tersedia/i);
       expect(screen.getByRole("link", { name: /kenali komunitas plp/i }).getAttribute("href")).toBe(
@@ -256,7 +256,7 @@ describe("published photo stories", () => {
       expect(section?.querySelector(".plp-photo-story img")).toBeNull();
       const emptySelector = section?.querySelector(".plp-photo-selectors--empty");
       expect(emptySelector).not.toBeNull();
-      expect(emptySelector?.querySelector("button")).toBeNull();
+      expect(emptySelector?.querySelectorAll("button")).toHaveLength(3);
       expect(section?.querySelector(".plp-photo-empty-status")).not.toBeNull();
       expect(section?.querySelector(".plp-photo-status")).toBeNull();
     }
@@ -319,10 +319,10 @@ describe("published photo stories", () => {
     expect(screen.queryByRole("img")).toBeNull();
   });
 
-  it("labels missing authentic photography and omits selectors for one story", () => {
+  it("labels missing authentic photography and retains all presentation selectors", () => {
     render(<LandingPhotoStories collection={ready(records(1))} />);
     expect(screen.getByText(/foto asli belum tersedia/i)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /lihat cerita/i })).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /foto belum tersedia/i })).toHaveLength(2);
   });
 
   it("replaces failed selector thumbnails with the approved placeholder", () => {
@@ -393,7 +393,7 @@ describe("published photo stories", () => {
           collection={ready(records(3).map((item) => ({ ...item, imageUrl: null })))}
         />,
       );
-      fireEvent.click(screen.getByRole("button", { name: "Cerita 1 Lihat cerita" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cerita 1 Foto belum tersedia" }));
       fireEvent.scroll(window);
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       expect(
@@ -406,13 +406,14 @@ describe("published photo stories", () => {
     }
   });
 
-  it("selects the next published story if the current item is removed", () => {
+  it("preserves the presentation position if published content changes", () => {
     const all = records(3);
     const { rerender } = render(<LandingPhotoStories collection={ready(all)} />);
     fireEvent.click(screen.getByRole("button", { name: "Cerita 1 Lihat cerita" }));
+    fireEvent.load(document.querySelector('img[data-story-preload="true"]')!);
     rerender(<LandingPhotoStories collection={ready([all[0], all[2]])} />);
     expect(
-      screen.getByRole("button", { name: "Cerita 0 Dipilih" }).getAttribute("aria-pressed"),
+      screen.getByRole("button", { name: "Cerita 2 Dipilih" }).getAttribute("aria-pressed"),
     ).toBe("true");
   });
 });

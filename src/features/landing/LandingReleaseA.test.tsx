@@ -138,7 +138,7 @@ describe("Release A editorial selection states", () => {
       expect(card?.style.minHeight).toBe("");
       fireEvent.click(screen.getByRole("button", { name: "Ulasan Member B" }));
       expect(container.querySelectorAll(".plp-editorial-review-story")).toHaveLength(2);
-      act(() => vi.advanceTimersByTime(180));
+      act(() => vi.advanceTimersByTime(420));
       expect(card?.style.minHeight).toBe("");
       expect(container.querySelectorAll(".plp-editorial-review-story")).toHaveLength(1);
       expect(screen.getByText("Short approved quote")).toBeTruthy();

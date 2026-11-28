@@ -337,6 +337,18 @@
   text-align: center;
 }
 
+.plp-photo-placeholder[data-pending-slide="gallery-slot-2"] {
+  background: #353630;
+}
+.plp-photo-placeholder[data-pending-slide="gallery-slot-3"] {
+  background: #45463f;
+}
+
+#gallery[data-empty]
+  :is(.plp-photo-heading, .plp-photo-lede, .plp-photo-empty-status, .plp-photo-empty-link) {
+  color: #f5f4f0;
+}
+
 .plp-photo-overlay {
   position: absolute;
   z-index: 2;

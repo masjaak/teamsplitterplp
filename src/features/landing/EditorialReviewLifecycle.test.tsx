@@ -51,6 +51,20 @@ it("keeps the autoplay clock across equivalent data renders and uses the latest 
   expect(current()).toBe("Review 1 updated");
 });
 
+it("retains both complete stories for the visible slide interval before removing the outgoing one", () => {
+  render(<EditorialReviews reviews={reviews} loading={false} />);
+  act(() => vi.advanceTimersByTime(7000));
+  expect(document.querySelector(".plp-editorial-review-story.is-entering")).not.toBeNull();
+  expect(document.querySelectorAll(".plp-editorial-quote-mark")).toHaveLength(1);
+  expect(
+    document.querySelector(".plp-editorial-review-story .plp-editorial-quote-mark"),
+  ).toBeNull();
+  act(() => vi.advanceTimersByTime(250));
+  expect(document.querySelector(".plp-editorial-review-story.is-leaving")).not.toBeNull();
+  act(() => vi.advanceTimersByTime(170));
+  expect(document.querySelector(".plp-editorial-review-story.is-leaving")).toBeNull();
+});
+
 it("preserves keyboard and explicit pause priority through pointer selection", () => {
   render(<EditorialReviews reviews={reviews} loading={false} />);
   const dot = screen.getByRole("button", { name: "Ulasan Author 1" });

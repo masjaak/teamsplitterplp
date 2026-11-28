@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useStoryScroll } from "./useStoryScroll";
 import type { LandingEditorialCollection, PhotoStory } from "./landingEditorialTypes";
 
@@ -13,7 +13,19 @@ export function LandingPhotoStories({
   collection: LandingEditorialCollection<PhotoStory>;
   children?: ReactNode;
 }) {
-  const stories = collection.status === "ready" ? collection.items : EMPTY_STORIES;
+  const published = collection.status === "ready" ? collection.items : EMPTY_STORIES;
+  const stories = useMemo(() => {
+    if (published.length > 3) return published;
+    const numbered = published.length > 0 && published.every((item) => /^[1-3]$/.test(item.id));
+    return Array.from({ length: 3 }, (_, index): PhotoStory => ({
+      label: `Slide ${String(index + 1).padStart(2, "0")}`,
+      description: "",
+      altText: "Foto asli belum tersedia",
+      imageUrl: null,
+      ...(numbered ? published.find((item) => item.id === String(index + 1)) : published[index]),
+      id: `gallery-slot-${index + 1}`,
+    }));
+  }, [published]);
   const selectedRef = useRef<string | undefined>(undefined);
   const [selected, setSelected] = useState<string>();
   const [previous, setPrevious] = useState<PhotoStory | undefined>(undefined);
@@ -23,7 +35,7 @@ export function LandingPhotoStories({
   const story = stories.find((item) => item.id === selected) ?? stories[0];
 
   const { track, stage, enhanced, select } = useStoryScroll(
-    stories.length > 1 ? stories.length : 0,
+    stories.length,
     (index) => {
       const next = stories[index];
       if (!next || next.id === selectedRef.current) return;
@@ -31,6 +43,7 @@ export function LandingPhotoStories({
       selectedRef.current = next.id;
       setSelected(next.id);
     },
+    stories.length === 3 ? 0.5 : 1,
   );
 
   useEffect(() => {
@@ -44,60 +57,14 @@ export function LandingPhotoStories({
     }
   }, [stories]);
 
-  if (collection.status !== "ready" || !story) {
-    const state = collection.status === "ready" ? "empty" : collection.status;
-    const message = {
-      loading: "Memuat cerita member...",
-      error: "Cerita komunitas tidak tersedia saat ini.",
-      empty: "Cerita foto member belum tersedia.",
-    }[state];
-
-    return (
-      <section
-        className="plp-editorial-section plp-photo-section"
-        id="gallery"
-        data-empty="true"
-        aria-labelledby="gallery-title"
-      >
-        <div className="plp-photo-stage plp-photo-stage--status" data-gallery-state={state}>
-          <div className="plp-photo-overlay">
-            <GalleryHeading />
-            <div
-              className="plp-photo-selectors plp-photo-selectors--empty"
-              role="group"
-              aria-label="Pilih cerita foto"
-            >
-              {[0, 1, 2].map((slot) => (
-                <div
-                  key={slot}
-                  className="plp-photo-selector-slot"
-                  data-photo-slot="pending"
-                  aria-hidden="true"
-                >
-                  <span className="plp-photo-selector-placeholder" />
-                  <strong>Foto belum tersedia</strong>
-                </div>
-              ))}
-              <span className="plp-photo-empty-selector-copy">
-                <span
-                  className="plp-photo-empty-status"
-                  role={state === "error" ? "alert" : "status"}
-                >
-                  {message}
-                </span>
-                {state !== "loading" ? (
-                  <Link className="plp-photo-empty-link" to="/about">
-                    Kenali komunitas PLP
-                  </Link>
-                ) : null}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
+  const collectionMessage =
+    collection.status === "loading"
+      ? "Memuat cerita member..."
+      : collection.status === "error"
+        ? "Cerita komunitas tidak tersedia saat ini."
+        : published.length === 0
+          ? "Cerita foto member belum tersedia."
+          : undefined;
   if (!story) return null;
   const selectedIndex = stories.findIndex((item) => item.id === story.id);
   const shortcuts =
@@ -128,9 +95,10 @@ export function LandingPhotoStories({
       className="plp-editorial-section plp-photo-section"
       id="gallery"
       aria-labelledby="gallery-title"
+      data-empty={published.length === 0 || undefined}
     >
       <div ref={track} className="plp-photo-track" data-scroll-driven={enhanced}>
-        <div ref={stage} className="plp-photo-stage">
+        <div ref={stage} className="plp-photo-stage" data-gallery-state={collection.status}>
           <div className="plp-photo-media">
             {previous &&
               previous.id !== story.id &&
@@ -138,7 +106,7 @@ export function LandingPhotoStories({
                 <Story story={previous} hidden onAnimationEnd={() => setPrevious(undefined)} />
               )}
             <Story
-              key={story.id}
+              key={`${story.id}:${story.imageUrl}`}
               story={story}
               entering={Boolean(previous && previous.id !== story.id)}
               onImageError={() => {
@@ -156,18 +124,29 @@ export function LandingPhotoStories({
           <div className="plp-photo-overlay">
             <GalleryHeading>{children}</GalleryHeading>
             {stories.length > 1 ? (
-              <div className="plp-photo-selectors" role="group" aria-label="Pilih cerita foto">
+              <div
+                className={`plp-photo-selectors${published.length === 0 ? " plp-photo-selectors--empty" : ""}`}
+                role="group"
+                aria-label="Pilih cerita foto"
+              >
                 {(showAll ? stories : shortcuts).map((item) => (
                   <button
                     type="button"
                     key={item.id}
                     aria-pressed={item.id === story.id}
+                    data-photo-slot={!item.imageUrl ? "pending" : "published"}
                     onClick={() => choose(item)}
                   >
                     <StoryThumbnail key={item.imageUrl ?? "no-image"} story={item} />
                     <span>
                       <strong>{item.label}</strong>
-                      <small>{item.id === story.id ? "Dipilih" : "Lihat cerita"}</small>
+                      <small>
+                        {item.id === story.id
+                          ? "Dipilih"
+                          : item.imageUrl
+                            ? "Lihat cerita"
+                            : "Foto belum tersedia"}
+                      </small>
                     </span>
                   </button>
                 ))}
@@ -180,6 +159,19 @@ export function LandingPhotoStories({
                   >
                     {showAll ? "Ringkas cerita" : `Semua cerita (${stories.length})`}
                   </button>
+                ) : null}
+                {collectionMessage ? (
+                  <span className="plp-photo-empty-selector-copy">
+                    <span
+                      className="plp-photo-empty-status"
+                      role={collection.status === "error" ? "alert" : "status"}
+                    >
+                      {collectionMessage}
+                    </span>
+                    <Link className="plp-photo-empty-link" to="/about">
+                      Kenali komunitas PLP
+                    </Link>
+                  </span>
                 ) : null}
               </div>
             ) : null}
@@ -292,8 +284,16 @@ function Story({
           }}
         />
       ) : (
-        <div className="plp-photo-placeholder" role="img" aria-label={story.altText}>
-          {failed ? "Foto tidak dapat dimuat" : "Foto asli belum tersedia"}
+        <div
+          className="plp-photo-placeholder"
+          data-pending-slide={story.id}
+          role={story.imageUrl ? "img" : undefined}
+          aria-label={story.imageUrl ? story.altText : undefined}
+        >
+          <span>
+            {story.id.startsWith("gallery-slot-") ? `Slide 0${story.id.slice(-1)} · ` : ""}
+            {failed ? "Foto tidak dapat dimuat" : "Foto asli belum tersedia"}
+          </span>
         </div>
       )}
     </figure>

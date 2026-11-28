@@ -397,12 +397,13 @@
 }
 .plp-editorial-review-quotes {
   display: grid;
+  overflow: clip;
 }
 .plp-editorial-review-story.is-entering {
-  animation: plp-review-in 180ms ease-out both;
+  animation: plp-review-slide-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .plp-editorial-review-story.is-leaving {
-  animation: plp-review-out 180ms ease-out both;
+  animation: plp-review-slide-out 420ms cubic-bezier(0.7, 0, 0.84, 0) both;
   pointer-events: none;
 }
 .plp-editorial-review blockquote {
@@ -519,6 +520,26 @@
   }
   to {
     opacity: 1;
+  }
+}
+@keyframes plp-review-slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(48px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes plp-review-slide-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-48px, 0, 0);
   }
 }
 @keyframes plp-review-out {

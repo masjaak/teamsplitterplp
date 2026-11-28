@@ -8,7 +8,7 @@ import {
 
 /** Normal flow -> pinned -> released follows physical scroll in either direction.
  * Reduced motion keeps normal flow and manual selection; no input is captured. */
-export function useStoryScroll(count: number, onSelect: (index: number) => void) {
+export function useStoryScroll(count: number, onSelect: (index: number) => void, travelScale = 1) {
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const anchor = useRef<ManualStoryAnchor | undefined>(undefined);
@@ -30,7 +30,7 @@ export function useStoryScroll(count: number, onSelect: (index: number) => void)
       frame = 0;
       if (!track.current || !stage.current) return;
       const height = stage.current.getBoundingClientRect().height;
-      const travel = storyTravel(count, height);
+      const travel = storyTravel(count, height) * travelScale;
       track.current.style.setProperty("--plp-story-stage-height", `${height}px`);
       track.current.style.setProperty("--plp-story-travel", `${travel}px`);
       const enabled = !preference.matches && height <= window.innerHeight + 1;
@@ -61,12 +61,12 @@ export function useStoryScroll(count: number, onSelect: (index: number) => void)
       window.removeEventListener("resize", schedule);
       preference.removeEventListener("change", schedule);
     };
-  }, [count]);
+  }, [count, travelScale]);
 
   const select = (index: number) => {
     if (!Number.isInteger(index) || index < 0 || index >= count) return;
     const height = stage.current?.getBoundingClientRect().height ?? window.innerHeight;
-    const travel = storyTravel(count, height);
+    const travel = storyTravel(count, height) * travelScale;
     const progress = track.current
       ? -track.current.getBoundingClientRect().top / Math.max(1, travel)
       : 0;

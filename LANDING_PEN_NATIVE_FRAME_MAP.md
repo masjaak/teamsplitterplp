@@ -112,3 +112,9 @@ These IDs belong to that exact shared document, rather than the earlier V02 sour
 Native exports, same-source comparison and interaction evidence are described in
 `qa/final-gallery-review/README.md`. Photographic parity remains a production
 content dependency; synthetic, visibly labeled QA fixtures are excluded from Vercel.
+
+## Latest owner motion correction — empty Gallery and sliding Reviews
+
+The owner now explicitly requires three presentation slots even before photography is supplied. Empty, partial and populated Galleries share one fullscreen controller and three selectors; pending slots remain labeled as unpublished photography. Three-slot travel is 1.5 viewports, with the final interval held before release and the same progress reversed. Reduced motion retains normal-flow manual selection. This supersedes the historical empty/single-photo no-pin instructions above.
+
+The owner also requires visible outgoing/incoming review movement. Keep the native card, identity/avatar binding, typography and compact pagination, but use a 420 ms, 48 px whole-story slide with coordinated opacity instead of the historical 180 ms opacity-only transition. The existing seven-second autoplay clock and unobtrusive keyboard-discoverable pause mechanism remain. This supersedes the older no-autoplay and opacity-only notes, without changing Champions' shared fade keyframes.

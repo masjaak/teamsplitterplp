@@ -9,7 +9,7 @@ import {
 import type { PublicReview } from "./landingReviewUtils";
 
 const REVIEW_AUTOPLAY_MS = 7000;
-const REVIEW_CROSSFADE_MS = 180;
+const REVIEW_CROSSFADE_MS = 420;
 const reviewKey = (review: PublicReview) =>
   `${review.username ?? review.displayName}:${review.createdAt ?? review.reviewText}`;
 const isRotationControl = (target: EventTarget | null) =>
@@ -173,6 +173,9 @@ export function EditorialReviews({
       }}
       onKeyDown={onKeyDown}
     >
+      <span className="plp-editorial-quote-mark" aria-hidden="true">
+        “
+      </span>
       <div
         className="plp-editorial-review-quotes"
         aria-live={motionState === "auto" ? "off" : "polite"}
@@ -251,9 +254,6 @@ function ReviewQuote({
       aria-hidden={hidden || undefined}
       inert={hidden}
     >
-      <span className="plp-editorial-quote-mark" aria-hidden="true">
-        “
-      </span>
       <blockquote>{review.reviewText}</blockquote>
       <figcaption>
         <div className="plp-editorial-avatar">
