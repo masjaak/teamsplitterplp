@@ -25,7 +25,9 @@ export function getRuntimeClient(): PlpRuntimeClient | null {
   if (typeof window !== "undefined") {
     window.addEventListener("focus", () => client.invalidate());
     // Fallback when the realtime channel is unavailable.
-    window.setInterval(() => client.invalidate(), 30_000);
+    window.setInterval(() => {
+      if (document.visibilityState === "visible") client.invalidate();
+    }, 30_000);
     void import("@supabase/supabase-js").then(({ createClient }) => {
       createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
         .channel("plp-runtime-table-versions")

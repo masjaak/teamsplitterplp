@@ -291,6 +291,57 @@ describe("staging safety boundaries", () => {
     );
   });
 
+  it("delivers admin announcements to the Inbox in production without enabling crons", async () => {
+    // Actual production runtime: side effects verified, PLP_CRON_MODE unset.
+    productionEnvironment();
+    delete process.env.PLP_CRON_MODE;
+    vi.resetModules();
+    const { default: crons } = await import("./crons");
+    expect(Object.keys(crons.crons)).toEqual([]);
+    const t = convexTest(schema, convexModules);
+    const adminToken = await t.run(async (ctx) => {
+      for (const [clerkUserId, memberStatus] of [
+        ["prod-qa-member", "verified_member"],
+        ["prod-qa-rejected", "rejected"],
+      ] as const) {
+        await ctx.db.insert("profiles", {
+          clerkUserId,
+          displayName: "Synthetic Member",
+          whatsappName: "Synthetic Member",
+          ingameNickname: clerkUserId,
+          mobileLegendId: "123456789",
+          mainRole: "Mid",
+          currentRank: "Mythic",
+          province: "DKI Jakarta",
+          cityOrRegency: "Jakarta Selatan",
+          reasonToJoin: "Synthetic fixture",
+          cultureConsent: true,
+          memberStatus,
+          submittedAt: Date.now(),
+          participationStatus: "active",
+          allowNotifications: true,
+          calendarConnected: false,
+          registrationMode: "solo",
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+      }
+      return createTestAdmin(ctx, "prod-announcement-admin", ["announcements"]);
+    });
+    const send = () =>
+      t.mutation(anyApi.notifications._internalCreateAnnouncement, {
+        adminToken,
+        title: "Synthetic announcement",
+        body: "Synthetic fixture only",
+        idempotencyKey: "prod-announcement-once",
+      });
+
+    await expect(send()).resolves.toMatchObject({ inboxCreated: 1 });
+    await expect(send()).resolves.toMatchObject({ inboxCreated: 0 });
+    const rows = await t.run((ctx) => ctx.db.query("userNotifications").collect());
+    expect(rows.map((row) => row.recipientClerkUserId)).toEqual(["prod-qa-member"]);
+  });
+
   it("blocks direct Google Sheets export before any provider request", async () => {
     stagingEnvironment();
     setEnvironment({

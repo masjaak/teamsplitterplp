@@ -9,7 +9,7 @@ import {
   requiredText,
 } from "./notificationModel";
 import { resolveAnnouncementAction } from "./notificationAdminOps";
-import { isAutomationExecutionEnabled } from "./lib/runtimeEnvironment";
+import { isNotificationOperationEnabled } from "./lib/runtimeEnvironment";
 
 type CreateAnnouncementNotificationArgs = {
   adminToken: string;
@@ -26,7 +26,8 @@ export async function createAnnouncementNotifications(
   args: CreateAnnouncementNotificationArgs,
 ) {
   await requireAdminCapability(ctx, args.adminToken, "announcements");
-  if (!isAutomationExecutionEnabled()) {
+  // Inbox writes are notification operations, not cron automation (PLP_CRON_MODE stays off).
+  if (!isNotificationOperationEnabled()) {
     throw new ConvexError("Member-wide notifications are disabled in this environment.");
   }
   const idempotencyKey = requiredText(args.idempotencyKey, "Idempotency key", 120);
