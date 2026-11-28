@@ -117,7 +117,6 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-desktop-nav a:hover {
 }
 
 body :is(.plp-app-shell, .plp-m-scope) .plp-desktop-nav a[aria-current="page"] {
-  border-bottom-color: var(--m-text-primary);
   background: var(--m-accent-primary);
 }
 
@@ -162,7 +161,7 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-mobile-nav a span {
   opacity: 1;
 }
 
-body :is(.plp-app-shell, .plp-m-scope) .plp-mobile-nav a span:not(.plp-m-nav-indicator) {
+body :is(.plp-app-shell, .plp-m-scope) .plp-mobile-nav a span {
   font-size: 13px;
   font-weight: 600;
   line-height: 1.5;
@@ -171,13 +170,6 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-mobile-nav a span:not(.plp-m-nav-ind
 
 body :is(.plp-app-shell, .plp-m-scope) .plp-mobile-nav a[aria-current="page"] {
   background: var(--m-accent-primary);
-}
-
-body :is(.plp-app-shell, .plp-m-scope) .plp-m-nav-indicator {
-  display: block;
-  width: 20px;
-  height: 2px;
-  background: var(--m-text-primary);
 }
 
 /* Focus ring — 2px primary with 3px clear offset (W25BR focus layer). */

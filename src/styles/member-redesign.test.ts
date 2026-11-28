@@ -47,9 +47,13 @@ describe("member shell matches the Pen header/nav frames", () => {
     expect(shell).not.toContain("plp-status-marker");
   });
 
-  it("renders the persistent selected indicator on the active mobile item", () => {
-    expect(shell).toContain("plp-m-nav-indicator");
-    expect(css).toMatch(/\.plp-m-nav-indicator\s*\{[^}]*width:\s*20px;[^}]*height:\s*2px;/s);
+  it("marks the active item with only the yellow rounded frame (no underline)", () => {
+    expect(shell).not.toContain("plp-m-nav-indicator");
+    expect(css).not.toContain("plp-m-nav-indicator");
+    const desktopActive = css.match(/\.plp-desktop-nav a\[aria-current="page"\]\s*\{([^}]*)\}/)?.[1];
+    expect(desktopActive).toContain("background: var(--m-accent-primary)");
+    expect(desktopActive).not.toContain("border-bottom");
+    expect(css).toMatch(/\.plp-mobile-nav a\[aria-current="page"\]\s*\{[^}]*background:\s*var\(--m-accent-primary\)/s);
   });
 
   it("uses 56px mobile destinations with the 14px button radius", () => {

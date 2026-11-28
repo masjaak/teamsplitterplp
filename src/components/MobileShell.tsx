@@ -133,7 +133,6 @@ export function MobileShell({
                   >
                     <Icon size={20} aria-hidden />
                     <span>{tab.label}</span>
-                    {active && <span className="plp-m-nav-indicator" aria-hidden />}
                   </Link>
                 </li>
               );
