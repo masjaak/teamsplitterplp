@@ -134,8 +134,9 @@ describe("PublicLanding V3 product contract", () => {
       expect([source, navSource, chromeSource].join("\n")).toContain(copy);
     }
 
+    // Login is reached through the footer/nav "Apps" entry (closing duplicate removed 2026-11-29).
+    expect(navSource).toContain('{ label: "Apps", to: "/sign-in" }');
     for (const route of [
-      'to="/sign-in"',
       'to="/sign-up"',
       'to="/jadwal"',
       'href="/distribution-map"',
@@ -346,10 +347,12 @@ describe("PublicLanding V3 product contract", () => {
     expect(heroSource.match(/data-plp-button="(?:join|liquid)"/g)).toHaveLength(2);
   });
 
-  it("keeps login access in the closing invitation", () => {
+  it("keeps login access via the Apps nav entry, not a duplicate closing link", () => {
     expect(chromeSource).not.toContain('className="plp-public-nav-login"');
     expect(chromeSource).not.toContain('<Link to="/sign-in">Masuk</Link>');
-    expect(source).toContain('to="/sign-in" className="plp-closing-login"');
+    // The duplicate "Masuk PLP Apps" link under Gabung Komunitas was removed; "Apps" in the nav remains.
+    expect(source).not.toContain("plp-closing-login");
+    expect(navSource).toContain('{ label: "Apps", to: "/sign-in" }');
   });
 
   it("does not render the legacy dynamic Hero statistics strip", () => {
@@ -377,7 +380,7 @@ describe("PublicLanding V3 product contract", () => {
     expect(contentSource).toContain("<FinalCta />");
     expect(sectionsSource).toContain("BESOK SIBUK LAGI.");
     expect(sectionsSource).toContain('data-plp-button="join"');
-    expect(sectionsSource).toContain('to="/sign-in" className="plp-closing-login"');
+    expect(sectionsSource).not.toContain("plp-closing-login");
   });
 
   it("keeps Activity content unbounded and Gallery selection explicit", () => {

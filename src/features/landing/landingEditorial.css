@@ -1552,11 +1552,6 @@
   font-size: 14px;
   font-weight: 600;
 }
-.plp-closing-login {
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 .plp-home .plp-public-footer {
   padding: 32px max(24px, calc((100% - 1280px) / 2));
   background: #ffde50;
@@ -1585,11 +1580,15 @@
   width: 32px;
   height: 32px;
 }
-.plp-home .plp-public-footer-nav,
-.plp-home .plp-public-footer-social {
+.plp-home .plp-public-footer-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0 24px;
+}
+.plp-home .plp-public-footer-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
 }
 .plp-home .plp-public-footer-bottom {
   display: flex;

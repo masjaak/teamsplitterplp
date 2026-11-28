@@ -7,15 +7,14 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 import { FinalCta } from "./LandingSections";
 afterEach(cleanup);
-it("renders the approved closing invitation with native signup and login destinations", () => {
+it("renders the approved closing invitation with the native signup destination", () => {
   render(<FinalCta />);
   expect(screen.getByRole("heading").textContent).toMatch(/BESOK SIBUK LAGI/);
   expect(screen.getByRole("link", { name: "Gabung Komunitas" }).getAttribute("href")).toBe(
     "/sign-up",
   );
-  expect(screen.getByRole("link", { name: "Masuk PLP Apps" }).getAttribute("href")).toBe(
-    "/sign-in",
-  );
+  // Duplicate "Masuk PLP Apps" link removed (2026-11-29); login stays in the nav/footer "Apps" entry.
+  expect(screen.queryByRole("link", { name: "Masuk PLP Apps" })).toBeNull();
   expect(document.querySelector(".plp-closing-prelude p")?.textContent).toBe(
     "PAK, NANTI MALAM LOGIN LAGI?",
   );

@@ -28,7 +28,10 @@ describe("PLP V3 compositional redesign contract", () => {
     expect(chrome).toContain("PublicFooter");
     expect(chrome).toContain("/sign-up");
     expect(chrome).not.toContain("/sign-in");
-    expect(landing).toContain('to="/sign-in"');
+    // Login lives in the shared nav "Apps" entry; the duplicate closing link was removed (2026-11-29).
+    expect(read("src/features/landing/publicNav.ts")).toContain(
+      '{ label: "Apps", to: "/sign-in" }',
+    );
     expect(chrome).toContain("aria-current");
   });
 

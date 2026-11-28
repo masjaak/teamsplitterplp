@@ -1733,12 +1733,19 @@
   font-weight: 400;
 }
 
-.plp-public-footer-nav,
-.plp-public-footer-social {
+.plp-public-footer-nav {
   display: grid;
   align-content: start;
   justify-content: start;
   gap: 11px;
+}
+
+/* Brand icons sit in one row; each link is a 44px target (SocialBrandLink). */
+.plp-public-footer-social {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 4px;
 }
 
 .plp-public-footer-nav a,

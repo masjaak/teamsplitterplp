@@ -4,6 +4,7 @@ import { anyApi } from "convex/server";
 import { selectPublicChampionShowcases } from "@/lib/homepage-slides";
 import { HomeChampionShowcase } from "./HomeChampionShowcase";
 import type { CommunitySettings } from "./homeTypes";
+import { SocialBrandLink } from "../SocialBrandIcon";
 
 const DEFAULT_SOSMED = [
   {
@@ -33,14 +34,6 @@ const DEFAULT_SOSMED = [
   },
 ];
 
-const SOSMED_LABEL: Record<string, string> = {
-  discord: "Discord",
-  instagram: "Instagram",
-  threads: "Threads",
-  youtube: "YouTube",
-  tiktok: "TikTok",
-};
-
 function useCommunitySettings() {
   return useQuery(anyApi.community.getCommunitySettings, {}) as
     CommunitySettings | null | undefined;
@@ -63,7 +56,7 @@ export function HomeChampionSection() {
   );
 }
 
-// Pen RG7aV "More community content": socials as one plain line, merch as secondary link.
+// Pen RG7aV "More community content": socials as a row of brand icons, merch as secondary link.
 export function HomeSocialLinks() {
   const settings = useCommunitySettings();
   const links = settings?.sosmedLinks?.length ? settings.sosmedLinks : DEFAULT_SOSMED;
@@ -73,16 +66,13 @@ export function HomeSocialLinks() {
       aria-busy={settings === undefined || undefined}
     >
       <h2 className="plp-m-subheading">Tetap terhubung</h2>
-      <p className="plp-m-inline-links">
-        {links.map((social, index) => (
-          <span key={social.platform + social.url}>
-            {index > 0 && <span aria-hidden> · </span>}
-            <a href={social.url} target="_blank" rel="noopener noreferrer">
-              {SOSMED_LABEL[social.platform] ?? social.platform}
-            </a>
-          </span>
+      <ul className="plp-m-social-icons" aria-label="Sosial media Pak Login Pak">
+        {links.map((social) => (
+          <li key={social.platform + social.url}>
+            <SocialBrandLink platform={social.platform} url={social.url} />
+          </li>
         ))}
-      </p>
+      </ul>
       <Link to="/merch" className="plp-m-text-link">
         Buka official merch
       </Link>

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { PUBLIC_MARKETING_NAV_ITEMS } from "@/features/landing/publicNav";
+import { SocialBrandLink } from "@/components/SocialBrandIcon";
 
 export type PublicSocialLink = {
   platform: string;
@@ -117,9 +118,7 @@ export function PublicFooter({
         </nav>
         <nav className="plp-public-footer-social" aria-label="Sosial Pak Login Pak">
           {socialLinks.map((link) => (
-            <a key={link.platform} href={link.url} target="_blank" rel="noopener noreferrer">
-              {link.platform}
-            </a>
+            <SocialBrandLink key={link.platform} platform={link.platform} url={link.url} />
           ))}
         </nav>
       </div>

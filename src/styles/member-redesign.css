@@ -1324,3 +1324,14 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-select-icon-member {
   flex: none;
   color: var(--m-text-secondary);
 }
+
+/* Tetap terhubung: brand icon row (SocialBrandLink renders the 44px targets). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-social-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  color: var(--m-text-primary);
+  list-style: none;
+}

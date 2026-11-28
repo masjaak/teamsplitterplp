@@ -215,9 +215,6 @@ export function FinalCta() {
               </span>
             </Link>
           </div>
-          <Link to="/sign-in" className="plp-closing-login">
-            Masuk PLP Apps
-          </Link>
         </div>
         <div className="plp-closing-footer">
           <span>PAK LOGIN PAK © 2026</span>
