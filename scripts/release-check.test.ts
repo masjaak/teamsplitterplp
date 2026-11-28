@@ -1,7 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
-import { RELEASE_STEPS, runReleaseSteps } from "./release-check-lib.mjs";
+import { RELEASE_STEPS, runReleaseSteps, releaseStepEnvironment } from "./release-check-lib.mjs";
 
 describe("release gate", () => {
+  it("isolates unit fixtures from public build bindings without changing build or guard environments", () => {
+    const env = {
+      VITE_SUPABASE_URL: "https://production.example",
+      VITE_PLP_BACKEND_SOURCE: "supabase_prod_core",
+      RELEASE_SCOPE: "PUBLIC_UI_CHANGE",
+      CHROME_PATH: "/test/chrome",
+    };
+    const unit = RELEASE_STEPS.find((step) => step.name === "unit and component tests")!;
+    expect(releaseStepEnvironment(unit, env)).toEqual({
+      RELEASE_SCOPE: "PUBLIC_UI_CHANGE",
+      CHROME_PATH: "/test/chrome",
+    });
+    for (const step of RELEASE_STEPS.filter((step) => step !== unit))
+      expect(releaseStepEnvironment(step, env)).toBe(env);
+    expect(env.VITE_SUPABASE_URL).toBe("https://production.example");
+  });
   it("runs every mandatory check in deterministic order", () => {
     expect(RELEASE_STEPS.map((step) => step.name)).toEqual([
       "typecheck and Convex contract",
