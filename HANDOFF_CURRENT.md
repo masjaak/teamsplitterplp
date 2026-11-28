@@ -6,6 +6,12 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Production maintenance (2026-11-29, Claude Code) — RELEASED
+- Production `dpl_ChPB7YRgL8PiSR7ZTB5Fb5X3gzpL` from canonical `d35c109` (built `vercel deploy --prod --skip-domain`, verified, promoted). Rollback: `dpl_5VBPzSfCxh8A6stnsF4MuLC7CJbZ` (e859488).
+- Member Map dropdown fix (`becbe54`): root cause — Leaflet panes (z-index 400) / controls (1000) shared the root stacking context with the body-portalled Radix Select (z-50), so the map painted over the open Provinsi list. Fix: `isolate` on the DistributionMap root (Leaflet's internal order unchanged; no global z-index changes). Regression: `DistributionMap.test.ts` + `qa/member-redesign/dropdown-over-map.mjs` (pixel check: unfixed 5/5 options covered at 320–1024, fixed 0 at 320/390/430/768/1024/1440; province selection, map pan after close, no overflow). Live signed-in dropdown not re-checked (no member session).
+- OG image (`d35c109`): `public/images/og-pakloginpak-hero-v3.jpg` — 1200×630 JPEG, 106,756 B, hero headline (PLP A Bricolage) + live-rendered trophy-hall artwork, 48px margins, no nav/CTAs. `src/lib/og-image.ts` (`plpOgImageMeta`) feeds root defaults and `/`: og:image, secure_url, type, width, height, alt, twitter:card=summary_large_image, twitter:image(+alt). Other SEO routes still use their own `og-image.png` (unchanged on purpose). Live: single tag set in SSR HTML, image 200 image/jpeg. Social platform caches (WhatsApp/Facebook/Discord/X/LinkedIn) not verified — preview simulated in `qa/member-redesign/shots/og-share-preview.png`.
+- Gate: 4666/4666 tests, typecheck, build, smoke 52/52, diff --check, public visual 0.000%. release:check production build still cannot run locally (production VITE_* are Vercel Secret) — hosted build used. Security status unchanged: gates 9/11.
+
 ## Production release — final Gallery / Reviews, 2026-11-28
 
 - Live deployment `dpl_5VBPzSfCxh8A6stnsF4MuLC7CJbZ` serves `pakloginpak.web.id` and `www` (308 to apex), source `e859488c1dc35891fb9d93f46e013a90e1dcbe17`; focused Landing implementation `5dfec2b`, merged PR #23. The merged source includes the concurrent member workstream, so the historical NOT released labels below no longer describe its frontend deployment status. Authenticated member/admin acceptance is not asserted by this Landing release.
