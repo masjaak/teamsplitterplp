@@ -52,7 +52,7 @@ async function dispatchClick(listener: Listener, data: Record<string, unknown>) 
 
 describe("service worker Inbox deep links", () => {
   it("uses the current cache version without broad cache or registration destruction", () => {
-    expect(serviceWorkerSource).toContain('const CACHE_VERSION = "v2026-11-27-asset-html-guard"');
+    expect(serviceWorkerSource).toContain('const CACHE_VERSION = "v2026-11-29-plp-brand-icons"');
     expect(serviceWorkerSource).not.toContain("caches.delete()");
     expect(serviceWorkerSource).not.toContain("registration.unregister");
   });
@@ -143,7 +143,7 @@ describe("service worker Inbox deep links", () => {
       "Turnamen Season 3 Dibuka",
       expect.objectContaining({
         body: "Pendaftaran sudah dibuka. Slot terbatas, daftar sekarang.",
-        icon: "https://pakloginpak.web.id/icons/plp-icon-192-v3.png",
+        icon: "https://pakloginpak.web.id/icons/plp-icon-192-v4.png",
         image: "https://mellow-ermine-742.convex.cloud/api/storage/announcement-season-3",
       }),
     );

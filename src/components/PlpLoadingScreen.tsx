@@ -1,16 +1,10 @@
 // Branded loading + splash for the PLP app.
-//
-// TWO different visuals:
-//   <PlpSplash>          — APP BOOT: static logo with fade-in + pop
-//                          animation. Used once when the SDK is
-//                          loading. Looks like a native app launch.
-//   <PlpLoadingScreen>   — IN-FLIGHT: coin spinning continuously,
-//                          for indeterminate waits like OAuth
-//                          callback. The motion signals "still
-//                          working" vs splash's one-shot reveal.
-//
-// Logo asset: tries `/plp-logo.png` first; falls back to
-// `/apple-touch-icon-v3.png` if missing.
+//   <PlpSplash>          — APP BOOT: original logo centred on PLP yellow, matching the manifest
+//                          background_color so the native PWA splash hands over without a flash.
+//                          No text, no animation, no minimum duration (MEMBER-PERF-001).
+//   <PlpLoadingScreen>   — IN-FLIGHT (auth callback, app launch, profile): small logo, three
+//                          calm CSS dots, "Sebentar, Pak." plus the caller's context line.
+//                          surface="public" keeps the landing gate's pre-redesign look.
 
 import { useState } from "react";
 
@@ -55,13 +49,15 @@ export function PlpLoadingScreen({
       aria-live="polite"
     >
       <div className="plp-m-loading-body">
-        <SpinningCoin size={64} />
-        <div className="plp-m-intro">
-          <p className="plp-m-slide-meta">Pak Login Pak</p>
-          <h1 className="plp-m-section-title">{title ?? "Team Splitter"}</h1>
-          <p className="plp-m-body-secondary">
-            {message ?? "Lagi nyiapin akun lu Pak, sebentar ya..."}
-          </p>
+        <img src="/plp-logo.png" alt="" width={48} height={48} className="plp-m-loading-logo" />
+        <span className="plp-m-loading-dots" aria-hidden>
+          <span />
+          <span />
+          <span />
+        </span>
+        <div className="plp-m-loading-copy">
+          <p className="plp-m-subheading">{title ?? "Sebentar, Pak."}</p>
+          {message ? <p className="plp-m-body-secondary">{message}</p> : null}
         </div>
         {action && (
           <button
@@ -73,31 +69,19 @@ export function PlpLoadingScreen({
           </button>
         )}
       </div>
-      <SpinningCoinKeyframes />
     </div>
   );
 }
 
-/**
- * App boot splash — static logo with fade-in + scale-up pop. Plays
- * ONCE on mount, then holds. Hides when ClerkLoaded fires.
- */
 export function PlpSplash() {
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-5 bg-[var(--surface-frame)] px-6 text-center">
-      <RevealLogo size={128} />
-      <div data-plp-splash className="plp-splash-text flex flex-col items-center gap-1.5">
-        <h1
-          className="text-2xl font-black tracking-[-0.02em] uppercase text-[var(--ink)] sm:text-[28px]"
-          style={{ lineHeight: 0.95 }}
-        >
-          Pak Login Pak
-        </h1>
-        <p className="max-w-[260px] text-[13px] font-medium leading-snug text-[var(--ink-secondary)]">
-          Mabar dulu, kantor mah urusan nanti.
-        </p>
-      </div>
-      <SplashKeyframes />
+    <div
+      data-plp-splash
+      className="plp-m-scope plp-m-splash"
+      role="status"
+      aria-label="Pak Login Pak"
+    >
+      <img src="/plp-logo.png" alt="" width={112} height={112} />
     </div>
   );
 }
@@ -109,7 +93,7 @@ function SpinningCoin({ size }: { size: number }) {
       <img
         src={logoSrc}
         alt=""
-        onError={() => setLogoSrc("/apple-touch-icon-v3.png")}
+        onError={() => setLogoSrc("/apple-touch-icon-v4.png")}
         className="plp-coin block rounded-full object-cover"
         style={{ width: size, height: size }}
         draggable={false}
@@ -136,57 +120,6 @@ function SpinningCoinKeyframes() {
       }
       @media (prefers-reduced-motion: reduce) {
         .plp-coin { animation: none; }
-      }
-    `}</style>
-  );
-}
-
-function RevealLogo({ size }: { size: number }) {
-  const [logoSrc, setLogoSrc] = useState("/plp-logo.png");
-  return (
-    <img
-      src={logoSrc}
-      alt="Pak Login Pak"
-      onError={() => setLogoSrc("/apple-touch-icon-v3.png")}
-      className="plp-splash-logo block rounded-full object-cover shadow-2xl"
-      style={{ width: size, height: size }}
-      draggable={false}
-    />
-  );
-}
-
-function SplashKeyframes() {
-  return (
-    <style>{`
-      @keyframes plp-splash-pop {
-        0% {
-          opacity: 0;
-          transform: scale(0.6);
-          filter: blur(6px);
-        }
-        50% {
-          opacity: 1;
-          transform: scale(1.08);
-          filter: blur(0);
-        }
-        70% {
-          transform: scale(0.98);
-        }
-        100% {
-          opacity: 1;
-          transform: scale(1);
-          filter: blur(0);
-        }
-      }
-      .plp-splash-logo {
-        animation: plp-splash-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-      }
-      @keyframes plp-splash-fade {
-        from { opacity: 0; transform: translateY(6px); }
-        to   { opacity: 1; transform: translateY(0); }
-      }
-      .plp-splash-text {
-        animation: plp-splash-fade 600ms ease-out 350ms both;
       }
     `}</style>
   );

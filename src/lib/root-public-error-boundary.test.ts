@@ -67,13 +67,13 @@ describe("root public route error boundaries", () => {
   });
 
   it("uses versioned PLP icon assets for production cache refresh", () => {
-    expect(rootRouteSource).toContain('{ rel: "shortcut icon", href: "/favicon.ico?v=5" }');
+    expect(rootRouteSource).toContain('{ rel: "shortcut icon", href: "/favicon.ico?v=6" }');
     expect(rootRouteSource).toContain(
-      '{ rel: "icon", type: "image/png", href: "/favicon.png?v=5" }',
+      '{ rel: "icon", type: "image/png", href: "/favicon.png?v=6" }',
     );
     expect(rootRouteSource).toContain(
-      '{ rel: "apple-touch-icon", href: "/apple-touch-icon-v3.png?v=5" }',
+      '{ rel: "apple-touch-icon", href: "/apple-touch-icon-v4.png" }',
     );
-    expect(rootRouteSource).toContain('{ rel: "manifest", href: "/manifest.webmanifest?v=6" }');
+    expect(rootRouteSource).toContain('{ rel: "manifest", href: "/manifest.webmanifest?v=7" }');
   });
 });

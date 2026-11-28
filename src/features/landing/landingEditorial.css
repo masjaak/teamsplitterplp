@@ -1596,6 +1596,24 @@
   flex-wrap: wrap;
   gap: 0 4px;
 }
+@media (min-width: 1024px) {
+  /* Equal outer columns put the nav at the true center of the footer, not of the leftover space. */
+  .plp-home .plp-public-footer-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .plp-home .plp-public-footer-brand {
+    margin-right: 0;
+    justify-self: start;
+  }
+  .plp-home .plp-public-footer-nav {
+    justify-content: center;
+  }
+  .plp-home .plp-public-footer-social {
+    justify-self: end;
+  }
+}
 .plp-home .plp-public-footer-bottom {
   display: flex;
   justify-content: space-between;

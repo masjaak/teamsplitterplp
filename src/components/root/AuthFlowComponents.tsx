@@ -88,8 +88,8 @@ export function AuthPage({
               loading="eager"
               onError={(event) => {
                 const image = event.currentTarget as HTMLImageElement;
-                if (!image.src.endsWith("/apple-touch-icon-v3.png")) {
-                  image.src = "/apple-touch-icon-v3.png";
+                if (!image.src.endsWith("/apple-touch-icon-v4.png")) {
+                  image.src = "/apple-touch-icon-v4.png";
                 }
               }}
             />
