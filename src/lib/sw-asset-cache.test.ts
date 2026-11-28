@@ -9,7 +9,7 @@ describe("service worker hashed-asset cache", () => {
     expect(cacheFirst).toContain("!isHtmlResponse(fresh)");
   });
   it("uses a new cache version so caches poisoned by HTML-as-JS are purged on activate", () => {
-    expect(sw).toContain('CACHE_VERSION = "v2026-11-27-asset-html-guard"');
+    expect(sw).toContain('CACHE_VERSION = "v2026-11-29-plp-brand-icons"');
     expect(sw).toMatch(/k\.startsWith\("plp-"\) && k !== CACHE_NAME/);
   });
 });
