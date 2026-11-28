@@ -50,7 +50,8 @@ export function DistributionMap({
   }, [focusCity, mode]);
 
   return (
-    <div className="soft-card-flat relative h-full min-h-[480px]">
+    // isolate: keeps Leaflet pane z-indexes (400–1000) below portalled dropdowns (z-50).
+    <div className="soft-card-flat relative isolate h-full min-h-[480px]">
       <MapContainer
         center={[-2.5, 118]}
         zoom={5}
