@@ -5,6 +5,7 @@ import { RootShell } from "@/components/root/RootShell";
 import { ErrorComponent, NotFoundComponent } from "@/components/root/RootRouteFallbacks";
 import { getRootResourceHints, getRouteSmokeModeMeta } from "@/lib/root-resource-hints";
 import appCss from "../styles.css?url";
+import { plpOgImageMeta } from "@/lib/og-image";
 
 const routeSmokeMode = import.meta.env.VITE_ROUTE_SMOKE_MODE as string | undefined;
 const rootResourceHints = getRootResourceHints({
@@ -44,21 +45,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "https://pakloginpak.web.id/images/og-pakloginpak.png?v=2" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...plpOgImageMeta("Pak Login Pak — Mabar Rapi, Turnamen Jalan"),
       { name: "twitter:title", content: "Pak Login Pak — Mabar Rapi, Turnamen Jalan" },
       ...getRouteSmokeModeMeta(routeSmokeMode),
       {
         name: "twitter:description",
         content:
           "Komunitas MLBB bapak-bapak untuk mabar, turnamen, team split, distribution map, history, dan announcement.",
-      },
-      {
-        name: "twitter:image",
-        content: "https://pakloginpak.web.id/images/og-pakloginpak.png?v=2",
       },
     ],
     links: [

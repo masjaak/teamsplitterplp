@@ -3,6 +3,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { PublicLanding } from "@/components/PublicLanding";
+import { plpOgImageMeta } from "@/lib/og-image";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -24,11 +25,7 @@ export const Route = createFileRoute("/")({
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://pakloginpak.web.id/" },
-      { property: "og:image", content: "https://pakloginpak.web.id/og-image.png" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: "Pak Login Pak / PLP komunitas MLBB bapak-bapak" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...plpOgImageMeta("Pak Login Pak / PLP komunitas MLBB bapak-bapak"),
       {
         name: "twitter:title",
         content: "Pak Login Pak — Komunitas Mobile Legends Bapak-Bapak Indonesia",
@@ -38,15 +35,9 @@ export const Route = createFileRoute("/")({
         content:
           "Pak Login Pak adalah komunitas Mobile Legends untuk bapak-bapak yang ingin mabar rapi, ikut turnamen komunitas, cari teman push rank malam, dan menikmati esports dengan suasana dewasa, santai, tapi tetap kompetitif.",
       },
-      {
-        name: "twitter:image",
-        content: "https://pakloginpak.web.id/og-image.png",
-      },
       { name: "robots", content: "index, follow" },
     ],
-    links: [
-      { rel: "canonical", href: "https://pakloginpak.web.id/" },
-    ],
+    links: [{ rel: "canonical", href: "https://pakloginpak.web.id/" }],
   }),
   component: HomeRoute,
 });

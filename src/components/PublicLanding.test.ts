@@ -247,8 +247,8 @@ describe("PublicLanding V3 product contract", () => {
 
   it("keeps stable PLP social metadata", () => {
     expect(homeRoute).toContain("Pak Login Pak — Komunitas Mobile Legends Bapak-Bapak Indonesia");
-    expect(homeRoute).toContain("https://pakloginpak.web.id/og-image.png");
-    expect(homeRoute).toContain("summary_large_image");
+    // Image + summary_large_image card come from src/lib/og-image.ts (covered by og-image.test.ts).
+    expect(homeRoute).toContain("plpOgImageMeta(");
   });
 
   it("scopes the new public type and motion system", () => {
