@@ -22,6 +22,7 @@ import { publishedActivityArchive } from "@/features/landing/landingActivityArch
 export function PublicLandingContent({
   publicDataError = false,
   dist,
+  distError = false,
   activeSnapshot,
   settings,
   reviews,
@@ -43,10 +44,12 @@ export function PublicLandingContent({
   const reviewsLoading = reviews === undefined && !publicDataError;
   const reviewsError = reviews === undefined && publicDataError;
   const landingReviews = buildLandingReviews(reviews, reviewsLoading);
-  const mapLoading =
-    !dataUnavailable &&
-    (activeSnapshot === undefined || (activeSnapshot === null && dist === undefined));
-  const mapUnavailable = dataUnavailable && dist === undefined && activeSnapshot == null;
+  // The map has its own live source; editorial gaps must not mark it unavailable.
+  const mapPending =
+    activeSnapshot === undefined || (activeSnapshot === null && dist === undefined);
+  const mapFailed = distError || publicDataError;
+  const mapLoading = mapPending && !mapFailed;
+  const mapUnavailable = mapPending && mapFailed;
   const championsLoading = settings === undefined && reviews === undefined && !dataUnavailable;
   const championsUnavailable = settings === undefined && !championsLoading;
   const merchLoading =

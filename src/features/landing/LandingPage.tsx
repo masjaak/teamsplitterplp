@@ -2,10 +2,19 @@ import { useEffect, useState } from "react";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { PublicLandingContent } from "@/features/landing/LandingPageContent";
 import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
-import type { LandingStats, Tournament, PublicLandingProps } from "@/features/landing/landingTypes";
+import type {
+  Distribution,
+  LandingStats,
+  Tournament,
+  PublicLandingProps,
+} from "@/features/landing/landingTypes";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
 import { publicLandingAssetUrl } from "./publicLandingMedia";
-import { landingPublicApiConfig } from "@/features/landing/landingPublicApi";
+import {
+  landingDistributionConfig,
+  landingPublicApiConfig,
+  parseLiveDistribution,
+} from "@/features/landing/landingPublicApi";
 
 /**
  * Live production landing is explicitly Convex-free.
@@ -51,6 +60,36 @@ type PublicLandingSnapshot = LandingStats & {
 export function PublicLanding() {
   const [snapshot, setSnapshot] = useState<PublicLandingSnapshot | null>(null);
   const [publicDataError, setPublicDataError] = useState(false);
+  const [dist, setDist] = useState<Distribution | undefined>(undefined);
+  const [distError, setDistError] = useState(false);
+  useEffect(() => {
+    const config = landingDistributionConfig({
+      VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+      VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
+    });
+    if (!config) {
+      setDistError(true);
+      return;
+    }
+    const controller = new AbortController();
+    void fetch(config.url, {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: config.key },
+      body: config.body,
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const parsed = response.ok ? parseLiveDistribution(await response.json()) : null;
+        if (!parsed) throw new Error("Live distribution unavailable");
+        setDist(parsed);
+        setDistError(false);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setDistError(true);
+      });
+    return () => controller.abort();
+  }, []);
   useEffect(() => {
     const config = landingPublicApiConfig({
       VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
@@ -109,6 +148,8 @@ export function PublicLanding() {
         publicDataError={publicDataError}
         assets={PUBLIC_LANDING_ASSETS}
         activeSnapshot={null}
+        dist={dist}
+        distError={distError}
         stats={snapshot ?? undefined}
         tournaments={snapshot?.tournaments ?? []}
         reviews={snapshot ? (snapshot.reviews ?? []) : undefined}

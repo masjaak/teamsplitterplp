@@ -44,20 +44,7 @@ export function buildDistributionPreview(
   if (row) {
     try {
       const snapshot = rowToSnapshot(row);
-      const cities = [...snapshot.data.cities]
-        .filter(
-          (city) =>
-            city.city && city.count > 0 && Number.isFinite(city.lat) && Number.isFinite(city.lng),
-        )
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 40)
-        .map((city) => ({
-          ...city,
-          city: city.city,
-          province: city.province || "Indonesia",
-          count: city.count,
-          members: [],
-        }));
+      const cities = previewCities(snapshot.data.cities);
       return {
         totalMembers: snapshot.totalMembers || null,
         totalCities: snapshot.totalCities || null,
@@ -72,6 +59,17 @@ export function buildDistributionPreview(
     totalMembers: dist && dist.totalMembers > 0 ? dist.totalMembers : null,
     totalCities: dist && dist.totalCities > 0 ? dist.totalCities : null,
     totalProvinces: dist && dist.totalProvinces > 0 ? dist.totalProvinces : null,
-    cities: [],
+    cities: previewCities(dist?.cities ?? []),
   };
+}
+
+function previewCities(cities: CityData[]): CityData[] {
+  return cities
+    .filter(
+      (city) =>
+        city.city && city.count > 0 && Number.isFinite(city.lat) && Number.isFinite(city.lng),
+    )
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 40)
+    .map((city) => ({ ...city, province: city.province || "Indonesia", members: [] }));
 }

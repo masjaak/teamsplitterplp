@@ -3,7 +3,11 @@ import type { SnapshotRow } from "@/lib/distribution-snapshots";
 import type { LandingImageAsset } from "@/features/landing/landingAssetUtils";
 import type { PublicUpcomingEventSlide } from "@/features/upcoming-events/UpcomingEventCarousel";
 import type { PublicReview } from "@/features/landing/landingReviewUtils";
-import type { LandingEditorialCollection, EditorialRecord, PhotoStory } from "@/features/landing/landingEditorialTypes";
+import type {
+  LandingEditorialCollection,
+  EditorialRecord,
+  PhotoStory,
+} from "@/features/landing/landingEditorialTypes";
 import type { MerchProduct } from "@/data/merch";
 import type { CityData } from "@/services/locationAggregator";
 
@@ -12,6 +16,10 @@ export type Distribution = {
   totalClaimed: number;
   totalCities: number;
   totalProvinces: number;
+  /** Canonical census aggregates (memberDirectory.getLiveMemberDistribution). */
+  verifiedMemberCount?: number;
+  generatedAt?: number;
+  cities?: CityData[];
 };
 
 export type DistributionPreview = {
@@ -48,6 +56,8 @@ export interface PublicLandingProps {
   activityCards?: LandingEditorialCollection<EditorialRecord>;
   photoStories?: LandingEditorialCollection<PhotoStory>;
   dist?: Distribution;
+  /** The canonical live distribution read failed or is not configured. */
+  distError?: boolean;
   activeSnapshot?: SnapshotRow | null;
   settings?: CommunitySettings | null;
   tournaments?: Tournament[];
