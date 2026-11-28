@@ -6,6 +6,17 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Final polish: footer centering, splash/loader, brand icons (2026-11-29, Claude Code) — RELEASED
+- Production `dpl_FKazSXGfS8QaNUjq1WK6FXzhJayg` from canonical `50bcfdc` (feature `0a8a647`). Rollback: `dpl_J1t7EzQEj6yqbRb7k7pSGDwptz5a`.
+- **Owner manual acceptance (2026-11-29):** owner manually reviewed the production member app, social links and Map dropdown and reports them working. This is owner acceptance only — it does not replace the automated production checks below.
+- Footer: landing `.plp-public-footer-top` becomes a `minmax(0,1fr) auto minmax(0,1fr)` grid from 1024px; nav center = footer center (0px offset at 1024/1440/1920). ≤768 keeps the existing wrapping layout. No overlap/overflow 320–1920.
+- Boot splash (`PlpSplash`): original logo on #FFDE50, no text/animation/minimum; manifest `background_color` #FFDE50 so the native PWA splash hands over without a color change. iOS startup images not added (iOS shows its own launch screen; not verified on device).
+- In-app loader (`PlpLoadingScreen` member surface): 48px logo, three CSS dots (static under reduced motion), "Sebentar, Pak." + caller context, retry action kept. Public landing-gate variant unchanged. No new dependency; entry JS 192,957 B gzip vs 193,213 B before.
+- Icons v4 from `qa/branding/plp-logo-source-1254.png` via `qa/branding/make-icons.py` (the older `scripts/generate-plp-notification-assets.mjs` still produces v3 + notification badges; left as is). Replaced the navy text `favicon.svg`. Root links `?v=6`, manifest `?v=7`, SW cache `v2026-11-29-plp-brand-icons` (old `plp-*` caches purged on activate).
+- release:check (PUBLIC_UI_CHANGE) on 50bcfdc: typecheck, 4687/4687 tests, public artifact, public visual 0.000%, routes, smoke 52/52, diff, release guard PASS. `build:production` / `check:hermes-isolation` need Vercel Secret prod vars — production build done by Vercel (`dpl_FKazSX…` Ready). Hermes isolation not run locally (no Hermes change in this release).
+- Live: icons/manifest/sw 200 with correct types; returning SW updates to the new cache and controls the page; 0 console errors on checked routes.
+- Still unverified (automated): production member security (MEMBER-SEC-001/QA-001), Analytics-only admin RBAC (MEMBER-SEC-002), real-device iOS/Android install/update. Gates 9/11.
+
 ## Social icons + footer CTA (2026-11-29, Claude Code) — RELEASED
 - Production `dpl_J1t7EzQEj6yqbRb7k7pSGDwptz5a` from canonical `6b28328` (contains `1cbd32f` social icons + landing session's `863e78f`, `6b28328` and earlier `6e9f291` Gallery fix — the Gallery change therefore shipped together with this release, not in isolation). Rollback: `dpl_ChPB7YRgL8PiSR7ZTB5Fb5X3gzpL`.
 - `src/components/SocialBrandIcon.tsx` (`SocialBrandLink`): Phosphor brand glyphs (selective `ssr` imports, no new dependency), monochrome currentColor, 44×44 target, aria-label "<Platform> Pak Login Pak", focus outline, unknown platforms keep their name with a link glyph. Used by `PublicFooter` (same order/URLs: Instagram, TikTok, YouTube, Threads, Discord) and member `HomeSocialLinks` (settings or fallbacks, separators removed, merch link kept).
