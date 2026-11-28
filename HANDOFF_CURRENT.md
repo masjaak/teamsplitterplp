@@ -6,6 +6,15 @@ Read this file before starting any new task. Update the **Recent changes** secti
 
 ---
 
+## Social icons + footer CTA (2026-11-29, Claude Code) — RELEASED
+- Production `dpl_J1t7EzQEj6yqbRb7k7pSGDwptz5a` from canonical `6b28328` (contains `1cbd32f` social icons + landing session's `863e78f`, `6b28328` and earlier `6e9f291` Gallery fix — the Gallery change therefore shipped together with this release, not in isolation). Rollback: `dpl_ChPB7YRgL8PiSR7ZTB5Fb5X3gzpL`.
+- `src/components/SocialBrandIcon.tsx` (`SocialBrandLink`): Phosphor brand glyphs (selective `ssr` imports, no new dependency), monochrome currentColor, 44×44 target, aria-label "<Platform> Pak Login Pak", focus outline, unknown platforms keep their name with a link glyph. Used by `PublicFooter` (same order/URLs: Instagram, TikTok, YouTube, Threads, Discord) and member `HomeSocialLinks` (settings or fallbacks, separators removed, merch link kept).
+- Removed the duplicate "Masuk PLP Apps" link (`.plp-closing-login`) under Gabung Komunitas; login remains via nav/footer "Apps" → /sign-in.
+- Evidence: `qa/social/shots/cmp-footer.png`, `cmp-closing-1440.png`, `cmp-home-social-390.png`, `footer-live-1440.png`; 320–1920 no overflow, all icons 44×44.
+- release:check steps on 6b28328: typecheck, 4683/4683 tests (single worker), public artifact contract (210 files), public visual 0.000%, routes, route smoke 52/52, diff, release guard PASS. NOT runnable locally: `build:production` and `check:hermes-isolation` (both need Vercel Secret production VITE_* vars) — covered by Vercel's hosted production build.
+- Live (signed-out): footer icons + destinations, closing link gone, OG v3 unchanged (200, image/jpeg, 1200×630, single tag set), CSP includes OpenFreeMap, PWA SW registered/controls page with cache `plp-v2026-11-27-asset-html-guard` (browser emulation only).
+- Still owner-dependent: production QA members (MEMBER-SEC-001/MEMBER-QA-001), Analytics-only admin (MEMBER-SEC-002), real-phone PWA check. Gates 9/11.
+
 ## Production maintenance (2026-11-29, Claude Code) — RELEASED
 - Production `dpl_ChPB7YRgL8PiSR7ZTB5Fb5X3gzpL` from canonical `d35c109` (built `vercel deploy --prod --skip-domain`, verified, promoted). Rollback: `dpl_5VBPzSfCxh8A6stnsF4MuLC7CJbZ` (e859488).
 - Member Map dropdown fix (`becbe54`): root cause — Leaflet panes (z-index 400) / controls (1000) shared the root stacking context with the body-portalled Radix Select (z-50), so the map painted over the open Provinsi list. Fix: `isolate` on the DistributionMap root (Leaflet's internal order unchanged; no global z-index changes). Regression: `DistributionMap.test.ts` + `qa/member-redesign/dropdown-over-map.mjs` (pixel check: unfixed 5/5 options covered at 320–1024, fixed 0 at 320/390/430/768/1024/1440; province selection, map pan after close, no overflow). Live signed-in dropdown not re-checked (no member session).
