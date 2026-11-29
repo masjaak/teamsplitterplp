@@ -63,6 +63,7 @@ export async function createTournamentEvent(input: {
   timezoneLabel: "WIB" | "WITA" | "WIT";
   openRegistration: boolean;
   registrationMode?: "squad";
+  squadMaxSubstitutes?: number;
   bestOf: number;
   playoffBestOf?: number;
   finalBestOf: number;

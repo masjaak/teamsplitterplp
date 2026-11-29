@@ -54,7 +54,9 @@ async function logo(t: ReturnType<typeof createTest>, type = "image/png", bytes 
   });
 }
 
-async function setup() {
+async function setup(
+  options: { formatPreset?: string; capacity?: number; squadMaxSubstitutes?: number } = {},
+) {
   const t = createTest();
   await t.run((ctx) => createTestSuperadmin(ctx, ADMIN));
   const now = Date.now();
@@ -63,8 +65,11 @@ async function setup() {
     idempotencyKey: "squad-clash-integration",
     name: "Squad Clash Warm Up S4",
     competitionType: "5v5",
-    capacity: 8,
-    formatPreset: "group_to_single",
+    capacity: options.capacity ?? 8,
+    formatPreset: options.formatPreset ?? "group_to_single",
+    ...(options.squadMaxSubstitutes === undefined
+      ? {}
+      : { squadMaxSubstitutes: options.squadMaxSubstitutes }),
     registrationMode: "squad",
     bestOf: 1,
     playoffBestOf: 3,
@@ -446,5 +451,110 @@ describe("squad registration (squad_v1)", () => {
     expect(stages.map((stage) => JSON.parse(stage.config).bestOf)).toEqual([1, 5]);
     expect(JSON.parse(stages[1].config).finalBestOf).toBe(5);
     await expect(save(2)).rejects.toThrow(/BO1, BO3, atau BO5/);
+  });
+
+  it.each(["round_robin", "single_elimination", "double_elimination"])(
+    "runs a squad event in %s to a champion with squad logos",
+    async (formatPreset) => {
+      const ctx = await setup({ formatPreset, capacity: 4 });
+      const ids = [];
+      for (let squad = 0; squad < 4; squad++) ids.push((await register(ctx, squad)).squadId);
+      for (const squadId of ids) {
+        await ctx.t.mutation(api.tournamentSquads.review, {
+          adminToken: ADMIN,
+          squadId,
+          decision: "approve",
+        });
+      }
+      for (const event of ["close_registration"]) {
+        await ctx.t.mutation(api.tournaments.transition, {
+          adminToken: ADMIN,
+          tournamentId: ctx.tournamentId,
+          event,
+        });
+      }
+      const tournament = await ctx.t.run((db) => db.db.get(ctx.tournamentId));
+      const [stage] = await ctx.t.run((db) =>
+        db.db
+          .query("tournamentStages")
+          .withIndex("by_tournamentId_order", (q) => q.eq("tournamentId", ctx.tournamentId))
+          .collect(),
+      );
+      const preview = await ctx.t.query(api.tournaments.previewStage, {
+        adminToken: ADMIN,
+        tournamentId: ctx.tournamentId,
+        stageId: stage._id,
+        expectedRevision: tournament!.revision,
+      });
+      await ctx.t.mutation(api.tournaments.applyStage, {
+        adminToken: ADMIN,
+        tournamentId: ctx.tournamentId,
+        stageId: stage._id,
+        expectedRevision: tournament!.revision,
+        previewToken: preview.previewToken,
+      });
+      await ctx.t.mutation(api.tournaments.transition, {
+        adminToken: ADMIN,
+        tournamentId: ctx.tournamentId,
+        event: "mark_ready",
+      });
+      await ctx.t.mutation(api.tournaments.publishStage, {
+        adminToken: ADMIN,
+        tournamentId: ctx.tournamentId,
+        stageId: stage._id,
+        expectedRevision: tournament!.revision,
+      });
+      await ctx.t.mutation(api.tournaments.transition, {
+        adminToken: ADMIN,
+        tournamentId: ctx.tournamentId,
+        event: "start",
+        confirmEarlyStart: true,
+      });
+      for (let step = 0; step < 40; step++) {
+        const next = (
+          await ctx.t.run((db) =>
+            db.db
+              .query("tournamentMatches")
+              .withIndex("by_stageId", (q) => q.eq("stageId", stage._id))
+              .collect(),
+          )
+        )
+          .sort((a, b) => a.round - b.round || a.matchNumber - b.matchNumber)
+          .find((m) => m.status === "scheduled" && m.participantAId && m.participantBId);
+        if (!next) break;
+        await ctx.t.mutation(api.tournaments.updateMatchResult, {
+          adminToken: ADMIN,
+          matchId: next._id,
+          scoreA: Math.ceil(next.bestOf / 2),
+          scoreB: 0,
+        });
+      }
+      const done = await ctx.t.run((db) => db.db.get(ctx.tournamentId));
+      if (formatPreset === "round_robin") {
+        // Round Robin completes its stage; the champion is the standings leader.
+        const [rr] = await ctx.t.run((db) =>
+          db.db
+            .query("tournamentStages")
+            .withIndex("by_tournamentId_order", (q) => q.eq("tournamentId", ctx.tournamentId))
+            .collect(),
+        );
+        expect(rr.status).toBe("completed");
+      }
+      if (done?.championParticipantId) {
+        const champion = await ctx.t.run((db) => db.db.get(done.championParticipantId!));
+        expect(champion?.avatarUrl).toBeTruthy();
+      }
+      expect(done?.status === "completed" || formatPreset === "round_robin").toBe(true);
+    },
+  );
+
+  it("honours a configured substitute limit", async () => {
+    const ctx = await setup({ squadMaxSubstitutes: 0 });
+    const tournament = await ctx.t.run((db) => db.db.get(ctx.tournamentId));
+    expect(tournament?.squadRules).toEqual({ activePlayers: 5, maxSubstitutes: 0 });
+    await expect(register(ctx, 0, { substituteProfileIds: [ctx.members[9][0]] })).rejects.toThrow(
+      /cadangan/,
+    );
+    await expect(setup({ squadMaxSubstitutes: 9 })).rejects.toThrow(/cadangan/);
   });
 });

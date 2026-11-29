@@ -76,6 +76,10 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
   if (squadMode && args.competitionType !== "5v5") {
     throw new ConvexError("Pendaftaran squad hanya untuk kompetisi 5v5.");
   }
+  const maxSubstitutes = args.squadMaxSubstitutes ?? 2;
+  if (!Number.isInteger(maxSubstitutes) || maxSubstitutes < 0 || maxSubstitutes > 5) {
+    throw new ConvexError("Jumlah cadangan squad harus 0 sampai 5.");
+  }
   const participantMode = args.competitionType === "5v5" ? "team" : "individual";
   const teamSize = args.competitionType === "5v5" ? 5 : 1;
   const targetPlayers = args.competitionType === "5v5" ? args.capacity * 5 : args.capacity;
@@ -96,7 +100,7 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
     bestOf,
     finalBestOf,
     ...(args.playoffBestOf === undefined ? [] : [playoffBestOf]),
-    ...(squadMode ? ["squad"] : []),
+    ...(squadMode ? ["squad", maxSubstitutes] : []),
     args.matchTime?.trim() ?? null,
     args.registrationDeadline?.trim() ?? null,
     args.closedMessage?.trim() ?? null,
@@ -163,7 +167,7 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
       ? {
           registrationPolicy: "squad_v1" as const,
           squadCapacity: args.capacity,
-          squadRules: { activePlayers: 5, maxSubstitutes: 2 },
+          squadRules: { activePlayers: 5, maxSubstitutes },
         }
       : { registrationPolicy: "solo_v2" as const, rosterStatus: "pending" as const }),
     creationKey: idempotencyKey,

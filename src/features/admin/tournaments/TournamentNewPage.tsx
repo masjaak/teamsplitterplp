@@ -2,6 +2,7 @@ import {
   STEPS,
   FORMAT_OPTIONS,
   bestOfSummary,
+  squadRegistrationArgs,
   defaultLocalDate,
   createIdempotencyKey,
   type CompetitionType,
@@ -144,7 +145,7 @@ function TournamentNewContent() {
       hasPlayoffStage ? playoffBestOf : null,
       finalBestOf,
       openRegistration,
-      squadMode && competitionType === "5v5",
+      squadMode && competitionType === "5v5" && format.maxSubstitutes,
       customRoomCode.trim(),
     ]);
     if (idempotencyFingerprint.current !== fingerprint || !idempotencyKey.current) {
@@ -163,7 +164,7 @@ function TournamentNewContent() {
         matchAt: localInputToIso(matchLocal, timezoneLabel),
         timezoneLabel,
         openRegistration,
-        registrationMode: squadMode && competitionType === "5v5" ? "squad" : undefined,
+        ...squadRegistrationArgs(squadMode && competitionType === "5v5", format.maxSubstitutes),
         bestOf: Number(bestOf),
         playoffBestOf: hasPlayoffStage ? Number(playoffBestOf) : undefined,
         finalBestOf: Number(finalBestOf),
@@ -268,6 +269,8 @@ function TournamentNewContent() {
                   onApply={format.applySquadClashPreset}
                   squadMode={squadMode && competitionType === "5v5"}
                   onSquadMode={setSquadMode}
+                  maxSubstitutes={format.maxSubstitutes}
+                  onMaxSubstitutes={format.setMaxSubstitutes}
                 />
                 <Field label="Format kompetisi">
                   <SoftSelect

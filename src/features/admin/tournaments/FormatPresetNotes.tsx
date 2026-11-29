@@ -18,6 +18,8 @@ export function SquadClashPresetCard(props: {
   onApply: () => void;
   squadMode: boolean;
   onSquadMode: (value: boolean) => void;
+  maxSubstitutes: number;
+  onMaxSubstitutes: (value: number) => void;
 }) {
   return (
     <div className="space-y-3 rounded-xl border border-[var(--line)] p-3 text-sm">
@@ -46,6 +48,19 @@ export function SquadClashPresetCard(props: {
           </span>
         </span>
       </label>
+      {props.squadMode && (
+        <label className="flex items-center gap-2">
+          <span>Maks pemain cadangan</span>
+          <input
+            type="number"
+            min={0}
+            max={5}
+            value={props.maxSubstitutes}
+            onChange={(event) => props.onMaxSubstitutes(Number(event.target.value))}
+            className="w-16 rounded-lg border border-[var(--line)] px-2 py-1"
+          />
+        </label>
+      )}
     </div>
   );
 }

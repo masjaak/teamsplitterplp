@@ -11,6 +11,7 @@ export function useEventFormat(
   const [playoffBestOf, setPlayoffBestOf] = useState("1");
   const [finalBestOf, setFinalBestOf] = useState("3");
   const [squadMode, setSquadMode] = useState(false);
+  const [maxSubstitutes, setMaxSubstitutes] = useState(2);
 
   function applySquadClashPreset() {
     setCompetitionType("5v5");
@@ -20,6 +21,7 @@ export function useEventFormat(
     setPlayoffBestOf("3");
     setFinalBestOf("5");
     setSquadMode(true);
+    setMaxSubstitutes(2);
   }
 
   return {
@@ -33,6 +35,8 @@ export function useEventFormat(
     setFinalBestOf,
     squadMode,
     setSquadMode,
+    maxSubstitutes,
+    setMaxSubstitutes,
     applySquadClashPreset,
   };
 }

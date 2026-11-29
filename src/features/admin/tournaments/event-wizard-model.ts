@@ -33,3 +33,7 @@ export function bestOfSummary(
     ? `Group BO${bestOf} · Playoff BO${playoffBestOf} · Final BO${finalBestOf}`
     : `Match BO${bestOf} · Final BO${finalBestOf}`;
 }
+
+export function squadRegistrationArgs(enabled: boolean, maxSubstitutes: number) {
+  return enabled ? { registrationMode: "squad" as const, squadMaxSubstitutes: maxSubstitutes } : {};
+}
