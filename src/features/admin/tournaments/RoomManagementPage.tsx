@@ -77,11 +77,9 @@ function RoomManagementContent({
   onSelectRoom: (room: string) => void;
 }) {
   const roomRows = useQuery(anyApi.rooms.listRoomsWithCounts, {}) as
-    | ConvexRoomWithCountRow[]
-    | undefined;
+    ConvexRoomWithCountRow[] | undefined;
   const tournamentRows = useQuery(anyApi.tournaments.list, { adminToken }) as
-    | TournamentLink[]
-    | undefined;
+    TournamentLink[] | undefined;
   const rooms = useMemo(() => (roomRows ?? []).map(rowToRoom), [roomRows]);
   const selectedRoom = useMemo(() => {
     if (selectedRoomKey) {
@@ -212,7 +210,9 @@ function RoomManagementContent({
                       </div>
                     </dl>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {roomNeedsAttention(room, Boolean(tournament)) && <Badge variant="outline">Needs Attention</Badge>}
+                      {roomNeedsAttention(room, Boolean(tournament)) && (
+                        <Badge variant="outline">Needs Attention</Badge>
+                      )}
                       {!tournament && room.status === "Archived" && (
                         <Badge variant="outline">Legacy Room</Badge>
                       )}

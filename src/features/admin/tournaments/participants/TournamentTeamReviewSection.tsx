@@ -23,6 +23,7 @@ export function TournamentTeamReviewSection({
   approveGeneration,
   cancelGenerationPreview,
   onSwapPlayers,
+  onRandomize,
   onLockRoster,
 }: {
   data: TournamentData;
@@ -42,6 +43,7 @@ export function TournamentTeamReviewSection({
   approveGeneration: () => Promise<void>;
   cancelGenerationPreview: () => void;
   onSwapPlayers: (firstPlayerId: string, secondPlayerId: string) => Promise<void>;
+  onRandomize?: () => void;
   onLockRoster: () => Promise<void>;
 }) {
   // Team readiness includes selected-team checks, so it cannot gate the first
@@ -136,6 +138,7 @@ export function TournamentTeamReviewSection({
               loading={previewLoading}
               saving={saving}
               onSwapPlayers={onSwapPlayers}
+              onRandomize={onRandomize}
               onApprove={() => void approveGeneration()}
               onCancel={cancelGenerationPreview}
             />

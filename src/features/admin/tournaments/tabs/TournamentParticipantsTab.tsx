@@ -50,6 +50,7 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
     regenerateTeams,
     approveGeneration,
     swapPreviewPlayers,
+    randomizePreviewTeams,
     handleLockRoster,
     promoteWaitlist,
     cancelGenerationPreview,
@@ -426,6 +427,7 @@ export function TournamentParticipantsTab({ data }: { data: TournamentData }) {
         approveGeneration={approveGeneration}
         cancelGenerationPreview={cancelGenerationPreview}
         onSwapPlayers={swapPreviewPlayers}
+        onRandomize={() => void randomizePreviewTeams()}
         onLockRoster={handleLockRoster}
       />
       <TournamentSubstitutionPanel data={data} />

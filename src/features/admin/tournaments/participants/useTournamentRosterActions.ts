@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { shuffleWithinRoles } from "./random-teams";
 import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/errors";
 import {
@@ -140,6 +141,14 @@ export function useTournamentRosterActions({
     await showGenerationPreview(generationPreview.regenerate ?? false, assignments);
   }
 
+  async function randomizePreviewTeams() {
+    if (!generationPreview) return;
+    await showGenerationPreview(
+      generationPreview.regenerate ?? false,
+      shuffleWithinRoles(generationPreview.teams),
+    );
+  }
+
   async function handleLockRoster() {
     setSaving(true);
     try {
@@ -176,6 +185,7 @@ export function useTournamentRosterActions({
     regenerateTeams,
     approveGeneration,
     swapPreviewPlayers,
+    randomizePreviewTeams,
     handleLockRoster,
     promoteWaitlist,
     cancelGenerationPreview: () => setGenerationPreview(null),

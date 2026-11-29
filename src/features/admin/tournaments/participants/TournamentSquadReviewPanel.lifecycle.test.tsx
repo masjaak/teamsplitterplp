@@ -38,17 +38,26 @@ describe("admin squad review", () => {
     fireEvent.change(screen.getByLabelText("Cari squad atau kapten"), { target: { value: "teh" } });
     expect(screen.queryByText("Kopi")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Detail" }));
-    expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 
   it("requires a reason before rejecting", async () => {
-    state.data = { capacity: 8, approvedCount: 0, canReview: true, squads: [squad("b", "pending")] };
+    state.data = {
+      capacity: 8,
+      approvedCount: 0,
+      canReview: true,
+      squads: [squad("b", "pending")],
+    };
     render(<TournamentSquadReviewPanel tournamentId="x" />);
     fireEvent.click(screen.getByRole("button", { name: "Detail" }));
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     expect(state.error).toHaveBeenCalledWith("Isi alasan penolakan.");
     expect(state.mutate).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Alasan penolakan Squad b"), { target: { value: "logo" } });
+    fireEvent.change(screen.getByLabelText("Alasan penolakan Squad b"), {
+      target: { value: "logo" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     expect(state.mutate).toHaveBeenCalledWith(expect.anything(), {
       squadId: "b",

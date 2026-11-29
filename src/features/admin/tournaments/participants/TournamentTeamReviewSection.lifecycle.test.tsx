@@ -334,9 +334,9 @@ describe("V2 team generation review", () => {
     );
 
     expect(screen.getByRole("region", { name: "Preview pembagian team" })).toBeTruthy();
-    expect(screen.getByText("1 team · 5 pemain · jarak score terbesar 0")).toBeTruthy();
+    expect(screen.getByText("1 team · 5 pemain · selisih kekuatan terbesar 0 poin")).toBeTruthy();
     expect(screen.getByText("Nick 3")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Setujui pembagian" }));
+    fireEvent.click(screen.getByRole("button", { name: "Simpan pembagian team" }));
     expect(approveGeneration).toHaveBeenCalledTimes(1);
   });
 });

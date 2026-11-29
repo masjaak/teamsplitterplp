@@ -110,8 +110,7 @@ function LegacyRoomToolsPage({
   // to the local label when there's no linked Admin account.
   const sessionToken = typeof window !== "undefined" ? getAdminToken() : null;
   const teamCatalogSettings = useQuery(anyApi.teams.getTeamCatalogSettings, {}) as
-    | { catalog: Array<BrandedTeam & { active: boolean }> }
-    | undefined;
+    { catalog: Array<BrandedTeam & { active: boolean }> } | undefined;
   const activeTeamCatalog = useMemo(
     () =>
       teamCatalogSettings?.catalog.length

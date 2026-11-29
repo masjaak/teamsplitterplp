@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { TeamLogo } from "@/components/ui/team-badge";
 import type { TeamGenerationPreview } from "./team-generation-types";
 
+/**
+ * Team board for the unsaved team draft. Every roster is visible at once; the admin taps
+ * one player, then a player on another team, and the server re-balances the swap.
+ * Tapping a teammate moves the selection; tapping the selected player clears it.
+ */
 export function TournamentGenerationPreview({
   preview,
   loading,
   saving,
   onSwapPlayers,
+  onRandomize,
   onApprove,
   onCancel,
 }: {
@@ -17,42 +22,38 @@ export function TournamentGenerationPreview({
   loading: boolean;
   saving: boolean;
   onSwapPlayers: (firstPlayerId: string, secondPlayerId: string) => Promise<void>;
+  /** Random mode: shuffle players within their role across teams. */
+  onRandomize?: () => void;
   onApprove: () => void;
   onCancel: () => void;
 }) {
-  const [firstPlayerId, setFirstPlayerId] = useState("");
-  const [secondPlayerId, setSecondPlayerId] = useState("");
-  useEffect(() => {
-    setFirstPlayerId("");
-    setSecondPlayerId("");
-  }, [preview?.fingerprint]);
+  const [selectedId, setSelectedId] = useState("");
+  useEffect(() => setSelectedId(""), [preview?.fingerprint]);
 
-  const previewPlayers =
-    preview?.teams.flatMap((team) =>
-      team.players.map((player) => ({
-        ...player,
-        teamIndex: team.teamIndex,
-        teamName: team.teamName,
-      })),
-    ) ?? [];
-  const firstSelected = previewPlayers.find((player) => player.playerId === firstPlayerId);
-  const secondSelected = previewPlayers.find((player) => player.playerId === secondPlayerId);
-  const canSwap = Boolean(
-    firstSelected && secondSelected && firstSelected.teamIndex !== secondSelected.teamIndex,
+  const teamOf = new Map(
+    preview.teams.flatMap((team) =>
+      team.players.map((player) => [player.playerId, team.teamIndex]),
+    ),
   );
+  const selectedName = preview.teams
+    .flatMap((team) => team.players)
+    .find((player) => player.playerId === selectedId);
 
-  const onFirstPlayerChange = setFirstPlayerId;
-  const onSecondPlayerChange = setSecondPlayerId;
-  const onSwap = () => {
-    if (firstPlayerId && secondPlayerId) void onSwapPlayers(firstPlayerId, secondPlayerId);
-  };
-  const players = preview.teams.flatMap((team) =>
-    team.players.map((player) => ({
-      ...player,
-      teamIndex: team.teamIndex,
-      teamName: team.teamName,
-    })),
-  );
+  function tap(playerId: string) {
+    if (loading || saving) return;
+    if (!selectedId || playerId === selectedId) {
+      setSelectedId(playerId === selectedId ? "" : playerId);
+      return;
+    }
+    if (teamOf.get(playerId) === teamOf.get(selectedId)) {
+      setSelectedId(playerId);
+      return;
+    }
+    const first = selectedId;
+    setSelectedId("");
+    void onSwapPlayers(first, playerId);
+  }
+
   return (
     <section
       aria-label="Preview pembagian team"
@@ -60,13 +61,13 @@ export function TournamentGenerationPreview({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold">Preview pembagian team</h3>
+          <h3 className="font-semibold">Draft pembagian team</h3>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            {preview.teamCount} team · {preview.assignedPlayerCount} pemain · jarak score terbesar{" "}
-            {preview.scoreGap.toLocaleString("id-ID")}
+            {preview.teamCount} team · {preview.assignedPlayerCount} pemain · selisih kekuatan
+            terbesar {preview.scoreGap.toLocaleString("id-ID")} poin
           </p>
         </div>
-        <Badge variant="outline">Belum disimpan</Badge>
+        <Badge variant="outline">Belum disimpan · belum terlihat member</Badge>
       </div>
 
       {preview.warnings.length > 0 && (
@@ -77,95 +78,77 @@ export function TournamentGenerationPreview({
         </ul>
       )}
 
-      <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
-        <p className="text-sm font-semibold">Tukar pemain antar team</p>
-        <p className="mt-1 text-xs text-[var(--ink-muted)]">
-          Setiap perubahan dihitung ulang di server dan seluruh lima role harus tetap valid.
-        </p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <label className="space-y-1 text-xs font-medium">
-            <span>Pemain pertama</span>
-            <SoftSelect
-              value={firstPlayerId || undefined}
-              onValueChange={onFirstPlayerChange}
-              placeholder="Pilih pemain"
-            >
-              {players.map((player) => (
-                <SoftSelectItem key={player.playerId} value={player.playerId}>
-                  {player.nickname} · {player.teamName}
-                </SoftSelectItem>
-              ))}
-            </SoftSelect>
-          </label>
-          <label className="space-y-1 text-xs font-medium">
-            <span>Pemain kedua</span>
-            <SoftSelect
-              value={secondPlayerId || undefined}
-              onValueChange={onSecondPlayerChange}
-              placeholder="Pilih pemain"
-            >
-              {players.map((player) => (
-                <SoftSelectItem key={player.playerId} value={player.playerId}>
-                  {player.nickname} · {player.teamName}
-                </SoftSelectItem>
-              ))}
-            </SoftSelect>
-          </label>
-          <Button variant="outline" onClick={onSwap} disabled={!canSwap || loading || saving}>
-            Tukar
-          </Button>
-        </div>
-      </div>
+      <p className="mt-4 text-sm" aria-live="polite">
+        {selectedName
+          ? `${selectedName.nickname || selectedName.displayName} dipilih. Ketuk pemain dari team lain untuk menukar.`
+          : "Untuk menukar: ketuk satu pemain, lalu ketuk pemain dari team lain. Role dihitung ulang di server."}
+      </p>
 
-      <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {preview.teams.map((team) => (
-          <details
+          <article
             key={team.teamIndex}
             className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--surface)]"
           >
-            <summary className="flex cursor-pointer list-none items-center gap-3 p-3">
+            <header className="flex items-center gap-3 border-b border-[var(--line)] p-3">
               <TeamLogo team={team.teamIdentity} size="md" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{team.teamName}</span>
                 <span className="mt-0.5 block text-xs text-[var(--ink-muted)]">
-                  {team.players.length} pemain · Δ{" "}
-                  {team.scoreGapFromAverage.toLocaleString("id-ID")}
+                  {team.players.length} pemain · selisih{" "}
+                  {team.scoreGapFromAverage.toLocaleString("id-ID")} dari rata-rata
                 </span>
               </span>
-              <span className="text-xs text-[var(--ink-muted)]">Lihat</span>
-            </summary>
-            <ul className="space-y-1 border-t border-[var(--line)] p-3">
-              {team.players.map((player) => (
-                <li
-                  key={player.playerId}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-lg bg-[var(--surface-frame)] px-2.5 py-2 text-xs"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">
-                      {player.nickname || player.displayName}
-                    </span>
-                    <span className="block truncate text-[var(--ink-muted)]">
-                      {player.rank}
-                      {player.rankStars > 0 ? ` · ${player.rankStars}★` : ""}
-                    </span>
-                  </span>
-                  <span className="self-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 py-1 font-semibold">
-                    {player.assignedRole}
-                    {player.fallbackUsed ? " · alt" : ""}
-                  </span>
-                </li>
-              ))}
+            </header>
+            <ul className="space-y-1 p-2">
+              {team.players.map((player) => {
+                const selected = player.playerId === selectedId;
+                return (
+                  <li key={player.playerId}>
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => tap(player.playerId)}
+                      disabled={loading || saving}
+                      className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--action)] disabled:opacity-60 ${
+                        selected
+                          ? "bg-[var(--action)]/15 ring-2 ring-[var(--action)]"
+                          : "bg-[var(--surface-frame)] hover:bg-[var(--line)]"
+                      }`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">
+                          {player.nickname || player.displayName}
+                        </span>
+                        <span className="block truncate text-[var(--ink-muted)]">
+                          {player.rank}
+                          {player.rankStars > 0 ? ` · ${player.rankStars}★` : ""}
+                        </span>
+                      </span>
+                      <span className="self-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 py-1 font-semibold">
+                        {player.assignedRole}
+                        {player.fallbackUsed ? " · alt" : ""}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
-          </details>
+          </article>
         ))}
       </div>
 
       <div className="mt-4 flex flex-col-reverse gap-2 border-t border-[var(--line)] pt-4 sm:flex-row sm:justify-end">
         <Button variant="outline" onClick={onCancel} disabled={saving}>
-          Batal preview
+          Buang draft
         </Button>
+        {onRandomize && (
+          <Button variant="outline" onClick={onRandomize} disabled={saving || loading}>
+            Acak team
+          </Button>
+        )}
         <Button onClick={onApprove} disabled={saving || loading}>
-          {saving ? "Menyimpan…" : "Setujui pembagian"}
+          {saving ? "Menyimpan…" : "Simpan pembagian team"}
         </Button>
       </div>
     </section>
