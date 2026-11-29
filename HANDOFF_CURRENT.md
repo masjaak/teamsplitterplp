@@ -1,9 +1,11 @@
 # HANDOFF_CURRENT.md
 
-## Squad Clash format support (2026-11-29, Claude Code) — NOT released
-- Group Stage + Playoffs: `createEvent` accepts `group_to_single` + `playoffBestOf`; fixed qualifier-fed single-elim seating (semis were A1–B1/A2–B2, now A1–B2/B1–A2). Admin form has the Squad Clash preset. Details, gaps and owner decisions: `docs/SQUAD-CLASH-PROGRESS.md`.
-- 4697/4697 tests, typecheck. Needs plp-runtime rebuild/deploy (DEV first) before frontend release. Squad registration, admin redesign, media sync not started.
-
+## Squad Clash + squad registration (2026-11-29, Claude Code) — NOT released, local commits only
+- Commits on production/plp-canonical (not pushed): bf4a502 format, 0629523 squad backend, 4c83c84 member card, 3fd8117 admin squad panel, 8e9186a Format-tab playoff BO, ffa63d0 admin V01.1 tokens.
+- squad_v1: captain registers name + R2 logo + 5 players/2 subs from verified members; admin approves up to capacity; approved squad becomes a normal tournament participant (logo = avatarUrl). No Supabase migration (generic runtime document store).
+- Checks: 4732/4732 tests, typecheck, build, route smoke 52/52, public visual 0.000%.
+- BLOCKED: DEV runtime deploy (Supabase CLI not logged in) → no DEV/authenticated E2E. Landing images are a hardcoded worker map, so Admin Landing Assets don't reach the public page (documented, not fixed). Admin redesign is foundation only.
+- Release order: deploy plp-runtime DEV → verify → PROD, then frontend. Details: `docs/SQUAD-CLASH-PROGRESS.md`.
 
 ## Release 2026-11-29 — landing map sync, member notifications, nav underline
 
