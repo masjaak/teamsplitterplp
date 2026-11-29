@@ -7,7 +7,10 @@ export type TournamentListRow = {
   participantMode: "individual" | "team";
   formatPreset: string;
   status: string;
-  registrationPolicy?: "solo_v2";
+  registrationPolicy?: "solo_v2" | "squad_v1";
+  squadCapacity?: number;
+  approvedSquads?: number;
+  pendingSquads?: number;
   rosterStatus?: "pending" | "review" | "locked";
   participantCount: number;
   targetPlayers?: number;
@@ -106,6 +109,9 @@ export function nextEventAction(row: TournamentListRow): EventAction {
   if (row.status === "completed" || row.status === "archived") {
     return { label: "Lihat riwayat", tab: "activity" };
   }
+  if (row.registrationPolicy === "squad_v1" && (row.pendingSquads ?? 0) > 0) {
+    return { label: `Review ${row.pendingSquads} squad`, tab: "participants" };
+  }
   if (row.registration?.state === "open") {
     return { label: "Pantau peserta", tab: "participants" };
   }
@@ -137,6 +143,14 @@ export function nextEventAction(row: TournamentListRow): EventAction {
 }
 
 export function quotaSummary(row: TournamentListRow) {
+  if (row.registrationPolicy === "squad_v1" && row.squadCapacity !== undefined) {
+    const approved = row.approvedSquads ?? 0;
+    const left = Math.max(0, row.squadCapacity - approved);
+    return {
+      title: `${approved} / ${row.squadCapacity} squad disetujui`,
+      detail: `${row.pendingSquads ?? 0} menunggu review · ${left} slot tersisa`,
+    };
+  }
   if (row.registrationPolicy !== "solo_v2" || row.targetPlayers === undefined) {
     const noun = row.participantMode === "team" ? "entrant terpilih" : "peserta terpilih";
     return { title: `${row.participantCount} ${noun}`, detail: "Data historis" };

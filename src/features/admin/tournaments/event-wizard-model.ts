@@ -37,3 +37,27 @@ export function bestOfSummary(
 export function squadRegistrationArgs(enabled: boolean, maxSubstitutes: number) {
   return enabled ? { registrationMode: "squad" as const, squadMaxSubstitutes: maxSubstitutes } : {};
 }
+
+/** Capacity wording in the unit members register with: squads for squad events, players otherwise. */
+export function capacityCopy(input: {
+  competitionType: CompetitionType;
+  capacity: number;
+  squad: boolean;
+  maxSubstitutes: number;
+}) {
+  const players = input.competitionType === "5v5" ? input.capacity * 5 : input.capacity;
+  if (input.squad) {
+    return {
+      fieldLabel: "Jumlah squad",
+      headline: `${input.capacity} squad`,
+      detail: `Kuota dihitung per squad. ${input.capacity} squad × 5 pemain inti = ${players} pemain, plus maks ${input.maxSubstitutes} cadangan per squad.`,
+      review: `${input.capacity} squad (${players} pemain inti)`,
+    };
+  }
+  const fieldLabel = input.competitionType === "5v5" ? "Jumlah tim" : "Jumlah pemain";
+  const detail =
+    input.competitionType === "5v5"
+      ? `${input.capacity} tim × 5 pemain. Waitlist terpisah dari kuota ini.`
+      : "Satu pemain menjadi satu peserta bracket. Waitlist terpisah dari kuota ini.";
+  return { fieldLabel, headline: `${players} pemain`, detail, review: `${players} pemain` };
+}

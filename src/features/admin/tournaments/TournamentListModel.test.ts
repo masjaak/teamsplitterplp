@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVE, ALL, TRASH, matchesStatusFilter, roomNeedsAttention } from "./TournamentListModel";
+import {
+  ACTIVE,
+  ALL,
+  TRASH,
+  matchesStatusFilter,
+  nextEventAction,
+  quotaSummary,
+  roomNeedsAttention,
+} from "./TournamentListModel";
 
 // List filter: "active" (default) hides only archived events; "all" shows everything; a status shows that status.
 // Trash: only trashed rows (deletedAt set) show under "trash"; every other filter hides them.
@@ -30,5 +38,35 @@ describe("room needs attention", () => {
     expect(roomNeedsAttention({ status: "Finished" }, false)).toBe(false);
     expect(roomNeedsAttention({ status: "Archived" }, false)).toBe(false);
     expect(roomNeedsAttention({ status: "Open" }, true)).toBe(false);
+  });
+});
+
+// Squad events: primary capacity is squads (approved / capacity), never player slots.
+describe("squad quota summary", () => {
+  it("counts squads, not players", () => {
+    const q = quotaSummary({
+      registrationPolicy: "squad_v1",
+      participantMode: "team",
+      participantCount: 0,
+      squadCapacity: 8,
+      approvedSquads: 2,
+      pendingSquads: 3,
+    } as never);
+    expect(q).toEqual({
+      title: "2 / 8 squad disetujui",
+      detail: "3 menunggu review · 6 slot tersisa",
+    });
+  });
+});
+
+describe("squad next action", () => {
+  it("asks the admin to review pending squads first", () => {
+    const action = nextEventAction({
+      status: "registration_open",
+      registrationPolicy: "squad_v1",
+      pendingSquads: 3,
+      registration: { state: "open" },
+    } as never);
+    expect(action).toEqual({ label: "Review 3 squad", tab: "participants" });
   });
 });

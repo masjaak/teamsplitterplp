@@ -1,6 +1,7 @@
 import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { registrationProjection } from "./tournament_api_db";
+import { squadCounts } from "./tournament_list_counts";
 import { tournamentRegistrationOpen } from "./tournamentParticipationHelpers";
 
 export async function projectRoomTournamentSummary(ctx: QueryCtx, room: Doc<"rooms">) {
@@ -25,6 +26,7 @@ export async function projectRoomTournamentSummary(ctx: QueryCtx, room: Doc<"roo
     tournamentStatus: tournament.status,
     participantMode,
     registrationPolicy: tournament.registrationPolicy,
+    ...(await squadCounts(ctx, tournament)),
     registrationStatus: tournamentRegistrationOpen(tournament, room) ? "open" : "closed",
     registrationDeadline: registration.autoCloseAt ?? room.registrationDeadlineAt ?? null,
     teamGenerationExpectation:

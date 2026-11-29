@@ -2,6 +2,7 @@ import {
   STEPS,
   FORMAT_OPTIONS,
   bestOfSummary,
+  capacityCopy,
   squadRegistrationArgs,
   defaultLocalDate,
   createIdempotencyKey,
@@ -67,7 +68,12 @@ function TournamentNewContent() {
   const idempotencyKey = useRef<string | null>(null);
   const idempotencyFingerprint = useRef<string | null>(null);
 
-  const targetPlayers = competitionType === "5v5" ? capacity * 5 : capacity;
+  const capacityText = capacityCopy({
+    competitionType,
+    capacity,
+    squad: squadMode && competitionType === "5v5",
+    maxSubstitutes: format.maxSubstitutes,
+  });
   const maxCapacity = competitionType === "5v5" ? 40 : 256;
   const isDoubleElimination = formatPreset.includes("double");
   const hasPlayoffStage = formatPreset.includes("_to_");
@@ -300,7 +306,7 @@ function TournamentNewContent() {
             {step === 1 && (
               <div className="space-y-5">
                 <StepHeading eyebrow="02 · Kapasitas" title="Tentukan jumlah peserta utama." />
-                <Field label={competitionType === "5v5" ? "Jumlah tim" : "Jumlah pemain"}>
+                <Field label={capacityText.fieldLabel}>
                   <Input
                     autoFocus
                     type="number"
@@ -314,14 +320,8 @@ function TournamentNewContent() {
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
                     Kuota pendaftar utama
                   </p>
-                  <p className="mt-1 text-2xl font-bold">
-                    {targetPlayers.toLocaleString("id-ID")} pemain
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                    {competitionType === "5v5"
-                      ? `${capacity} tim × 5 pemain. Waitlist terpisah dari kuota ini.`
-                      : "Satu pemain menjadi satu peserta bracket. Waitlist terpisah dari kuota ini."}
-                  </p>
+                  <p className="mt-1 text-2xl font-bold">{capacityText.headline}</p>
+                  <p className="mt-1 text-xs text-[var(--ink-muted)]">{capacityText.detail}</p>
                 </div>
                 <p className="text-xs text-[var(--ink-muted)]">
                   Batas katalog identitas saat ini:{" "}
@@ -423,11 +423,7 @@ function TournamentNewContent() {
                         formatPreset
                       }
                     />
-                    <ReviewRow
-                      label="Kapasitas"
-                      value={`${capacity} ${competitionType === "5v5" ? "tim" : "pemain"} · ${targetPlayers} pemain`}
-                    />
-                    <ReviewRow label="Kuota utama" value={`${targetPlayers} pemain`} />
+                    <ReviewRow label="Kuota utama" value={capacityText.review} />
                     <ReviewRow
                       label="Best of"
                       value={bestOfSummary(hasPlayoffStage, bestOf, playoffBestOf, finalBestOf)}

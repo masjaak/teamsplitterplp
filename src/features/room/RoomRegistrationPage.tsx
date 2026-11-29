@@ -448,7 +448,10 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
                 </span>
               )}
               <p className="plp-m-body-secondary">
-                {playerCount} dari {room.maxPlayers} slot terisi
+                {tournamentSummary?.registrationPolicy === "squad_v1" &&
+                tournamentSummary.squadCapacity !== undefined
+                  ? `${tournamentSummary.approvedSquads ?? 0} dari ${tournamentSummary.squadCapacity} squad disetujui`
+                  : `${playerCount} dari ${room.maxPlayers} slot terisi`}
                 {bracket?.matches.length
                   ? ` · ${bracket.matches.filter((m) => m.status !== "Bye").length} Match`
                   : ""}
