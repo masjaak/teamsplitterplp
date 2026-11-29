@@ -33,6 +33,8 @@ type FormatDraft = {
   setThirdPlace: (value: boolean) => void;
   finalBestOf: number;
   setFinalBestOf: (value: number) => void;
+  playoffBestOf: number;
+  setPlayoffBestOf: (value: number) => void;
   finalStageSize: number;
   setFinalStageSize: (value: number) => void;
   customTypes: string[];
@@ -88,6 +90,8 @@ export function TournamentFormatControls({
     setThirdPlace,
     finalBestOf,
     setFinalBestOf,
+    playoffBestOf,
+    setPlayoffBestOf,
     setFinalStageSize,
     customTypes,
     setCustomTypes,
@@ -196,6 +200,19 @@ export function TournamentFormatControls({
             onChange={(event) => setBestOf(Number(event.target.value))}
           />
         </TournamentField>
+        {preset.includes("_to_") && (
+          <TournamentField label="Playoff best-of">
+            <Input
+              type="number"
+              min={1}
+              max={5}
+              step={2}
+              value={playoffBestOf}
+              disabled={locked}
+              onChange={(event) => setPlayoffBestOf(Number(event.target.value))}
+            />
+          </TournamentField>
+        )}
         <TournamentField label="Final best-of">
           <Input
             type="number"

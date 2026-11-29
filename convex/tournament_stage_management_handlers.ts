@@ -108,6 +108,11 @@ export async function saveFormatHandler(ctx: MutationCtx, args: SaveFormatArgs) 
   );
   const formatPreset = parsePreset(args.formatPreset);
   const seedingMethod = args.seedingMethod ?? "standings";
+  for (const value of [args.bestOf, args.playoffBestOf, args.finalBestOf]) {
+    if (value !== undefined && ![1, 3, 5].includes(value)) {
+      throw new ConvexError("Best-of harus BO1, BO3, atau BO5.");
+    }
+  }
   if (!["standings", "snake", "manual"].includes(seedingMethod)) {
     throw new ConvexError("Seeding method tidak valid.");
   }
@@ -178,6 +183,10 @@ export async function saveFormatHandler(ctx: MutationCtx, args: SaveFormatArgs) 
               plan.config.maxTeamsPerGroup ?? args.maxTeamsPerGroup ?? 8,
             ).length
           : plan.config.groupCount,
+      bestOf:
+        plan.order > 1 && plan.type !== "round_robin" && args.playoffBestOf !== undefined
+          ? args.playoffBestOf
+          : plan.config.bestOf,
       seedingMethod: plan.type === "round_robin" ? undefined : (seedingMethod as any),
       thirdPlace: plan.type === "single_elimination" ? Boolean(args.thirdPlace) : undefined,
       finalBestOf:

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { moveToGroup } from "./format/groupMove";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import type { Id } from "../../../../../convex/_generated/dataModel";
@@ -46,6 +47,10 @@ export function TournamentFormatTab({
   );
   const [thirdPlace, setThirdPlace] = useState(initial?.thirdPlace ?? false);
   const [finalBestOf, setFinalBestOf] = useState(initial?.finalBestOf ?? initial?.bestOf ?? 1);
+  const persistedPlayoffBestOf = data.stages.find((stage) => stage.order > 1)?.config.bestOf;
+  const [playoffBestOf, setPlayoffBestOf] = useState(
+    persistedPlayoffBestOf ?? initial?.bestOf ?? 1,
+  );
   const [finalStageSize, setFinalStageSize] = useState(initial?.advancement?.finalStageSize ?? 0);
   const [customTypes, setCustomTypes] = useState<string[]>(data.stages.map((stage) => stage.type));
   const [preview, setPreview] = useState<any>(null);
@@ -116,6 +121,7 @@ export function TournamentFormatTab({
       "standings",
     thirdPlace: initial?.thirdPlace ?? false,
     finalBestOf: initial?.finalBestOf ?? initial?.bestOf ?? 1,
+    playoffBestOf: persistedPlayoffBestOf ?? initial?.bestOf ?? 1,
     customTypes: data.stages.map((stage) => stage.type),
   });
   const draftFingerprint = JSON.stringify({
@@ -127,6 +133,7 @@ export function TournamentFormatTab({
     seedingMethod,
     thirdPlace,
     finalBestOf,
+    playoffBestOf,
     finalStageSize: draftHasAdvancement ? effectiveFinalStageSize : undefined,
     customTypes,
   });
@@ -205,6 +212,7 @@ export function TournamentFormatTab({
         seedingMethod: seedingMethod as "standings" | "snake" | "manual",
         thirdPlace,
         finalBestOf,
+        playoffBestOf: data.stages.length > 1 ? playoffBestOf : undefined,
         finalStageSize: draftHasAdvancement ? effectiveFinalStageSize : undefined,
         maxTeamsPerGroup: balancedGroups ? maxTeamsPerGroup : undefined,
         customStages:
@@ -355,25 +363,12 @@ export function TournamentFormatTab({
 
   async function moveParticipant(participantId: string, group: string) {
     if (!groupEditStage || groupEditLocked) return;
-    const groupByParticipant = new Map<string, string>(
-      groupPreview.flatMap((candidate: any) =>
-        candidate.participantIds.map((id: string) => [String(id), candidate.name] as const),
-      ),
+    const groupByParticipant = moveToGroup(
+      groupPreview,
+      selectedParticipants,
+      participantId,
+      group,
     );
-    const currentGroup = groupByParticipant.get(participantId);
-    groupByParticipant.set(participantId, group);
-    if (currentGroup && currentGroup !== group) {
-      const currentMembers = selectedParticipants.filter(
-        (participant) => groupByParticipant.get(participant._id) === currentGroup,
-      );
-      if (currentMembers.length < 2) {
-        const swap = selectedParticipants.find(
-          (participant) =>
-            participant._id !== participantId && groupByParticipant.get(participant._id) === group,
-        );
-        if (swap) groupByParticipant.set(swap._id, currentGroup);
-      }
-    }
     setBusy(true);
     try {
       await updateTournamentGroupAssignments({
@@ -413,6 +408,8 @@ export function TournamentFormatTab({
           setThirdPlace,
           finalBestOf,
           setFinalBestOf,
+          playoffBestOf,
+          setPlayoffBestOf,
           finalStageSize,
           setFinalStageSize,
           customTypes,

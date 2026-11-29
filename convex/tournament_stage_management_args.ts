@@ -8,6 +8,8 @@ export const saveFormatArgs = {
   topN: v.number(),
   advancementMode: v.optional(v.string()),
   bestOf: v.number(),
+  // Elimination stages after a group/round-robin stage; defaults to bestOf.
+  playoffBestOf: v.optional(v.number()),
   seedingMethod: v.optional(v.string()),
   thirdPlace: v.optional(v.boolean()),
   finalBestOf: v.optional(v.number()),

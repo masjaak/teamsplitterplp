@@ -422,4 +422,29 @@ describe("squad registration (squad_v1)", () => {
     expect(champion?.avatarUrl).toBeTruthy();
     expect(participants.map((row) => String(row._id))).toContain(String(champion!._id));
   });
+
+  it("lets admins change stage best-of from the Format tab until play starts", async () => {
+    const { t, tournamentId } = await setup();
+    const save = (playoffBestOf: number) =>
+      t.mutation(api.tournaments.saveFormat, {
+        adminToken: ADMIN,
+        tournamentId,
+        formatPreset: "group_to_single",
+        groupCount: 2,
+        topN: 2,
+        bestOf: 1,
+        playoffBestOf,
+        finalBestOf: 5,
+      });
+    await save(5);
+    const stages = await t.run((ctx) =>
+      ctx.db
+        .query("tournamentStages")
+        .withIndex("by_tournamentId_order", (q) => q.eq("tournamentId", tournamentId))
+        .collect(),
+    );
+    expect(stages.map((stage) => JSON.parse(stage.config).bestOf)).toEqual([1, 5]);
+    expect(JSON.parse(stages[1].config).finalBestOf).toBe(5);
+    await expect(save(2)).rejects.toThrow(/BO1, BO3, atau BO5/);
+  });
 });

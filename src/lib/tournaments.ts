@@ -113,6 +113,7 @@ export async function saveTournamentFormat(input: {
   seedingMethod?: "standings" | "snake" | "manual";
   thirdPlace?: boolean;
   finalBestOf?: number;
+  playoffBestOf?: number;
   finalStageSize?: number;
   maxTeamsPerGroup?: number;
   customStages?: Array<{
