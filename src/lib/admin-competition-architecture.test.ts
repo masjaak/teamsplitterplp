@@ -449,8 +449,8 @@ describe("admin competition architecture", () => {
     expect(detail).not.toMatch(/function SettingsTab\s*\(/);
     expect(settings).toContain("export function TournamentSettingsTab");
     expect(settings.split("\n").length).toBeLessThanOrEqual(350);
-    expect(settings).toContain("previewPermanentDelete");
-    expect(settings).toContain("deleteTournamentRoom");
+    expect(settings).toContain("trashEvent");
+    expect(settings).not.toContain("deleteTournamentRoom");
     expect(settings).toContain("TournamentField");
     expect(field).toContain("export function TournamentField");
     expect(field.split("\n").length).toBeLessThanOrEqual(100);

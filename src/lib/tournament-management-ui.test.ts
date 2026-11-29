@@ -64,8 +64,8 @@ describe("dedicated Tournament Management information architecture", () => {
     expect(detail).toContain("<BracketMatchHandoff />");
     expect(bracketWorkspace).toContain("renderRoundRobinBoard");
     expect(bracketWorkspace).toContain("canEditMatch");
-    expect(settings).toContain("Hapus Permanen");
-    expect(settings).toContain("previewPermanentDelete");
+    expect(settings).toContain("Pindahkan ke Trash");
+    expect(settings).toContain("trashEvent");
   });
 
   it("renders grouped Round Robin hierarchy and connected final-stage settings", () => {

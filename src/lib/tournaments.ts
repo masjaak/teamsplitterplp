@@ -217,18 +217,13 @@ export async function promoteTournamentWaitlistEntry(input: {
   });
 }
 
-export async function previewTournamentRoomDelete(tournamentId: string) {
-  const { client, adminToken } = queryContext();
-  return await client.query(anyApi.tournaments.previewPermanentDelete, {
-    adminToken,
-    tournamentId: tournamentId as Id<"tournaments">,
-  });
+export async function trashEvent(roomId: string) {
+  return await adminMutation(anyApi.tournaments.trashEvent, { roomId: roomId as Id<"rooms"> });
 }
 
-export async function deleteTournamentRoom(tournamentId: string, previewToken: string) {
-  return await adminMutation(anyApi.tournaments.deletePermanent, {
-    tournamentId: tournamentId as Id<"tournaments">,
-    previewToken,
+export async function restoreEventFromTrash(roomId: string) {
+  return await adminMutation(anyApi.tournaments.restoreEventFromTrash, {
+    roomId: roomId as Id<"rooms">,
   });
 }
 

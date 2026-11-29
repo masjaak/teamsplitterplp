@@ -55,6 +55,7 @@ import {
 } from "./tournament_stage_handlers";
 
 import { mutation, query } from "./_generated/server";
+import { eventTrashArgs, restoreEventFromTrashHandler, trashEventHandler } from "./event_trash_handlers";
 import { deletePermanentArgs, previewPermanentDeleteArgs } from "./tournament_delete_args";
 import {
   deletePermanentHandler,
@@ -153,6 +154,13 @@ export const getRuntimeCapabilities = query({
 export const previewPermanentDelete = query({
   args: previewPermanentDeleteArgs,
   handler: previewPermanentDeleteHandler,
+});
+
+export const trashEvent = mutation({ args: eventTrashArgs, handler: trashEventHandler });
+
+export const restoreEventFromTrash = mutation({
+  args: eventTrashArgs,
+  handler: restoreEventFromTrashHandler,
 });
 
 export const deletePermanent = mutation({

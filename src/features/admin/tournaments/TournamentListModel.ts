@@ -16,6 +16,7 @@ export type TournamentListRow = {
   waitlistCount?: number;
   countsLimited?: boolean;
   updatedAt?: number;
+  deletedAt?: number;
   room: {
     roomCode: string;
     title: string;
@@ -32,9 +33,13 @@ export type TournamentListRow = {
 export const ALL = "all";
 /** Default list filter: everything except archived events. */
 export const ACTIVE = "active";
+/** Soft-deleted events; hidden from every other filter. */
+export const TRASH = "trash";
 
-export const matchesStatusFilter = (status: string, filter: string) =>
-  filter === ALL || (filter === ACTIVE ? status !== "archived" : status === filter);
+export function matchesStatusFilter(row: { status: string; deletedAt?: number }, filter: string) {
+  if (filter === TRASH || row.deletedAt) return filter === TRASH && Boolean(row.deletedAt);
+  return filter === ALL || (filter === ACTIVE ? row.status !== "archived" : row.status === filter);
+}
 
 /** A room without a tournament only needs attention while it is still live. */
 export const roomNeedsAttention = (room: { status: string }, linked: boolean) =>

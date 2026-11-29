@@ -29,6 +29,8 @@ export type Room = {
   createdAt: number;
   updatedAt: number;
   archivedAt?: number;
+  /** Set while the room sits in admin Trash. */
+  deletedAt?: number;
   // New tz-aware fields (populated for new rooms; absent on legacy rooms).
   matchAt?: string;
   registrationDeadlineAt?: string;
@@ -59,6 +61,7 @@ export type ConvexRoomRow = {
   createdAt: number;
   updatedAt: number;
   archivedAt?: number;
+  deletedAt?: number;
   matchAt?: string;
   registrationDeadlineAt?: string;
   timezoneLabel?: string;
@@ -86,6 +89,7 @@ export function rowToRoom(r: ConvexRoomRow): Room {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     archivedAt: r.archivedAt,
+    deletedAt: r.deletedAt,
     matchAt: r.matchAt,
     registrationDeadlineAt: r.registrationDeadlineAt,
     timezoneLabel: r.timezoneLabel,
@@ -242,31 +246,6 @@ export async function finishRoom(id: string): Promise<void> {
 
 export async function deleteRoom(id: string): Promise<void> {
   await adminMutation(api.rooms.deleteRoom, { id });
-}
-
-/**
- * Destructive: hard-delete a room AND every related record (audit
- * logs, brackets, bracket matches, players). Returns a small summary
- * so the admin UI can confirm the cascade landed.
- *
- * Gated client-side by `canConfirmRoomDelete` (typed-roomCode
- * confirmation). Never auto-call without that gate.
- */
-export async function deleteRoomWithCascade(id: string): Promise<{
-  auditLogsDeleted: number;
-  bracketMatchesDeleted: number;
-  bracketsDeleted: number;
-  playersDeleted: number;
-}> {
-  return await adminMutation<
-    { id: string },
-    {
-      auditLogsDeleted: number;
-      bracketMatchesDeleted: number;
-      bracketsDeleted: number;
-      playersDeleted: number;
-    }
-  >(api.rooms.deleteRoomWithCascade, { id });
 }
 
 // ---------------------------------------------------------------------------

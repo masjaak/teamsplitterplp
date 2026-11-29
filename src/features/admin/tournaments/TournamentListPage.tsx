@@ -15,6 +15,7 @@ import {
   ALL,
   STATUS_OPTIONS,
   ACTIVE,
+  TRASH,
   matchesStatusFilter,
   FORMAT_OPTIONS,
   statusLabel,
@@ -67,7 +68,7 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
         const haystack =
           `${row.name} ${row.room?.title ?? ""} ${row.room?.roomCode ?? ""}`.toLowerCase();
         if (search.trim() && !haystack.includes(search.trim().toLowerCase())) return false;
-        if (!matchesStatusFilter(row.status, status)) return false;
+        if (!matchesStatusFilter(row, status)) return false;
         if (mode !== ALL && row.participantMode !== mode) return false;
         if (format !== ALL && row.formatPreset !== format) return false;
         return true;
@@ -140,6 +141,7 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
                     {label}
                   </SoftSelectItem>
                 ))}
+                <SoftSelectItem value={TRASH}>Trash</SoftSelectItem>
               </SoftSelect>
             </FilterField>
             <FilterField label="Tipe event">
@@ -172,7 +174,7 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
                   <FilterChip label={`Cari: ${search.trim()}`} onRemove={() => setSearch("")} />
                 )}
                 {status !== ALL && (
-                  <FilterChip label={statusLabel(status)} onRemove={() => setStatus(ALL)} />
+                  <FilterChip label={status === TRASH ? "Trash" : statusLabel(status)} onRemove={() => setStatus(ALL)} />
                 )}
                 {mode !== ALL && (
                   <FilterChip

@@ -8,13 +8,13 @@ import {
   archiveRoom,
   buildRoomFormUrl,
   closeRoom,
-  deleteRoomWithCascade,
   effectiveTeamJoinEnabled,
   finishRoom,
   joinModeStatusLabel,
   openRoom,
 } from "@/lib/rooms";
 import type { Room } from "@/lib/rooms";
+import { trashEvent } from "@/lib/tournaments";
 import { formatRoomSchedule } from "@/lib/roomTime";
 import type { RoomSectionProps } from "./types";
 import { RoomCreateForm } from "./components/RoomCreateForm";
@@ -43,7 +43,8 @@ export function RoomSection({
 
   const liveRooms = rooms.filter((r) => r.status !== "Archived" && r.status !== "Finished");
   const finishedRooms = rooms.filter((r) => r.status === "Finished");
-  const archivedRooms = rooms.filter((r) => r.status === "Archived");
+  // Trashed rooms are managed from the Event Management Trash filter.
+  const archivedRooms = rooms.filter((r) => r.status === "Archived" && !r.deletedAt);
 
   async function copy(text: string, successMsg: string) {
     try {
@@ -284,7 +285,7 @@ export function RoomSection({
               onClick={() => setDeleteConfirmFor(selectedRoom)}
               disabled={busy}
               className={ROOM_ACTION_DESTRUCTIVE_BUTTON_CLASS}
-              title="Hapus room + semua data terkait (player, bracket, hasil match, audit log). Konfirmasi diperlukan."
+              title="Pindahkan room ke Trash. Data tetap tersimpan dan bisa dipulihkan."
             >
               Hapus Room
             </button>
@@ -325,14 +326,8 @@ function RoomDeleteConfirmDialog({
     if (!canDelete || busy) return;
     setBusy(true);
     try {
-      const summary = await deleteRoomWithCascade(room.id);
-      const parts: string[] = [];
-      if (summary.playersDeleted) parts.push(`${summary.playersDeleted} player`);
-      if (summary.bracketMatchesDeleted) parts.push(`${summary.bracketMatchesDeleted} match`);
-      if (summary.bracketsDeleted) parts.push(`${summary.bracketsDeleted} bracket`);
-      if (summary.auditLogsDeleted) parts.push(`${summary.auditLogsDeleted} audit log`);
-      const tail = parts.length > 0 ? ` (ikut terhapus: ${parts.join(", ")})` : "";
-      toast.success(`Room ${room.roomCode} dihapus${tail}.`);
+      await trashEvent(room.id);
+      toast.success(`Room ${room.roomCode} dipindahkan ke Trash. Pulihkan dari filter Trash di Event Management.`);
       onDeleted();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal hapus room."));
@@ -350,9 +345,9 @@ function RoomDeleteConfirmDialog({
       <div className="w-full max-w-md rounded-t-2xl bg-card p-5 md:rounded-2xl">
         <h3 className="text-lg font-semibold text-destructive">Hapus Room</h3>
         <p className="mt-3 text-sm text-muted-foreground">
-          Aksi ini akan menghapus room <strong>{room.title}</strong> (<code>{room.roomCode}</code>){" "}
-          <strong>beserta semua player, bracket, hasil match, MVP, mood, dan audit log</strong> yang
-          terkait. Aksi ini tidak bisa di-undo.
+          Room <strong>{room.title}</strong> (<code>{room.roomCode}</code>) dipindahkan ke Trash:
+          pendaftaran ditutup dan room hilang dari daftar aktif. Player, bracket, dan hasil tetap
+          tersimpan dan bisa dipulihkan. Room yang sudah selesai atau punya hasil hanya bisa diarsipkan.
         </p>
         <p className="mt-3 text-sm">
           Untuk konfirmasi, ketik <code>{room.roomCode}</code> di bawah:
@@ -380,7 +375,7 @@ function RoomDeleteConfirmDialog({
             disabled={!canDelete || busy}
             className="rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {busy ? "Menghapus..." : "Hapus permanen"}
+            {busy ? "Memindahkan..." : "Pindahkan ke Trash"}
           </button>
         </div>
       </div>

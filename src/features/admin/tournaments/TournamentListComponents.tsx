@@ -1,7 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, X } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ArrowRight, RotateCcw, Trash2, X } from "lucide-react";
+import { extractErrorMessage } from "@/lib/errors";
+import { restoreEventFromTrash, trashEvent } from "@/lib/tournaments";
 import {
   eventActionHref,
   formatEventTime,
@@ -35,6 +39,52 @@ export function FilterChip({ label, onRemove }: { label: string; onRemove: () =>
       <span className="max-w-[240px] truncate">{label}</span>
       <X className="size-3.5 shrink-0" aria-hidden="true" />
     </button>
+  );
+}
+
+/** Trash / restore for one event; the backend refuses events that already ran or have results. */
+export function TrashToggle({ row }: { row: TournamentListRow }) {
+  const [busy, setBusy] = useState(false);
+  if (!row.room || ["ongoing", "completed"].includes(row.status)) return null;
+  const roomId = row.roomId;
+  const trashed = Boolean(row.deletedAt);
+
+  async function run() {
+    if (
+      !trashed &&
+      !window.confirm(
+        `Pindahkan "${row.name}" ke Trash? Pendaftaran ditutup dan event hilang dari daftar aktif. Data tetap tersimpan dan bisa dipulihkan.`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      if (trashed) {
+        await restoreEventFromTrash(roomId);
+        toast.success("Event dipulihkan ke Arsip. Buka event untuk mengaktifkannya lagi.");
+      } else {
+        await trashEvent(roomId);
+        toast.success("Event dipindahkan ke Trash.");
+      }
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Aksi Trash gagal."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      onClick={() => void run()}
+      disabled={busy}
+      aria-label={trashed ? `Pulihkan ${row.name}` : `Hapus ${row.name}`}
+    >
+      {trashed ? <RotateCcw aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+      {trashed ? "Pulihkan" : "Hapus"}
+    </Button>
   );
 }
 
@@ -89,7 +139,10 @@ export function TournamentTableRow({ row }: { row: TournamentListRow }) {
       <td className="px-3 py-4 text-xs">{schedule}</td>
       <td className="px-3 py-4 text-xs text-[var(--ink-muted)]">{updatedAtLabel(row.updatedAt)}</td>
       <td className="px-3 py-4">
-        <ActionLink row={row} />
+        <div className="flex items-center gap-1">
+          <ActionLink row={row} />
+          <TrashToggle row={row} />
+        </div>
       </td>
     </tr>
   );
@@ -142,8 +195,9 @@ export function TournamentEventCard({ row }: { row: TournamentListRow }) {
           </dd>
         </div>
       </dl>
-      <div className="mt-auto pt-4">
-        <ActionLink row={row} className="w-full" />
+      <div className="mt-auto flex items-center gap-2 pt-4">
+        <ActionLink row={row} className="flex-1" />
+        <TrashToggle row={row} />
       </div>
     </article>
   );

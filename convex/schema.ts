@@ -21,6 +21,9 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
     archivedAt: v.optional(v.number()),
+    // Trash (soft delete): set while the event sits in admin Trash; restore clears it.
+    deletedAt: v.optional(v.number()),
+    deletedFromStatus: v.optional(v.string()),
     // New tz-aware datetime fields. Optional for backward compat with rooms
     // created before this change; new rooms always populate them.
     matchAt: v.optional(v.string()),

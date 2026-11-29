@@ -1,8 +1,5 @@
 import { TournamentCapacityEditor } from "../components/TournamentCapacityEditor";
 import { useState } from "react";
-import { useQuery } from "convex/react";
-import { anyApi } from "convex/server";
-import type { Id } from "../../../../../convex/_generated/dataModel";
 import { Archive, Clipboard, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,8 +8,8 @@ import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { extractErrorMessage } from "@/lib/errors";
 import { isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
 import {
-  deleteTournamentRoom,
   transitionTournament,
+  trashEvent,
   updateTournamentSettings,
 } from "@/lib/tournaments";
 import { copyTournamentLink } from "../adapters/copyTournamentLink";
@@ -36,30 +33,6 @@ export function TournamentSettingsTab({
   const [deadlineAt, setDeadlineAt] = useState(
     isoToLocalInput(data.room.registrationDeadlineAt, data.room.timezoneLabel),
   );
-  const deletePreview = useQuery(anyApi.tournaments.previewPermanentDelete, {
-    adminToken,
-    tournamentId: data.tournament._id as Id<"tournaments">,
-  }) as
-    | {
-        canDelete: boolean;
-        requiresCascadeConfirmation: boolean;
-        blockers: string[];
-        warnings: string[];
-        previewToken: string;
-        counts: {
-          preservedRegistrations: number;
-          tournamentParticipants: number;
-          teamInstances: number;
-          rosterMemberships: number;
-          tournamentStages: number;
-          tournamentMatches: number;
-          results: number;
-        };
-        willDelete: Record<string, number>;
-        preserved: Record<string, number>;
-      }
-    | undefined;
-
   async function saveSettings() {
     setBusy(true);
     try {
@@ -96,19 +69,20 @@ export function TournamentSettingsTab({
     }
   }
 
-  async function permanentDelete() {
-    if (!deletePreview?.canDelete) return;
-    const confirmation = window.prompt(
-      `Hapus Tournament Instance "${data.tournament.name}"? Registration Room dan pendaftar tetap disimpan. Ketik kode room: ${data.room.roomCode}`,
-    );
-    if (confirmation?.trim() !== data.room.roomCode) return;
+  async function moveToTrash() {
+    if (
+      !window.confirm(
+        `Pindahkan "${data.tournament.name}" ke Trash? Pendaftaran ditutup dan event hilang dari daftar aktif. Semua data tetap tersimpan dan bisa dipulihkan dari filter Trash.`,
+      )
+    )
+      return;
     setBusy(true);
     try {
-      await deleteTournamentRoom(data.tournament._id, deletePreview.previewToken);
-      toast.success("Tournament instance dihapus. Room dan registration tetap disimpan.");
+      await trashEvent(data.room._id);
+      toast.success("Event dipindahkan ke Trash.");
       window.location.assign("/admin/tournaments");
     } catch (error) {
-      toast.error(extractErrorMessage(error, "Gagal menghapus tournament room."));
+      toast.error(extractErrorMessage(error, "Gagal memindahkan event ke Trash."));
     } finally {
       setBusy(false);
     }
@@ -183,8 +157,8 @@ export function TournamentSettingsTab({
       <section className="rounded-2xl border border-destructive/30 bg-[var(--surface)] p-5">
         <h2 className="font-semibold text-destructive">Danger Zone</h2>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Archive menyimpan data. Hapus permanen hanya menghapus Tournament Instance tanpa menghapus
-          Registration Room atau pendaftar.
+          Archive menyimpan event sebagai riwayat. Trash untuk event dummy atau duplikat: tersembunyi dari
+          daftar dan bisa dipulihkan. Event yang sudah berjalan atau punya hasil hanya bisa diarsipkan.
         </p>
         {data.tournament.status !== "archived" && (
           <div className="mt-4 border-t border-[var(--line)] pt-4">
@@ -193,36 +167,11 @@ export function TournamentSettingsTab({
             </Button>
           </div>
         )}
-        {deletePreview?.counts && (
-          <div className="mt-4 rounded-xl border border-[var(--line)] p-4 text-sm">
-            <p className="font-semibold">Preview penghapusan</p>
-            <p className="mt-1 font-medium">Akan dihapus</p>
-            <p className="mt-1 text-[var(--ink-muted)]">
-              Tournament · {deletePreview.counts.tournamentParticipants} participant ·{" "}
-              {deletePreview.counts.teamInstances} team · {deletePreview.counts.rosterMemberships}{" "}
-              roster member · {deletePreview.counts.tournamentStages} stage ·{" "}
-              {deletePreview.counts.tournamentMatches} match
-            </p>
-            <p className="mt-3 font-medium">Tetap disimpan</p>
-            <p className="mt-1 text-[var(--ink-muted)]">
-              Registration Room · {deletePreview.preserved.registrations} pendaftar ·{" "}
-              {deletePreview.preserved.memberProfiles} member profiles ·{" "}
-              {deletePreview.preserved.globalTeamCatalog} global Team Catalog
-            </p>
-            {deletePreview.blockers.length > 0 ? (
-              <p className="mt-3 text-destructive">{deletePreview.blockers[0]}</p>
-            ) : (
-              <Button
-                variant="destructive"
-                className="mt-4"
-                onClick={() => void permanentDelete()}
-                disabled={busy}
-              >
-                <Trash2 /> Hapus Permanen
-              </Button>
-            )}
-          </div>
-        )}
+        <div className="mt-4 border-t border-[var(--line)] pt-4">
+          <Button variant="destructive" onClick={() => void moveToTrash()} disabled={busy}>
+            <Trash2 /> Pindahkan ke Trash
+          </Button>
+        </div>
       </section>
     </div>
   );

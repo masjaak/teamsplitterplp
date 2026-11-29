@@ -21,6 +21,7 @@ export const tournamentTables = {
     championParticipantId: v.optional(v.id("tournamentParticipants")),
     archivedAt: v.optional(v.number()),
     archivedFromStatus: v.optional(v.string()),
+    deletedAt: v.optional(v.number()),
     registrationPolicy: v.optional(v.union(v.literal("solo_v2"), v.literal("squad_v1"))),
     // squad_v1 only: approved-squad cap and roster shape.
     squadCapacity: v.optional(v.number()),
