@@ -428,6 +428,13 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `players.assignedRole?: string` — final role chosen by the splitter
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
+## Release C — checkpoint 2026-11-30 ~00:30 WIB (C1 slice live; most of C NOT STARTED)
+
+- Discovery (prod, read-only, Ego-Lite MasJak): event creation is ALREADY unified — `/admin/tournaments/new` 4-step wizard (Event → Kapasitas → Waktu → Review) creates room + tournament together. Workspace `/admin/tournaments/<id>` already has tabs Ringkasan / Peserta & waiting list / Format / Lifecycle & riwayat / Bracket Match, a state-derived "LANGKAH BERIKUTNYA", format consequence preview (groups, match count, BYE) and group review. Real friction found: list clutter (11 events, 8 archived incl. 5× "PLP Tourney Season 3"), "Needs Attention" on every old casual room, duplicate breadcrumb.
+- **OWNER ATTENTION:** the real "SQUAD CLASH" event is room `fqv662` — Solo Only, registration Closed, 0/40, deadline 2026-11-30T17:00Z, NO linked tournament. It does not use the released squad tournament flow (Buat event → Squad Clash preset). Not changed by the agent (real public event; needs owner decision).
+- Shipped: `9cd9c4b` → Vercel `dpl_E9ytmGa3w5rLL7A94z3khFGVdaej` (rollback `dpl_66PsoHThGhXuNz6HcZJmRwawu75o`). Runtime v11 / worker 5bb8b26b unchanged. Event list defaults to "Aktif (tanpa arsip)"; Needs Attention only for live unlinked rooms (`roomNeedsAttention`); list page uses shell breadcrumb only. Tests 477 files / 4790 PASS, typecheck, build, smoke 52/52. Prod check: list 3 of 11, no duplicate breadcrumb, 4 Needs Attention badges (3 live rooms + panel).
+- NOT STARTED (remaining Release C): random/manual team-formation changes, extra formats/presets, member event-page changes, new event notifications (team publication, completion), remaining Pencil page groups, authenticated DEV E2E (blocked: Vercel SSO + Clerk DEV accounts), real Inbox/push, media upload E2E. Formats in UI: 6 options + `group_to_double`/`custom` in model; the 2 formats beyond the 4-format matrix are Round Robin → Single and Round Robin → Double (covered by the hybrid test for → single only).
+
 ## Release B — 2026-11-29 ~23:50 WIB (DEPLOYED TO PRODUCTION)
 
 | Component | Previous | New | Rollback |
