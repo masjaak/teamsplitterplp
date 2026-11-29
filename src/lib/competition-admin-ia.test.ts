@@ -110,7 +110,9 @@ describe("competition admin IA consolidation", () => {
   });
 
   it("keeps competition navigation accessible and mobile-safe", () => {
-    expect(landing).toContain('aria-label="Breadcrumb"');
+    // Breadcrumb comes from AdminShell (AdminBreadcrumb); the page must not render a second one.
+    expect(landing).toContain("<AdminShell");
+    expect(landing).not.toContain('aria-label="Breadcrumb"');
     expect(landing).toContain('aria-label="Cari dan filter event"');
     expect(landing).toContain('aria-label="Event"');
     expect(landing).toContain("min-[1400px]:hidden");

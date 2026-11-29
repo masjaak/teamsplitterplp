@@ -14,6 +14,8 @@ import type { TournamentTab } from "./TournamentWorkspaceNavigation";
 import {
   ALL,
   STATUS_OPTIONS,
+  ACTIVE,
+  matchesStatusFilter,
   FORMAT_OPTIONS,
   statusLabel,
   formatLabel,
@@ -55,7 +57,7 @@ export function TournamentListPage() {
 function TournamentListContent({ adminToken }: { adminToken: string }) {
   const rows = useQuery(anyApi.tournaments.list, { adminToken }) as TournamentListRow[] | undefined;
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState(ALL);
+  const [status, setStatus] = useState(ACTIVE);
   const [mode, setMode] = useState(ALL);
   const [format, setFormat] = useState(ALL);
 
@@ -65,7 +67,7 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
         const haystack =
           `${row.name} ${row.room?.title ?? ""} ${row.room?.roomCode ?? ""}`.toLowerCase();
         if (search.trim() && !haystack.includes(search.trim().toLowerCase())) return false;
-        if (status !== ALL && row.status !== status) return false;
+        if (!matchesStatusFilter(row.status, status)) return false;
         if (mode !== ALL && row.participantMode !== mode) return false;
         if (format !== ALL && row.formatPreset !== format) return false;
         return true;
@@ -73,10 +75,10 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
     [format, mode, rows, search, status],
   );
 
-  const hasFilters = Boolean(search.trim() || status !== ALL || mode !== ALL || format !== ALL);
+  const hasFilters = Boolean(search.trim() || status !== ACTIVE || mode !== ALL || format !== ALL);
   const clearFilters = () => {
     setSearch("");
-    setStatus(ALL);
+    setStatus(ACTIVE);
     setMode(ALL);
     setFormat(ALL);
   };
@@ -84,13 +86,6 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
   return (
     <AdminShell currentPath="/admin/tournaments">
       <div className="space-y-5">
-        <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
-          <Link to="/admin" className="hover:text-[var(--ink)]">
-            Dashboard
-          </Link>{" "}
-          / Tournament Management
-        </nav>
-
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold">Daftar event</h2>
@@ -138,6 +133,7 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
             </label>
             <FilterField label="Status">
               <SoftSelect value={status} onValueChange={setStatus}>
+                <SoftSelectItem value={ACTIVE}>Aktif (tanpa arsip)</SoftSelectItem>
                 <SoftSelectItem value={ALL}>Semua status</SoftSelectItem>
                 {STATUS_OPTIONS.map(([value, label]) => (
                   <SoftSelectItem key={value} value={value}>

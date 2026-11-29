@@ -30,6 +30,15 @@ export type TournamentListRow = {
 };
 
 export const ALL = "all";
+/** Default list filter: everything except archived events. */
+export const ACTIVE = "active";
+
+export const matchesStatusFilter = (status: string, filter: string) =>
+  filter === ALL || (filter === ACTIVE ? status !== "archived" : status === filter);
+
+/** A room without a tournament only needs attention while it is still live. */
+export const roomNeedsAttention = (room: { status: string }, linked: boolean) =>
+  !linked && room.status !== "Finished" && room.status !== "Archived";
 export const STATUS_OPTIONS = [
   ["draft", "Draft"],
   ["registration_open", "Pendaftaran dibuka"],

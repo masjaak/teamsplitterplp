@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { roomNeedsAttention } from "./TournamentListModel";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
@@ -211,7 +212,7 @@ function RoomManagementContent({
                       </div>
                     </dl>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {!tournament && <Badge variant="outline">Needs Attention</Badge>}
+                      {roomNeedsAttention(room, Boolean(tournament)) && <Badge variant="outline">Needs Attention</Badge>}
                       {!tournament && room.status === "Archived" && (
                         <Badge variant="outline">Legacy Room</Badge>
                       )}
@@ -287,7 +288,9 @@ function RoomManagementContent({
                         : "Registration Closed"}
                     </Badge>
                     <Badge variant="outline">{joinModeStatusLabel(selectedRoom)}</Badge>
-                    {!linkedTournament && <Badge variant="outline">Needs Attention</Badge>}
+                    {roomNeedsAttention(selectedRoom, Boolean(linkedTournament)) && (
+                      <Badge variant="outline">Needs Attention</Badge>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
