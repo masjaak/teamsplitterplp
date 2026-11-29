@@ -4,6 +4,7 @@ export const FORMAT_OPTIONS = [
   ["double_elimination", "Double Elimination"],
   ["round_robin_to_single", "Round Robin → Single Elimination"],
   ["round_robin_to_double", "Round Robin → Double Elimination"],
+  ["group_to_single", "Group Stage + Playoffs (2 group, Top 2 lolos)"],
 ] as const;
 
 export type EventFormat = (typeof FORMAT_OPTIONS)[number][0];
@@ -20,4 +21,15 @@ export function defaultLocalDate(daysAhead: number, hour: number, minute = 0) {
 export function createIdempotencyKey() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `event-${Date.now()}-${Math.floor(Math.random() * 1_000_000_000)}`;
+}
+
+export function bestOfSummary(
+  hasPlayoffStage: boolean,
+  bestOf: string,
+  playoffBestOf: string,
+  finalBestOf: string,
+) {
+  return hasPlayoffStage
+    ? `Group BO${bestOf} · Playoff BO${playoffBestOf} · Final BO${finalBestOf}`
+    : `Match BO${bestOf} · Final BO${finalBestOf}`;
 }

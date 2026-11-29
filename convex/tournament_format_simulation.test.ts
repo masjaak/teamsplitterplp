@@ -15,7 +15,14 @@ function createTest() {
 
 async function seedTournament(
   t: ReturnType<typeof createTest>,
-  input: { preset: FormatPreset; participantCount: number; groupCount?: number; topN?: number },
+  input: {
+    preset: FormatPreset;
+    participantCount: number;
+    groupCount?: number;
+    topN?: number;
+    playoffBestOf?: number;
+    finalBestOf?: number;
+  },
 ) {
   const plans = createPresetStages(input.preset, {
     ...(input.groupCount === undefined ? {} : { groupCount: input.groupCount }),
@@ -24,6 +31,8 @@ async function seedTournament(
   if (input.preset === "double_elimination" || input.preset === "round_robin_to_double") {
     plans.at(-1)!.config.finalBestOf = 3;
   }
+  if (input.playoffBestOf !== undefined) plans.at(-1)!.config.bestOf = input.playoffBestOf;
+  if (input.finalBestOf !== undefined) plans.at(-1)!.config.finalBestOf = input.finalBestOf;
   const seeded = await t.run(async (ctx) => {
     const now = Date.now();
     await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Format Simulation", now });
@@ -427,5 +436,147 @@ describe("canonical tournament format simulations", () => {
       status: "completed",
       championParticipantId: fixture.participantIds[0],
     });
+  });
+
+  it("plays Squad Clash: 2x4 BO1 groups, crossover BO3 semifinals, BO5 grand final", async () => {
+    const t = createTest();
+    const fixture = await seedTournament(t, {
+      preset: "group_to_single",
+      participantCount: 8,
+      playoffBestOf: 3,
+      finalBestOf: 5,
+    });
+    const groupPreview = await applyPublishAndStartFirstStage(t, fixture);
+    expect(
+      groupPreview.groups.map((group: { participantIds: string[] }) => group.participantIds.length),
+    ).toEqual([4, 4]);
+
+    const groupStage = await simulateStage(t, fixture, fixture.stageIds[0]);
+    const groupOf = new Map<string, string>();
+    for (const group of groupPreview.groups as Array<{ name: string; participantIds: string[] }>) {
+      for (const id of group.participantIds) groupOf.set(String(id), group.name);
+    }
+    expect(groupStage.matches).toHaveLength(12);
+    expect(groupStage.matches.every((match) => match.bestOf === 1)).toBe(true);
+    expect(
+      groupStage.matches.every(
+        (match) =>
+          groupOf.get(String(match.participantAId)) === groupOf.get(String(match.participantBId)),
+      ),
+    ).toBe(true);
+    const pairs = groupStage.matches.map((match) =>
+      [String(match.participantAId), String(match.participantBId)].sort().join(":"),
+    );
+    expect(new Set(pairs).size).toBe(12);
+
+    const current = await t.run((ctx) => ctx.db.get(fixture.tournamentId));
+    const advancement = await t.query(anyApi.tournaments.previewAdvancement, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: fixture.stageIds[0],
+      expectedRevision: current!.revision,
+    });
+    expect(advancement.canAdvance).toBe(true);
+    expect(advancement.qualifierIds).toHaveLength(4);
+    const rankOf = (group: string, rank: number) =>
+      String(
+        advancement.standings.find(
+          (row: { group?: string; rank: number }) => row.group === group && row.rank === rank,
+        )!.participantId,
+      );
+    const [groupA, groupB] = (groupPreview.groups as Array<{ name: string }>).map(
+      (group) => group.name,
+    );
+
+    const confirmed = await t.mutation(anyApi.tournaments.confirmAdvancement, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: fixture.stageIds[0],
+      expectedRevision: current!.revision,
+    });
+    const playoffId = fixture.stageIds[1];
+    const playoffPreview = await t.query(anyApi.tournaments.previewStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: playoffId,
+      expectedRevision: confirmed.revision,
+    });
+    await t.mutation(anyApi.tournaments.applyStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: playoffId,
+      expectedRevision: confirmed.revision,
+      previewToken: playoffPreview.previewToken,
+    });
+    await t.mutation(anyApi.tournaments.publishStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: playoffId,
+      expectedRevision: confirmed.revision,
+    });
+    await t.mutation(anyApi.tournaments.startStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: playoffId,
+    });
+    const before = await t.run((ctx) =>
+      ctx.db
+        .query("tournamentMatches")
+        .withIndex("by_stageId", (q) => q.eq("stageId", playoffId))
+        .collect(),
+    );
+    const semis = before.filter((match) => match.nextMatchKey);
+    const final = before.find((match) => !match.nextMatchKey)!;
+    expect(semis).toHaveLength(2);
+    expect(semis.every((match) => match.bestOf === 3)).toBe(true);
+    expect(final.bestOf).toBe(5);
+    expect(
+      semis
+        .map((match) =>
+          [String(match.participantAId), String(match.participantBId)].sort().join(":"),
+        )
+        .sort(),
+    ).toEqual(
+      [
+        [rankOf(groupA, 1), rankOf(groupB, 2)].sort().join(":"),
+        [rankOf(groupB, 1), rankOf(groupA, 2)].sort().join(":"),
+      ].sort(),
+    );
+
+    const playoff = await simulateStage(t, fixture, playoffId);
+    expect(playoff.matches.filter((match) => match.status === "finished")).toHaveLength(3);
+    expect(playoff.tournament?.status).toBe("completed");
+    expect(playoff.tournament?.championParticipantId).toBeDefined();
+  });
+
+  it("rejects a BO3 score that does not reach two wins", async () => {
+    const t = createTest();
+    const fixture = await seedTournament(t, {
+      preset: "single_elimination",
+      participantCount: 2,
+      playoffBestOf: 3,
+    });
+    await applyPublishAndStartFirstStage(t, fixture);
+    const [match] = await t.run((ctx) =>
+      ctx.db
+        .query("tournamentMatches")
+        .withIndex("by_stageId", (q) => q.eq("stageId", fixture.stageIds[0]))
+        .collect(),
+    );
+    expect(match.bestOf).toBe(3);
+    for (const [scoreA, scoreB] of [
+      [1, 0],
+      [3, 1],
+      [2, 2],
+    ]) {
+      await expect(
+        t.mutation(anyApi.tournaments.updateMatchResult, {
+          adminToken: ADMIN_TOKEN,
+          matchId: match._id,
+          scoreA,
+          scoreB,
+        }),
+      ).rejects.toThrow();
+    }
   });
 });

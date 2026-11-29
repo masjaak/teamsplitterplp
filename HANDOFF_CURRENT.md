@@ -1,5 +1,9 @@
 # HANDOFF_CURRENT.md
 
+## Squad Clash format support (2026-11-29, Claude Code) — NOT released
+- Group Stage + Playoffs: `createEvent` accepts `group_to_single` + `playoffBestOf`; fixed qualifier-fed single-elim seating (semis were A1–B1/A2–B2, now A1–B2/B1–A2). Admin form has the Squad Clash preset. Details, gaps and owner decisions: `docs/SQUAD-CLASH-PROGRESS.md`.
+- 4697/4697 tests, typecheck. Needs plp-runtime rebuild/deploy (DEV first) before frontend release. Squad registration, admin redesign, media sync not started.
+
 
 ## Release 2026-11-29 — landing map sync, member notifications, nav underline
 

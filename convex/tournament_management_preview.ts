@@ -2,7 +2,7 @@ import { buildDoubleEliminationStructure } from "./double_elim_builder";
 import { buildRoundRobinStructure } from "./round_robin_builder";
 import { distributeTeamsIntoGroups, resolveBalancedGroupSizes } from "./round_robin_grouped";
 import { buildSingleEliminationStructure } from "./single_elim_builder";
-import { nextPow2, seedPositions } from "./seed_positions";
+import { isPow2, nextPow2, seedPositions } from "./seed_positions";
 import { groupLabel } from "./tournament_management_plan";
 import type {
   AdvancementMode,
@@ -150,7 +150,13 @@ export function buildStagePreview(
   }
 
   if (stagePlan.type === "single_elimination") {
-    const structure = buildSingleEliminationStructure(ordered.map((participant) => participant.id));
+    const ids = ordered.map((participant) => participant.id);
+    // The builder pairs neighbours; qualifier seeds must meet 1vN, 2v(N-1) (A1-B2, B1-A2 crossover).
+    const seated =
+      stagePlan.source === "previous_stage" && isPow2(ids.length)
+        ? seedPositions(ids.length).map((seed) => ids[seed - 1])
+        : ids;
+    const structure = buildSingleEliminationStructure(seated);
     const keyByNumber = new Map(
       structure.matches.map((match) => [match.matchNumber, `se-m${match.matchNumber}`]),
     );

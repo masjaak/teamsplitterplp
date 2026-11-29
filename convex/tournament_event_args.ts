@@ -12,6 +12,7 @@ export const createEventArgs = {
     v.literal("double_elimination"),
     v.literal("round_robin_to_single"),
     v.literal("round_robin_to_double"),
+    v.literal("group_to_single"),
   ),
   matchAt: v.string(),
   registrationStartsAt: v.string(),
@@ -19,6 +20,8 @@ export const createEventArgs = {
   timezoneLabel: v.union(v.literal("WIB"), v.literal("WITA"), v.literal("WIT")),
   openRegistration: v.optional(v.boolean()),
   bestOf: v.optional(v.number()),
+  // Elimination-stage best-of when it differs from the group stage (e.g. BO1 groups, BO3 playoffs).
+  playoffBestOf: v.optional(v.number()),
   finalBestOf: v.optional(v.number()),
   matchTime: v.optional(v.string()),
   registrationDeadline: v.optional(v.string()),

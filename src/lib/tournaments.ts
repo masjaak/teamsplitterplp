@@ -55,13 +55,15 @@ export async function createTournamentEvent(input: {
     | "single_elimination"
     | "double_elimination"
     | "round_robin_to_single"
-    | "round_robin_to_double";
+    | "round_robin_to_double"
+    | "group_to_single";
   matchAt: string;
   registrationStartsAt: string;
   registrationDeadlineAt: string;
   timezoneLabel: "WIB" | "WITA" | "WIT";
   openRegistration: boolean;
   bestOf: number;
+  playoffBestOf?: number;
   finalBestOf: number;
   customRoomCode?: string;
 }): Promise<{

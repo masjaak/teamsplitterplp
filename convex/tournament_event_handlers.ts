@@ -65,8 +65,9 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
     throw new ConvexError("Pendaftaran belum dimulai pada tanggal yang dipilih.");
   }
   const bestOf = args.bestOf ?? 1;
-  const finalBestOf = args.finalBestOf ?? bestOf;
-  if (!BEST_OF_VALUES.includes(bestOf) || !BEST_OF_VALUES.includes(finalBestOf)) {
+  const playoffBestOf = args.playoffBestOf ?? bestOf;
+  const finalBestOf = args.finalBestOf ?? playoffBestOf;
+  if (![bestOf, playoffBestOf, finalBestOf].every((value) => BEST_OF_VALUES.includes(value))) {
     throw new ConvexError("Best-of harus BO1, BO3, atau BO5.");
   }
 
@@ -90,6 +91,7 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
     openRegistration,
     bestOf,
     finalBestOf,
+    ...(args.playoffBestOf === undefined ? [] : [playoffBestOf]),
     args.matchTime?.trim() ?? null,
     args.registrationDeadline?.trim() ?? null,
     args.closedMessage?.trim() ?? null,
@@ -166,6 +168,7 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
     const config = parseConfig(stage.config);
     config.bestOf = bestOf;
     if (stage.type === "single_elimination" || stage.type === "double_elimination") {
+      config.bestOf = playoffBestOf;
       config.finalBestOf = finalBestOf;
     }
     await ctx.db.patch(stage._id, { config: JSON.stringify(config) });

@@ -1,12 +1,14 @@
 import {
   STEPS,
   FORMAT_OPTIONS,
+  bestOfSummary,
   defaultLocalDate,
   createIdempotencyKey,
   type CompetitionType,
   type EventFormat,
 } from "./event-wizard-model";
 import { StepHeading, Field, ReviewRow } from "./TournamentWizardFields";
+import { BestOfFields, GroupPlayoffNote, SquadClashPresetCard } from "./FormatPresetNotes";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { AdminLoginGate } from "@/components/admin/AdminLoginGate";
@@ -55,6 +57,7 @@ function TournamentNewContent() {
   );
   const [matchLocal, setMatchLocal] = useState(() => defaultLocalDate(14, 20));
   const [bestOf, setBestOf] = useState("1");
+  const [playoffBestOf, setPlayoffBestOf] = useState("1");
   const [finalBestOf, setFinalBestOf] = useState("3");
   const [openRegistration, setOpenRegistration] = useState(false);
   const [customRoomCode, setCustomRoomCode] = useState("");
@@ -66,6 +69,16 @@ function TournamentNewContent() {
   const targetPlayers = competitionType === "5v5" ? capacity * 5 : capacity;
   const maxCapacity = competitionType === "5v5" ? 40 : 256;
   const isDoubleElimination = formatPreset.includes("double");
+  const hasPlayoffStage = formatPreset.includes("_to_");
+
+  function applySquadClashPreset() {
+    setCompetitionType("5v5");
+    setCapacity(8);
+    setFormatPreset("group_to_single");
+    setBestOf("1");
+    setPlayoffBestOf("3");
+    setFinalBestOf("5");
+  }
 
   function validateStep(targetStep: number) {
     if (targetStep === 0 && !name.trim()) return "Masukkan nama event terlebih dahulu.";
@@ -137,6 +150,7 @@ function TournamentNewContent() {
       registrationDeadlineLocal,
       matchLocal,
       bestOf,
+      hasPlayoffStage ? playoffBestOf : null,
       finalBestOf,
       openRegistration,
       customRoomCode.trim(),
@@ -158,6 +172,7 @@ function TournamentNewContent() {
         timezoneLabel,
         openRegistration,
         bestOf: Number(bestOf),
+        playoffBestOf: hasPlayoffStage ? Number(playoffBestOf) : undefined,
         finalBestOf: Number(finalBestOf),
         customRoomCode: customRoomCode.trim() || undefined,
       });
@@ -256,6 +271,7 @@ function TournamentNewContent() {
                     ))}
                   </div>
                 </Field>
+                <SquadClashPresetCard onApply={applySquadClashPreset} />
                 <Field label="Format kompetisi">
                   <SoftSelect
                     value={formatPreset}
@@ -268,6 +284,7 @@ function TournamentNewContent() {
                     ))}
                   </SoftSelect>
                 </Field>
+                {formatPreset === "group_to_single" && <GroupPlayoffNote />}
                 {isDoubleElimination && (
                   <div className="rounded-xl border border-[var(--action)]/25 bg-[var(--surface-frame)] p-3 text-sm">
                     <p className="font-semibold">Grand Final Reset aktif</p>
@@ -351,20 +368,11 @@ function TournamentNewContent() {
                       onChange={(event) => setMatchLocal(event.target.value)}
                     />
                   </Field>
-                  <Field label="Best of match">
-                    <SoftSelect value={bestOf} onValueChange={setBestOf}>
-                      <SoftSelectItem value="1">BO1</SoftSelectItem>
-                      <SoftSelectItem value="3">BO3</SoftSelectItem>
-                      <SoftSelectItem value="5">BO5</SoftSelectItem>
-                    </SoftSelect>
-                  </Field>
-                  <Field label="Best of final">
-                    <SoftSelect value={finalBestOf} onValueChange={setFinalBestOf}>
-                      <SoftSelectItem value="1">BO1</SoftSelectItem>
-                      <SoftSelectItem value="3">BO3</SoftSelectItem>
-                      <SoftSelectItem value="5">BO5</SoftSelectItem>
-                    </SoftSelect>
-                  </Field>
+                  <BestOfFields
+                    hasPlayoffStage={hasPlayoffStage}
+                    values={[bestOf, playoffBestOf, finalBestOf]}
+                    setters={[setBestOf, setPlayoffBestOf, setFinalBestOf]}
+                  />
                 </div>
                 <Field label="Kode room (opsional)">
                   <Input
@@ -422,7 +430,7 @@ function TournamentNewContent() {
                     <ReviewRow label="Kuota utama" value={`${targetPlayers} pemain`} />
                     <ReviewRow
                       label="Best of"
-                      value={`Match BO${bestOf} · Final BO${finalBestOf}`}
+                      value={bestOfSummary(hasPlayoffStage, bestOf, playoffBestOf, finalBestOf)}
                     />
                     <ReviewRow
                       label="Pendaftaran"

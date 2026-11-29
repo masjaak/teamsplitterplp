@@ -82,6 +82,56 @@ describe("atomic V2 event creation", () => {
     });
   });
 
+  it("creates the Squad Clash shape: 2 groups of 4, top 2 per group, BO1 groups, BO3 playoffs, BO5 final", async () => {
+    const t = createTest();
+    await t.run((ctx) => createTestSuperadmin(ctx, ADMIN_TOKEN));
+    const created = await t.mutation(anyApi.tournaments.createEvent, {
+      adminToken: ADMIN_TOKEN,
+      idempotencyKey: "squad-clash-warmup-s4-test",
+      name: "Squad Clash Warm Up S4",
+      competitionType: "5v5" as const,
+      capacity: 8,
+      formatPreset: "group_to_single" as const,
+      bestOf: 1,
+      playoffBestOf: 3,
+      finalBestOf: 5,
+      ...dates(),
+    });
+    const stages = await t.run((ctx) =>
+      ctx.db
+        .query("tournamentStages")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", created.tournamentId))
+        .collect(),
+    );
+    const [groupStage, playoffs] = stages.sort((a, b) => a.order - b.order);
+    expect(groupStage.type).toBe("round_robin");
+    expect(JSON.parse(groupStage.config)).toMatchObject({
+      groupCount: 2,
+      bestOf: 1,
+      advancement: { mode: "per_group", topN: 2 },
+    });
+    expect(playoffs.type).toBe("single_elimination");
+    expect(JSON.parse(playoffs.config)).toMatchObject({ bestOf: 3, finalBestOf: 5 });
+    expect(JSON.parse(playoffs.config).thirdPlace).toBeFalsy();
+  });
+
+  it("rejects an unsupported playoff best-of", async () => {
+    const t = createTest();
+    await t.run((ctx) => createTestSuperadmin(ctx, ADMIN_TOKEN));
+    await expect(
+      t.mutation(anyApi.tournaments.createEvent, {
+        adminToken: ADMIN_TOKEN,
+        idempotencyKey: "squad-clash-bad-bo-test",
+        name: "Bad BO",
+        competitionType: "5v5" as const,
+        capacity: 8,
+        formatPreset: "group_to_single" as const,
+        playoffBestOf: 2,
+        ...dates(),
+      }),
+    ).rejects.toThrow(/BO1, BO3, atau BO5/);
+  });
+
   it("creates and opens a 1vs1 event with individual capacity", async () => {
     const t = createTest();
     await t.run((ctx) => createTestSuperadmin(ctx, ADMIN_TOKEN));
