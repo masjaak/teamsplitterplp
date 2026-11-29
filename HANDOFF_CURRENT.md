@@ -1,5 +1,29 @@
 # HANDOFF_CURRENT.md
 
+## Admin Overview, media sync, notifications (2026-11-29 night, Claude Code): uncommitted, local only
+- **Admin:** breadcrumb (`AdminBreadcrumb`) and V01.1 Overview on `/admin`, titled "Ringkasan" (header and nav):
+  - "Perlu perhatian" table on desktop, blocks on mobile.
+  - Counted rows are hidden at 0, show "Memuat…" while loading, and the page shows an empty state when no rows remain.
+  - Review row requires `dashboard` + `review_approval`; Hermes row requires `hermes_ops`.
+  - Three flat figures, plus an upcoming-tournament line.
+  - Harness: `npx vite --config qa/member-redesign/vite.config.ts` → `/admin-overview` (`?hermes=0`, `?empty=1`).
+- **Media:** `docs/MEDIA-SYNC.md`.
+  - Landing reads Admin publications after the 2026-11-30T00:00Z cutoff through anonymous plp-runtime queries, with bundled art as fallback, so no live change on deploy:
+    - Champion Showcase (`createdAt`, so reorder/toggle never publishes old slides).
+    - New Landing Asset slots `community_editorial_visual` ("Kenal PLP" image) and `photo_story_visual` (photo stories, max 2).
+  - Worker slots hero/tournament/upcoming_event_* have NO CONSUMER.
+  - NOT SYNCED: activity cards (text-bearing posters, need a real record).
+  - Release-A batch (owner approved 21:2x):
+    - Landing merch reads `merch:getLandingShowcase`, publishing products by `createdAt`; the projection now returns `createdAt`.
+    - Admin Landing Assets hides the 4 NO CONSUMER worker slots.
+    - Slots and worker publish on the new image `uploadedAt` / row `imageUploadedAt` (set only by uploads), so a toggle of an old `/about` slot no longer publishes. Schema: optional image `uploadedAt`.
+    - Squad approve/reject notifies the roster in-app.
+  - Harness: `/admin-landing-assets`, `/landing-media` (`?published=1`).
+  - Deploy order: plp-runtime (schema optional field, showcase `createdAt`, `imageUploadedAt`, squad notifications) → worker → frontend. Each part is a no-op for live images until a publication after the cutoff.
+- **Notifications:** `docs/NOTIFICATION-FLOW.md`. Fixed: one duplicate-profile member aborted every admin announcement; ambiguous owners are now filtered in memory, no per-member queries. Needs a plp-runtime rebuild and deploy. Gaps: squad/tournament decisions send no member notification.
+- **Checks:** 4762/4762 tests, typecheck, build, route smoke 52/52, public visual 0.000%, diff check clean.
+- **NOT VERIFIED:** DEV/PROD authenticated Inbox, device push, live landing champions fetch (CORS: production origin only).
+
 ## Squad Clash + squad registration (2026-11-29, Claude Code) — NOT released, local commits only
 - Commits on production/plp-canonical (not pushed): bf4a502 format, 0629523 squad backend, 4c83c84 member card, 3fd8117 admin squad panel, 8e9186a Format-tab playoff BO, ffa63d0 admin V01.1 tokens.
 - squad_v1: captain registers name + R2 logo + 5 players/2 subs from verified members; admin approves up to capacity; approved squad becomes a normal tournament participant (logo = avatarUrl). No Supabase migration (generic runtime document store).
@@ -403,6 +427,16 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `players.teamName?: string` — set by Split Team, cleared by Reset Teams
 - `players.assignedRole?: string` — final role chosen by the splitter
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
+
+## Checkpoint 2026-11-29 ~22:15 WIB (Batch 1 stabilized)
+
+- HEAD after Batch 1: `8ef565c` (3 commits on top of `f4464f9`: media-sync `5c71563`, notifications `adb2d6a`, admin shell/overview `8ef565c`) plus this docs commit. NOT pushed.
+- Squad review notification: captain only (was whole roster). Dedupe key `squad-review:<squadId>:<status>:<reviewedAt>`; ineligible captain skipped; failed transitions throw before notifying; notification errors never undo the review. TESTED LOCALLY (`tournamentSquads.integration.test.ts`).
+- Hidden Landing Assets entries `hero_visual`, `tournament_visual`, `upcoming_event_*`: data/R2/backend untouched. `upcoming_event_*` rows still reach Member Home and stay editable via Upcoming Event slides (MERGE). Tournament posters unaffected.
+- Landing merch: `getLandingShowcase` returns additive `createdAt`; landing shows only products created after `LANDING_PUBLISHED_AFTER`. TESTED LOCALLY.
+- Evidence: vitest 475 files / 4785 tests PASS; typecheck + Convex contract PASS; build PASS; isolated route smoke 52/52 PASS. Visual regression at 1440/768/390/320 NOT re-run this checkpoint.
+- /about cutoff (2026-11-30 00:00 UTC = 07:00 WIB): nothing publishes by itself. RISK: the deployed worker (if it is the pre-fix build) publishes on `row.updatedAt`, so any toggle/text edit of an /about slot after the cutoff swaps in that slot's stored R2 image. Committed worker keys on `imageUploadedAt` and fails closed (fallback art) when the runtime lacks that field, so it is safe to deploy before the runtime. Owner action: deploy worker, or do not edit /about slots after 07:00 WIB until it is deployed. Deployed worker version NOT VERIFIED.
+- Blocked: Supabase PLP access (owner must `npx supabase login` with the PLP account). Batches 2–8 NOT STARTED this session.
 
 ## Recent changes (newest first — keep ≤ 10 entries)
 

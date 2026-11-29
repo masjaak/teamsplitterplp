@@ -44,7 +44,7 @@ Squad mode stays 5v5-only: 1vs1 has no squad. Approval is manual only (no auto-a
 3. Rollback: redeploy previous worker or remove `RUNTIME_URL`.
 
 ### Admin design-to-route coverage
-Design frames (V01.1): 132 inherited + 61 tournament/system frames; they are states/variants of ~26 existing routes, not 193 pages. Implemented: shared shell tokens, sidebar, selected state, focus. Not implemented: per-route content (overview "Perlu perhatian" table, flat stat figures, top-bar breadcrumb, tables/drawers per route).
+Design frames (V01.1): 132 inherited + 61 tournament/system frames; they are states/variants of ~26 existing routes, not 193 pages. Implemented: shared shell tokens, sidebar, selected state, focus, top-bar breadcrumb (Admin › section › sub-page, `AdminBreadcrumb.tsx`), Overview `/admin` per frames m0NmRR/g8sm1/D6n2if ("Perlu perhatian" table → mobile blocks, three flat figures, Hermes status gated on `hermes_ops`; see `DESIGN.md`; harness `/admin-overview`). Not implemented: tables/drawers for the other routes.
 
 ## Squad registration design (squad_v1)
 
@@ -58,24 +58,17 @@ Design frames (V01.1): 132 inherited + 61 tournament/system frames; they are sta
 
 ## Media inventory (code audit)
 
-| Surface | Placement | Data source | Admin control | Synced? |
-|---|---|---|---|---|
-| Landing `/` | hero, community, tournament, mabar moment, app preview, 2 upcoming-event images | `cloudflare/workers/plp-public-landing-assets` — **hardcoded** slot → R2 object map | Admin → Landing Assets (slots with ratio/helper text) | **No.** Admin uploads do not reach the public page; replacing needs a worker code change + deploy |
-| Landing `/about` | community, mabar, app preview | same worker | same | No (same gap) |
-| Landing gallery | photo stories | public landing snapshot | — | content currently empty |
-| Landing OG | static `og-pakloginpak-hero-v3.jpg` | static brand asset | none (by design) | n/a |
-| Member Home | upcoming event slides | `landingAssets.listUpcomingEventPublic` | Admin → Landing Assets → Upcoming Event (active, order) | Yes |
-| Member room | room OG + winner photos | room `ogImageStorageId` etc. | Admin room media fields | Yes |
-| Member merch | merch images | merch records | Admin → Merch media | Yes |
-| Tournament surfaces | squad logos | squad `logoStorageId` → participant `avatarUrl` | captain upload, admin review | Yes (new) |
-
-Recommended fix for the landing gap (not done — production infra): the worker resolves the slot through the published `landingAssets` record and keeps today's verified object as fallback; cache-bust by asset `updatedAt`. Needs a worker deploy and owner sign-off because it can change live landing images.
+Superseded by `docs/MEDIA-SYNC.md`. In short: the landing worker resolves Admin Landing Assets
+with a cutoff fallback (2aa308d, FIXED LOCAL, needs a worker deploy plus vars). Landing
+champions now read Admin Champion Showcase with the same cutoff (FIXED LOCAL). Activity
+cards, the community editorial image, the landing merch section and photo stories remain
+NOT SYNCED and need owner decisions.
 
 ## Optimization decisions (evidence so far)
 
 | Feature | Decision | Reason |
 |---|---|---|
-| Landing Assets admin (7 slots) | IMPROVE (blocked) | Edits don't reach the public landing (see above); label it or fix the worker |
+| Landing Assets admin (7 slots) | IMPROVE (fixed locally) | Worker resolves publications after the cutoff; deploy pending (see `docs/MEDIA-SYNC.md`) |
 | Participants tab on squad events | MERGE | Squad review replaces the individual roster tooling for squad_v1 only |
 | Legacy room tools `/admin/tournaments/legacy*` | KEEP (hidden) | Compatibility routes with audited guards |
 | Other menus | BLOCKED | No usage data gathered; nothing hidden or removed |
@@ -83,4 +76,4 @@ Recommended fix for the landing gap (not done — production infra): the worker 
 ## Owner actions needed
 1. `! npx supabase login` (or provide `SUPABASE_ACCESS_TOKEN`) so the runtime can be deployed to DEV.
 2. Two or more DEV member test accounts (Clerk bot protection) for the member-side E2E.
-3. Decide on the landing-worker media fix (changes live images).
+3. Deploy the landing worker fix with `RUNTIME_URL`/`RUNTIME_PUBLISHABLE_KEY` (no live image changes until a publication after the cutoff), and decide on the NOT SYNCED rows in `docs/MEDIA-SYNC.md`.
