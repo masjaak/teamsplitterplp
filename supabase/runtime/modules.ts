@@ -139,271 +139,277 @@ import * as m136 from "../../convex/tournamentParticipantIdentity.ts";
 import * as m137 from "../../convex/tournamentParticipation.ts";
 import * as m138 from "../../convex/tournamentParticipationHelpers.ts";
 import * as m139 from "../../convex/tournamentResponses.ts";
-import * as m140 from "../../convex/tournamentTeamIdentity.ts";
-import * as m141 from "../../convex/tournament_admin_query_args.ts";
-import * as m142 from "../../convex/tournament_admin_query_handlers.ts";
-import * as m143 from "../../convex/tournament_api_db.ts";
-import * as m144 from "../../convex/tournament_api_validation.ts";
-import * as m145 from "../../convex/tournament_builder_guards.ts";
-import * as m146 from "../../convex/tournament_capacity_args.ts";
-import * as m147 from "../../convex/tournament_capacity_handlers.ts";
-import * as m148 from "../../convex/tournament_correction_preview.ts";
-import * as m149 from "../../convex/tournament_delete_args.ts";
-import * as m150 from "../../convex/tournament_delete_handlers.ts";
-import * as m151 from "../../convex/tournament_event_args.ts";
-import * as m152 from "../../convex/tournament_event_handlers.ts";
-import * as m153 from "../../convex/tournament_format.ts";
-import * as m154 from "../../convex/tournament_identity_admin_args.ts";
-import * as m155 from "../../convex/tournament_identity_admin_handlers.ts";
-import * as m156 from "../../convex/tournament_lifecycle_args.ts";
-import * as m157 from "../../convex/tournament_lifecycle_handlers.ts";
-import * as m158 from "../../convex/tournament_lifecycle_helpers.ts";
-import * as m159 from "../../convex/tournament_list_counts.ts";
-import * as m160 from "../../convex/tournament_management_core.ts";
-import * as m161 from "../../convex/tournament_management_participants.ts";
-import * as m162 from "../../convex/tournament_management_plan.ts";
-import * as m163 from "../../convex/tournament_management_preview.ts";
-import * as m164 from "../../convex/tournament_management_preview_token.ts";
-import * as m165 from "../../convex/tournament_management_runtime.ts";
-import * as m166 from "../../convex/tournament_management_types.ts";
-import * as m167 from "../../convex/tournament_manual_schedule.ts";
-import * as m168 from "../../convex/tournament_match_args.ts";
-import * as m169 from "../../convex/tournament_match_handlers.ts";
-import * as m170 from "../../convex/tournament_match_history.ts";
-import * as m171 from "../../convex/tournament_participation_handlers.ts";
-import * as m172 from "../../convex/tournament_public_projection.ts";
-import * as m173 from "../../convex/tournament_public_query_args.ts";
-import * as m174 from "../../convex/tournament_public_query_handlers.ts";
-import * as m175 from "../../convex/tournament_registration_args.ts";
-import * as m176 from "../../convex/tournament_registration_handlers.ts";
-import * as m177 from "../../convex/tournament_room_admin_args.ts";
-import * as m178 from "../../convex/tournament_room_admin_handlers.ts";
-import * as m179 from "../../convex/tournament_room_summary.ts";
-import * as m180 from "../../convex/tournament_roster_handlers.ts";
-import * as m181 from "../../convex/tournament_schedule_args.ts";
-import * as m182 from "../../convex/tournament_schedule_handlers.ts";
-import * as m183 from "../../convex/tournament_schedule_planner.ts";
-import * as m184 from "../../convex/tournament_schema.ts";
-import * as m185 from "../../convex/tournament_stage_args.ts";
-import * as m186 from "../../convex/tournament_stage_handlers.ts";
-import * as m187 from "../../convex/tournament_stage_management_args.ts";
-import * as m188 from "../../convex/tournament_stage_management_handlers.ts";
-import * as m189 from "../../convex/tournament_stage_recovery_args.ts";
-import * as m190 from "../../convex/tournament_stage_recovery_handlers.ts";
-import * as m191 from "../../convex/tournament_substitution.ts";
-import * as m192 from "../../convex/tournament_substitution_args.ts";
-import * as m193 from "../../convex/tournament_substitution_handlers.ts";
-import * as m194 from "../../convex/tournament_team_balance.ts";
-import * as m195 from "../../convex/tournament_team_generation_args.ts";
-import * as m196 from "../../convex/tournament_team_generation_handler.ts";
-import * as m197 from "../../convex/tournament_team_generation_manual.ts";
-import * as m198 from "../../convex/tournament_team_generation_plan.ts";
-import * as m199 from "../../convex/tournament_team_helpers.ts";
-import * as m200 from "../../convex/tournament_waitlist_args.ts";
-import * as m201 from "../../convex/tournament_waitlist_handlers.ts";
-import * as m202 from "../../convex/tournaments.ts";
+import * as m140 from "../../convex/tournamentSquads.ts";
+import * as m141 from "../../convex/tournamentTeamIdentity.ts";
+import * as m142 from "../../convex/tournament_admin_query_args.ts";
+import * as m143 from "../../convex/tournament_admin_query_handlers.ts";
+import * as m144 from "../../convex/tournament_api_db.ts";
+import * as m145 from "../../convex/tournament_api_validation.ts";
+import * as m146 from "../../convex/tournament_builder_guards.ts";
+import * as m147 from "../../convex/tournament_capacity_args.ts";
+import * as m148 from "../../convex/tournament_capacity_handlers.ts";
+import * as m149 from "../../convex/tournament_correction_preview.ts";
+import * as m150 from "../../convex/tournament_delete_args.ts";
+import * as m151 from "../../convex/tournament_delete_handlers.ts";
+import * as m152 from "../../convex/tournament_event_args.ts";
+import * as m153 from "../../convex/tournament_event_handlers.ts";
+import * as m154 from "../../convex/tournament_format.ts";
+import * as m155 from "../../convex/tournament_identity_admin_args.ts";
+import * as m156 from "../../convex/tournament_identity_admin_handlers.ts";
+import * as m157 from "../../convex/tournament_lifecycle_args.ts";
+import * as m158 from "../../convex/tournament_lifecycle_handlers.ts";
+import * as m159 from "../../convex/tournament_lifecycle_helpers.ts";
+import * as m160 from "../../convex/tournament_list_counts.ts";
+import * as m161 from "../../convex/tournament_management_core.ts";
+import * as m162 from "../../convex/tournament_management_participants.ts";
+import * as m163 from "../../convex/tournament_management_plan.ts";
+import * as m164 from "../../convex/tournament_management_preview.ts";
+import * as m165 from "../../convex/tournament_management_preview_token.ts";
+import * as m166 from "../../convex/tournament_management_runtime.ts";
+import * as m167 from "../../convex/tournament_management_types.ts";
+import * as m168 from "../../convex/tournament_manual_schedule.ts";
+import * as m169 from "../../convex/tournament_match_args.ts";
+import * as m170 from "../../convex/tournament_match_handlers.ts";
+import * as m171 from "../../convex/tournament_match_history.ts";
+import * as m172 from "../../convex/tournament_participation_handlers.ts";
+import * as m173 from "../../convex/tournament_public_projection.ts";
+import * as m174 from "../../convex/tournament_public_query_args.ts";
+import * as m175 from "../../convex/tournament_public_query_handlers.ts";
+import * as m176 from "../../convex/tournament_registration_args.ts";
+import * as m177 from "../../convex/tournament_registration_handlers.ts";
+import * as m178 from "../../convex/tournament_room_admin_args.ts";
+import * as m179 from "../../convex/tournament_room_admin_handlers.ts";
+import * as m180 from "../../convex/tournament_room_summary.ts";
+import * as m181 from "../../convex/tournament_roster_handlers.ts";
+import * as m182 from "../../convex/tournament_schedule_args.ts";
+import * as m183 from "../../convex/tournament_schedule_handlers.ts";
+import * as m184 from "../../convex/tournament_schedule_planner.ts";
+import * as m185 from "../../convex/tournament_schema.ts";
+import * as m186 from "../../convex/tournament_squad_handlers.ts";
+import * as m187 from "../../convex/tournament_squad_rules.ts";
+import * as m188 from "../../convex/tournament_stage_args.ts";
+import * as m189 from "../../convex/tournament_stage_handlers.ts";
+import * as m190 from "../../convex/tournament_stage_management_args.ts";
+import * as m191 from "../../convex/tournament_stage_management_handlers.ts";
+import * as m192 from "../../convex/tournament_stage_recovery_args.ts";
+import * as m193 from "../../convex/tournament_stage_recovery_handlers.ts";
+import * as m194 from "../../convex/tournament_substitution.ts";
+import * as m195 from "../../convex/tournament_substitution_args.ts";
+import * as m196 from "../../convex/tournament_substitution_handlers.ts";
+import * as m197 from "../../convex/tournament_team_balance.ts";
+import * as m198 from "../../convex/tournament_team_generation_args.ts";
+import * as m199 from "../../convex/tournament_team_generation_handler.ts";
+import * as m200 from "../../convex/tournament_team_generation_manual.ts";
+import * as m201 from "../../convex/tournament_team_generation_plan.ts";
+import * as m202 from "../../convex/tournament_team_helpers.ts";
+import * as m203 from "../../convex/tournament_waitlist_args.ts";
+import * as m204 from "../../convex/tournament_waitlist_handlers.ts";
+import * as m205 from "../../convex/tournaments.ts";
 export const MODULES: Record<string, Record<string, unknown>> = {
-  active_team_guard: m0,
-  admin_auth: m1,
-  analytics: m2,
-  attendance: m3,
-  attendanceActions: m4,
-  auditLogs: m5,
-  auth: m6,
-  authAccessHandlers: m7,
-  authAccountHandlers: m8,
-  authCredentialHandlers: m9,
-  authCrypto: m10,
-  authDebug: m11,
-  authSessionHandlers: m12,
-  authz: m13,
-  backups: m14,
-  bracketPairing: m15,
-  brackets: m16,
-  canonicalLocation: m17,
-  community: m18,
-  communityCensus: m19,
-  communityHandlerTypes: m20,
-  communityInviteCampaigns: m21,
-  communityInviteJoinClaims: m22,
-  communityInvites: m23,
-  communityReadHandlers: m24,
-  communitySettingsHandlers: m25,
-  communityShared: m26,
-  communityShowcaseHandlers: m27,
-  communityStats: m28,
-  communityUpcomingHandlers: m29,
-  competitiveSelectionModel: m30,
-  competitiveSelectionPreview: m31,
-  competitiveSelectionStorage: m32,
-  competitiveTeamApply: m33,
-  competitiveTeamGeneration: m34,
-  competitive_selection: m35,
-  dataStrip: m36,
-  devE2EFixtureCleanupHelpers: m37,
-  devE2EFixtures: m38,
-  distributionSnapshots: m39,
-  double_elim_builder: m40,
-  hermesHygiene: m41,
-  hermesInvitations: m42,
-  hermesOnboarding: m43,
-  hermesOps: m44,
-  hermesOpsAnalytics: m45,
-  hermesOpsFeatureControl: m46,
-  hermesOpsLearning: m47,
-  hermesOpsLedgerMetrics: m48,
-  hermesOpsModel: m49,
-  hermesOpsOutbound: m50,
-  hermesOpsReadModel: m51,
-  hermesOpsReports: m52,
-  hermesOpsTournamentEvents: m53,
-  hermesOpsUtils: m54,
-  hermesRuntimeFeature: m55,
-  hermesTournamentOps: m56,
-  landingAssetDefinitions: m57,
-  landingAssetImageProjection: m58,
-  landingAssetTypes: m59,
-  landingAssets: m60,
-  landingStats: m61,
-  landingUpcomingEventProjection: m62,
-  landingUpcomingEventSlides: m63,
-  manual_room_player: m64,
-  memberDatabase: m65,
-  memberDatabaseAdmin: m66,
-  memberDirectory: m67,
-  memberDistributionProjection: m68,
-  memberLink: m69,
-  merch: m70,
-  merchOrders: m71,
-  merchVariants: m72,
-  mood: m73,
-  move_player_guard: m74,
-  notificationActions: m75,
-  notificationAdminOps: m76,
-  notificationAnnouncement: m77,
-  notificationContract: m78,
-  notificationModel: m79,
-  notifications: m80,
-  pin_rate_limit: m81,
-  playerHistory: m82,
-  playerHistoryAdminHandlers: m83,
-  playerHistoryHandlerTypes: m84,
-  playerHistoryMemberHandlers: m85,
-  playerHistoryPageHandlers: m86,
-  playerHistoryProjection: m87,
-  player_badges: m88,
-  players: m89,
-  playersHandlerTypes: m90,
-  playersInput: m91,
-  playersManualHandlers: m92,
-  playersQueryHandlers: m93,
-  playersRegistrationHandlers: m94,
-  playersRosterAssignmentHandlers: m95,
-  playersRosterModerationHandlers: m96,
-  playersSharedHandlers: m97,
-  profileValidation: m98,
-  profiles: m99,
-  publicContent: m100,
-  publicReviews: m101,
-  push: m102,
-  pushActions: m103,
-  pushAnnouncementQueries: m104,
-  pushAudience: m105,
-  pushSubscriptionModel: m106,
-  roomDeleteHandlers: m107,
-  roomHandlerTypes: m108,
-  roomJoinPolicy: m109,
-  roomLifecycleHandlers: m110,
-  roomMediaHandlers: m111,
-  roomQueryHandlers: m112,
-  roomShared: m113,
-  roomSlug: m114,
-  roomStatus: m115,
-  roomTime: m116,
-  roomTournamentSummary: m117,
-  room_registration: m118,
-  rooms: m119,
-  round_robin_builder: m120,
-  round_robin_grouped: m121,
-  round_robin_standings: m122,
-  seedData: m123,
-  seed_positions: m124,
-  settings: m125,
-  sheetsBackup: m126,
-  sheetsBackupActions: m127,
-  signedUsers: m128,
-  single_elim_builder: m129,
-  substitute_guard: m130,
-  swap_match_team_guard: m131,
-  team_slot_assignment: m132,
-  teams: m133,
-  test_admin_helpers: m134,
-  tournamentChampion: m135,
-  tournamentParticipantIdentity: m136,
-  tournamentParticipation: m137,
-  tournamentParticipationHelpers: m138,
-  tournamentResponses: m139,
-  tournamentTeamIdentity: m140,
-  tournament_admin_query_args: m141,
-  tournament_admin_query_handlers: m142,
-  tournament_api_db: m143,
-  tournament_api_validation: m144,
-  tournament_builder_guards: m145,
-  tournament_capacity_args: m146,
-  tournament_capacity_handlers: m147,
-  tournament_correction_preview: m148,
-  tournament_delete_args: m149,
-  tournament_delete_handlers: m150,
-  tournament_event_args: m151,
-  tournament_event_handlers: m152,
-  tournament_format: m153,
-  tournament_identity_admin_args: m154,
-  tournament_identity_admin_handlers: m155,
-  tournament_lifecycle_args: m156,
-  tournament_lifecycle_handlers: m157,
-  tournament_lifecycle_helpers: m158,
-  tournament_list_counts: m159,
-  tournament_management_core: m160,
-  tournament_management_participants: m161,
-  tournament_management_plan: m162,
-  tournament_management_preview: m163,
-  tournament_management_preview_token: m164,
-  tournament_management_runtime: m165,
-  tournament_management_types: m166,
-  tournament_manual_schedule: m167,
-  tournament_match_args: m168,
-  tournament_match_handlers: m169,
-  tournament_match_history: m170,
-  tournament_participation_handlers: m171,
-  tournament_public_projection: m172,
-  tournament_public_query_args: m173,
-  tournament_public_query_handlers: m174,
-  tournament_registration_args: m175,
-  tournament_registration_handlers: m176,
-  tournament_room_admin_args: m177,
-  tournament_room_admin_handlers: m178,
-  tournament_room_summary: m179,
-  tournament_roster_handlers: m180,
-  tournament_schedule_args: m181,
-  tournament_schedule_handlers: m182,
-  tournament_schedule_planner: m183,
-  tournament_schema: m184,
-  tournament_stage_args: m185,
-  tournament_stage_handlers: m186,
-  tournament_stage_management_args: m187,
-  tournament_stage_management_handlers: m188,
-  tournament_stage_recovery_args: m189,
-  tournament_stage_recovery_handlers: m190,
-  tournament_substitution: m191,
-  tournament_substitution_args: m192,
-  tournament_substitution_handlers: m193,
-  tournament_team_balance: m194,
-  tournament_team_generation_args: m195,
-  tournament_team_generation_handler: m196,
-  tournament_team_generation_manual: m197,
-  tournament_team_generation_plan: m198,
-  tournament_team_helpers: m199,
-  tournament_waitlist_args: m200,
-  tournament_waitlist_handlers: m201,
-  tournaments: m202,
+  "active_team_guard": m0,
+  "admin_auth": m1,
+  "analytics": m2,
+  "attendance": m3,
+  "attendanceActions": m4,
+  "auditLogs": m5,
+  "auth": m6,
+  "authAccessHandlers": m7,
+  "authAccountHandlers": m8,
+  "authCredentialHandlers": m9,
+  "authCrypto": m10,
+  "authDebug": m11,
+  "authSessionHandlers": m12,
+  "authz": m13,
+  "backups": m14,
+  "bracketPairing": m15,
+  "brackets": m16,
+  "canonicalLocation": m17,
+  "community": m18,
+  "communityCensus": m19,
+  "communityHandlerTypes": m20,
+  "communityInviteCampaigns": m21,
+  "communityInviteJoinClaims": m22,
+  "communityInvites": m23,
+  "communityReadHandlers": m24,
+  "communitySettingsHandlers": m25,
+  "communityShared": m26,
+  "communityShowcaseHandlers": m27,
+  "communityStats": m28,
+  "communityUpcomingHandlers": m29,
+  "competitiveSelectionModel": m30,
+  "competitiveSelectionPreview": m31,
+  "competitiveSelectionStorage": m32,
+  "competitiveTeamApply": m33,
+  "competitiveTeamGeneration": m34,
+  "competitive_selection": m35,
+  "dataStrip": m36,
+  "devE2EFixtureCleanupHelpers": m37,
+  "devE2EFixtures": m38,
+  "distributionSnapshots": m39,
+  "double_elim_builder": m40,
+  "hermesHygiene": m41,
+  "hermesInvitations": m42,
+  "hermesOnboarding": m43,
+  "hermesOps": m44,
+  "hermesOpsAnalytics": m45,
+  "hermesOpsFeatureControl": m46,
+  "hermesOpsLearning": m47,
+  "hermesOpsLedgerMetrics": m48,
+  "hermesOpsModel": m49,
+  "hermesOpsOutbound": m50,
+  "hermesOpsReadModel": m51,
+  "hermesOpsReports": m52,
+  "hermesOpsTournamentEvents": m53,
+  "hermesOpsUtils": m54,
+  "hermesRuntimeFeature": m55,
+  "hermesTournamentOps": m56,
+  "landingAssetDefinitions": m57,
+  "landingAssetImageProjection": m58,
+  "landingAssetTypes": m59,
+  "landingAssets": m60,
+  "landingStats": m61,
+  "landingUpcomingEventProjection": m62,
+  "landingUpcomingEventSlides": m63,
+  "manual_room_player": m64,
+  "memberDatabase": m65,
+  "memberDatabaseAdmin": m66,
+  "memberDirectory": m67,
+  "memberDistributionProjection": m68,
+  "memberLink": m69,
+  "merch": m70,
+  "merchOrders": m71,
+  "merchVariants": m72,
+  "mood": m73,
+  "move_player_guard": m74,
+  "notificationActions": m75,
+  "notificationAdminOps": m76,
+  "notificationAnnouncement": m77,
+  "notificationContract": m78,
+  "notificationModel": m79,
+  "notifications": m80,
+  "pin_rate_limit": m81,
+  "playerHistory": m82,
+  "playerHistoryAdminHandlers": m83,
+  "playerHistoryHandlerTypes": m84,
+  "playerHistoryMemberHandlers": m85,
+  "playerHistoryPageHandlers": m86,
+  "playerHistoryProjection": m87,
+  "player_badges": m88,
+  "players": m89,
+  "playersHandlerTypes": m90,
+  "playersInput": m91,
+  "playersManualHandlers": m92,
+  "playersQueryHandlers": m93,
+  "playersRegistrationHandlers": m94,
+  "playersRosterAssignmentHandlers": m95,
+  "playersRosterModerationHandlers": m96,
+  "playersSharedHandlers": m97,
+  "profileValidation": m98,
+  "profiles": m99,
+  "publicContent": m100,
+  "publicReviews": m101,
+  "push": m102,
+  "pushActions": m103,
+  "pushAnnouncementQueries": m104,
+  "pushAudience": m105,
+  "pushSubscriptionModel": m106,
+  "roomDeleteHandlers": m107,
+  "roomHandlerTypes": m108,
+  "roomJoinPolicy": m109,
+  "roomLifecycleHandlers": m110,
+  "roomMediaHandlers": m111,
+  "roomQueryHandlers": m112,
+  "roomShared": m113,
+  "roomSlug": m114,
+  "roomStatus": m115,
+  "roomTime": m116,
+  "roomTournamentSummary": m117,
+  "room_registration": m118,
+  "rooms": m119,
+  "round_robin_builder": m120,
+  "round_robin_grouped": m121,
+  "round_robin_standings": m122,
+  "seedData": m123,
+  "seed_positions": m124,
+  "settings": m125,
+  "sheetsBackup": m126,
+  "sheetsBackupActions": m127,
+  "signedUsers": m128,
+  "single_elim_builder": m129,
+  "substitute_guard": m130,
+  "swap_match_team_guard": m131,
+  "team_slot_assignment": m132,
+  "teams": m133,
+  "test_admin_helpers": m134,
+  "tournamentChampion": m135,
+  "tournamentParticipantIdentity": m136,
+  "tournamentParticipation": m137,
+  "tournamentParticipationHelpers": m138,
+  "tournamentResponses": m139,
+  "tournamentSquads": m140,
+  "tournamentTeamIdentity": m141,
+  "tournament_admin_query_args": m142,
+  "tournament_admin_query_handlers": m143,
+  "tournament_api_db": m144,
+  "tournament_api_validation": m145,
+  "tournament_builder_guards": m146,
+  "tournament_capacity_args": m147,
+  "tournament_capacity_handlers": m148,
+  "tournament_correction_preview": m149,
+  "tournament_delete_args": m150,
+  "tournament_delete_handlers": m151,
+  "tournament_event_args": m152,
+  "tournament_event_handlers": m153,
+  "tournament_format": m154,
+  "tournament_identity_admin_args": m155,
+  "tournament_identity_admin_handlers": m156,
+  "tournament_lifecycle_args": m157,
+  "tournament_lifecycle_handlers": m158,
+  "tournament_lifecycle_helpers": m159,
+  "tournament_list_counts": m160,
+  "tournament_management_core": m161,
+  "tournament_management_participants": m162,
+  "tournament_management_plan": m163,
+  "tournament_management_preview": m164,
+  "tournament_management_preview_token": m165,
+  "tournament_management_runtime": m166,
+  "tournament_management_types": m167,
+  "tournament_manual_schedule": m168,
+  "tournament_match_args": m169,
+  "tournament_match_handlers": m170,
+  "tournament_match_history": m171,
+  "tournament_participation_handlers": m172,
+  "tournament_public_projection": m173,
+  "tournament_public_query_args": m174,
+  "tournament_public_query_handlers": m175,
+  "tournament_registration_args": m176,
+  "tournament_registration_handlers": m177,
+  "tournament_room_admin_args": m178,
+  "tournament_room_admin_handlers": m179,
+  "tournament_room_summary": m180,
+  "tournament_roster_handlers": m181,
+  "tournament_schedule_args": m182,
+  "tournament_schedule_handlers": m183,
+  "tournament_schedule_planner": m184,
+  "tournament_schema": m185,
+  "tournament_squad_handlers": m186,
+  "tournament_squad_rules": m187,
+  "tournament_stage_args": m188,
+  "tournament_stage_handlers": m189,
+  "tournament_stage_management_args": m190,
+  "tournament_stage_management_handlers": m191,
+  "tournament_stage_recovery_args": m192,
+  "tournament_stage_recovery_handlers": m193,
+  "tournament_substitution": m194,
+  "tournament_substitution_args": m195,
+  "tournament_substitution_handlers": m196,
+  "tournament_team_balance": m197,
+  "tournament_team_generation_args": m198,
+  "tournament_team_generation_handler": m199,
+  "tournament_team_generation_manual": m200,
+  "tournament_team_generation_plan": m201,
+  "tournament_team_helpers": m202,
+  "tournament_waitlist_args": m203,
+  "tournament_waitlist_handlers": m204,
+  "tournaments": m205,
 };
