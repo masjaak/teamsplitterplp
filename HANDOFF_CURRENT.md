@@ -444,7 +444,7 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - Worker: 7 public images byte-identical before/after both worker deploys; all slots have imageUploadedAt null, so nothing changes until an admin uploads after 2026-11-30T00:00Z.
 - NOT VERIFIED: authenticated DEV E2E (staging behind Vercel SSO; Ego-Lite has no Vercel session; DEV member accounts blocked by Clerk bot protection), member squad registration/logo upload, real Inbox delivery, native push, a live 8-squad run (engine verified by automated tests only).
 - Visible change: landing merch now shows only products created or explicitly re-published after the cutoff; the existing "PLP Horror Story Tee" (no `landingPublishedAt`) falls back to the bundled archive until an admin toggles Show on landing off and on.
-- Release C (admin route redesign) NOT STARTED: no Pencil tool in session.
+- Release C (admin route redesign) NOT STARTED. Correction: no Pencil tool is needed — `PLP-Admin-Dashboard-V01.1.pen` is plain JSON (v2.22; read frames with `json.load`), plus specs in the same folder (`ADMIN-UX-REDESIGN-V01.md`, `ADMIN-V01.1-DESIGN-SYSTEM-SYNC.md`, `ADMIN-IMPLEMENTATION-PLAN.md`). Frames: 18 page groups × 1440/1024/768/390/360/320 (Overview done; Verifikasi member, Database member, Player Badges, Turnamen, Tim, Bracket Match, Pengumuman, Moderasi review, Inbox admin, Community Settings, Landing Assets, Merch, Hermes Ops, Analytics, Backup Center, Kelola admin remain) + tournament manager set (overview, participants, Team Balancer, bracket generator/board, schedule, result management, settings) + ~20 workflow dialogs/drawers.
 
 ## Checkpoint 2026-11-29 ~23:30 WIB (Release A live; Release B blocked on Supabase)
 
