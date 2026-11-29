@@ -1050,6 +1050,8 @@ export default defineSchema({
           isActive: v.boolean(),
           createdAt: v.number(),
           updatedAt: v.number(),
+          // Set only when a new file is uploaded (not by toggle/text edits); public publication signal.
+          uploadedAt: v.optional(v.number()),
         }),
       ),
     ),

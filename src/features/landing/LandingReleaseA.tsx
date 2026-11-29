@@ -1,9 +1,11 @@
 import { useState } from "react";
 import type { DistributionPreview } from "./landingTypes";
 import type { SnapshotRow } from "@/lib/distribution-snapshots";
+import type { PublishedSlotImage } from "./landingPublicApi";
 export { MerchandiseEditorial } from "./LandingMerchShowcase";
 
-export function CommunityEditorial() {
+/** `image`: Admin Landing Assets → community_editorial_visual; absent = bundled archive photo. */
+export function CommunityEditorial({ image }: { image?: PublishedSlotImage } = {}) {
   return (
     <section
       className="plp-release-a plp-a-community plp-community-section"
@@ -21,14 +23,18 @@ export function CommunityEditorial() {
       <div className="plp-a-community-story">
         <figure>
           <img
-            src="/images/landing-a/ngobrol.webp"
-            alt="Arsip program Ngobrol Santai dan Curhat Anonim Pak Login Pak"
+            src={image?.imageUrl ?? "/images/landing-a/ngobrol.webp"}
+            alt={image ? image.altText : "Arsip program Ngobrol Santai dan Curhat Anonim Pak Login Pak"}
             width={880}
             height={495}
             loading="lazy"
             decoding="async"
           />
-          <figcaption>Ngobrol Santai · Arsip program PLP</figcaption>
+          {image ? (
+            image.caption ? <figcaption>{image.caption}</figcaption> : null
+          ) : (
+            <figcaption>Ngobrol Santai · Arsip program PLP</figcaption>
+          )}
         </figure>
         <p>
           Dari Ngobrol Santai sampai Charity Match. Yang dicari bukan cuma satu kemenangan, tapi

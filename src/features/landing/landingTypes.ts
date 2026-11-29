@@ -55,6 +55,8 @@ export interface PublicLandingProps {
   publicDataError?: boolean;
   activityCards?: LandingEditorialCollection<EditorialRecord>;
   photoStories?: LandingEditorialCollection<PhotoStory>;
+  /** Admin Landing Assets → community_editorial_visual (absent = bundled archive photo). */
+  communityImage?: import("./landingPublicApi").PublishedSlotImage;
   dist?: Distribution;
   /** The canonical live distribution read failed or is not configured. */
   distError?: boolean;

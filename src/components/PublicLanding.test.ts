@@ -91,7 +91,8 @@ describe("PublicLanding V3 product contract", () => {
     expect(contentSource.match(/<HallPortal\b/g)).toHaveLength(1);
     expect(contentSource).not.toContain("<LandingHero ");
     expect(contentSource).not.toContain("<TeamLogoStrip");
-    expect(contentSource).toContain("<CommunityEditorial />");
+    // Same single Community section; it now receives the Admin "Kenal PLP" image (bundled fallback).
+    expect(contentSource).toContain("<CommunityEditorial image={communityImage} />");
   });
 
   it("uses the approved Hero copy, CTAs, dimensions, and CTA-free landing Navbar", () => {
@@ -185,7 +186,9 @@ describe("PublicLanding V3 product contract", () => {
   });
 
   it("does not fabricate a merch catalog when the public summary omits it", () => {
-    expect(pageSource).not.toContain("showcaseProducts={");
+    // Products come only from Admin's published showcase (owner-approved 2026-11-29), never a fixture.
+    expect(pageSource).toContain("showcaseProducts={showcaseProducts}");
+    expect(pageSource).toContain('"merch:getLandingShowcase",\n    parsePublishedMerchShowcase');
     expect(pageSource).not.toContain("featuredProduct={");
     expect(contentSource).toContain("const merchUnavailable");
     expect(contentSource).toContain("featured={featuredProduct}");

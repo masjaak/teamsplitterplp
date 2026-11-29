@@ -13,7 +13,11 @@ import { publicLandingAssetUrl } from "./publicLandingMedia";
 import {
   landingDistributionConfig,
   landingPublicApiConfig,
+  landingRuntimeQueryConfig,
   parseLiveDistribution,
+  parsePublishedChampionShowcases,
+  parsePublishedLandingSlots,
+  parsePublishedMerchShowcase,
 } from "@/features/landing/landingPublicApi";
 
 /**
@@ -57,6 +61,37 @@ type PublicLandingSnapshot = LandingStats & {
   championShowcases?: NonNullable<PublicLandingProps["settings"]>["championShowcases"];
 };
 
+/** Anonymous plp-runtime query; returns the parsed value only when it is non-empty. */
+function usePublishedRuntimeQuery<T extends object>(path: string, parse: (body: unknown) => T) {
+  const [value, setValue] = useState<T>();
+  useEffect(() => {
+    const config = landingRuntimeQueryConfig(
+      {
+        VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+        VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
+      },
+      path,
+    );
+    if (!config) return;
+    const controller = new AbortController();
+    void fetch(config.url, {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: config.key },
+      body: config.body,
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const parsed = parse(await response.json());
+        if (Object.keys(parsed).length > 0) setValue(parsed);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [path, parse]);
+  return value;
+}
+
 export function PublicLanding() {
   const [snapshot, setSnapshot] = useState<PublicLandingSnapshot | null>(null);
   const [publicDataError, setPublicDataError] = useState(false);
@@ -90,6 +125,34 @@ export function PublicLanding() {
       });
     return () => controller.abort();
   }, []);
+  // Admin publications after the cutoff. Failure or none keeps the bundled/verified artwork.
+  const publishedChampions = usePublishedRuntimeQuery(
+    "community:getCommunitySettings",
+    parsePublishedChampionShowcases,
+  );
+  const slots = usePublishedRuntimeQuery("landingAssets:listPublic", parsePublishedLandingSlots);
+  const showcaseProducts = usePublishedRuntimeQuery(
+    "merch:getLandingShowcase",
+    parsePublishedMerchShowcase,
+  );
+  const communityImage = slots?.community_editorial_visual?.[0];
+  const photoStoryImages = slots?.photo_story_visual;
+  const publishedPhotoStories: PublicLandingProps["photoStories"] = photoStoryImages
+    ? {
+        status: "ready",
+        items: photoStoryImages.map((image, index) => ({
+          id: `photo_story_visual-${index}`,
+          imageUrl: image.imageUrl,
+          label: image.caption ?? image.altText,
+          altText: image.altText,
+          description: "",
+        })),
+      }
+    : undefined;
+  const championShowcases =
+    snapshot?.championShowcases || publishedChampions
+      ? [...(snapshot?.championShowcases ?? []), ...(publishedChampions ?? [])]
+      : undefined;
   useEffect(() => {
     const config = landingPublicApiConfig({
       VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
@@ -153,12 +216,10 @@ export function PublicLanding() {
         stats={snapshot ?? undefined}
         tournaments={snapshot?.tournaments ?? []}
         reviews={snapshot ? (snapshot.reviews ?? []) : undefined}
-        photoStories={snapshot?.photoStories}
-        settings={
-          snapshot?.championShowcases
-            ? { sosmedLinks: [], championShowcases: snapshot.championShowcases }
-            : undefined
-        }
+        photoStories={snapshot?.photoStories ?? publishedPhotoStories}
+        communityImage={communityImage}
+        showcaseProducts={showcaseProducts}
+        settings={championShowcases ? { sosmedLinks: [], championShowcases } : undefined}
         upcomingEventSlides={[]}
       />
     </RouteErrorBoundary>

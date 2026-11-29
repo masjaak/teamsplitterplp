@@ -44,7 +44,9 @@ export function LandingAssetEditor({
   }, [asset]);
 
   const supportsSlider =
-    asset.slotKey === "tournament_visual" || asset.slotKey === "mabar_moment_visual";
+    asset.slotKey === "tournament_visual" ||
+    asset.slotKey === "mabar_moment_visual" ||
+    asset.slotKey === "photo_story_visual";
   const primaryImageLabel = supportsSlider ? "Image 1" : asset.label;
   const primaryImageButtonLabel = asset.hasImage
     ? `Replace ${supportsSlider ? "Image 1" : asset.label}`

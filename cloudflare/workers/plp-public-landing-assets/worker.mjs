@@ -43,7 +43,9 @@ async function publishedKey(env, slotKey) {
     );
     const row = rows.find((item) => (upcoming ? item.slideKey : item.slotKey) === slotKey);
     const imageUrl = upcoming ? row?.desktopImageUrl : row?.active ? row.imageUrl : null;
-    if (!imageUrl || !(Number(row.updatedAt) > PUBLISHED_AFTER)) return null;
+    // Slots: imageUploadedAt changes only on a real upload (a toggle or text edit bumps updatedAt).
+    const publishedAt = upcoming ? row?.updatedAt : row?.imageUploadedAt;
+    if (!imageUrl || !(Number(publishedAt) > PUBLISHED_AFTER)) return null;
     const id = new URL(imageUrl).pathname.replace(/^\//, "");
     return STORAGE_ID.test(id) ? `convex/${id}` : null;
   } catch {

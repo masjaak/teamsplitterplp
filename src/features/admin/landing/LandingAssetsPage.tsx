@@ -4,7 +4,7 @@ import { api } from "../../../../convex/_generated/api";
 import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
-import { groupLandingAssets } from "./model";
+import { groupLandingAssets, visibleLandingAssets } from "./model";
 import { LandingAssetsPanel } from "./components/LandingAssetsPanel";
 
 export function LandingAssetsPage() {
@@ -14,7 +14,10 @@ export function LandingAssetsPage() {
     adminToken ? { adminToken } : "skip",
   );
 
-  const assets = adminLandingData?.sections;
+  const assets = useMemo(
+    () => visibleLandingAssets(adminLandingData?.sections),
+    [adminLandingData?.sections],
+  );
   const upcomingEventSlides = adminLandingData?.upcomingEventSlides ?? [];
   const upcomingEventInitialization = useQuery(
     api.landingAssets.getUpcomingEventInitializationStatus,

@@ -6,6 +6,8 @@ export const LANDING_SLOT_KEYS = [
   "mabar_moment_visual",
   "tournament_visual",
   "app_preview_visual",
+  "community_editorial_visual",
+  "photo_story_visual",
 ] as const;
 
 export type LandingSlotKey = (typeof LANDING_SLOT_KEYS)[number];
@@ -85,6 +87,30 @@ export const SLOT_DEFAULTS: Record<
     isRequired: false,
     altText: "Preview PLP Apps",
     caption: "Cuplikan pengalaman aplikasi PLP.",
+    isActive: true,
+  },
+  community_editorial_visual: {
+    label: "Landing: Foto Kenal PLP",
+    section: "Community",
+    description: "Foto di section \"Main bareng. Cerita panjang.\" pada landing page.",
+    recommendedRatio: "16:9",
+    helperText:
+      "Kosong = foto arsip Ngobrol Santai tetap tampil. Isi caption sendiri bila perlu; tanpa caption tidak ada keterangan foto.",
+    isRequired: false,
+    altText: "Foto komunitas Pak Login Pak",
+    caption: "",
+    isActive: true,
+  },
+  photo_story_visual: {
+    label: "Landing: Cerita Foto",
+    section: "Community",
+    description: "Galeri cerita foto di landing page (maksimal 2 foto aktif).",
+    recommendedRatio: "16:9",
+    helperText:
+      "Kosong = galeri tetap kosong. Caption tiap foto menjadi judul cerita; tanpa caption, alt text dipakai.",
+    isRequired: false,
+    altText: "Foto kegiatan komunitas Pak Login Pak",
+    caption: "",
     isActive: true,
   },
   upcoming_event_charity_match: {

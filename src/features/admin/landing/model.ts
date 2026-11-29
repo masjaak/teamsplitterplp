@@ -24,6 +24,18 @@ const LANDING_SECTION_ORDER = [
   "PLP Apps",
 ] as const;
 
+// Worker slots no page renders (docs/MEDIA-SYNC.md "NO CONSUMER"); data and backend stay intact.
+const NO_CONSUMER_SLOTS = new Set([
+  "hero_visual",
+  "tournament_visual",
+  "upcoming_event_charity_match",
+  "upcoming_event_perang_bintang",
+]);
+
+export function visibleLandingAssets(assets: LandingAssetRow[] | undefined) {
+  return assets?.filter((asset) => !NO_CONSUMER_SLOTS.has(asset.slotKey));
+}
+
 export function groupLandingAssets(assets: LandingAssetRow[] | undefined): LandingAssetGroup[] {
   if (!assets) return [];
   const map = new Map<string, LandingAssetRow[]>();

@@ -46,6 +46,7 @@ export function buildStoredImages(args: {
       isActive: true,
       createdAt: previous?.createdAt ?? args.now,
       updatedAt: args.now,
+      uploadedAt: args.now,
     });
   } else if (byOrder.has(args.imageSlot)) {
     const previous = byOrder.get(args.imageSlot)!;
@@ -111,6 +112,7 @@ export async function buildPublicImages(
             sortOrder: image.sortOrder,
             isActive: image.isActive !== false,
             updatedAt: image.updatedAt,
+            uploadedAt: image.uploadedAt ?? null,
           };
         }),
     )

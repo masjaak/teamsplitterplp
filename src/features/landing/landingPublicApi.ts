@@ -9,6 +9,8 @@ const DEV_SUPABASE = "https://rlbyswuwtbhssbicgeao.supabase.co";
 
 import { useEffect, useState } from "react";
 import type { Distribution } from "./landingTypes";
+import type { ChampionShowcaseSlideResolved } from "@/lib/homepage-slides";
+import type { LandingShowcaseProduct } from "@/lib/use-merch";
 
 export type PublicRpc = "plp_public_landing_summary_v1" | "plp_public_tournament_list_v1";
 
@@ -29,15 +31,93 @@ export function publicRpcConfig(env: LandingPublicApiEnvironment, rpc: PublicRpc
   return { url: `${target}/rest/v1/rpc/${rpc}`, key };
 }
 
-/** Same anonymous plp-runtime query /map and /distribution-map use: one census contract for all maps. */
-export function landingDistributionConfig(env: LandingPublicApiEnvironment) {
+/** Anonymous plp-runtime query (public Convex function) for the configured environment. */
+export function landingRuntimeQueryConfig(env: LandingPublicApiEnvironment, path: string) {
   const rpc = publicRpcConfig(env, "plp_public_landing_summary_v1");
   if (!rpc) return null;
   return {
     url: rpc.url.replace(/\/rest\/v1\/rpc\/.*$/, "/functions/v1/plp-runtime"),
     key: rpc.key,
-    body: '{"kind":"query","path":"memberDirectory:getLiveMemberDistribution","args":{}}',
+    body: JSON.stringify({ kind: "query", path, args: {} }),
   };
+}
+
+/** Same anonymous plp-runtime query /map and /distribution-map use: one census contract for all maps. */
+export function landingDistributionConfig(env: LandingPublicApiEnvironment) {
+  return landingRuntimeQueryConfig(env, "memberDirectory:getLiveMemberDistribution");
+}
+
+/** Same cutoff as cloudflare/workers/plp-public-landing-assets: older records never replace live artwork. */
+export const LANDING_PUBLISHED_AFTER = Date.parse("2026-11-30T00:00:00Z");
+
+/**
+ * Landing merch products (`merch:getLandingShowcase`) created after the cutoff. createdAt is set
+ * once on insert; updatedAt is bumped by reorder/sort edits and would re-publish old products.
+ */
+export function parsePublishedMerchShowcase(body: unknown): LandingShowcaseProduct[] {
+  if (!body || typeof body !== "object") return [];
+  const { status, value } = body as { status?: unknown; value?: unknown };
+  if (status !== "success" || !Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is LandingShowcaseProduct =>
+      Boolean(item) &&
+      typeof item === "object" &&
+      typeof (item as { slug?: unknown }).slug === "string" &&
+      typeof (item as { name?: unknown }).name === "string" &&
+      typeof (item as { coverUrl?: unknown }).coverUrl === "string" &&
+      finite((item as { createdAt?: unknown }).createdAt) &&
+      (item as { createdAt: number }).createdAt > LANDING_PUBLISHED_AFTER,
+  );
+}
+
+export type PublishedSlotImage = { imageUrl: string; altText: string; caption: string | null };
+
+/** Admin Landing Assets slots (`landingAssets:listPublic`) published after the cutoff, by slotKey. */
+export function parsePublishedLandingSlots(
+  body: unknown,
+): Partial<Record<string, PublishedSlotImage[]>> {
+  if (!body || typeof body !== "object") return {};
+  const { status, value } = body as { status?: unknown; value?: unknown };
+  if (status !== "success" || !Array.isArray(value)) return {};
+  const slots: Partial<Record<string, PublishedSlotImage[]>> = {};
+  for (const raw of value) {
+    const row = raw as Record<string, unknown> | null;
+    if (!row || typeof row.slotKey !== "string" || row.active !== true) continue;
+    // imageUploadedAt changes only on a real upload; toggles/text edits bump updatedAt instead.
+    if (!finite(row.imageUploadedAt) || row.imageUploadedAt <= LANDING_PUBLISHED_AFTER) continue;
+    const images = (Array.isArray(row.images) ? row.images : []).flatMap((image) => {
+      const item = image as Record<string, unknown> | null;
+      if (!item || typeof item.imageUrl !== "string" || !item.imageUrl) return [];
+      return [
+        {
+          imageUrl: item.imageUrl,
+          altText: typeof item.altText === "string" ? item.altText : "",
+          caption: typeof item.caption === "string" && item.caption ? item.caption : null,
+        },
+      ];
+    });
+    if (images.length > 0) slots[row.slotKey] = images;
+  }
+  return slots;
+}
+
+/**
+ * Champion showcases created in Admin after the cutoff; anything else keeps the verified archive.
+ * Uses createdAt because reorder/toggle bump updatedAt on every slide, including old ones.
+ */
+export function parsePublishedChampionShowcases(body: unknown): ChampionShowcaseSlideResolved[] {
+  if (!body || typeof body !== "object") return [];
+  const { status, value } = body as { status?: unknown; value?: unknown };
+  if (status !== "success" || !value || typeof value !== "object") return [];
+  const slides = (value as { championShowcases?: unknown }).championShowcases;
+  if (!Array.isArray(slides)) return [];
+  return slides.filter(
+    (slide): slide is ChampionShowcaseSlideResolved =>
+      Boolean(slide) &&
+      typeof slide === "object" &&
+      finite((slide as { createdAt?: unknown }).createdAt) &&
+      (slide as { createdAt: number }).createdAt > LANDING_PUBLISHED_AFTER,
+  );
 }
 
 const finite = (value: unknown): value is number =>

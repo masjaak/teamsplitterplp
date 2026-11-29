@@ -80,6 +80,15 @@ export const listPublic = query({
           imageUrl: images[0]?.imageUrl ?? null,
           images,
           updatedAt: asset.row?.updatedAt ?? null,
+          // Latest real file upload among the shown images; toggles/text edits never change it.
+          imageUploadedAt:
+            images.reduce<number | null>(
+              (latest, image) =>
+                image.uploadedAt !== null && image.uploadedAt > (latest ?? 0)
+                  ? image.uploadedAt
+                  : latest,
+              null,
+            ),
         };
       }),
     );

@@ -10,6 +10,7 @@ export type LandingAssetImage = {
   isActive: boolean;
   createdAt: number;
   updatedAt: number;
+  uploadedAt?: number;
 };
 
 export type LandingAssetRow = {

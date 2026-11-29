@@ -28,6 +28,7 @@ export function PublicLandingContent({
   reviews,
   activityCards,
   photoStories,
+  communityImage,
   featuredProduct,
   showcaseProducts,
 }: PublicLandingProps = {}) {
@@ -78,7 +79,7 @@ export function PublicLandingContent({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <HallPortal navigation={<PublicNav showJoinCta={false} />} heroContent={<LandingHeroIntro />}>
-        <CommunityEditorial />
+        <CommunityEditorial image={communityImage} />
       </HallPortal>
 
       <LandingActivityCards collection={activityCollection}>

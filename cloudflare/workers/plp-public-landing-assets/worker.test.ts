@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker, { PUBLISHED_AFTER } from "./worker.mjs";
+import { LANDING_PUBLISHED_AFTER } from "../../../src/features/landing/landingPublicApi";
+
+it("shares its publication cutoff with the landing champion sync", () => {
+  expect(PUBLISHED_AFTER).toBe(LANDING_PUBLISHED_AFTER);
+});
 
 const FIXED_HERO = "convex/kg221rs521fp755jn0eyfe2y4d8abejh";
 const NEW_ID = "kg2newheroimage000000000000000000";
@@ -49,6 +54,7 @@ describe("public landing assets worker", () => {
           active: true,
           imageUrl: `https://media.test/${NEW_ID}?sig=abc`,
           updatedAt: PUBLISHED_AFTER + 1,
+          imageUploadedAt: PUBLISHED_AFTER + 1,
         },
       ]),
     );
@@ -69,14 +75,37 @@ describe("public landing assets worker", () => {
         active: true,
         imageUrl: `https://media.test/${NEW_ID}`,
         updatedAt: PUBLISHED_AFTER - 1,
+        imageUploadedAt: PUBLISHED_AFTER - 1,
+      },
+      // Toggled off/on (or text edited) after the cutoff: updatedAt is new, the file is not.
+      {
+        slotKey: "hero_visual",
+        active: true,
+        imageUrl: `https://media.test/${NEW_ID}`,
+        updatedAt: PUBLISHED_AFTER + 1,
+        imageUploadedAt: PUBLISHED_AFTER - 1,
+      },
+      // Pre-deploy runtime (no imageUploadedAt) never publishes.
+      {
+        slotKey: "hero_visual",
+        active: true,
+        imageUrl: `https://media.test/${NEW_ID}`,
+        updatedAt: PUBLISHED_AFTER + 1,
       },
       {
         slotKey: "hero_visual",
         active: false,
         imageUrl: `https://media.test/${NEW_ID}`,
         updatedAt: PUBLISHED_AFTER + 1,
+        imageUploadedAt: PUBLISHED_AFTER + 1,
       },
-      { slotKey: "hero_visual", active: true, imageUrl: null, updatedAt: PUBLISHED_AFTER + 1 },
+      {
+        slotKey: "hero_visual",
+        active: true,
+        imageUrl: null,
+        updatedAt: PUBLISHED_AFTER + 1,
+        imageUploadedAt: PUBLISHED_AFTER + 1,
+      },
     ]) {
       vi.stubGlobal("fetch", runtime([asset]));
       const response = await get(
@@ -101,6 +130,7 @@ describe("public landing assets worker", () => {
           active: true,
           imageUrl: `https://media.test/${NEW_ID}`,
           updatedAt: PUBLISHED_AFTER + 1,
+          imageUploadedAt: PUBLISHED_AFTER + 1,
         },
       ]),
     );
@@ -156,6 +186,7 @@ describe("public landing assets worker", () => {
           active: true,
           imageUrl: "https://media.test/../private/x",
           updatedAt: PUBLISHED_AFTER + 1,
+          imageUploadedAt: PUBLISHED_AFTER + 1,
         },
       ]),
     );
