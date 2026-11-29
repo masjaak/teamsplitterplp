@@ -36,6 +36,9 @@ export async function joinTournamentSoloHandler(
     throw new ConvexError("Team lu sudah dibentuk. Kalau mau ubah, hubungi admin.");
   }
   assertTournamentRegistrationOpen(tournament);
+  if (tournament?.registrationPolicy === "squad_v1") {
+    throw new ConvexError("Turnamen ini didaftarkan per squad oleh kapten.");
+  }
   if (tournament?.registrationPolicy === "solo_v2") {
     if (!profile.secondaryRole?.trim()) {
       throw new ConvexError("Lengkapi secondary role sebelum mendaftar turnamen.");

@@ -63,6 +63,8 @@ export async function resolveTeamReadiness(
   providedRoomPlayers?: any[],
 ): Promise<TournamentTeamReadiness | undefined> {
   if (parseParticipantMode(tournament.participantMode) !== "team") return undefined;
+  // squad_v1 rosters are profile-based and validated when an admin approves the squad.
+  if (tournament.registrationPolicy === "squad_v1") return undefined;
   const room: any = await ctx.db.get(tournament.roomId);
   if (!room) throw new ConvexError("Room tournament tidak ditemukan.");
   const roomPlayers = providedRoomPlayers ?? (await listRoomPlayers(ctx, room));

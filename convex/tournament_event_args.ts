@@ -19,6 +19,8 @@ export const createEventArgs = {
   registrationDeadlineAt: v.string(),
   timezoneLabel: v.union(v.literal("WIB"), v.literal("WITA"), v.literal("WIT")),
   openRegistration: v.optional(v.boolean()),
+  // "squad": captains register named squads with a logo; admins approve up to `capacity`.
+  registrationMode: v.optional(v.literal("squad")),
   bestOf: v.optional(v.number()),
   // Elimination-stage best-of when it differs from the group stage (e.g. BO1 groups, BO3 playoffs).
   playoffBestOf: v.optional(v.number()),

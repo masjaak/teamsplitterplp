@@ -403,7 +403,7 @@ export const joinTournamentWithParty = mutation({
     const profile = await requireRoomEligibleMemberProfile(ctx);
     await getTournamentRoom(ctx, roomId);
     const tournament = await latestTournamentForRoom(ctx, roomId);
-    if (tournament?.registrationPolicy === "solo_v2") {
+    if (tournament?.registrationPolicy !== undefined) {
       registrationError(
         "TOURNAMENT_PARTY_NOT_ALLOWED",
         "Pendaftaran tournament ini hanya menerima member satu per satu.",

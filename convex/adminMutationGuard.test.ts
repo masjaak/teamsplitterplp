@@ -54,6 +54,13 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
     "Logged-in member joins current room using own profile (clerkUserId enforced).",
   "tournamentParticipation.ts:joinTournamentWithParty":
     "Logged-in member stores own party preference only (clerkUserId enforced).",
+  "tournamentSquads.ts:generateLogoUploadUrl":
+    "Member squad logo upload; requireRoomEligibleMemberProfile binds the Clerk identity.",
+  "tournamentSquads.ts:submit":
+    "Captain squad submission; identity from requireRoomEligibleMemberProfile, server-validated roster.",
+  "tournamentSquads.ts:withdraw": "Captain-only withdraw; ownership checked against the token identity.",
+  "tournamentSquads.ts:disputeRoster":
+    "Listed player reports wrong roster inclusion; membership checked against the token identity.",
   "tournamentParticipation.ts:leaveTournament":
     "Logged-in member cancels own room participation before assignment (clerkUserId enforced).",
   "push.ts:subscribePush": "Phase 5 — member opts in to push notifications (clerkUserId enforced).",

@@ -72,6 +72,10 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
   }
 
   const formatPreset = parsePreset(args.formatPreset);
+  const squadMode = args.registrationMode === "squad";
+  if (squadMode && args.competitionType !== "5v5") {
+    throw new ConvexError("Pendaftaran squad hanya untuk kompetisi 5v5.");
+  }
   const participantMode = args.competitionType === "5v5" ? "team" : "individual";
   const teamSize = args.competitionType === "5v5" ? 5 : 1;
   const targetPlayers = args.competitionType === "5v5" ? args.capacity * 5 : args.capacity;
@@ -92,6 +96,7 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
     bestOf,
     finalBestOf,
     ...(args.playoffBestOf === undefined ? [] : [playoffBestOf]),
+    ...(squadMode ? ["squad"] : []),
     args.matchTime?.trim() ?? null,
     args.registrationDeadline?.trim() ?? null,
     args.closedMessage?.trim() ?? null,
@@ -154,8 +159,13 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
         }),
   });
   await ctx.db.patch(created.tournamentId, {
-    registrationPolicy: "solo_v2",
-    rosterStatus: "pending",
+    ...(squadMode
+      ? {
+          registrationPolicy: "squad_v1" as const,
+          squadCapacity: args.capacity,
+          squadRules: { activePlayers: 5, maxSubstitutes: 2 },
+        }
+      : { registrationPolicy: "solo_v2" as const, rosterStatus: "pending" as const }),
     creationKey: idempotencyKey,
     creationFingerprint: fingerprint,
   });
@@ -193,7 +203,7 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
       capacity: args.capacity,
       targetPlayers,
       formatPreset,
-      registrationPolicy: "solo_v2",
+      registrationPolicy: squadMode ? "squad_v1" : "solo_v2",
       openRegistration,
     }),
   });

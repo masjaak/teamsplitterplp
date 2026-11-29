@@ -48,7 +48,7 @@ async function assertLegacyRoomFormAllowed(ctx: MutationCtx, roomCode: string) {
     .query("tournaments")
     .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
     .take(100);
-  if (tournaments.some((tournament) => tournament.registrationPolicy === "solo_v2")) {
+  if (tournaments.some((tournament) => tournament.registrationPolicy !== undefined)) {
     throw new ConvexError("Event ini hanya menerima pendaftaran member melalui akun.");
   }
 }

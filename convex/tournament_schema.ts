@@ -21,7 +21,10 @@ export const tournamentTables = {
     championParticipantId: v.optional(v.id("tournamentParticipants")),
     archivedAt: v.optional(v.number()),
     archivedFromStatus: v.optional(v.string()),
-    registrationPolicy: v.optional(v.literal("solo_v2")),
+    registrationPolicy: v.optional(v.union(v.literal("solo_v2"), v.literal("squad_v1"))),
+    // squad_v1 only: approved-squad cap and roster shape.
+    squadCapacity: v.optional(v.number()),
+    squadRules: v.optional(v.object({ activePlayers: v.number(), maxSubstitutes: v.number() })),
     creationKey: v.optional(v.string()),
     creationFingerprint: v.optional(v.string()),
     registrationWaitlistSequence: v.optional(v.number()),
@@ -39,6 +42,30 @@ export const tournamentTables = {
     .index("by_creationKey", ["creationKey"])
     .index("by_status", ["status"])
     .index("by_updatedAt", ["updatedAt"]),
+
+  // Captain-registered squads for squad_v1 tournaments. An approved squad owns one
+  // tournamentParticipants row (participantId), which the stage engine uses as usual.
+  tournamentSquads: defineTable({
+    tournamentId: v.id("tournaments"),
+    name: v.string(),
+    nameKey: v.string(),
+    logoStorageId: v.id("_storage"),
+    captainProfileId: v.id("profiles"),
+    playerProfileIds: v.array(v.id("profiles")),
+    substituteProfileIds: v.array(v.id("profiles")),
+    status: v.string(), // see tournament_squad_rules.ts
+    rejectionReason: v.optional(v.string()),
+    disputedByProfileIds: v.optional(v.array(v.id("profiles"))),
+    participantId: v.optional(v.id("tournamentParticipants")),
+    consentConfirmedAt: v.number(),
+    submittedAt: v.number(),
+    reviewedAt: v.optional(v.number()),
+    reviewedBy: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_tournamentId", ["tournamentId"])
+    .index("by_captainProfileId", ["captainProfileId"]),
 
   tournamentStages: defineTable({
     tournamentId: v.id("tournaments"),
