@@ -327,7 +327,9 @@ function RoomDeleteConfirmDialog({
     setBusy(true);
     try {
       await trashEvent(room.id);
-      toast.success(`Room ${room.roomCode} dipindahkan ke Trash. Pulihkan dari filter Trash di Event Management.`);
+      toast.success(
+        `Room ${room.roomCode} dipindahkan ke Trash. Pulihkan dari filter Trash di Event Management.`,
+      );
       onDeleted();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Gagal hapus room."));
@@ -347,7 +349,8 @@ function RoomDeleteConfirmDialog({
         <p className="mt-3 text-sm text-muted-foreground">
           Room <strong>{room.title}</strong> (<code>{room.roomCode}</code>) dipindahkan ke Trash:
           pendaftaran ditutup dan room hilang dari daftar aktif. Player, bracket, dan hasil tetap
-          tersimpan dan bisa dipulihkan. Room yang sudah selesai atau punya hasil hanya bisa diarsipkan.
+          tersimpan dan bisa dipulihkan. Room yang sudah selesai atau punya hasil hanya bisa
+          diarsipkan.
         </p>
         <p className="mt-3 text-sm">
           Untuk konfirmasi, ketik <code>{room.roomCode}</code> di bawah:

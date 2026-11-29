@@ -19,7 +19,11 @@ export function trashBlocker(input: {
 }): string | null {
   const effective =
     input.tournamentStatus === "archived" ? input.archivedFromStatus : input.tournamentStatus;
-  if (input.hasResults || (effective && PROTECTED_STATUSES.has(effective)) || input.roomStatus === "Finished") {
+  if (
+    input.hasResults ||
+    (effective && PROTECTED_STATUSES.has(effective)) ||
+    input.roomStatus === "Finished"
+  ) {
     return "Event ini sudah berjalan atau punya hasil pertandingan. Arsipkan saja agar riwayat tetap aman.";
   }
   return null;
@@ -35,7 +39,14 @@ async function loadEvent(ctx: MutationCtx, roomId: EventTrashArgs["roomId"]) {
   return { room, tournament };
 }
 
-async function audit(ctx: MutationCtx, session: unknown, roomId: EventTrashArgs["roomId"], action: string, before: string, after: string) {
+async function audit(
+  ctx: MutationCtx,
+  session: unknown,
+  roomId: EventTrashArgs["roomId"],
+  action: string,
+  before: string,
+  after: string,
+) {
   await ctx.db.insert("auditLogs", {
     roomId,
     action,
@@ -75,7 +86,8 @@ export async function trashEventHandler(ctx: MutationCtx, args: EventTrashArgs) 
     archivedAt: room.archivedAt ?? now,
     registrationState: "closed",
     registrationClosedAt: room.registrationState === "closed" ? room.registrationClosedAt : now,
-    registrationClosedReason: room.registrationState === "closed" ? room.registrationClosedReason : "manual",
+    registrationClosedReason:
+      room.registrationState === "closed" ? room.registrationClosedReason : "manual",
     updatedAt: now,
   });
   if (tournament) {
@@ -102,7 +114,11 @@ export async function restoreEventFromTrashHandler(ctx: MutationCtx, args: Event
   // Lands in the archive on purpose: registration and publication stay off until an admin reopens them.
   await ctx.db.patch(room._id, { deletedAt: undefined, updatedAt: now });
   if (tournament?.deletedAt) {
-    await ctx.db.patch(tournament._id, { deletedAt: undefined, revision: tournament.revision + 1, updatedAt: now });
+    await ctx.db.patch(tournament._id, {
+      deletedAt: undefined,
+      revision: tournament.revision + 1,
+      updatedAt: now,
+    });
   }
   await audit(ctx, session, room._id, "event.restore_from_trash", "trash", "Archived");
   return { status: "archived" as const };

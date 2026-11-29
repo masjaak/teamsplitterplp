@@ -7,11 +7,7 @@ import { Input } from "@/components/ui/input";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { extractErrorMessage } from "@/lib/errors";
 import { isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
-import {
-  transitionTournament,
-  trashEvent,
-  updateTournamentSettings,
-} from "@/lib/tournaments";
+import { transitionTournament, trashEvent, updateTournamentSettings } from "@/lib/tournaments";
 import { copyTournamentLink } from "../adapters/copyTournamentLink";
 import { TournamentField } from "../components/TournamentField";
 import { formatTournamentLabel } from "../model/labels";
@@ -157,8 +153,9 @@ export function TournamentSettingsTab({
       <section className="rounded-2xl border border-destructive/30 bg-[var(--surface)] p-5">
         <h2 className="font-semibold text-destructive">Danger Zone</h2>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Archive menyimpan event sebagai riwayat. Trash untuk event dummy atau duplikat: tersembunyi dari
-          daftar dan bisa dipulihkan. Event yang sudah berjalan atau punya hasil hanya bisa diarsipkan.
+          Archive menyimpan event sebagai riwayat. Trash untuk event dummy atau duplikat:
+          tersembunyi dari daftar dan bisa dipulihkan. Event yang sudah berjalan atau punya hasil
+          hanya bisa diarsipkan.
         </p>
         {data.tournament.status !== "archived" && (
           <div className="mt-4 border-t border-[var(--line)] pt-4">

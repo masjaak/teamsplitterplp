@@ -55,7 +55,11 @@ import {
 } from "./tournament_stage_handlers";
 
 import { mutation, query } from "./_generated/server";
-import { eventTrashArgs, restoreEventFromTrashHandler, trashEventHandler } from "./event_trash_handlers";
+import {
+  eventTrashArgs,
+  restoreEventFromTrashHandler,
+  trashEventHandler,
+} from "./event_trash_handlers";
 import { deletePermanentArgs, previewPermanentDeleteArgs } from "./tournament_delete_args";
 import {
   deletePermanentHandler,

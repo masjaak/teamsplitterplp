@@ -655,14 +655,25 @@ export default defineSchema({
     .index("by_agentId_updatedAt", ["agentId", "updatedAt"]),
 
   // shortcut: retain legacy flat, unscoped hygiene rows without attributing them to a group; remove this only after an audited classification.
-  hermesMembershipHygieneCases: defineTable(v.any())
-    .index("by_group_phone", ["groupId", "normalizedPhone"]),
+  hermesMembershipHygieneCases: defineTable(v.any()).index("by_group_phone", [
+    "groupId",
+    "normalizedPhone",
+  ]),
 
   hermesInvitationOutbox: defineTable({
     profileId: v.id("profiles"),
     campaignId: v.id("notificationCampaigns"),
     groupId: v.string(),
-    status: v.union(v.literal("pending"), v.literal("processing"), v.literal("sent"), v.literal("delivered"), v.literal("retry"), v.literal("failed"), v.literal("unknown"), v.literal("skipped")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("processing"),
+      v.literal("sent"),
+      v.literal("delivered"),
+      v.literal("retry"),
+      v.literal("failed"),
+      v.literal("unknown"),
+      v.literal("skipped"),
+    ),
     attemptCount: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -673,7 +684,8 @@ export default defineSchema({
     sentAt: v.optional(v.number()),
     deliveredAt: v.optional(v.number()),
     messageId: v.optional(v.string()),
-  }).index("by_profile_group", ["profileId", "groupId"])
+  })
+    .index("by_profile_group", ["profileId", "groupId"])
     .index("by_status_availableAt", ["status", "availableAt"])
     .index("by_messageId", ["messageId"])
     .index("by_createdAt", ["createdAt"]),
@@ -687,7 +699,8 @@ export default defineSchema({
     deliveredAt: v.optional(v.number()),
     errorCode: v.optional(v.string()),
     messageId: v.optional(v.string()),
-  }).index("by_invitation_attempt", ["invitationId", "attempt"])
+  })
+    .index("by_invitation_attempt", ["invitationId", "attempt"])
     .index("by_startedAt", ["startedAt"]),
 
   hermesFeatureFlags: defineTable({
@@ -1510,7 +1523,7 @@ export default defineSchema({
         v.literal("suspended"),
         v.literal("not_needs_review"),
         v.literal("incomplete_profile"),
-      v.literal("deactivated"),
+        v.literal("deactivated"),
         v.literal("already_invited"),
         v.literal("already_joined"),
       ),

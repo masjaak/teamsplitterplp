@@ -174,7 +174,10 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
                   <FilterChip label={`Cari: ${search.trim()}`} onRemove={() => setSearch("")} />
                 )}
                 {status !== ALL && (
-                  <FilterChip label={status === TRASH ? "Trash" : statusLabel(status)} onRemove={() => setStatus(ALL)} />
+                  <FilterChip
+                    label={status === TRASH ? "Trash" : statusLabel(status)}
+                    onRemove={() => setStatus(ALL)}
+                  />
                 )}
                 {mode !== ALL && (
                   <FilterChip

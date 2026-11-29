@@ -41,7 +41,10 @@ describe("event trash and restore", () => {
   it("trashes room and tournament together, keeps data, and is idempotent", async () => {
     const { t, roomId, tournamentId } = await setup(true);
     const stagesBefore = await t.run((ctx) =>
-      ctx.db.query("tournamentStages").withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournamentId)).collect(),
+      ctx.db
+        .query("tournamentStages")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournamentId))
+        .collect(),
     );
 
     const first = await t.mutation(anyApi.tournaments.trashEvent, { adminToken: ADMIN, roomId });
@@ -49,14 +52,20 @@ describe("event trash and restore", () => {
     const { room, tournament, stages } = await t.run(async (ctx) => ({
       room: await ctx.db.get(roomId),
       tournament: await ctx.db.get(tournamentId),
-      stages: await ctx.db.query("tournamentStages").withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournamentId)).collect(),
+      stages: await ctx.db
+        .query("tournamentStages")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournamentId))
+        .collect(),
     }));
 
     expect(first).toMatchObject({ idempotent: false });
     expect(retry).toMatchObject({ idempotent: true });
     expect(room).toMatchObject({ status: "Archived", registrationState: "closed" });
     expect(room?.deletedAt).toBeTypeOf("number");
-    expect(tournament).toMatchObject({ status: "archived", archivedFromStatus: "registration_open" });
+    expect(tournament).toMatchObject({
+      status: "archived",
+      archivedFromStatus: "registration_open",
+    });
     expect(tournament?.deletedAt).toBeTypeOf("number");
     expect(stages).toHaveLength(stagesBefore.length);
   });
@@ -73,7 +82,10 @@ describe("event trash and restore", () => {
     expect(room?.deletedAt).toBeUndefined();
     expect(tournament?.deletedAt).toBeUndefined();
     expect(room).toMatchObject({ status: "Archived", registrationState: "closed" });
-    expect(tournament).toMatchObject({ status: "archived", archivedFromStatus: "registration_open" });
+    expect(tournament).toMatchObject({
+      status: "archived",
+      archivedFromStatus: "registration_open",
+    });
   });
 
   it("rejects restoring an event that is not in the trash", async () => {
