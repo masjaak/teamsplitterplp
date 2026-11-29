@@ -3,23 +3,48 @@
 Baseline: `production/plp-canonical` @ `b232890`, prod `dpl_BgHsjsEUUrKqBPAK5NcLMjgj7zEt`, PROD runtime v9.
 Nothing in this workstream is pushed, deployed, or migrated. Local commits only.
 
-## Workstream matrix (2026-11-29, session 2)
+## Requirement traceability (2026-11-29, session 3)
 
-| Workstream | Status | Evidence |
+Statuses: IMPLEMENTED LOCALLY = code + automated tests on this branch; nothing here is VERIFIED IN DEV/PRODUCTION.
+
+| Requirement | Implementation | Test evidence | Environment | Status | Blocker |
+|---|---|---|---|---|---|
+| Reusable formats (RR/SE/DE/Group+Playoffs) | existing engine + `group_to_single`, crossover seating | format simulation, squad matrix tests | local | IMPLEMENTED LOCALLY | DEV deploy |
+| Independent registration type | `registrationMode: "squad"` on any 5v5 format; individual unchanged | `tournamentSquads.integration.test.ts` (4 formats) | local | IMPLEMENTED LOCALLY | DEV deploy |
+| Squad Clash preset | preset fills standard fields (5v5, 8, group_to_single, BO1/3/5, squad mode, 2 subs) | TournamentNewPage tests | local | IMPLEMENTED LOCALLY | browser check needs DEV admin |
+| Custom tournament creation | existing wizard + new fields | existing wizard tests | local | IMPLEMENTED LOCALLY | — |
+| Format editing (playoff BO) | `saveFormat.playoffBestOf`; existing lock after finished match / active stage | squad test "Format tab" | local | IMPLEMENTED LOCALLY | — |
+| Squad registration | `tournamentSquads` + state machine | rules + integration tests; synthetic harness screenshots | local | IMPLEMENTED LOCALLY | DEV deploy |
+| Squad logo | R2 signed upload → participant `avatarUrl` | champion avatar asserted in tests | local | IMPLEMENTED LOCALLY | — |
+| Roster configuration | `squadMaxSubstitutes` 0–5; active players = 5 (5v5 game mode) | "honours a configured substitute limit" | local | IMPLEMENTED LOCALLY | — |
+| Admin approval | capacity-checked, reason on reject, audit | integration + panel tests, harness screenshot | local | IMPLEMENTED LOCALLY | — |
+| DEV runtime deployment | bundle builds | `supabase functions deploy` → 403 (CLI logged in as an account without access to pakloginpak-dev) | — | BLOCKED | owner: log CLI in with the PLP Supabase account |
+| Authenticated tournament E2E | — | — | — | BLOCKED | DEV deploy + DEV member/admin accounts |
+| Admin redesign | V01.1 tokens, sidebar, selected nav, focus | route smoke, visual 0.000% (public) | local | IN PROGRESS (shell only; per-route content not rebuilt) | — |
+| Landing image Worker fix | worker resolves published assets after cutoff, fallback to verified objects | `worker.test.ts` (6 cases); DEV query shape checked read-only | local | IMPLEMENTED LOCALLY | worker deploy needs `RUNTIME_URL` + `RUNTIME_PUBLISHABLE_KEY` vars and release authorization |
+| Member App image sync | already synced (upcoming events, room media, merch, squad logos) | code audit | — | NO CHANGE NEEDED | — |
+| Admin optimization | squad panel replaces individual roster tools on squad events | — | local | IN PROGRESS | usage data |
+| Final regression | — | 4742/4742 x2, typecheck, build, smoke 52/52, public visual 0.000% | local | PASS (local) | one earlier unreproduced test failure (unidentified, 0/4 reruns) |
+| Release readiness | — | — | — | NOT READY | DEV verification, authorization |
+
+### Format × registration compatibility (code-tested)
+
+| Format | Individual | Squad |
 |---|---|---|
-| Group Stage + Playoffs | DONE locally | `bf4a502` (was `b72ace2` before amend); format simulation test |
-| Stage-specific format editing | DONE locally | `8e9186a`; `saveFormat.playoffBestOf`, guard blocks edits after a finished match / active stage |
-| Squad registration (backend) | DONE locally | `0629523`; `tournamentSquads.integration.test.ts` |
-| Squad registration (member UI) | DONE locally, not browser-verified | `4c83c84`; `SquadRegistrationCard.lifecycle.test.tsx` |
-| Squad logo integration | DONE locally | R2 via existing signed upload; approved squad logo → participant `avatarUrl` → existing standings/bracket/champion projections |
-| Admin squad management | DONE locally, not browser-verified | `3fd8117`; `TournamentSquadReviewPanel.lifecycle.test.tsx` |
-| DEV runtime integration | BLOCKED | `supabase functions deploy` → `AccessTokenRequiredError` (no CLI login on this machine). Bundle builds (206 modules). Nothing changed on DEV |
-| Authenticated tournament E2E (DEV) | BLOCKED | Needs the DEV runtime deploy above, plus DEV member identities (Clerk bot protection blocked programmatic sign-up previously) |
-| Admin Dashboard redesign | PARTIAL | `ffa63d0`: V01.1 tokens scoped to `.plp-admin`, 240px sidebar, selected nav, focus ring. Route-by-route rebuild of 193 frames NOT done |
-| Landing & Member media sync | AUDITED, gap documented, not fixed | see "Media inventory" |
-| Admin optimization | AUDITED (partial), no UI removed | see "Optimization decisions" |
-| Final regression | PARTIAL | 4732/4732 tests (one earlier run had 1 failure that did not reproduce on two reruns), typecheck, build, route smoke 52/52, public visual 0.000% desktop/mobile |
-| Release preparation | NOT READY | runtime must be deployed DEV→PROD before frontend; owner release authorization |
+| Round Robin | existing tests | tested (stage completes) |
+| Single Elimination | existing tests | tested (champion with logo) |
+| Double Elimination | existing tests | tested (champion with logo) |
+| Group Stage + Playoffs | format simulation (8 entrants) | tested (full Squad Clash) |
+
+Squad mode stays 5v5-only: 1vs1 has no squad. Approval is manual only (no auto-approve option).
+
+### Landing worker rollout
+1. Deploy worker code with no new vars → identical behaviour (lookups skipped).
+2. Set `RUNTIME_URL` (prod runtime) and `RUNTIME_PUBLISHABLE_KEY` (public key) → still identical until an admin publishes after 2026-11-30T00:00Z.
+3. Rollback: redeploy previous worker or remove `RUNTIME_URL`.
+
+### Admin design-to-route coverage
+Design frames (V01.1): 132 inherited + 61 tournament/system frames; they are states/variants of ~26 existing routes, not 193 pages. Implemented: shared shell tokens, sidebar, selected state, focus. Not implemented: per-route content (overview "Perlu perhatian" table, flat stat figures, top-bar breadcrumb, tables/drawers per route).
 
 ## Squad registration design (squad_v1)
 

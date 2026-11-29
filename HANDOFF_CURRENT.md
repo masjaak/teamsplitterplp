@@ -5,6 +5,7 @@
 - squad_v1: captain registers name + R2 logo + 5 players/2 subs from verified members; admin approves up to capacity; approved squad becomes a normal tournament participant (logo = avatarUrl). No Supabase migration (generic runtime document store).
 - Checks: 4732/4732 tests, typecheck, build, route smoke 52/52, public visual 0.000%.
 - BLOCKED: DEV runtime deploy (Supabase CLI not logged in) → no DEV/authenticated E2E. Landing images are a hardcoded worker map, so Admin Landing Assets don't reach the public page (documented, not fixed). Admin redesign is foundation only.
+- Session 3: 2aa308d landing worker resolves Admin Landing Assets (cutoff + fallback; no live change on deploy), 7d0a1f3 configurable substitutes + squad in all formats, 9e61cae squad UI fixes from synthetic harness. DEV deploy now 403 (CLI account lacks pakloginpak-dev access).
 - Release order: deploy plp-runtime DEV → verify → PROD, then frontend. Details: `docs/SQUAD-CLASH-PROGRESS.md`.
 
 ## Release 2026-11-29 — landing map sync, member notifications, nav underline
