@@ -137,6 +137,7 @@ export type LandingShowcaseProduct = {
   coverAlt: string;
   images?: Array<{ src: string; alt: string }>;
   createdAt?: number;
+  landingPublishedAt?: number;
 };
 
 export type LandingSettings = {

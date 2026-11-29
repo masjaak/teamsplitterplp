@@ -236,6 +236,7 @@ export async function setFeaturedImpl(
   const patch: Record<string, unknown> = { isFeatured, updatedAt: Date.now(), updatedBy: session.label };
   if (isFeatured) {
     patch.showOnLanding = true;
+    patch.landingPublishedAt = product.landingPublishedAt ?? Date.now();
   }
 
   await ctx.db.patch(id, patch);

@@ -36,8 +36,10 @@ Which timestamp each source compares, and why:
 - **Merch**: the product's `createdAt`. It is set once on insert (`merchCatalogMutations.ts`),
   while `updatedAt` is bumped by reorder, sort order and Show on landing.
   - `getLandingShowcase` now also returns `createdAt` (additive); without it, nothing publishes.
-  - The cost: putting a product created before the cutoff on the landing does not show it.
-    The admin creates the product anew.
+  - Explicit intent (2026-11-29): Show on landing / Featured stamps `landingPublishedAt`; the landing
+    shows a product when `landingPublishedAt` or `createdAt` is after the cutoff. An existing product is
+    published by toggling Show on landing off and on; products already on before the deploy stay hidden
+    (archive preserved). Hide clears the stamp. Tests: `merchLandingShowcaseCreatedAt.test.ts`, `landingMerchSync.test.ts`.
 - **Upcoming Event worker slots** keep `updatedAt` (NO CONSUMER, see below).
 
 ## Landing (`/`, `/about`)

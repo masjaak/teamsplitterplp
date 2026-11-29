@@ -40,4 +40,10 @@ describe("landing merch sync (Admin → Merch → Show on landing)", () => {
     expect(parsePublishedMerchShowcase({ status: "error" })).toEqual([]);
     expect(parsePublishedMerchShowcase(body([{ slug: 1 }]))).toEqual([]);
   });
+
+  it("shows an old product an admin explicitly published after the cutoff", () => {
+    const old = { ...product("lama", 1), landingPublishedAt: LANDING_PUBLISHED_AFTER + 5 };
+    const stale = { ...product("arsip", 1), landingPublishedAt: 2 };
+    expect(parsePublishedMerchShowcase(body([old, stale])).map((item) => item.slug)).toEqual(["lama"]);
+  });
 });

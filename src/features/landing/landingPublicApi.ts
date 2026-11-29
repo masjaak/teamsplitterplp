@@ -50,6 +50,13 @@ export function landingDistributionConfig(env: LandingPublicApiEnvironment) {
 /** Same cutoff as cloudflare/workers/plp-public-landing-assets: older records never replace live artwork. */
 export const LANDING_PUBLISHED_AFTER = Date.parse("2026-11-30T00:00:00Z");
 
+/** An explicit Show-on-landing after the cutoff, or a product created after it. */
+function publishedAfterCutoff(item: { createdAt?: unknown; landingPublishedAt?: unknown }) {
+  return [item.landingPublishedAt, item.createdAt].some(
+    (at) => finite(at) && (at as number) > LANDING_PUBLISHED_AFTER,
+  );
+}
+
 /**
  * Landing merch products (`merch:getLandingShowcase`) created after the cutoff. createdAt is set
  * once on insert; updatedAt is bumped by reorder/sort edits and would re-publish old products.
@@ -65,8 +72,7 @@ export function parsePublishedMerchShowcase(body: unknown): LandingShowcaseProdu
       typeof (item as { slug?: unknown }).slug === "string" &&
       typeof (item as { name?: unknown }).name === "string" &&
       typeof (item as { coverUrl?: unknown }).coverUrl === "string" &&
-      finite((item as { createdAt?: unknown }).createdAt) &&
-      (item as { createdAt: number }).createdAt > LANDING_PUBLISHED_AFTER,
+      publishedAfterCutoff(item as { createdAt?: unknown; landingPublishedAt?: unknown }),
   );
 }
 

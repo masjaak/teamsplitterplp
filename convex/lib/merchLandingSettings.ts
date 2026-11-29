@@ -30,6 +30,7 @@ export async function setShowOnLandingImpl(
 
   await ctx.db.patch(id, {
     showOnLanding: showOnLanding || undefined,
+    landingPublishedAt: showOnLanding ? (product.landingPublishedAt ?? Date.now()) : undefined,
     updatedAt: Date.now(),
     updatedBy: session.label,
   });

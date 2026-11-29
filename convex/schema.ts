@@ -2018,6 +2018,8 @@ export default defineSchema({
     isFeatured: v.boolean(),
     sortOrder: v.number(),
     showOnLanding: v.optional(v.boolean()),
+    // Set when an admin turns Show on landing / Featured on; the public landing publishes on it.
+    landingPublishedAt: v.optional(v.number()),
     landingSortOrder: v.optional(v.number()),
     archivedAt: v.optional(v.number()),
     createdAt: v.number(),

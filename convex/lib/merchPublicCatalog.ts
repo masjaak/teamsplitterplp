@@ -231,6 +231,7 @@ export async function getLandingShowcaseImpl(ctx: QueryCtx) {
         images: resolvedImages.filter((img): img is { src: string; alt: string } => img.src !== null),
         // Public landing publication rule: only products created after its cutoff replace the archive.
         createdAt: p.createdAt,
+        landingPublishedAt: p.landingPublishedAt,
       };
     }),
   );
@@ -249,6 +250,7 @@ export async function getLandingShowcaseImpl(ctx: QueryCtx) {
     coverAlt: string;
     images: Array<{ src: string; alt: string }>;
     createdAt: number;
+    landingPublishedAt?: number;
   }>;
 
   // Featured product first, then by landingSortOrder ascending, then by slug.
