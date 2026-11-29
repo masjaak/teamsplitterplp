@@ -6,6 +6,11 @@ import { isEligibleMemberProfile, requireRoomEligibleMemberProfile } from "./aut
 import { toPreferredTeammateRow } from "./dataStrip";
 import { canonicalActor, registrationProjection, writeAudit } from "./tournament_api_db";
 import {
+  canReceiveNotification,
+  createNotification,
+  resolveCanonicalNotificationOwner,
+} from "./notificationModel";
+import {
   DEFAULT_SQUAD_RULES,
   nextSquadStatus,
   normalizeSquadName,
@@ -384,5 +389,39 @@ export async function reviewSquadHandler(
     action: `tournament.squad_${args.decision}`,
     after: JSON.stringify({ squadId: squad._id, name: squad.name, reason: args.reason }),
   });
+  await notifySquadCaptain(ctx, squad, args.decision === "approve"
+    ? { status: "approved", title: "Squad disetujui", body: `Squad ${squad.name} disetujui untuk ${tournament.name}.` }
+    : {
+        status: "rejected",
+        title: "Squad ditolak",
+        body: `Squad ${squad.name} ditolak untuk ${tournament.name}. Alasan: ${args.reason!.trim().slice(0, 300)}`,
+      }, now);
   return { ok: true };
+}
+
+/** In-app note to the squad captain; skipped when the captain cannot receive it. */
+async function notifySquadCaptain(
+  ctx: MutationCtx,
+  squad: Doc<"tournamentSquads">,
+  message: { status: string; title: string; body: string },
+  reviewedAt: number,
+) {
+  const profile = await ctx.db.get(squad.captainProfileId);
+  const owner = profile ? await resolveCanonicalNotificationOwner(ctx, profile) : null;
+  if (!owner || !canReceiveNotification(owner.profile, "verification")) return;
+  try {
+    await createNotification(ctx, {
+      recipientClerkUserId: owner.ownerKey,
+      type: "verification",
+      title: message.title,
+      body: message.body,
+      priority: "normal",
+      actionType: "open_inbox",
+      sourceType: "tournament_squad",
+      sourceReference: String(squad._id),
+      dedupeKey: `squad-review:${squad._id}:${message.status}:${reviewedAt}`,
+    });
+  } catch {
+    // The review itself already succeeded; a notification problem must not undo it.
+  }
 }

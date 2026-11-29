@@ -548,6 +548,58 @@ describe("squad registration (squad_v1)", () => {
     },
   );
 
+  // Squad review → member Inbox. approve/reject notify the captain only, once
+  // per review (dedupe key squad+status+reviewedAt); ineligible or ambiguous owners are skipped and
+  // never fail the review; other squads get nothing.
+  it("notifies only the reviewed squad's captain in the Inbox, with the reject reason", async () => {
+    const ctx = await setup();
+    const first = (await register(ctx, 0, { substituteProfileIds: [ctx.members[9][0]] })).squadId;
+    const second = (await register(ctx, 1)).squadId;
+    // A listed player whose account was blocked after submission still lets the review pass.
+    await ctx.t.run(async (db) => {
+      await db.db.patch(ctx.members[1][4] as never, { moderationStatus: "blocked" } as never);
+    });
+
+    await ctx.t.mutation(api.tournamentSquads.review, {
+      adminToken: ADMIN,
+      squadId: first,
+      decision: "approve",
+    });
+    await ctx.t.mutation(api.tournamentSquads.review, {
+      adminToken: ADMIN,
+      squadId: second,
+      decision: "reject",
+      reason: "Logo tidak sesuai",
+    });
+    await expect(
+      ctx.t.mutation(api.tournamentSquads.review, {
+        adminToken: ADMIN,
+        squadId: first,
+        decision: "approve",
+      }),
+    ).rejects.toThrow();
+
+    const rows = await ctx.t.run((db) => db.db.query("userNotifications").collect());
+    const byRecipient = (id: string) => rows.filter((row) => row.recipientClerkUserId === id);
+    expect(byRecipient("s0p0")).toHaveLength(1);
+    expect(byRecipient("s0p0")[0]).toMatchObject({
+      type: "verification",
+      title: "Squad disetujui",
+      body: "Squad Squad 0 disetujui untuk Squad Clash Warm Up S4.",
+    });
+    for (const id of ["s0p1", "s0p4", "s9p0", "s1p1"]) expect(byRecipient(id)).toHaveLength(0);
+    expect(byRecipient("s1p0")[0]).toMatchObject({
+      title: "Squad ditolak",
+      body: "Squad Squad 1 ditolak untuk Squad Clash Warm Up S4. Alasan: Logo tidak sesuai",
+    });
+    expect(byRecipient("s1p4")).toHaveLength(0);
+    expect(byRecipient("s5p0")).toHaveLength(0);
+    expect(rows).toHaveLength(2);
+
+    const inbox = await as(ctx.t, "s1p0").query(api.notifications.listMine, {});
+    expect(inbox.page.map((row: { title: string }) => row.title)).toEqual(["Squad ditolak"]);
+  });
+
   it("honours a configured substitute limit", async () => {
     const ctx = await setup({ squadMaxSubstitutes: 0 });
     const tournament = await ctx.t.run((db) => db.db.get(ctx.tournamentId));

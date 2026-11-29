@@ -50,13 +50,25 @@ export async function createAnnouncementNotifications(
   const action = resolveAnnouncementAction(args.link);
   const profiles = await ctx.db.query("profiles").collect();
   const subscriptions = await ctx.db.query("pushSubscriptions").collect();
-  const recipientClerkUserIds = [
+  const eligibleClerkUserIds = [
     ...new Set(
       profiles
         .filter((profile) => canReceiveAnnouncementNotification(profile))
         .map((profile) => profile.clerkUserId),
     ),
   ];
+  // An ambiguous owner (duplicate profiles for one clerkUserId) cannot open an Inbox; skip it
+  // instead of letting createNotification throw and abort delivery to every other member.
+  // Same rule as resolveCanonicalNotificationOwner (exactly one profile for the trimmed key),
+  // computed from the profiles already in memory instead of one query per member.
+  const profilesPerOwner = new Map<string, number>();
+  for (const profile of profiles) {
+    profilesPerOwner.set(profile.clerkUserId, (profilesPerOwner.get(profile.clerkUserId) ?? 0) + 1);
+  }
+  const recipientClerkUserIds = eligibleClerkUserIds.filter((clerkUserId) => {
+    const key = clerkUserId.trim();
+    return key !== "" && profilesPerOwner.get(key) === 1;
+  });
   const activeSubscriptions = subscriptions.filter(
     (row) => row.isActive !== false && recipientClerkUserIds.includes(row.clerkUserId),
   );
