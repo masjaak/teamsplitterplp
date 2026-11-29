@@ -1,5 +1,5 @@
-# Mirrors live version 60517cce (2026-11-22): R2 binding only. RUNTIME_URL is deliberately unset,
-# so the worker always serves the verified fallback art. Deploy: npx wrangler deploy --config wrangler.toml (from this folder; never without --config).
+# R2 binding + PROD runtime lookup. Only an image uploaded after PUBLISHED_AFTER (imageUploadedAt) replaces the
+# verified art; any lookup failure serves the fallback. Secret: RUNTIME_PUBLISHABLE_KEY (public anon key). Deploy: npx wrangler deploy --config wrangler.toml (from this folder; never without --config).
 name = "plp-public-landing-assets"
 main = "worker.mjs"
 compatibility_date = "2026-11-22"
@@ -8,3 +8,6 @@ workers_dev = true
 [[r2_buckets]]
 binding = "PUBLIC_LANDING_R2"
 bucket_name = "plp-media-prod"
+
+[vars]
+RUNTIME_URL = "https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime"

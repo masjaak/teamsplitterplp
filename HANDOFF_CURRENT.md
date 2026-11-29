@@ -428,6 +428,24 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `players.assignedRole?: string` — final role chosen by the splitter
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
+## Release B — 2026-11-29 ~23:50 WIB (DEPLOYED TO PRODUCTION)
+
+| Component | Previous | New | Rollback |
+|---|---|---|---|
+| Supabase DEV `plp-runtime` | v21 | v22 (from 5c1d2f4) | redeploy previous source |
+| Supabase PROD `plp-runtime` | v10 (sha f09daeb9) | v11 (from 5c1d2f4) | `~/Developer/plp-rollback/prod-runtime-v10-20261129/index.ts` (downloaded live v10 source): copy to `supabase/functions/plp-runtime/index.ts`, `npx supabase functions deploy plp-runtime --project-ref suvtgnqkjbafvaqcnpes --no-verify-jwt --use-api --yes` |
+| Vercel production | `dpl_BgHsjsEUUrKqBPAK5NcLMjgj7zEt` | `dpl_66PsoHThGhXuNz6HcZJmRwawu75o` (CLI `vercel deploy --prod` from 5c1d2f4), aliased pakloginpak.web.id + www | `npx vercel promote dpl_BgHsjsEUUrKqBPAK5NcLMjgj7zEt` (or `vercel rollback`) |
+| Worker `plp-public-landing-assets` | `b8990560` (no runtime) | `5bb8b26b` with `RUNTIME_URL` var + `RUNTIME_PUBLISHABLE_KEY` secret (public anon key) | `npx wrangler rollback b8990560-0c38-4fb6-9802-c3ad2240143b --config wrangler.toml` |
+
+- Access: Supabase CLI now sees pakloginpak-dev and pakloginpak-prod; functions list/deploy work on both (deploy needs `--yes` in agent mode).
+- Migrations: none needed (no migration file changed since PROD v10); PROD has all tracked migrations except the two never-applied `20261122*`; DEV lacks `20261127064200` (pre-existing).
+- DEV/PROD runtime API smoke (public key): `merch:getLandingShowcase` (createdAt present), `landingAssets:listPublic` (imageUploadedAt present, all null), `listUpcomingEventPublic`, `community:getCommunitySettings` success; `tournamentSquads:getMine` went from "not found" (PROD v10) to argument validation (exists).
+- Production Ego-Lite smoke (MasJak, saved credentials, read-only): login OK; Ringkasan overview + breadcrumb live with real data; `/admin/tournaments/new` lists all 6 formats incl. Group Stage + Playoffs; "Pakai preset" sets Group Stage + Playoffs, 5v5, squad registration on (NOT submitted). `/`, `/about`, `/turnamen`, `/admin` at 1440/768/390/320: horizontal overflow 0, broken images 0 (window capped emulated 1440 to 1309).
+- Worker: 7 public images byte-identical before/after both worker deploys; all slots have imageUploadedAt null, so nothing changes until an admin uploads after 2026-11-30T00:00Z.
+- NOT VERIFIED: authenticated DEV E2E (staging behind Vercel SSO; Ego-Lite has no Vercel session; DEV member accounts blocked by Clerk bot protection), member squad registration/logo upload, real Inbox delivery, native push, a live 8-squad run (engine verified by automated tests only).
+- Visible change: landing merch now shows only products created or explicitly re-published after the cutoff; the existing "PLP Horror Story Tee" (no `landingPublishedAt`) falls back to the bundled archive until an admin toggles Show on landing off and on.
+- Release C (admin route redesign) NOT STARTED: no Pencil tool in session.
+
 ## Checkpoint 2026-11-29 ~23:30 WIB (Release A live; Release B blocked on Supabase)
 
 - Release A DONE: Worker `plp-public-landing-assets` version `b8990560-0c38-4fb6-9802-c3ad2240143b` (was `60517cce-3708-4121-b1d6-bfcb4f39b174`, the rollback target: `npx wrangler rollback 60517cce-3708-4121-b1d6-bfcb4f39b174 --config wrangler.toml` from the worker folder). Bindings: R2 `PUBLIC_LANDING_R2` → `plp-media-prod` only; no `RUNTIME_URL`, so it always serves the verified fallback art (the 07:00 WIB toggle risk does not exist live). All 7 public images byte-identical before/after (sha1 prefixes in scratch evidence); query strings and other keys still 404; `/` and `/about` 200. `wrangler.toml` now committed; ALWAYS pass `--config wrangler.toml` (without it wrangler picks the repo-root app config).
