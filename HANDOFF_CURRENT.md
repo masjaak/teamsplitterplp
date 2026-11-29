@@ -428,6 +428,15 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `players.assignedRole?: string` — final role chosen by the splitter
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
+## Checkpoint 2026-11-29 ~23:30 WIB (Release A live; Release B blocked on Supabase)
+
+- Release A DONE: Worker `plp-public-landing-assets` version `b8990560-0c38-4fb6-9802-c3ad2240143b` (was `60517cce-3708-4121-b1d6-bfcb4f39b174`, the rollback target: `npx wrangler rollback 60517cce-3708-4121-b1d6-bfcb4f39b174 --config wrangler.toml` from the worker folder). Bindings: R2 `PUBLIC_LANDING_R2` → `plp-media-prod` only; no `RUNTIME_URL`, so it always serves the verified fallback art (the 07:00 WIB toggle risk does not exist live). All 7 public images byte-identical before/after (sha1 prefixes in scratch evidence); query strings and other keys still 404; `/` and `/about` 200. `wrangler.toml` now committed; ALWAYS pass `--config wrangler.toml` (without it wrangler picks the repo-root app config).
+- Git: pushed fast-forward to `origin/production/plp-canonical`. Vercel production branch is `main`, so this branch only builds Previews; production frontend unchanged (`dpl_BgHsjsEUUrKqBPAK5NcLMjgj7zEt`, rollback target).
+- New code (TESTED LOCALLY, needs plp-runtime deploy): merch explicit landing publication (`landingPublishedAt`), notifications for tournament participant selection (roster lock) and room decisions (`markPlayerValid`), shared `notifyMemberProfile`, squad review deep link `open_room`. Merch orders: no status transition exists, so no notification (not invented).
+- Format matrix: 4 formats × individual/squad, 8/8 end-to-end (creation → champion) in `tournament_format_simulation.test.ts` + `tournamentSquads.integration.test.ts`. Squad Clash = form preset (`useEventFormat.applySquadClashPreset`), no event-specific engine.
+- Gates: vitest 476 files / 4788 PASS; typecheck + contract PASS; build PASS; route smoke 52/52 (offline fixture).
+- BLOCKED: Supabase CLI account sees no PLP project → no DEV/PROD runtime deploy → Release B (squad registration etc.) cannot ship; frontend must NOT be promoted to production before the runtime. Admin redesign: no Pencil tool available in this session to read `PLP-Admin-Dashboard-V01.1.pen`. Authenticated E2E, real Inbox delivery, visual 1440/768/390/320: NOT VERIFIED.
+
 ## Checkpoint 2026-11-29 ~22:15 WIB (Batch 1 stabilized)
 
 - HEAD after Batch 1: `8ef565c` (3 commits on top of `f4464f9`: media-sync `5c71563`, notifications `adb2d6a`, admin shell/overview `8ef565c`) plus this docs commit. NOT pushed.
