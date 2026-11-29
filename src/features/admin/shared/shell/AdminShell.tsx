@@ -140,7 +140,7 @@ function AdminShellFrame({
   const [notifications, setNotifications] = useState<AdminNotificationCounts>({});
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
+    <main className="plp-admin min-h-screen overflow-x-hidden bg-[var(--surface-frame)] text-[var(--ink)]">
       <RouteErrorBoundary
         key={revision}
         fallback={(retry) => <AdminNotificationUnavailable onRetry={retry} />}
@@ -149,7 +149,7 @@ function AdminShellFrame({
           <AdminNotificationDataBridge currentPath={currentPath} onChange={setNotifications} />
         )}
       </RouteErrorBoundary>
-      <div className="lg:grid lg:min-h-screen lg:grid-cols-[272px_minmax(0,1fr)]">
+      <div className="lg:grid lg:min-h-screen lg:grid-cols-[240px_minmax(0,1fr)]">
         <aside className="hidden border-r border-[var(--line)] bg-[var(--surface)] lg:block">
           <div className="sticky top-0 flex h-screen flex-col px-5 py-5">
             <SidebarContent

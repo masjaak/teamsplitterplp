@@ -3700,3 +3700,29 @@ body::before,
     display: none !important;
   }
 }
+
+/* PLP Admin V01.1 tokens (PLP-Admin-Dashboard-V01.1.pen, ADMIN-DESIGN-SYSTEM-V01.md).
+ * Scoped to the admin shell so Landing and Member surfaces keep their own tokens.
+ * Selected navigation uses the PLP brand yellow #FFDE50 (owner brand rule) instead of
+ * the design file's #E9EF20. */
+.plp-admin {
+  --surface-frame: #f5f4ef;
+  --surface-body: #f5f4ef;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --ink: #171916;
+  --ink-secondary: #5a5e55;
+  --ink-muted: #5a5e55;
+  --line: #dadbd2;
+  --line-strong: #73756a;
+  --action: #171916;
+  --admin-selected: #ffde50;
+}
+.plp-admin :is(a, button, input, select, textarea, [role="combobox"]):focus-visible {
+  outline: 2px solid #171916;
+  outline-offset: 2px;
+}
+.plp-admin .tabular-nums,
+.plp-admin td {
+  font-variant-numeric: tabular-nums;
+}

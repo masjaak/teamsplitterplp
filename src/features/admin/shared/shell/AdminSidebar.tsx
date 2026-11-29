@@ -149,7 +149,7 @@ function SidebarItem({
       className={
         "group flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-semibold transition-colors " +
         (active
-          ? "bg-[var(--ink)] text-[var(--surface)] shadow-sm"
+          ? "bg-[var(--admin-selected)] text-[var(--ink)] ring-1 ring-[var(--line-strong)]"
           : "text-[var(--ink-secondary)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]")
       }
       title={item.description}
@@ -160,7 +160,7 @@ function SidebarItem({
           className={
             "h-4 w-4 shrink-0 " +
             (active
-              ? "text-[var(--surface)]"
+              ? "text-[var(--ink)]"
               : "text-[var(--ink-muted)] group-hover:text-[var(--ink)]")
           }
         />
