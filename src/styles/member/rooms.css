@@ -546,3 +546,24 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-detail .plp-m-board > * {
 body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-detail :is(.plp-m-section-head, .plp-m-room-champion, .plp-m-room-champion-photo, .plp-m-team-list) {
   align-self: stretch;
 }
+
+/* Squad registration: one square, contained logo everywhere it appears. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-squad-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-squad-logo {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--m-border-default);
+  border-radius: var(--m-radius-surface);
+  background: var(--m-surface-subtle);
+  color: var(--m-text-secondary);
+  font-weight: 700;
+  object-fit: contain;
+}

@@ -175,6 +175,12 @@ describe("squad registration (squad_v1)", () => {
       tournamentId: ctx.tournamentId,
     });
     expect(other.squad).toBeNull();
+    const ineligibleId = "s9-unverified";
+    await seedMember(ctx.t, ineligibleId, { memberStatus: "pending_review" });
+    const ineligible = await as(ctx.t, ineligibleId).query(api.tournamentSquads.getMine, {
+      tournamentId: ctx.tournamentId,
+    });
+    expect(ineligible).toEqual({ eligible: false });
   });
 
   it("approves up to capacity, requires a reject reason, and feeds the group stage", async () => {

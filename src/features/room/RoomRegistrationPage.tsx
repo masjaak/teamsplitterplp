@@ -6,6 +6,7 @@ import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import { useUser } from "@clerk/tanstack-react-start";
 import { TournamentParticipationCard } from "@/features/tournament-participation/TournamentParticipationCard";
+import { SquadRegistrationCard } from "@/features/tournament-participation/SquadRegistrationCard";
 import { TournamentMemberBracketSection } from "@/features/tournament-participation/TournamentMemberBracketSection";
 import { canShowTournamentCard } from "@/features/tournament-participation/registration-visibility";
 import { PublicBracketSection } from "@/features/room-bracket/PublicRoomBracketSection";
@@ -481,11 +482,19 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
                         roomId={room.id}
                         matchAtMs={room.matchAt ? new Date(room.matchAt).getTime() : null}
                       />
-                      <TournamentParticipationCard
-                        room={room}
-                        roomCode={roomCode}
-                        matches={bracket?.matches ?? EMPTY_MATCHES}
-                      />
+                      {tournamentSummary?.registrationPolicy === "squad_v1" &&
+                      tournamentSummary.tournamentId ? (
+                        <SquadRegistrationCard
+                          roomId={room.id}
+                          tournamentId={tournamentSummary.tournamentId}
+                        />
+                      ) : (
+                        <TournamentParticipationCard
+                          room={room}
+                          roomCode={roomCode}
+                          matches={bracket?.matches ?? EMPTY_MATCHES}
+                        />
+                      )}
                       {room.matchAt && (
                         <RoomAddToCalendarButton
                           roomId={room.id}

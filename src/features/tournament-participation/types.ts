@@ -4,10 +4,11 @@ import type {
 } from "@/lib/tournament-bridge";
 
 export type RoomTournamentSummary = {
+  tournamentId?: string;
   tournamentName: string;
   tournamentStatus: string;
   participantMode: "individual" | "team";
-  registrationPolicy?: "solo_v2";
+  registrationPolicy?: "solo_v2" | "squad_v1";
   registrationStatus: "open" | "closed";
   registrationDeadline: string | null;
   teamGenerationExpectation: "after_registration_closes" | "not_required";
@@ -31,7 +32,7 @@ export type TournamentParticipationView = {
   participationMode: "solo" | "party" | null;
   status:
     "guest" | "missing_profile" | "not_joined" | "joined" | "waitlisted" | "assigned" | "cancelled";
-  registrationPolicy?: "solo_v2";
+  registrationPolicy?: "solo_v2" | "squad_v1";
   registrationState?: "none" | "main" | "waitlist" | "cancelled";
   queueOrder?: number;
   rosterStatus?: "pending" | "review" | "locked";

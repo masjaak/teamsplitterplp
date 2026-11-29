@@ -268,8 +268,10 @@ export async function getMySquadHandler(
   ctx: QueryCtx,
   { tournamentId }: { tournamentId: Id<"tournaments"> },
 ) {
-  const member = await requireRoomEligibleMemberProfile(ctx);
   const tournament = await squadTournament(ctx, tournamentId);
+  // Reactive query: report ineligibility as data so the member page can explain it.
+  const member = await requireRoomEligibleMemberProfile(ctx).catch(() => null);
+  if (!member) return { eligible: false as const };
   const squads = await listSquads(ctx, tournamentId);
   const mine = squads
     .filter((squad) => squad.status !== "withdrawn")
@@ -279,6 +281,8 @@ export async function getMySquadHandler(
     );
   const approvedCount = squads.filter((squad) => squad.status === "approved").length;
   return {
+    eligible: true as const,
+    myProfileId: member._id,
     rules: tournament.squadRules ?? DEFAULT_SQUAD_RULES,
     capacity: tournament.squadCapacity ?? null,
     approvedCount,

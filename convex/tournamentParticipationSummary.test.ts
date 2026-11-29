@@ -64,6 +64,7 @@ describe("public room tournament summary", () => {
     const summary = await t.query(anyApi.roomTournamentSummary.getForRoom, { roomId });
 
     expect(summary).toEqual({
+      tournamentId: expect.any(String),
       tournamentName: "Community Cup",
       tournamentStatus: "registration_open",
       participantMode: "team",

@@ -20,6 +20,7 @@ export async function projectRoomTournamentSummary(ctx: QueryCtx, room: Doc<"roo
 
   const registration = registrationProjection(room);
   return {
+    tournamentId: tournament._id,
     tournamentName: tournament.name,
     tournamentStatus: tournament.status,
     participantMode,
