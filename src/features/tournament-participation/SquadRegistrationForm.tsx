@@ -281,16 +281,17 @@ export function SquadForm({
               const asPlayer = players.includes(member._id);
               const asSub = substitutes.includes(member._id);
               return (
-                <div key={member._id} className="plp-m-choice plp-m-reg-option">
+                <div key={member._id} className="plp-m-squad-option">
                   <span>
                     <span className="plp-m-choice-title">{member.ingameNickname}</span>
                     <span className="plp-m-choice-desc">
                       {member.mainRole} · {member.currentRank}
                     </span>
                   </span>
-                  <span className="plp-m-reg-actions">
+                  <span className="plp-m-squad-option-actions">
                     <button
                       type="button"
+                      className="plp-m-squad-toggle"
                       aria-pressed={asPlayer}
                       aria-label={`${member.ingameNickname} sebagai pemain utama`}
                       onClick={() => toggle(member._id, "players")}
@@ -305,6 +306,7 @@ export function SquadForm({
                     {maxSubstitutes > 0 && (
                       <button
                         type="button"
+                        className="plp-m-squad-toggle"
                         aria-pressed={asSub}
                         aria-label={`${member.ingameNickname} sebagai cadangan`}
                         onClick={() => toggle(member._id, "substitutes")}

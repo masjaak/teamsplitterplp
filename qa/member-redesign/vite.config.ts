@@ -16,6 +16,7 @@ export default defineConfig({
     alias: [
       { find: "convex/react", replacement: fx("convex-react.ts") },
       { find: "@clerk/tanstack-react-start", replacement: fx("clerk.ts") },
+      { find: "@/lib/admin-auth", replacement: fx("admin-auth.ts") },
       { find: "@", replacement: src },
     ],
   },

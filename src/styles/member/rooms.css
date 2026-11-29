@@ -567,3 +567,32 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-squad-logo {
   font-weight: 700;
   object-fit: contain;
 }
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-squad-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--m-border-default);
+  border-radius: var(--m-radius-surface);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-squad-option-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-squad-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--m-border-control);
+  border-radius: var(--m-radius-surface);
+  background: var(--m-surface-raised);
+  color: var(--m-text-primary);
+  font-weight: 600;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-squad-toggle[aria-pressed="true"] {
+  border-color: var(--m-text-primary);
+  background: var(--m-accent-primary);
+}

@@ -101,7 +101,7 @@ export function TournamentSquadReviewPanel({ tournamentId }: { tournamentId: str
             pendaftaran. Hanya squad approved yang masuk group stage.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             aria-label="Cari squad atau kapten"
             placeholder="Cari squad / kapten"
@@ -109,14 +109,16 @@ export function TournamentSquadReviewPanel({ tournamentId }: { tournamentId: str
             onChange={(event) => setSearch(event.target.value)}
             className="w-56"
           />
-          <SoftSelect value={filter} onValueChange={(value) => setFilter(value as typeof filter)}>
-            <SoftSelectItem value="all">Semua status</SoftSelectItem>
-            {Object.entries(STATUS).map(([value, { label }]) => (
-              <SoftSelectItem key={value} value={value}>
-                {label}
-              </SoftSelectItem>
-            ))}
-          </SoftSelect>
+          <div className="w-44">
+            <SoftSelect value={filter} onValueChange={(value) => setFilter(value as typeof filter)}>
+              <SoftSelectItem value="all">Semua status</SoftSelectItem>
+              {Object.entries(STATUS).map(([value, { label }]) => (
+                <SoftSelectItem key={value} value={value}>
+                  {label}
+                </SoftSelectItem>
+              ))}
+            </SoftSelect>
+          </div>
         </div>
       </div>
       {!data.canReview && (
