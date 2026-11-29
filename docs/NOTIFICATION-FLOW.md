@@ -39,7 +39,9 @@ When side effects are off (staging, or production without verified side effects)
 | Admin test notification | `notifications.createAdminTestNotification` → admin session | One chosen recipient | One row, push if enabled | WORKING (stage1 tests) |
 | Member review notification (Verifikasi member) | `sendReviewNotificationImpl` → `member_review` | Selected `needs_review` profiles; skips `ambiguous_identity` and `missing_identity` | One row per profile (`member-review:<op>:<profile>`) | WORKING (already skips ambiguous owners) |
 | Join-claim confirm / reject / approve | `communityInviteJoinClaims.*` → `member_review` | The claim's member | Verification row | WORKING (single recipient) |
-| Squad approve / reject | `tournamentSquads.review` → `tournament_management` | Squad roster (captain, players, substitutes), eligible owners only | One row per member, push if enabled | FIXED LOCAL (see below) |
+| Squad approve / reject | `tournamentSquads.review` → `tournament_management`; pending → approved/rejected (`nextSquadStatus` rejects others) | **Captain only**, eligible owner | One row, `open_room` → `/room/<code>`, dedupe `squad-review:<squad>:<status>:<reviewedAt>` | TESTED LOCALLY (`tournamentSquads.integration.test.ts`) |
+| Tournament participant selected | `tournaments.lockRoster` → `tournament_management`; roster pending/review → locked (idempotent repeat returns early, no rows) | Each eligible main-quota player with a profile; waitlist excluded | One row each, `open_room`, dedupe `tournament-selected:<tournament>:<profile>` | TESTED LOCALLY (`tournamentParticipationMode.test.ts`) |
+| Room participation decision | `players.markPlayerValid` → `tournament_management`; valid ⇄ excluded, only on a real change | The player's linked member (guests skipped) | One row, `open_room`, dedupe `room-player:<player>:<state>:<at>` | TESTED LOCALLY (`roomPlayerDecisionNotification.test.ts`) |
 | Community invite campaign | `communityInviteCampaignDelivery` (admin queues; delivery is batch) | Campaign recipients; skips missing or ambiguous owners | Rows per recipient; push queued | WORKING, but delivery needs the explicit admin queue action. Not run here (no replay) |
 | Admin operational notifications | `notificationAdminOps.createAdminOperationalNotifications` | Admins (admin Inbox), not members | — | Out of scope (admin → admin) |
 
@@ -65,7 +67,7 @@ When side effects are off (staging, or production without verified side effects)
 - **Deploy:** the plp-runtime bundle (`supabase/functions/plp-runtime`) runs the convex code,
   so it needs a runtime rebuild and deploy. No schema change.
 
-## Squad review → roster Inbox (added 2026-11-29, owner approved)
+## Squad review → captain Inbox (2026-11-29; narrowed from roster to captain per owner spec)
 
 `tournamentSquads.review` → `requireAdminCapability("tournament_management")`. After the
 approve/reject transition and audit, `notifySquadRoster` (`convex/tournament_squad_handlers.ts`)
@@ -87,10 +89,15 @@ writes one `verification` Inbox row per distinct roster member (captain, players
 
 | Admin event | Today | Recommendation |
 |---|---|---|
-| Tournament participant selected / removed | No message | Same pattern as squad review, single recipient |
-| Room registration decisions | No message | Decide per room type; probably not needed for open mabar |
-| Merch order status changes | No message | Owner decision; order page already shows status |
+| Tournament participant removed | No message | Not added; removal goes through substitution, which has its own audit |
+| Room registration decisions | Added (row above) | — |
+| Merch order status changes | No message | **No transition exists**: orders are only ever `submitted` (no admin status mutation). Not invented. Product availability changes are catalog-wide (would be a broadcast) |
 
 Not verified: authenticated DEV/production Inbox rendering, device push, and whether
 production data actually contains duplicate clerkUserId profiles. The fix is safe either
 way.
+
+## Shared helper (2026-11-29)
+`notifyMemberProfile` (`convex/notificationModel.ts`): resolves the canonical owner (duplicate-profile safe),
+checks `canReceiveNotification(…, "verification")`, creates one row; any failure returns false and never undoes
+the admin write. All three decision triggers above use it. Real Inbox/push delivery: NOT VERIFIED (synthetic tests only).

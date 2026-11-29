@@ -5,6 +5,7 @@ import { getTournament, canonicalActor, writeAudit } from "./tournament_api_db";
 import { loadActiveTeamCatalog } from "./teams";
 import { COMPETITIVE_CORE_ROLES } from "./competitiveSelectionModel";
 import { lockTournamentRosterArgs } from "./tournament_team_generation_args";
+import { notifyMemberProfile } from "./notificationModel";
 
 type LockRosterArgs = ObjectType<typeof lockTournamentRosterArgs>;
 
@@ -173,5 +174,18 @@ export async function lockTournamentRosterHandler(ctx: MutationCtx, args: LockRo
     before: tournament.rosterStatus ?? "pending",
     after: JSON.stringify({ rosterStatus: "locked", revision }),
   });
+  // Selected = the eligible main quota locked above.
+  for (const player of eligibleMain) {
+    if (!player.profileId) continue;
+    await notifyMemberProfile(ctx, player.profileId, {
+      title: "Kamu terpilih sebagai peserta",
+      body: `Kamu masuk roster ${tournament.name}. Cek jadwal dan detail event.`,
+      actionType: "open_room",
+      actionReference: room.roomCode,
+      sourceType: "tournament_roster",
+      sourceReference: String(tournament._id),
+      dedupeKey: `tournament-selected:${tournament._id}:${player.profileId}`,
+    });
+  }
   return { rosterStatus: "locked" as const, revision, idempotent: false };
 }

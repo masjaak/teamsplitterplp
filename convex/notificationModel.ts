@@ -478,3 +478,20 @@ export function projectCanonicalDetail(
 }
 
 export type NotificationId = Id<"userNotifications">;
+
+/** One verification note to one member for an admin decision that already succeeded; never throws. */
+export async function notifyMemberProfile(
+  ctx: MutationCtx,
+  profileId: Id<"profiles">,
+  note: Pick<CreateNotificationInput, "title" | "body" | "actionType" | "actionReference" | "sourceType" | "sourceReference" | "dedupeKey">,
+) {
+  const profile = await ctx.db.get(profileId);
+  const owner = profile ? await resolveCanonicalNotificationOwner(ctx, profile) : null;
+  if (!owner || !canReceiveNotification(owner.profile, "verification")) return false;
+  try {
+    await createNotification(ctx, { ...note, recipientClerkUserId: owner.ownerKey, type: "verification", priority: "normal" });
+    return true;
+  } catch {
+    return false;
+  }
+}

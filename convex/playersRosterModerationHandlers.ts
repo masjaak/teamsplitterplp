@@ -9,6 +9,7 @@ import { isValidMood } from "./mood";
 import { canSubstitutePlayer } from "./substitute_guard";
 import { requireAdmin, requireAdminCapability } from "./admin_auth";
 import { resolvePublicDisplayName } from "./dataStrip";
+import { notifyMemberProfile } from "./notificationModel";
 import { findDup } from "./playersSharedHandlers";
 import type {
   DeletePlayerArgs,
@@ -188,7 +189,25 @@ export const markPlayerValidHandler = async (
   { adminToken, id, isValid }: MarkPlayerValidArgs,
 ) => {
   await requireAdminCapability(ctx, adminToken, "tournament_management");
-  await ctx.db.patch(id, { isValid, updatedAt: Date.now() });
+  const player = await ctx.db.get(id);
+  if (!player) throw new ConvexError("Pemain tidak ditemukan.");
+  const now = Date.now();
+  await ctx.db.patch(id, { isValid, updatedAt: now });
+  // Only a real valid ⇄ excluded change reaches the linked member.
+  if (player.isValid === isValid || !player.profileId || !player.roomId) return null;
+  const room = await ctx.db.get(player.roomId);
+  if (!room) return null;
+  await notifyMemberProfile(ctx, player.profileId, {
+    title: isValid ? "Kamu diterima di room" : "Kamu dikeluarkan dari room",
+    body: isValid
+      ? `Pendaftaranmu di ${room.title} diterima admin.`
+      : `Pendaftaranmu di ${room.title} tidak diikutkan oleh admin.`,
+    actionType: "open_room",
+    actionReference: room.roomCode,
+    sourceType: "room_player",
+    sourceReference: String(id),
+    dedupeKey: `room-player:${id}:${isValid ? "valid" : "excluded"}:${now}`,
+  });
   return null;
 };
 

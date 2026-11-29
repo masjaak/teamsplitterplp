@@ -493,6 +493,24 @@ describe("tournament participation mode boundaries", () => {
     expect(
       beforeLock.participants.filter((participant) => participant.status === "selected"),
     ).toHaveLength(2);
+    // Roster lock (pending → locked) tells each selected main player once; waitlist gets nothing;
+    // the idempotent second lock adds no rows.
+    await t.mutation(api.tournaments.lockRoster, {
+      adminToken: "individual-roster-lock-admin",
+      tournamentId,
+      expectedRevision: beforeLock.tournament!.revision,
+    });
+    const notes = await t.run((ctx) => ctx.db.query("userNotifications").collect());
+    const room = await t.run((ctx) => ctx.db.get(roomId));
+    expect(notes.map((row) => row.recipientClerkUserId).sort()).toEqual([
+      "individual-lock-1",
+      "individual-lock-2",
+    ]);
+    expect(notes[0]).toMatchObject({
+      title: "Kamu terpilih sebagai peserta",
+      actionType: "open_room",
+      actionReference: room!.roomCode,
+    });
     expect(beforeLock.participants).toHaveLength(2);
     await expect(
       t
