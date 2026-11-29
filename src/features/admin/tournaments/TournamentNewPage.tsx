@@ -8,6 +8,7 @@ import {
   type EventFormat,
 } from "./event-wizard-model";
 import { StepHeading, Field, ReviewRow } from "./TournamentWizardFields";
+import { useEventFormat } from "./useEventFormat";
 import { BestOfFields, GroupPlayoffNote, SquadClashPresetCard } from "./FormatPresetNotes";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -47,7 +48,9 @@ function TournamentNewContent() {
   const [name, setName] = useState("");
   const [competitionType, setCompetitionType] = useState<CompetitionType>("5v5");
   const [capacity, setCapacity] = useState(8);
-  const [formatPreset, setFormatPreset] = useState<EventFormat>("round_robin_to_double");
+  const format = useEventFormat(setCompetitionType, setCapacity);
+  const { formatPreset, setFormatPreset, bestOf, setBestOf, playoffBestOf } = format;
+  const { setPlayoffBestOf, finalBestOf, setFinalBestOf, squadMode, setSquadMode } = format;
   const [timezoneLabel, setTimezoneLabel] = useState<"WIB" | "WITA" | "WIT">("WIB");
   const [registrationStartsLocal, setRegistrationStartsLocal] = useState(() =>
     defaultLocalDate(1, 20),
@@ -56,9 +59,6 @@ function TournamentNewContent() {
     defaultLocalDate(7, 23),
   );
   const [matchLocal, setMatchLocal] = useState(() => defaultLocalDate(14, 20));
-  const [bestOf, setBestOf] = useState("1");
-  const [playoffBestOf, setPlayoffBestOf] = useState("1");
-  const [finalBestOf, setFinalBestOf] = useState("3");
   const [openRegistration, setOpenRegistration] = useState(false);
   const [customRoomCode, setCustomRoomCode] = useState("");
   const [saving, setSaving] = useState(false);
@@ -70,15 +70,6 @@ function TournamentNewContent() {
   const maxCapacity = competitionType === "5v5" ? 40 : 256;
   const isDoubleElimination = formatPreset.includes("double");
   const hasPlayoffStage = formatPreset.includes("_to_");
-
-  function applySquadClashPreset() {
-    setCompetitionType("5v5");
-    setCapacity(8);
-    setFormatPreset("group_to_single");
-    setBestOf("1");
-    setPlayoffBestOf("3");
-    setFinalBestOf("5");
-  }
 
   function validateStep(targetStep: number) {
     if (targetStep === 0 && !name.trim()) return "Masukkan nama event terlebih dahulu.";
@@ -153,6 +144,7 @@ function TournamentNewContent() {
       hasPlayoffStage ? playoffBestOf : null,
       finalBestOf,
       openRegistration,
+      squadMode && competitionType === "5v5",
       customRoomCode.trim(),
     ]);
     if (idempotencyFingerprint.current !== fingerprint || !idempotencyKey.current) {
@@ -171,6 +163,7 @@ function TournamentNewContent() {
         matchAt: localInputToIso(matchLocal, timezoneLabel),
         timezoneLabel,
         openRegistration,
+        registrationMode: squadMode && competitionType === "5v5" ? "squad" : undefined,
         bestOf: Number(bestOf),
         playoffBestOf: hasPlayoffStage ? Number(playoffBestOf) : undefined,
         finalBestOf: Number(finalBestOf),
@@ -271,7 +264,11 @@ function TournamentNewContent() {
                     ))}
                   </div>
                 </Field>
-                <SquadClashPresetCard onApply={applySquadClashPreset} />
+                <SquadClashPresetCard
+                  onApply={format.applySquadClashPreset}
+                  squadMode={squadMode && competitionType === "5v5"}
+                  onSquadMode={setSquadMode}
+                />
                 <Field label="Format kompetisi">
                   <SoftSelect
                     value={formatPreset}

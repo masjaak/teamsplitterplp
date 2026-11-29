@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { TournamentSquadReviewPanel } from "./participants/TournamentSquadReviewPanel";
 import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -110,7 +111,12 @@ function TournamentDetailContent({
         <TournamentWorkspaceNavigation tournamentId={tournamentId} currentTab={tab} />
 
         {tab === "overview" && <TournamentOverviewTab data={data} />}
-        {tab === "participants" && <TournamentParticipantsTab data={data} />}
+        {tab === "participants" &&
+          (data.tournament.registrationPolicy === "squad_v1" ? (
+            <TournamentSquadReviewPanel tournamentId={tournamentId} />
+          ) : (
+            <TournamentParticipantsTab data={data} />
+          ))}
         {tab === "format" && <TournamentFormatTab data={data} adminToken={adminToken} />}
         {tab === "matches" && <BracketMatchHandoff />}
         {tab === "settings" && (

@@ -14,18 +14,38 @@ function BestOfField(props: { label: string; value: string; onChange: (value: st
   );
 }
 
-export function SquadClashPresetCard({ onApply }: { onApply: () => void }) {
+export function SquadClashPresetCard(props: {
+  onApply: () => void;
+  squadMode: boolean;
+  onSquadMode: (value: boolean) => void;
+}) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] p-3 text-sm">
-      <span>
-        <span className="font-semibold">Squad Clash</span>
-        <span className="block text-xs text-[var(--ink-muted)]">
-          8 squad · 2 group · Top 2 lolos · Group BO1 · Semifinal BO3 · Final BO5
+    <div className="space-y-3 rounded-xl border border-[var(--line)] p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span>
+          <span className="font-semibold">Squad Clash</span>
+          <span className="block text-xs text-[var(--ink-muted)]">
+            8 squad · 2 group · Top 2 lolos · Group BO1 · Semifinal BO3 · Final BO5
+          </span>
         </span>
-      </span>
-      <Button type="button" variant="outline" size="sm" onClick={onApply}>
-        Pakai preset
-      </Button>
+        <Button type="button" variant="outline" size="sm" onClick={props.onApply}>
+          Pakai preset
+        </Button>
+      </div>
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          checked={props.squadMode}
+          onChange={(event) => props.onSquadMode(event.target.checked)}
+        />
+        <span>
+          <span className="font-semibold">Pendaftaran per squad (5v5)</span>
+          <span className="block text-xs text-[var(--ink-muted)]">
+            Kapten mendaftarkan nama, logo, 5 pemain + maks 2 cadangan. Admin approve sampai
+            kapasitas.
+          </span>
+        </span>
+      </label>
     </div>
   );
 }
