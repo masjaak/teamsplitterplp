@@ -28,6 +28,7 @@ import {
 } from "./AdminNotifications";
 import { SidebarContent } from "./AdminSidebar";
 import { AdminSearch, AdminSearchUnavailable } from "./AdminSearch";
+import { AdminBreadcrumb } from "./AdminBreadcrumb";
 import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
 import { isSupabaseAdminShellRuntime } from "@/lib/plp-supabase-admin";
 
@@ -37,6 +38,7 @@ type AdminHeaderProps = {
   adminName?: string;
   title: string;
   subtitle: string;
+  sectionTitle?: string;
   onLogout?: () => void;
   notifications: AdminNotificationCounts;
 };
@@ -62,6 +64,7 @@ function AdminHeader({
   adminName,
   title,
   subtitle,
+  sectionTitle,
   onLogout,
   notifications,
 }: AdminHeaderProps) {
@@ -123,7 +126,12 @@ function AdminHeader({
           </Sheet>
 
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[24px] font-bold leading-tight text-[var(--ink)] sm:text-[28px]">
+            <AdminBreadcrumb
+              currentPath={currentPath}
+              sectionTitle={sectionTitle ?? title}
+              title={title}
+            />
+            <h1 className="mt-1 truncate text-[24px] font-bold leading-tight text-[var(--ink)] sm:text-[28px]">
               {title}
             </h1>
             <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
@@ -181,6 +189,7 @@ function SupabaseAdminHeader({
   adminName,
   title,
   subtitle,
+  sectionTitle,
   onLogout,
 }: AdminHeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -243,7 +252,12 @@ function SupabaseAdminHeader({
           </SheetContent>
         </Sheet>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[24px] font-bold leading-tight text-[var(--ink)] sm:text-[28px]">
+          <AdminBreadcrumb
+            currentPath={currentPath}
+            sectionTitle={sectionTitle ?? title}
+            title={title}
+          />
+          <h1 className="mt-1 truncate text-[24px] font-bold leading-tight text-[var(--ink)] sm:text-[28px]">
             {title}
           </h1>
           <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">

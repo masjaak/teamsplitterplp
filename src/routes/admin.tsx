@@ -21,7 +21,7 @@ function AdminDashboardRoute() {
   if (!adminToken) {
     return (
       <AdminLoginGate
-        pageTitle="Dashboard"
+        pageTitle="Ringkasan"
         onUnlock={() => {
           window.dispatchEvent(new Event(ADMIN_ACCESS_CHANGED_EVENT));
         }}

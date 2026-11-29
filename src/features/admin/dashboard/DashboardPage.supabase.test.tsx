@@ -63,8 +63,12 @@ describe("canonical Supabase admin dashboard", () => {
     );
 
     await waitFor(() => expect(screen.getByText("12")).toBeTruthy());
-    expect(screen.getByText("Active Rooms")).toBeTruthy();
-    expect(screen.getByText("Registration Open")).toBeTruthy();
+    expect(screen.getByText("Room aktif")).toBeTruthy();
+    expect(screen.getByText("Pendaftaran terbuka")).toBeTruthy();
+    // No Convex access snapshot on this branch: only the tournament row, no private rows.
+    expect(screen.queryByText("Review menunggu moderasi")).toBeNull();
+    expect(screen.getAllByText("2 turnamen draft").length).toBeGreaterThan(0);
+    expect(screen.getByText("3 turnamen mendatang")).toBeTruthy();
     expect(harness.adminCall).toHaveBeenCalledWith(
       expect.objectContaining({ VITE_PLP_RUNTIME_ENVIRONMENT: "staging" }),
       "dashboardSummary",

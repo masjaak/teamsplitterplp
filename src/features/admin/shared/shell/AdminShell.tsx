@@ -16,8 +16,8 @@ import { isSupabaseAdminShellRuntime } from "@/lib/plp-supabase-admin";
 
 const PAGE_COPY: Record<string, { title: string; subtitle: string }> = {
   "/admin": {
-    title: "Dashboard",
-    subtitle: "Pantau aktivitas PLP, member, room, dan landing page.",
+    title: "Ringkasan",
+    subtitle: "Mulai dari pekerjaan yang membutuhkan keputusan.",
   },
   "/admin/hermes": {
     title: "Hermes Ops",
@@ -168,6 +168,7 @@ function AdminShellFrame({
             adminName={adminName}
             title={title ?? copy.title}
             subtitle={subtitle ?? copy.subtitle}
+            sectionTitle={copy.title}
             onLogout={onLogout}
             notifications={notifications}
           />

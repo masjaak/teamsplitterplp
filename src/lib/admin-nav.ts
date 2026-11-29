@@ -55,7 +55,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: "Main Menu",
     items: [
       {
-        label: "Dashboard",
+        label: "Ringkasan",
         description: "Ringkasan operasional komunitas.",
         href: "/admin",
         icon: "LayoutDashboard",

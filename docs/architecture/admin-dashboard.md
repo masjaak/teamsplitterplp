@@ -5,7 +5,7 @@
 | Owner                                                          | Responsibility                                                                                                                            |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `/admin` → `src/routes/admin.tsx`                              | Route metadata, admin session/login gate, `AdminShell` capability boundary, feature composition                                           |
-| `src/features/admin/dashboard/DashboardPage.tsx`               | Tournament summary query, retry/error boundary, tournament navigation cards                                                               |
+| `src/features/admin/dashboard/DashboardPage.tsx`               | V01.1 Overview: "Perlu perhatian" queue (review row on `dashboard` + `review_approval`, Hermes row on `hermes_ops`, tournament draft row), flat tournament figures, retry/error boundary, navigation links. No mutations |
 | `src/features/admin/shared/overview/AdminDashboardWidgets.tsx` | Shared operational summary used by Dashboard and Legacy Room Tools; hydrates the existing admin token and subscribes to aggregate queries |
 | `src/features/admin/shared/overview/DashboardPrimitives.tsx`   | Chart, metric, pill and mini-stat presentation components                                                                                 |
 | `src/components/admin/HermesOpsCard.tsx`                       | Hermes runtime summary card embedded by the shared operational summary                                                                    |
