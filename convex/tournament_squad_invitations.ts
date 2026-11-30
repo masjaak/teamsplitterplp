@@ -47,6 +47,8 @@ export async function respondSquadInvitationHandler(
     liveInvite(squad, member._id) ?? squad.invitations?.find((row) => row.profileId === member._id);
   if (!invite || squad.status === "withdrawn") throw new ConvexError("Undangan tidak ditemukan.");
   const tournament = await squadTournament(ctx, squad.tournamentId);
+  if (accept && ["held", "rejected"].includes(squad.status))
+    throw new ConvexError("Squad belum menerima konfirmasi. Hubungi PIC atau admin.");
   const now = Date.now();
   const current = effectiveInviteStatus(invite as unknown as SquadInvitation, now);
   const next = nextInviteStatus(current, accept ? "accept" : "reject");
@@ -65,7 +67,17 @@ export async function respondSquadInvitationHandler(
     if (elsewhere) throw new ConvexError("Lu sudah bergabung di squad lain di event ini.");
   }
   const invitations = squad.invitations!.map((row) =>
-    row === invite ? { ...row, status: next, respondedAt: now } : row,
+    row === invite
+      ? {
+          ...row,
+          status: next,
+          respondedAt: now,
+          confirmationSource: "member" as const,
+          adminConfirmedAt: undefined,
+          adminConfirmedBy: undefined,
+          adminConfirmationReason: undefined,
+        }
+      : row,
   );
   if (!accept && (squad.status === "pending" || squad.status === "approved")) {
     // A confirmed member leaving before lock sends the squad back for fresh consent.
@@ -85,12 +97,15 @@ export async function respondSquadInvitationHandler(
     `${member._id}:${next}:${now}`,
   );
   if (accept && squad.status === "draft" && readiness({ ...squad, invitations }, now).ready) {
+    await assertEligibleProfiles(ctx, [...squad.playerProfileIds, ...squad.substituteProfileIds]);
+    assertNoConflicts(squads, { id: squad._id, nameKey: squad.nameKey, roster: rosterIds(squad) });
+    await transition(ctx, squad, "finalize", { invitations, finalizedAt: now });
     await notifyCaptain(
       ctx,
       tournament,
       squad,
-      "Squad siap difinalisasi",
-      `Semua pemain ${squad.name} sudah menerima undangan. Finalisasi pendaftaran sekarang.`,
+      "Squad menunggu persetujuan Admin",
+      `Semua pemain ${squad.name} sudah menerima undangan. Pendaftaran otomatis masuk review admin.`,
       `ready:${now}`,
     );
   }
@@ -142,6 +157,7 @@ export async function resendSquadInvitationHandler(
   }
   const tournament = await squadTournament(ctx, squad.tournamentId);
   await assertRegistrationOpen(ctx, tournament);
+  if (squad.status === "held") throw new ConvexError("Squad ditahan. Hubungi admin.");
   const invite = liveInvite(squad, profileId);
   if (!invite) throw new ConvexError("Undangan tidak ditemukan.");
   const now = Date.now();

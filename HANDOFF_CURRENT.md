@@ -1,5 +1,16 @@
 # HANDOFF_CURRENT.md
 
+## Codex Release C squad P0 candidate (2026-11-30)
+- Stable candidate verification: full suite PASS 503 files / 4978 tests; production build PASS. Route smoke running (`/private/tmp/plp-p0-smoke.log`); commit/release:check/deployment still pending. Six exact fixture widths PASS overflow 0, evidence `qa/release-c/squad-review/evidence/`. Production remains runtime v26; no real squad mutations.
+- Recovery artifacts preserved: `/private/tmp/plp-hub-adapt.patch` (82 tests isolated), `/private/tmp/plp-performance.patch`, `/private/tmp/plp-campaign-cache.patch`, `/private/tmp/plp-admin-remaining-tests.patch` + `/private/tmp/plp-admin-remaining.patch` (8 tests isolated), `/private/tmp/plp-version-noop*.sql`. Apply recovered branch commits first where documented. Later Community/Landing/Analytics/Admins artifact was interrupted by agent usage limits and is not complete.
+- Canonical clean baseline b6d627d recovered; acceptance/design branches and uncommitted Player Badges preserved.
+- Global review supports draft/pending/held approval, pending-only Admin consent override with separate provenance, Hold/resume and reasoned rejection. Last member acceptance automatically enters review; legacy finalize stays idempotent.
+- Approved squads cannot be removed after fixture creation. Approval validates configured roster rules, eligibility, conflicts, capacity and identity; audit/notifications/participant creation are atomic.
+- PROD read-only reproduction: room `squadclash`, 11 squads (1 approved, 10 draft), four fully confirmed squads lacked review actions. No real squad reviewed or event recreated. Several rosters have three substitutes; configured limits are preserved.
+- Targeted squad regression PASS 97 tests before invitation-history display regression; typecheck PASS; production build PASS with required local-server permissions. Official gate and deployment pending.
+- Owner steered to PROD only; DEV credentials/E2E deferred. Authenticated mutation E2E is not claimed.
+- Recovered Event Hub six commits and Admin six commits reviewed separately; integration follows independently released P0.
+
 ## DEPLOYED performance batch (2026-11-30 11:42-11:49Z, Claude Code)
 - PROD runtime v26 (0c97ad4, gates 10/10, 4959 tests) + Vercel `dpl_BRV16n8C5sgMNWNih8oSDMYkfJBR` promoted 11:49Z.
   Rollback: `vercel promote dpl_HCtYFa4vydYagNYYZX1uEQmrbKy1`; runtime rebuild from 636bece.

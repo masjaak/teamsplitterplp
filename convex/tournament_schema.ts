@@ -71,6 +71,7 @@ export const tournamentTables = {
     substituteProfileIds: v.array(v.id("profiles")),
     status: v.string(), // see tournament_squad_rules.ts
     rejectionReason: v.optional(v.string()),
+    holdReason: v.optional(v.string()),
     disputedByProfileIds: v.optional(v.array(v.id("profiles"))),
     participantId: v.optional(v.id("tournamentParticipants")),
     // Legacy captain-confirmed consent; invitation-era squads leave it unset.
@@ -86,6 +87,10 @@ export const tournamentTables = {
           expiresAt: v.number(),
           respondedAt: v.optional(v.number()),
           notifiedAt: v.optional(v.number()),
+          confirmationSource: v.optional(v.union(v.literal("member"), v.literal("admin"))),
+          adminConfirmedAt: v.optional(v.number()),
+          adminConfirmedBy: v.optional(v.string()),
+          adminConfirmationReason: v.optional(v.string()),
         }),
       ),
     ),

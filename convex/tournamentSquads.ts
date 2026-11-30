@@ -80,7 +80,13 @@ export const review = mutation({
   args: {
     adminToken: v.string(),
     squadId: v.id("tournamentSquads"),
-    decision: v.union(v.literal("approve"), v.literal("reject")),
+    decision: v.union(
+      v.literal("approve"),
+      v.literal("reject"),
+      v.literal("hold"),
+      v.literal("resume"),
+    ),
+    confirmPending: v.optional(v.boolean()),
     reason: v.optional(v.string()),
   },
   handler: reviewSquadHandler,

@@ -10,6 +10,21 @@ import {
 } from "./tournament_squad_rules";
 
 describe("squad status machine", () => {
+  // Review actions are available before fixtures; the handler guards tournament/roster locks.
+  it.each([
+    ["draft", "approve", "approved"],
+    ["draft", "reject", "rejected"],
+    ["draft", "hold", "held"],
+    ["pending", "hold", "held"],
+    ["approved", "hold", "held"],
+    ["held", "resume", "draft"],
+    ["held", "approve", "approved"],
+    ["held", "reject", "rejected"],
+    ["held", "withdraw", "withdrawn"],
+    ["pending", "finalize", "pending"],
+  ] as const)("review: %s + %s -> %s", (from, event, to) => {
+    expect(nextSquadStatus(from, event)).toBe(to);
+  });
   it.each([
     ["pending", "approve", "approved"],
     ["pending", "reject", "rejected"],
@@ -75,6 +90,11 @@ describe("squad roster", () => {
 });
 
 describe("squad invitation lifecycle (draft)", () => {
+  it("counts eight accepted current invitations despite a revoked history entry", () => {
+    const ids = Array.from({ length: 8 }, (_, i) => String(i));
+    const invitations = ids.map((profileId, i) => ({ profileId, role: i < 5 ? "player" : "substitute", status: "accepted", expiresAt: 999 }));
+    expect(squadReadiness({ playerProfileIds: ids.slice(0, 5), substituteProfileIds: ids.slice(5) }, [{ ...invitations[0], status: "revoked" }, ...invitations] as never, 0)).toMatchObject({ accepted: 8, total: 8, ready: true });
+  });
   it.each([
     ["draft", "finalize", "pending"],
     ["draft", "edit", "draft"],
@@ -86,12 +106,7 @@ describe("squad invitation lifecycle (draft)", () => {
   ] as const)("%s + %s -> %s", (from, event, to) => {
     expect(nextSquadStatus(from, event)).toBe(to);
   });
-  it.each([
-    ["draft", "approve"],
-    ["draft", "reject"],
-    ["pending", "finalize"],
-    ["withdrawn", "invite"],
-  ] as const)("rejects %s + %s", (from, event) => {
+  it.each([["withdrawn", "invite"]] as const)("rejects %s + %s", (from, event) => {
     expect(() => nextSquadStatus(from, event)).toThrow();
   });
 });
@@ -133,10 +148,24 @@ describe("invitation state machine", () => {
       status,
       expiresAt: 1e15,
     });
-    const all = [inv("a", "player", "accepted"), inv("b", "player", "accepted"), inv("c", "substitute", "accepted")];
+    const all = [
+      inv("a", "player", "accepted"),
+      inv("b", "player", "accepted"),
+      inv("c", "substitute", "accepted"),
+    ];
     expect(squadReadiness(roster as never, all as never, 0).ready).toBe(true);
-    expect(squadReadiness(roster as never, [...all.slice(0, 2), inv("c", "player", "accepted")] as never, 0).ready).toBe(false);
-    expect(squadReadiness(roster as never, [all[0], inv("b", "player", "pending"), all[2]] as never, 0)).toMatchObject({ ready: false, pending: 1 });
-    expect(squadReadiness(roster as never, [all[0], inv("b", "player", "rejected"), all[2]] as never, 0)).toMatchObject({ ready: false, rejected: 1 });
+    expect(
+      squadReadiness(
+        roster as never,
+        [...all.slice(0, 2), inv("c", "player", "accepted")] as never,
+        0,
+      ).ready,
+    ).toBe(false);
+    expect(
+      squadReadiness(roster as never, [all[0], inv("b", "player", "pending"), all[2]] as never, 0),
+    ).toMatchObject({ ready: false, pending: 1 });
+    expect(
+      squadReadiness(roster as never, [all[0], inv("b", "player", "rejected"), all[2]] as never, 0),
+    ).toMatchObject({ ready: false, rejected: 1 });
   });
 });

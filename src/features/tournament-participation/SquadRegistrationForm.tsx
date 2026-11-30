@@ -19,6 +19,7 @@ export type SquadInvitationRow = {
   status: InviteStatus;
   expiresAt: number;
   displayName: string;
+  confirmationSource?: "member" | "admin" | null;
 };
 export type IncomingInvitation = {
   squadId: string;
@@ -45,9 +46,17 @@ export type MySquad =
       squad: null | {
         _id: string;
         name: string;
-        status: "draft" | "pending" | "approved" | "rejected";
+        status: "draft" | "pending" | "held" | "approved" | "rejected";
+        holdReason?: string;
         consentModel: "invitation" | "captain_confirmed";
-        readiness: { accepted: number; pending: number; rejected: number; expired: number; total: number; ready: boolean };
+        readiness: {
+          accepted: number;
+          pending: number;
+          rejected: number;
+          expired: number;
+          total: number;
+          ready: boolean;
+        };
         invitations: SquadInvitationRow[];
         rejectionReason?: string;
         logoUrl: string | null;
@@ -59,7 +68,6 @@ export type MySquad =
         isCaptain: boolean;
       };
     };
-
 
 type SquadDraft = {
   name: string;
@@ -283,7 +291,9 @@ export function SquadForm({
           </span>
         )}
       </div>
-      <p className="plp-m-slide-meta">Pilih gambar dari galeri HP. Ukuran dan format akan disesuaikan otomatis.</p>
+      <p className="plp-m-slide-meta">
+        Pilih gambar dari galeri HP. Ukuran dan format akan disesuaikan otomatis.
+      </p>
 
       <p className="plp-m-field-label">
         Pemain utama {players.length}/{activePlayers} · Cadangan {substitutes.length}/

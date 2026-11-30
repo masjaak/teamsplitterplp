@@ -1,15 +1,24 @@
 import { ConvexError } from "convex/values";
 
 // Squad registration state machine.
-// draft    --finalize--> pending   (PIC, only when every roster invitation is accepted)
+// draft    --finalize--> pending   (automatic last acceptance; PIC compatibility retained)
 // any live --invite----> draft     (roster/role change needs fresh member consent)
-// pending  --approve--> approved   (admin, capacity-checked)
-// pending  --reject---> rejected   (admin, reason required)
+// draft|pending|held --approve--> approved (admin, pending-only consent override, all guards)
+// draft|pending|held|approved --reject--> rejected (admin reason; approved requires no fixtures)
+// draft|pending|approved --hold--> held (admin reason; approved requires no fixtures)
+// held --resume--> draft|pending (pending only when ready and eligible)
 // any live --edit-----> pending    (captain change needs fresh review)
 // approved --dispute--> pending    (a listed member reports wrong inclusion)
 // live     --withdraw-> withdrawn  (terminal; captain may register anew)
 // "Ready to submit" is derived (squadReadiness); "roster locked" is derived from tournament status.
-export const SQUAD_STATUSES = ["draft", "pending", "approved", "rejected", "withdrawn"] as const;
+export const SQUAD_STATUSES = [
+  "draft",
+  "pending",
+  "held",
+  "approved",
+  "rejected",
+  "withdrawn",
+] as const;
 export type SquadStatus = (typeof SQUAD_STATUSES)[number];
 export type SquadEvent =
   | "approve"
@@ -18,10 +27,20 @@ export type SquadEvent =
   | "dispute"
   | "withdraw"
   | "invite"
-  | "finalize";
+  | "finalize"
+  | "hold"
+  | "resume";
 
 const TRANSITIONS: Record<SquadStatus, Partial<Record<SquadEvent, SquadStatus>>> = {
-  draft: { edit: "draft", invite: "draft", finalize: "pending", withdraw: "withdrawn" },
+  draft: {
+    edit: "draft",
+    invite: "draft",
+    finalize: "pending",
+    withdraw: "withdrawn",
+    approve: "approved",
+    reject: "rejected",
+    hold: "held",
+  },
   pending: {
     invite: "draft",
     approve: "approved",
@@ -29,8 +48,18 @@ const TRANSITIONS: Record<SquadStatus, Partial<Record<SquadEvent, SquadStatus>>>
     edit: "pending",
     dispute: "pending",
     withdraw: "withdrawn",
+    hold: "held",
+    finalize: "pending",
   },
-  approved: { invite: "draft", edit: "pending", dispute: "pending", withdraw: "withdrawn", reject: "rejected" },
+  held: { resume: "draft", approve: "approved", reject: "rejected", withdraw: "withdrawn" },
+  approved: {
+    invite: "draft",
+    edit: "pending",
+    dispute: "pending",
+    withdraw: "withdrawn",
+    reject: "rejected",
+    hold: "held",
+  },
   rejected: { edit: "pending", invite: "draft" },
   withdrawn: {},
 };
@@ -85,6 +114,8 @@ export type SquadInvitation = {
   expiresAt: number;
   respondedAt?: number;
   notifiedAt?: number;
+  confirmationSource?: "member" | "admin";
+  adminConfirmedAt?: number;
 };
 
 const INVITE_TRANSITIONS: Record<InviteStatus, Partial<Record<InviteEvent, InviteStatus>>> = {
@@ -111,6 +142,12 @@ export function effectiveInviteStatus(
   invite: Pick<SquadInvitation, "status" | "expiresAt">,
   now: number,
 ): InviteStatus {
+  if (
+    invite.status === "pending" &&
+    "adminConfirmedAt" in invite &&
+    invite.adminConfirmedAt !== undefined
+  )
+    return "accepted";
   return invite.status === "pending" && now > invite.expiresAt ? "expired" : invite.status;
 }
 
@@ -125,7 +162,9 @@ export function squadReadiness(
     ...squad.substituteProfileIds.map((id) => [String(id), "substitute"] as [string, InviteRole]),
   ];
   for (const [id, role] of roster) {
-    const invite = invitations.find((row) => String(row.profileId) === id && row.role === role);
+    const invite = [...invitations]
+      .reverse()
+      .find((row) => String(row.profileId) === id && row.role === role);
     const status = invite ? effectiveInviteStatus(invite, now) : "pending";
     if (status === "accepted") counts.accepted++;
     else if (status === "rejected" || status === "revoked") counts.rejected++;

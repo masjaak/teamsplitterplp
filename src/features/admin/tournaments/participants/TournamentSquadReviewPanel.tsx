@@ -5,6 +5,13 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { adminMutation, getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
@@ -13,10 +20,22 @@ type Member = { _id: string; ingameNickname: string };
 type SquadRow = {
   _id: string;
   name: string;
-  status: "draft" | "pending" | "approved" | "rejected" | "withdrawn";
+  status: "draft" | "pending" | "held" | "approved" | "rejected" | "withdrawn";
   consentModel?: "invitation" | "captain_confirmed";
-  readiness?: { accepted: number; total: number; ready: boolean };
-  invitations?: { profileId: string; role: string; status: string }[];
+  readiness?: {
+    accepted: number;
+    total: number;
+    ready: boolean;
+    rejected?: number;
+    expired?: number;
+  };
+  invitations?: {
+    profileId: string;
+    role: string;
+    status: string;
+    confirmationSource?: string | null;
+  }[];
+  holdReason?: string;
   rejectionReason?: string;
   logoUrl: string | null;
   captain: Member | null;
@@ -40,9 +59,10 @@ const STATUS: Record<
   { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
 > = {
   draft: { label: "Menunggu konfirmasi pemain", variant: "outline" },
-  pending: { label: "Pending review", variant: "secondary" },
-  approved: { label: "Approved", variant: "default" },
-  rejected: { label: "Rejected", variant: "destructive" },
+  pending: { label: "Menunggu persetujuan Admin", variant: "secondary" },
+  held: { label: "Ditahan", variant: "outline" },
+  approved: { label: "Disetujui", variant: "default" },
+  rejected: { label: "Ditolak", variant: "destructive" },
   withdrawn: { label: "Withdrawn", variant: "outline" },
 };
 
@@ -57,6 +77,8 @@ export function TournamentSquadReviewPanel({ tournamentId }: { tournamentId: str
   const [openId, setOpenId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [approval, setApproval] = useState<SquadRow | null>(null);
+  const [approvalNote, setApprovalNote] = useState("");
 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -73,9 +95,22 @@ export function TournamentSquadReviewPanel({ tournamentId }: { tournamentId: str
     return <p className="text-sm text-[var(--ink-muted)]">Memuat squad…</p>;
   }
 
-  async function review(squadId: string, decision: "approve" | "reject") {
+  async function review(
+    squadId: string,
+    decision: "approve" | "reject" | "hold" | "resume",
+    confirmPending = false,
+  ) {
     if (decision === "reject" && !reason.trim()) {
       toast.error("Isi alasan penolakan.");
+      return;
+    }
+    if (decision === "hold" && !reason.trim()) {
+      toast.error("Isi alasan penahanan.");
+      return;
+    }
+    const note = decision === "approve" ? approvalNote.trim() : reason.trim();
+    if (confirmPending && !note) {
+      toast.error("Isi catatan persetujuan admin.");
       return;
     }
     setBusy(true);
@@ -83,9 +118,12 @@ export function TournamentSquadReviewPanel({ tournamentId }: { tournamentId: str
       await adminMutation(anyApi.tournamentSquads.review, {
         squadId,
         decision,
-        reason: decision === "reject" ? reason.trim() : undefined,
+        reason: note || undefined,
+        ...(confirmPending ? { confirmPending: true } : {}),
       });
-      toast.success(decision === "approve" ? "Squad disetujui." : "Squad ditolak.");
+      toast.success("Status squad diperbarui.");
+      setApproval(null);
+      setApprovalNote("");
       setReason("");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Review squad gagal."));
@@ -104,7 +142,8 @@ export function TournamentSquadReviewPanel({ tournamentId }: { tournamentId: str
           <p className="text-sm text-[var(--ink-muted)]">
             Approved {data.approvedCount}
             {data.capacity !== null ? ` / ${data.capacity}` : ""} · pending review{" "}
-            {data.pendingReviewCount ?? 0} · menunggu konfirmasi pemain {data.awaitingMembersCount ?? 0}
+            {data.pendingReviewCount ?? 0} · menunggu konfirmasi pemain{" "}
+            {data.awaitingMembersCount ?? 0}
             {data.capacity !== null
               ? ` · sisa ${Math.max(0, data.capacity - data.approvedCount)} slot`
               : ""}
@@ -143,7 +182,7 @@ export function TournamentSquadReviewPanel({ tournamentId }: { tournamentId: str
             : "Tidak ada squad yang cocok."}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-[var(--line)]">
+        <div className="relative overflow-x-auto rounded-2xl border border-[var(--line)]">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-[var(--surface-frame)] text-left text-xs uppercase text-[var(--ink-muted)]">
               <tr>
@@ -171,12 +210,69 @@ export function TournamentSquadReviewPanel({ tournamentId }: { tournamentId: str
                   reason={reason}
                   onReason={setReason}
                   onReview={review}
+                  onApprove={() => {
+                    setApproval(row);
+                    setApprovalNote("");
+                  }}
                 />
               ))}
             </tbody>
           </table>
         </div>
       )}
+      <Dialog
+        open={approval !== null}
+        onOpenChange={(open) => {
+          if (!open && !busy) setApproval(null);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Setujui {approval?.name}</DialogTitle>
+            <DialogDescription>
+              Squad menjadi peserta resmi dan memakai satu slot kompetisi. PIC dan pemain akan
+              menerima pemberitahuan.
+            </DialogDescription>
+          </DialogHeader>
+          {approval && (
+            <>
+              <p>PIC: {approval.captain?.ingameNickname ?? "-"}</p>
+              <ul className="space-y-2">
+                {[...approval.players, ...approval.substitutes].map((member) => (
+                  <li key={member._id}>
+                    {member.ingameNickname} ·{" "}
+                    {approval.players.includes(member) ? "Utama" : "Cadangan"}
+                    <InviteNote
+                      row={approval}
+                      id={member._id}
+                      role={approval.players.includes(member) ? "player" : "substitute"}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {!approval.readiness?.ready && (
+                <p className="text-sm">
+                  Admin mengonfirmasi atas nama pemain yang masih menunggu. Ini dicatat sebagai
+                  konfirmasi Admin, bukan penerimaan oleh pemain. Undangan ditolak, dibatalkan, atau
+                  kedaluwarsa harus diselesaikan terlebih dahulu.
+                </p>
+              )}
+              <label htmlFor="squad-approval-note">Catatan persetujuan admin</label>
+              <Input
+                id="squad-approval-note"
+                value={approvalNote}
+                onChange={(e) => setApprovalNote(e.target.value)}
+              />
+              <Button
+                disabled={busy || (!approval.readiness?.ready && !approvalNote.trim())}
+                onClick={() => review(approval._id, "approve", !approval.readiness?.ready)}
+              >
+                Konfirmasi persetujuan
+              </Button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
@@ -190,10 +286,16 @@ function SquadTableRow(props: {
   busy: boolean;
   reason: string;
   onReason: (value: string) => void;
-  onReview: (squadId: string, decision: "approve" | "reject") => void;
+  onReview: (squadId: string, decision: "approve" | "reject" | "hold" | "resume") => void;
+  onApprove: () => void;
 }) {
   const { row } = props;
-  const status = STATUS[row.status];
+  const status =
+    row.status === "draft" && (row.readiness?.rejected || row.readiness?.expired)
+      ? { label: "Perlu perbaikan roster", variant: "destructive" as const }
+      : row.status === "draft" && row.readiness?.ready
+        ? STATUS.pending
+        : STATUS[row.status];
   return (
     <>
       <tr className="border-t border-[var(--line)] align-middle">
@@ -221,6 +323,11 @@ function SquadTableRow(props: {
         </td>
         <td className="p-3">
           <Badge variant={status.variant}>{status.label}</Badge>
+          {row.readiness && (
+            <p>
+              {row.readiness.accepted}/{row.readiness.total} konfirmasi
+            </p>
+          )}
           {row.disputedCount > 0 && (
             <Badge variant="destructive" className="ml-1">
               {row.disputedCount} laporan roster
@@ -284,28 +391,42 @@ function SquadTableRow(props: {
               {row.consentModel === "captain_confirmed"
                 ? "Pendaftaran lama: persetujuan dikonfirmasi kapten (tanpa undangan)."
                 : row.readiness
-                  ? `${row.readiness.accepted} dari ${row.readiness.total} pemain menerima undangan.`
+                  ? `${row.readiness.accepted} dari ${row.readiness.total} konfirmasi efektif.`
                   : null}
             </p>
             {row.rejectionReason && (
               <p className="text-sm">Alasan penolakan: {row.rejectionReason}</p>
             )}
-            {props.canReview && (row.status === "pending" || row.status === "approved") && (
+            {row.holdReason && <p>Alasan ditahan: {row.holdReason}</p>}
+            {props.canReview && ["draft", "pending", "approved", "held"].includes(row.status) && (
               <div className="flex flex-wrap items-center gap-2">
-                {row.status === "pending" && (
+                {row.status !== "approved" && (
                   <Button
                     type="button"
                     size="sm"
                     disabled={props.busy || props.full}
                     title={props.full ? "Kuota squad sudah penuh" : undefined}
-                    onClick={() => props.onReview(row._id, "approve")}
+                    onClick={props.onApprove}
                   >
                     Approve
                   </Button>
                 )}
+                {row.status === "held" ? (
+                  <Button disabled={props.busy} onClick={() => props.onReview(row._id, "resume")}>
+                    Lanjutkan review
+                  </Button>
+                ) : (
+                  <Button
+                    disabled={props.busy}
+                    variant="outline"
+                    onClick={() => props.onReview(row._id, "hold")}
+                  >
+                    Hold
+                  </Button>
+                )}
                 <Input
                   aria-label={`Alasan penolakan ${row.name}`}
-                  placeholder="Alasan penolakan"
+                  placeholder="Alasan penolakan / penahanan"
                   value={props.reason}
                   onChange={(event) => props.onReason(event.target.value)}
                   className="w-64"
@@ -336,7 +457,16 @@ const INVITE_NOTE: Record<string, string> = {
 };
 
 function InviteNote({ row, id, role }: { row: SquadRow; id: string; role: string }) {
-  const invite = row.invitations?.find((item) => item.profileId === id && item.role === role);
+  const invite = [...(row.invitations ?? [])]
+    .reverse()
+    .find((item) => item.profileId === id && item.role === role);
   if (!invite) return null;
-  return <span className="text-[var(--ink-muted)]"> · {INVITE_NOTE[invite.status] ?? invite.status}</span>;
+  if (invite.confirmationSource === "admin")
+    return <span className="text-[var(--ink-muted)]"> · dikonfirmasi Admin</span>;
+  return (
+    <span className="text-[var(--ink-muted)]">
+      {" "}
+      · {INVITE_NOTE[invite.status] ?? invite.status}
+    </span>
+  );
 }

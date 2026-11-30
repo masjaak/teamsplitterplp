@@ -15,6 +15,7 @@ import {
 const STATUS_LABEL = {
   draft: "Menunggu konfirmasi pemain",
   pending: "Menunggu review admin",
+  held: "Ditahan",
   approved: "Disetujui — squad masuk turnamen",
   rejected: "Ditolak",
 } as const;
@@ -188,6 +189,11 @@ function SquadPanel({
       {squad.status === "rejected" && squad.rejectionReason && (
         <p className="plp-m-body-secondary">Alasan: {squad.rejectionReason}</p>
       )}
+      {squad.status === "held" && (
+        <p className="plp-m-body-secondary">
+          Alasan: {squad.holdReason ?? "Menunggu keputusan Admin"}
+        </p>
+      )}
       {squad.disputedCount > 0 && (
         <p className="plp-m-body-secondary">
           {squad.disputedCount} pemain melaporkan tidak seharusnya ada di roster. Kapten perlu
@@ -224,7 +230,7 @@ function SquadPanel({
       )}
       {squad.consentModel === "invitation" && (
         <p className="plp-m-slide-meta" data-testid="squad-readiness">
-          {squad.readiness.accepted} dari {squad.readiness.total} pemain menerima undangan
+          {squad.readiness.accepted} dari {squad.readiness.total} konfirmasi efektif
           {squad.readiness.pending ? ` · ${squad.readiness.pending} menunggu` : ""}
           {squad.readiness.rejected ? ` · ${squad.readiness.rejected} menolak` : ""}
           {squad.readiness.expired ? ` · ${squad.readiness.expired} kedaluwarsa` : ""}
@@ -235,7 +241,7 @@ function SquadPanel({
           Slot tersisa: {slotsLeft} dari {mine.capacity}. Status pending belum menjamin slot.
         </p>
       )}
-      {mine.canEdit && (
+      {mine.canEdit && squad.status !== "held" && (
         <div className="plp-m-reg-actions">
           {squad.isCaptain ? (
             <>
@@ -259,7 +265,9 @@ function SquadPanel({
                 className="plp-m-btn plp-m-btn--secondary"
                 onClick={() => setEditing(true)}
               >
-                {squad.readiness.rejected || squad.readiness.expired ? "Ganti pemain" : "Edit squad"}
+                {squad.readiness.rejected || squad.readiness.expired
+                  ? "Ganti pemain"
+                  : "Edit squad"}
               </button>
               <button
                 type="button"
@@ -319,9 +327,9 @@ function RosterList({
       <p className="plp-m-field-label">{title}</p>
       <ul className="plp-m-player-list">
         {members.map((player) => {
-          const invite = squad.invitations.find(
-            (row) => row.profileId === player._id && row.role === role,
-          );
+          const invite = [...squad.invitations]
+            .reverse()
+            .find((row) => row.profileId === player._id && row.role === role);
           const canResend =
             squad.isCaptain && invite && ["pending", "expired", "rejected"].includes(invite.status);
           return (
@@ -330,7 +338,10 @@ function RosterList({
               {invite && (
                 <span className="plp-m-slide-meta" data-invite-status={invite.status}>
                   {" "}
-                  · {INVITE_LABEL[invite.status]}
+                  ·{" "}
+                  {invite.confirmationSource === "admin"
+                    ? "Dikonfirmasi Admin atas nama pemain"
+                    : INVITE_LABEL[invite.status]}
                 </span>
               )}
               {canResend && (

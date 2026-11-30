@@ -3,6 +3,16 @@
 Checkpoint: 2026-11-30, Codex takeover. This file supersedes historical deployment
 labels in older handoff entries. Release C is **IN PROGRESS**.
 
+## Current squad P0 candidate (2026-11-30)
+
+- Stable full suite PASS 4978/4978; production build PASS; fixture UI PASS six exact requested widths, overflow 0. Route smoke running; official release gate and deployment pending. Current production runtime v26 unchanged.
+
+- IMPLEMENTED: automatic review readiness; global Approve/Hold/Reject/resume; pending-only Admin confirmation with stored member response preserved; configured limits, eligibility/exclusivity/capacity and fixture locks; roster/PIC notifications; member status readback; legacy compatibility.
+- Targeted regression PASS 97 tests; additional invitation-history display test reproduced RED and fixed. Typecheck and production build PASS. Official release gates / production deployment pending.
+- PROD authenticated read-only inspection: preserved `squadclash`, 11 registrations, four fully confirmed drafts lacking review actions. No approvals or other event mutations performed.
+- Owner requested PROD focus; DEV Clerk/E2E deferred, not passed.
+- Recovery review PASS: Event Hub 71 focused tests; design branch plus unfinished Player Badges 37 tests. Not yet integrated. Fixture QA is distinct from authenticated journeys.
+
 ## Recovered baseline
 
 - Canonical checkout/branch: `teamsplitterplp-hermes-release`, `production/plp-canonical`.

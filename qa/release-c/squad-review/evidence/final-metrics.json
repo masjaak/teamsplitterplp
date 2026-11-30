@@ -1,0 +1,80 @@
+[
+  {
+    "requestedWidth": 1440,
+    "actualWidth": 1440,
+    "documentWidth": 1440,
+    "overflow": 0,
+    "dialog": {
+      "left": 469.4126281738281,
+      "right": 970.58740234375,
+      "width": 501.1747741699219,
+      "clientWidth": 510,
+      "scrollWidth": 510
+    }
+  },
+  {
+    "requestedWidth": 1024,
+    "actualWidth": 1024,
+    "documentWidth": 1024,
+    "overflow": 0,
+    "dialog": {
+      "left": 256,
+      "right": 768,
+      "width": 512,
+      "clientWidth": 510,
+      "scrollWidth": 510
+    }
+  },
+  {
+    "requestedWidth": 768,
+    "actualWidth": 768,
+    "documentWidth": 768,
+    "overflow": 0,
+    "dialog": {
+      "left": 128,
+      "right": 640,
+      "width": 512,
+      "clientWidth": 510,
+      "scrollWidth": 510
+    }
+  },
+  {
+    "requestedWidth": 390,
+    "actualWidth": 390,
+    "documentWidth": 390,
+    "overflow": 0,
+    "dialog": {
+      "left": 0,
+      "right": 390,
+      "width": 390,
+      "clientWidth": 388,
+      "scrollWidth": 388
+    }
+  },
+  {
+    "requestedWidth": 360,
+    "actualWidth": 360,
+    "documentWidth": 360,
+    "overflow": 0,
+    "dialog": {
+      "left": 0,
+      "right": 360,
+      "width": 360,
+      "clientWidth": 358,
+      "scrollWidth": 358
+    }
+  },
+  {
+    "requestedWidth": 320,
+    "actualWidth": 320,
+    "documentWidth": 320,
+    "overflow": 0,
+    "dialog": {
+      "left": 0,
+      "right": 320,
+      "width": 320,
+      "clientWidth": 318,
+      "scrollWidth": 318
+    }
+  }
+]
