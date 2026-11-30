@@ -53,10 +53,10 @@ data, active Squad Clash and permissions must remain compatible.
 | Squad Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing registration card deployed | squad registration feature |
 | Match Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing board deployed | canonical matches |
 | Event Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing list deployed | existing event URL |
-| Team logo upload | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | reuse shared logo/media rules |
+| Team logo upload | IMPLEMENTED | TESTED (publish + updateTeamDetails) | NOT STARTED | DEPLOYED | DEPLOYED runtime v23 + `dpl_HCtYFa4v` | draft logoStorageId -> catalogIdentity.logoSrc |
 | Team Splitter regression | IMPLEMENTED (existing draft) | NOT STARTED (fresh run) | NOT STARTED | DEPLOYED (handoff) | DEPLOYED (handoff) | `a33e9ba`, `team_draft_rules.ts` |
 | Bracket integration | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | existing engine deployed | canonical stage/match records |
-| Format compatibility | IN PROGRESS | existing four-format matrix | NOT STARTED | NOT STARTED | six formats exposed | expand 6 × registration/mode |
+| Format compatibility | IMPLEMENTED | all six formats full playthrough (RR->DE added) | NOT STARTED | NOT STARTED | six formats exposed | expand 6 × registration/mode |
 | Additional justified presets | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | Squad Clash exists | optional only if justified |
 | Notifications | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | existing notifications deployed | `NOTIFICATION-FLOW.md` |
 | Legacy cleanup / event purge | IMPLEMENTED | TESTED (event_purge 7, roomSelection 4, gates 10/10) | VERIFIED (PROD admin UI) | DEPLOYED | DEPLOYED runtime v19 + `dpl_61inLJpD`; 11 events purged, c4g5jm archived | handoff 2026-11-30 |

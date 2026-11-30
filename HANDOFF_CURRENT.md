@@ -1,5 +1,28 @@
 # HANDOFF_CURRENT.md
 
+## Release C continuation — PRODUCTION (2026-11-30 late, Claude Code)
+- Live: PROD plp-runtime v23 (HEAD of production/plp-canonical), Vercel `dpl_HCtYFa4vydYagNYYZX1uEQmrbKy1`.
+  The owner has since created the official event `squadclash` (Open); agents must not modify it.
+- INCIDENT 15:3x WIB+: after runtime redeploy v21, PROD Postgres hit 53300 (connection slots
+  exhausted); every runtime query returned Server Error for ~10 min until isolates drained. Code was not
+  the cause (v20 rollback also failed). Fix: `idle_timeout: 20` on the runtime pool (supabase/runtime/index.ts).
+  Each deploy still produces ~30 s of errors while old isolates release slots: deploy outside peak
+  registration hours and watch `rooms:getRoomByCode` until stable. Consider the Supavisor pooler URL.
+- Shipped: spent p5ju44 exception removed; Member Home "Undangan Squad"
+  (`tournamentSquads.listMyPendingInvitations`); Team Splitter team logo upload (draft `logoStorageId`,
+  optimizeLogoImage, 2 MB, copied to `catalogIdentity.logoSrc` at publish; `generateTeamLogoUploadUrl`);
+  event-completion notification to all participants (deduped, deep link); Round Robin -> Double
+  Elimination playthrough test (all six formats now have full simulations). Gates 10/10, 4919 tests.
+- Cleanup debt: recovery snapshot moved to `~/Documents/PAKLOGINPAK/backups/release-c/` (chmod 600,
+  sha256 8d98eb76...). 108 July orphan rows belong to 6 rooms deleted before the Supabase migration (absent
+  from compat snapshot, no registrations or audit rows, unreachable by any consumer): left in place.
+  /about shows 1,005 members / 0 active rooms = DB at check time; deleted URLs show "Room mabar tidak ditemukan".
+- NOT DONE: remaining Admin Pencil page groups (14 x 6 widths), Event Hub card redesign, schedule-change /
+  cancellation / group-assignment notifications, acceptance runs A/B, Team Splitter logo browser test.
+- DEV E2E blocker unchanged. Owner action (once): put the DEV Clerk secret key (instance renewing-colt-76)
+  in a local gitignored `.env.e2e.local` as CLERK_SECRET_KEY, OR disable Bot sign-up protection on that DEV
+  instance. The script then needs a Backend-API user-creation path (not yet written).
+
 ## Release C event cleanup — PRODUCTION (2026-11-30, Claude Code)
 - Deleting dummy events was broken for three reasons: (1) plain rooms (no tournament) never
   appear in the tournament-based Event Management list, so a trashed plain room could not be
