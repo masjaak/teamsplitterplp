@@ -26,6 +26,8 @@ import {
 } from "@/lib/admin-access-state";
 import { resolveAdminListState } from "@/lib/admin-management-state";
 import { extractErrorMessage } from "@/lib/errors";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ADMIN_TAB, ADMIN_TAB_LIST, AdminNote, AdminPageHeader } from "../shared/AdminPage";
 import { type GeneratedInvite } from "./model";
 import { AdminProfileSecuritySection } from "./AdminProfileSecuritySection";
 import { AdminInvitationSections } from "./AdminInvitationSections";
@@ -248,14 +250,11 @@ export function AdminManagementPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
-      <header>
-        <p className="eyebrow">Kelola Admin</p>
-        <h1 className="hero-display-md">AKUN ADMIN</h1>
-        <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-          Kelola akun Admin, PIN Undangan Admin, dan akses section operasional.
-        </p>
-      </header>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <AdminPageHeader
+        title="Kelola admin"
+        description="Kelola akun Admin, PIN Undangan Admin, dan akses section operasional."
+      />
 
       {pageState === "loading" && (
         <div className="soft-card p-4 text-sm text-[var(--ink-muted)]">
@@ -287,49 +286,67 @@ export function AdminManagementPage() {
       )}
 
       {isSuperadmin && (
-        <>
-          <AdminProfileSecuritySection
-            myProfile={myProfile}
-            profileError={profileError}
-            profileForm={profileForm}
-            setProfileForm={setProfileForm}
-            profileBusy={profileBusy}
-            onSaveProfile={saveProfile}
-            passwordForm={passwordForm}
-            setPasswordForm={setPasswordForm}
-            passwordBusy={passwordBusy}
-            onSavePassword={savePassword}
-          />
-
-          <AdminInvitationSections
-            invites={invites}
-            inviteError={inviteError}
-            generatedInvite={generatedInvite}
-            selectedPermissions={selectedPermissions}
-            setSelectedPermissions={setSelectedPermissions}
-            expiryDays={expiryDays}
-            setExpiryDays={setExpiryDays}
-            busy={busy}
-            onGenerateInvite={generateInvite}
-            onCopyInvite={copyInvite}
-            onRevokeInvite={handleRevokeInvite}
-          />
-
-          <AdminAccessManagementSection
-            adminListState={adminListState}
-            accessRows={accessRows}
-            onLoadAdminList={loadAdminList}
-            expandedAccessId={expandedAccessId}
-            setExpandedAccessId={setExpandedAccessId}
-            grantCap={grantCap}
-            setGrantCap={setGrantCap}
-            onActivate={handleActivate}
-            onDisable={handleDisable}
-            onDelete={handleDelete}
-            onGrant={handleGrant}
-            onRevoke={handleRevoke}
-          />
-        </>
+        <Tabs defaultValue="account" className="space-y-6">
+          <AdminNote title="Khusus Superadmin">
+            Akses pengelolaan admin tidak dapat dibagikan melalui capability biasa.
+          </AdminNote>
+          <TabsList className={ADMIN_TAB_LIST} aria-label="Bagian Kelola admin">
+            <TabsTrigger value="account" className={ADMIN_TAB}>
+              Akun saya
+            </TabsTrigger>
+            <TabsTrigger value="invites" className={ADMIN_TAB}>
+              Undangan
+            </TabsTrigger>
+            <TabsTrigger value="access" className={ADMIN_TAB}>
+              Hak akses
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="account">
+            <AdminProfileSecuritySection
+              myProfile={myProfile}
+              profileError={profileError}
+              profileForm={profileForm}
+              setProfileForm={setProfileForm}
+              profileBusy={profileBusy}
+              onSaveProfile={saveProfile}
+              passwordForm={passwordForm}
+              setPasswordForm={setPasswordForm}
+              passwordBusy={passwordBusy}
+              onSavePassword={savePassword}
+            />
+          </TabsContent>
+          <TabsContent value="invites" className="space-y-8">
+            <AdminInvitationSections
+              invites={invites}
+              inviteError={inviteError}
+              generatedInvite={generatedInvite}
+              selectedPermissions={selectedPermissions}
+              setSelectedPermissions={setSelectedPermissions}
+              expiryDays={expiryDays}
+              setExpiryDays={setExpiryDays}
+              busy={busy}
+              onGenerateInvite={generateInvite}
+              onCopyInvite={copyInvite}
+              onRevokeInvite={handleRevokeInvite}
+            />
+          </TabsContent>
+          <TabsContent value="access">
+            <AdminAccessManagementSection
+              adminListState={adminListState}
+              accessRows={accessRows}
+              onLoadAdminList={loadAdminList}
+              expandedAccessId={expandedAccessId}
+              setExpandedAccessId={setExpandedAccessId}
+              grantCap={grantCap}
+              setGrantCap={setGrantCap}
+              onActivate={handleActivate}
+              onDisable={handleDisable}
+              onDelete={handleDelete}
+              onGrant={handleGrant}
+              onRevoke={handleRevoke}
+            />
+          </TabsContent>
+        </Tabs>
       )}
     </div>
   );

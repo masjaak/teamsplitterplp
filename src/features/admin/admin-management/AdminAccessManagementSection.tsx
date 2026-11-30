@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { AdminAccess } from "@/lib/admin-auth";
 import type { AdminListState } from "@/lib/admin-management-state";
 import { capabilityLabel, INVITE_CAPABILITIES } from "./model";
+import { AdminRecordTable } from "../shared/AdminPage";
 
 type Props = {
   adminListState: AdminListState;
@@ -35,6 +36,10 @@ export function AdminAccessManagementSection(props: Props) {
     onRevoke: handleRevoke,
   } = props;
 
+  const open = accessRows?.find(
+    (access) => access.adminId === expandedAccessId && access.role !== "superadmin",
+  );
+
   return (
     <section className="space-y-3">
       <div>
@@ -43,61 +48,53 @@ export function AdminAccessManagementSection(props: Props) {
           Perubahan akses berlaku server-side segera.
         </p>
       </div>
-      <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-        {adminListState === "loading" ? (
-          <div className="p-4 text-sm text-[var(--ink-muted)]">Memuat daftar Admin…</div>
-        ) : adminListState === "error" ? (
-          <div className="flex flex-wrap items-center gap-3 p-4 text-sm text-[var(--ink-muted)]">
-            <span>Daftar Admin gagal dimuat.</span>
-            <button
-              type="button"
-              onClick={() => void loadAdminList()}
-              className="soft-button-secondary text-xs"
-            >
-              Coba Lagi
-            </button>
-          </div>
-        ) : adminListState === "empty" ? (
-          <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada Admin lain.</div>
-        ) : (
-          accessRows?.map((access) => {
-            const expanded = expandedAccessId === access.adminId;
-            const isSuperadminRow = access.role === "superadmin";
-            const hasAccess = Boolean(access.accessId);
-            const roleLabel = isSuperadminRow
-              ? "Superadmin"
-              : access.role === "admin"
-                ? "Admin"
-                : "Belum dikonfigurasi";
-            return (
-              <div key={access.adminId} className="border-b border-[var(--line)] last:border-0">
-                <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-[var(--ink)]">
-                      {access.label || access.username}
-                      <span className="ml-1 text-xs font-normal text-[var(--ink-muted)]">
-                        @{access.username}
-                      </span>
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
-                        {roleLabel}
-                      </span>
-                      <span className="rounded-full bg-[var(--surface-frame)] px-2 py-0.5 font-semibold text-[var(--ink-secondary)]">
-                        {access.status === "unconfigured" ? "Belum dikonfigurasi" : access.status}
-                      </span>
-                      <span className="text-[var(--ink-muted)]">
-                        {isSuperadminRow
-                          ? "Semua Section"
-                          : access.status === "unconfigured"
-                            ? "Belum dikonfigurasi"
-                            : hasAccess
-                              ? `${access.permissions.length} section`
-                              : "Belum ada section"}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+      {adminListState === "error" ? (
+        <div className="flex flex-wrap items-center gap-3 p-4 text-sm text-[var(--ink-muted)]">
+          <span>Daftar Admin gagal dimuat.</span>
+          <button
+            type="button"
+            onClick={() => void loadAdminList()}
+            className="soft-button-secondary text-xs"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      ) : (
+        <AdminRecordTable<AdminAccess>
+          label="Akun admin"
+          template="minmax(0,1.4fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,1.6fr)"
+          loadingText="Memuat daftar Admin…"
+          emptyText="Belum ada Admin lain."
+          rows={adminListState === "loading" ? undefined : (accessRows ?? [])}
+          rowKey={(access) => access.adminId}
+          columns={[
+            {
+              header: "Akun",
+              kind: "title",
+              cell: (access) => (
+                <>
+                  {access.label || access.username}
+                  <span className="ml-1 text-xs font-normal text-[var(--ink-muted)]">
+                    @{access.username}
+                  </span>
+                </>
+              ),
+            },
+            { header: "Akses", cell: accessSummary },
+            {
+              header: "Status",
+              cell: (access) =>
+                access.status === "unconfigured" ? "Belum dikonfigurasi" : access.status,
+            },
+            {
+              header: "Aksi",
+              kind: "actions",
+              cell: (access) => {
+                const expanded = expandedAccessId === access.adminId;
+                const isSuperadminRow = access.role === "superadmin";
+                const hasAccess = Boolean(access.accessId);
+                return (
+                  <>
                     {!isSuperadminRow &&
                       hasAccess &&
                       (access.status === "active" ? (
@@ -135,66 +132,73 @@ export function AdminAccessManagementSection(props: Props) {
                         <Key className="h-3.5 w-3.5" /> {expanded ? "Tutup" : "Kelola"}
                       </button>
                     )}
-                  </div>
-                </div>
-                {expanded && !isSuperadminRow && (
-                  <div className="border-t border-[var(--line)] bg-[var(--surface-frame)] px-4 py-4">
-                    <p className="mb-2 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                      Section yang diizinkan
-                    </p>
-                    <div className="mb-4 flex flex-wrap gap-1.5">
-                      {access.permissions.length === 0 ? (
-                        <span className="text-xs text-[var(--ink-muted)]">Tidak ada</span>
-                      ) : (
-                        access.permissions.map((capability) => (
-                          <span
-                            key={capability}
-                            className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700"
-                          >
-                            {capabilityLabel(capability)}
-                            <button
-                              type="button"
-                              onClick={() => void handleRevoke(access.accessId!, capability)}
-                              className="ml-0.5 text-blue-400 hover:text-blue-700"
-                              title="Cabut akses"
-                            >
-                              ×
-                            </button>
-                          </span>
-                        ))
-                      )}
-                    </div>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <select
-                        value={grantCap}
-                        onChange={(event) => setGrantCap(event.target.value)}
-                        className="soft-input text-xs"
-                      >
-                        <option value="">Pilih section…</option>
-                        {INVITE_CAPABILITIES.filter(
-                          (capability) => !access.permissions.includes(capability.id),
-                        ).map((capability) => (
-                          <option key={capability.id} value={capability.id}>
-                            {capability.label}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => void handleGrant(access.accessId!)}
-                        disabled={!grantCap}
-                        className="soft-button-secondary inline-flex items-center justify-center gap-1.5 text-xs"
-                      >
-                        <Key className="h-3.5 w-3.5" /> Beri Akses
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
-      </div>
+                  </>
+                );
+              },
+            },
+          ]}
+        />
+      )}
+      {open && (
+        <div className="rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-4">
+          <p className="mb-2 text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            Section yang diizinkan · @{open.username}
+          </p>
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {open.permissions.length === 0 ? (
+              <span className="text-xs text-[var(--ink-muted)]">Tidak ada</span>
+            ) : (
+              open.permissions.map((capability) => (
+                <span
+                  key={capability}
+                  className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700"
+                >
+                  {capabilityLabel(capability)}
+                  <button
+                    type="button"
+                    onClick={() => void handleRevoke(open.accessId!, capability)}
+                    className="ml-0.5 text-blue-400 hover:text-blue-700"
+                    title="Cabut akses"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))
+            )}
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <select
+              value={grantCap}
+              onChange={(event) => setGrantCap(event.target.value)}
+              className="soft-input text-xs"
+            >
+              <option value="">Pilih section…</option>
+              {INVITE_CAPABILITIES.filter(
+                (capability) => !open.permissions.includes(capability.id),
+              ).map((capability) => (
+                <option key={capability.id} value={capability.id}>
+                  {capability.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => void handleGrant(open.accessId!)}
+              disabled={!grantCap}
+              className="soft-button-secondary inline-flex items-center justify-center gap-1.5 text-xs"
+            >
+              <Key className="h-3.5 w-3.5" /> Beri Akses
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
+}
+
+function accessSummary(access: AdminAccess) {
+  if (access.role === "superadmin") return "Superadmin · Semua Section";
+  if (access.status === "unconfigured") return "Belum dikonfigurasi";
+  const role = access.role === "admin" ? "Admin" : "Belum dikonfigurasi";
+  return `${role} · ${access.accessId ? `${access.permissions.length} section` : "Belum ada section"}`;
 }
