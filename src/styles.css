@@ -4,6 +4,7 @@
 @import "./features/landing/publicLanding.css";
 @import "./styles/member-redesign.css";
 @import "./styles/member/rooms.css";
+@import "./styles/member/event-hub.css";
 @import "./styles/member/map-history.css";
 @import "./styles/member/inbox-status.css";
 @import "./styles/member/auth-onboarding.css";

@@ -246,7 +246,8 @@ export async function projectMyTournamentTeam(ctx: any, room: any, tournament: a
     tournamentId: String(tournament._id),
     roomId: String(room._id),
     teamId: String(team._id),
-    teamName: catalogIdentity?.name ?? team.displayName?.trim() ?? "Team",
+    // The admin-published name wins, as in the public bracket.
+    teamName: team.displayName?.trim() || catalogIdentity?.name || "Team",
     catalogIdentity,
     rosterCount: roster.length,
     teamSize: tournament.teamSize,

@@ -116,6 +116,7 @@ import type * as memberDatabase from "../memberDatabase.js";
 import type * as memberDatabaseAdmin from "../memberDatabaseAdmin.js";
 import type * as memberDirectory from "../memberDirectory.js";
 import type * as memberDistributionProjection from "../memberDistributionProjection.js";
+import type * as memberEventHub from "../memberEventHub.js";
 import type * as memberLink from "../memberLink.js";
 import type * as merch from "../merch.js";
 import type * as merchOrders from "../merchOrders.js";
@@ -369,6 +370,7 @@ declare const fullApi: ApiFromModules<{
   memberDatabaseAdmin: typeof memberDatabaseAdmin;
   memberDirectory: typeof memberDirectory;
   memberDistributionProjection: typeof memberDistributionProjection;
+  memberEventHub: typeof memberEventHub;
   memberLink: typeof memberLink;
   merch: typeof merch;
   merchOrders: typeof merchOrders;
