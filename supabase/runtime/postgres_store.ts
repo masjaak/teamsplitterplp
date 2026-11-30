@@ -25,9 +25,8 @@ const ADMIN_AUTH = new Set(["adminSessions", "adminAccess", "admins"]);
 export const storeStats = { calls: 0, rows: 0, ms: 0 };
 
 // Point reads and index lookups go to SQL; a table is loaded whole (once per store instance = one
-// request or transaction attempt) only for unfiltered scans or after LOAD_AFTER_READS lookups.
+// request or transaction attempt) only for explicit unfiltered scans.
 // Loading whole tables on every request exhausted PROD CPU and connections on 2026-11-30.
-const LOAD_AFTER_READS = 8;
 // Large append-only collections are always queried in SQL.
 const LARGE_TABLES = new Set([
   "hermesEventLog",
@@ -45,17 +44,13 @@ export class PostgresStore implements Store {
     return !!table && !LARGE_TABLES.has(table) && !PAYLOAD_TABLES[table] && !ADMIN_AUTH.has(table);
   }
 
-  private lookups = new Map<string, number>();
   /** Per-request counters for the slow-request log (storeStats is shared across requests). */
   stats = { calls: 0, rows: 0, ms: 0, loadedRows: 0 };
   /** Tables read, so clients refetch a query only when one of them changes ("*" = unknown). */
   tablesRead = new Set<string>();
 
   private useLoadedTable(table: string): boolean {
-    if (this.loading.has(table)) return true;
-    const count = (this.lookups.get(table) ?? 0) + 1;
-    this.lookups.set(table, count);
-    return count > LOAD_AFTER_READS;
+    return this.loading.has(table);
   }
 
   private table(table: string): Promise<Map<string, Doc>> {
@@ -187,7 +182,7 @@ export class PostgresStore implements Store {
 
   async getRaw(table: string | null, id: string): Promise<Doc | null> {
     if (this.cacheable(table)) {
-      // The N+1 guard counts round trips, so joining a pending batch is free.
+      // Reuse an explicitly loaded table; otherwise keep point reads batched.
       if (!this.batches.has(table) && this.useLoadedTable(table))
         return structuredClone((await this.table(table)).get(id) ?? null);
       return this.batchedGet(table, id);
