@@ -10,6 +10,11 @@ per handoff); it is preserved. The Admin workstream does not rebuild squad logo 
 Actual member registration and acceptance A/B remain NOT RUN. Tim and Moderasi
 Review layouts are implemented locally with component/fixture evidence; the other
 Admin page layouts remain incomplete.
+P0 live-summary SQL is now VERIFIED IN PRODUCTION after all ten release gates passed
+on 25012ac. The frontend is unchanged and runtime is currently verified v15. DEV
+Clerk daddymisswar is authenticated, but has no DEV profile yet and hit a loader issue;
+the isolated next batch contains its tracking-effect regression fix and Pengumuman
+layout/dialog. Neither acceptance run is claimed complete.
 
 Baseline: `production/plp-canonical` @ `b232890`, prod `dpl_BgHsjsEUUrKqBPAK5NcLMjgj7zEt`, PROD runtime v9.
 Nothing in this workstream is pushed, deployed, or migrated. Local commits only.

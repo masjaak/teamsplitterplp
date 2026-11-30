@@ -39,7 +39,7 @@ data, active Squad Clash and permissions must remain compatible.
 
 | Workstream | Implementation | Automated QA | Browser QA | DEV | Production | Evidence |
 |---|---|---|---|---|---|---|
-| Live statistics P0 | IMPLEMENTED | TESTED (3 migration contract tests, takeover) | NOT STARTED | VERIFIED definition | IN PROGRESS | `841f405`, migration `20261130120000` |
+| Live statistics P0 | IMPLEMENTED | TESTED (4856 + all ten release gates) | VERIFIED RPC/About/Landing consumer | VERIFIED definition | VERIFIED | `qa/release-c/p0-production/verification.json` |
 | Existing squad logo fix | IMPLEMENTED | NOT STARTED (fresh run) | NOT STARTED (member readback) | DEPLOYED (handoff) | DEPLOYED, frontend confirmed | `d9dbcfd`, handoff |
 | Admin design pages/dialogs | IN PROGRESS | TESTED (Tim/review and palette) | TESTED (two component fixtures) | NOT STARTED | overview/shell deployed | matrix below |
 | Member Event Hub | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing C4 deployed | `94c67e6`, room route |
@@ -75,7 +75,7 @@ not fake routes. All rows require page content implementation, not just shell to
 | Turnamen/Event | `/admin/tournaments` | WUBX0 | compact event workflow | IN PROGRESS (existing) | NOT STARTED | NOT STARTED |
 | Tim | `/admin/team-management`, `/admin/teams` | erBLG | catalog table/mobile records | IMPLEMENTED | TESTED (six measured fixture widths) | TESTED (mounted command/readback tests); authenticated writes NOT RUN |
 | Bracket Match | `/admin/bracket-match` | gU0Df | shared tournament/board integration | NOT STARTED | NOT STARTED | NOT STARTED |
-| Pengumuman | `/admin/announcements` | Y53W53 | composer/history/confirmation | NOT STARTED | NOT STARTED | NOT STARTED |
+| Pengumuman | `/admin/announcements` | Y53W53, YluMy | composer/history/confirmation | IMPLEMENTED (isolated, not integrated) | TESTED seven fixture widths + dialog | TESTED cancellation/retry/self-test separation; live sends NOT RUN |
 | Moderasi review | `/admin/review-approval` | HCVc6 | search/status, full text, role/actions | IMPLEMENTED | TESTED (six measured fixture widths) | TESTED (reactive states, search, action parity); authenticated writes NOT RUN |
 | Inbox admin | `/admin/inbox` | qIJJa | inbox/detail | NOT STARTED | NOT STARTED | NOT STARTED |
 | Community Settings | `/admin/community-settings` | m5ycuS | sectioned editors | NOT STARTED | NOT STARTED | NOT STARTED |
@@ -87,7 +87,8 @@ not fake routes. All rows require page content implementation, not just shell to
 | Kelola admin | `/admin/admins` | p8etf | access/capability editor | NOT STARTED | NOT STARTED | NOT STARTED |
 | Tournament workspace | `/admin/tournaments/$tournamentId` | mvgRE, xp5Nd, FEWF6, fIxmk, n5AePV, iI8qv, ZL0oN | overview/participants/draft/format/matches/settings | IN PROGRESS (existing) | NOT STARTED | NOT STARTED |
 
-Dialog coverage: NOT STARTED. Inventory includes manual approval, invitation review,
+Dialog coverage: IN PROGRESS. Broadcast review is implemented/tested in the isolated
+next batch; it is not integrated or deployed. Remaining inventory includes manual approval, invitation review,
 import validation, match result, champion editor, merch media/variants, broadcast,
 admin capabilities, Hermes flags, event creation, move/swap, roster publication,
 schedule, match detail, bracket publication/slot assignment, finalize/correction.
@@ -119,7 +120,8 @@ their presence alone does not authorize invented backend behavior.
 - Offline route smoke 52/52, hydrated 52/52, runtime errors 0; this is not backend E2E.
 - `qa/release-c/admin-teams/` and `admin-reviews/`: measured six widths (1920,1440,
   1024,768,390,320), zero overflow, exact V01.1 palette assertions. Tim production
-  before captures at 1440/390 are read-only; after captures use synthetic component
+  before captures are read-only and named by requested widths (actual CSS widths not
+  recorded); after captures use synthetic component
   fixtures. Full-shell matching and authenticated writes remain NOT RUN.
 - Review browser: text search excludes unmatched records; Approved (0) renders
   filtered-empty feedback; status dropdown opens, Escape closes. Role/approve/reject/
@@ -127,3 +129,23 @@ their presence alone does not authorize invented backend behavior.
 - Intentional deviations: per-row catalog availability actions preserve the existing
   workflow; real logos/counts remain; review default is Semua; avatars/security/reasons/
   visibility controls remain. No fake bulk operation or static sample data is shipped.
+
+## Latest P0 / next batch checkpoint
+
+- P0 SQL applied once after all ten release gates PASS on 25012ac. Post-change public
+  RPC equals authoritative SELECT; About visibly renders members 1002, active rooms
+  5, seasons 10, cities 297 at inspection. Landing renders the live RPC review data;
+  its approved composition has no visible aggregate-stat panel. Exact rollback and
+  browser evidence: `qa/release-c/p0-production/`. No frontend/runtime deployment.
+- DEV login now works in the acceptance space as daddymisswar. Authenticated profile
+  query returns null; UI loader remained. Temporary instrumentation identified
+  repeated signedUsers.upsertCurrentUserSeen writes; all diagnostics were removed.
+- Isolated worktree `/private/tmp/plp-release-c-auth-seen`, branch
+  `codex/release-c-auth-seen`, based on 25012ac: primitive tracking dependencies
+  (TDD red -> 6/6, focused auth/runtime 99/99) and Pengumuman page/broadcast dialog
+  (TDD red -> 3/3; announcement/architecture 59/59; final polish 53/53).
+  Seven measured page/dialog widths have zero overflow. No real notification sent.
+- Typecheck and DEV-bound build PASS there. A parallel full run hit two backend
+  timeouts and was stopped; both suites then PASS 16/16 in isolation. Full serial
+  rerun is IN PROGRESS. This worktree is uncommitted/unintegrated and has no Vercel
+  project linkage. Loader resolution in an actual new Preview remains NOT VERIFIED.

@@ -6,6 +6,9 @@ This Admin layout batch changes no notification trigger, recipient, deduplicatio
 cron or VAPID setting and sends no test broadcast. Tim and Moderasi Review retain
 their existing server operations. Actual Inbox/device acceptance remains NOT RUN;
 new event-notification coverage remains IN PROGRESS in `RELEASE-C-TRACKER.md`.
+The isolated next Admin batch adds a broadcast review modal and preserves the
+existing retry key/self-test separation. It is not integrated/deployed; tests are
+mocked. No real broadcast, Inbox batch, native push, cron or WhatsApp test was sent.
 
 This is a code audit of `production/plp-canonical` from 2026-11-29. Every check here is local
 (convex-test in-memory). No real notification, push or WhatsApp was sent, and no DEV/PROD

@@ -3,6 +3,9 @@
 ## Release C takeover — 2026-11-30
 
 Production frontend inspected: `dpl_GngTp7HKBT4R59jyDnnPHECasBSP`; runtime ACTIVE v14.
+That was the initial takeover inspection. Runtime was subsequently verified ACTIVE
+v15 after the separate storage hotfix. P0 public-summary SQL now reads live documents
+in production, with RPC/About/Landing consumer evidence in `qa/release-c/p0-production/`.
 Historical per-row deploy labels below are not fresh media E2E evidence. This Admin
 batch made no media publication. Shared squad logo rules are PNG/JPEG/WebP,
 2,097,152 bytes. Storage metadata compatibility follow-up is `32559f4` (DEV v27,

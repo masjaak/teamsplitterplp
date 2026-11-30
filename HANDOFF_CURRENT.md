@@ -1,5 +1,34 @@
 # HANDOFF_CURRENT.md
 
+## Release C P0 live statistics — VERIFIED IN PRODUCTION (2026-11-30, Codex)
+- Canonical 25012ac is pushed. All ten official release:check gates PASS (4856 tests,
+  typecheck/contracts, production build, artifact, public visuals, Hermes isolation,
+  routes, smoke 52/52, diff, clean release guard).
+- Applied reviewed SQL `20261130120000_plp_public_landing_summary_live.sql` once via
+  Supabase db query to PROD suvtgnqkjbafvaqcnpes, after checking it still read the
+  snapshot. Post-change definition reads plp_runtime.documents. No domain-row writes.
+- Anonymous public RPC equals authoritative SELECT at inspection: signed members
+  1002, active rooms 5, seasons 10, cities 297, public reviews 20. `/about` visibly
+  renders those four aggregates; Landing renders the current live RPC review. The
+  approved Landing layout does not render its aggregate stats prop, so no new panel
+  was invented. Exact rollback and evidence: `qa/release-c/p0-production/`.
+- No frontend/runtime redeploy for P0. Frontend unchanged GngTp7...; PROD runtime v15
+  inspected (the separate storage hotfix), plp-admin v10. Worker version not freshly
+  verified and not changed. Vercel provider exposes no production Git SHA metadata.
+- Native production browser zoom yielded actual CSS widths 1309/291 for requested
+  1440/320; recorded as actual, not claimed as the requested widths. Both overflow 0.
+  Earlier Tim before-capture filenames corrected to `requested-*`; their actual CSS
+  widths were not recorded. Fixture after-captures have separately asserted widths.
+- Next work remains isolated in `/private/tmp/plp-release-c-auth-seen` (branch
+  codex/release-c-auth-seen, base 25012ac): tracking-effect regression fix + Pengumuman
+  redesign and broadcast review dialog. Read its `qa/release-c/NEXT-BATCH.md` before
+  integration. Typecheck/staging build PASS; two parallel backend timeouts passed
+  on isolated 16-test recheck; full serial test run still IN PROGRESS. No commit,
+  integration or deployment of that next batch yet.
+- DEV Clerk login daddymisswar is now verified; profile query succeeds with null.
+  Actual loader resolution after the tracking fix and acceptance A/B are NOT VERIFIED.
+  Release C remains incomplete; retain every remaining workstream in the tracker.
+
 ## Release C release gate / DEV access follow-up (2026-11-30, Codex) — IN PROGRESS
 - Admin checkpoint `6731af1` committed and pushed to canonical. First complete gate
   attempt passed steps 1–9 (4852 tests, production build, artifact, public visual,

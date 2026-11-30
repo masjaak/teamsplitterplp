@@ -1,0 +1,13 @@
+{
+  "note": "Filename records requested width. Actual CSS viewport was not recorded for these before captures; do not claim those widths were tested. After-fixture metrics were measured/asserted separately.",
+  "pngDimensions": {
+    "requested1440": [
+      1190,
+      826
+    ],
+    "requested390": [
+      322,
+      826
+    ]
+  }
+}

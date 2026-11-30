@@ -19,9 +19,9 @@ This is a partial workstream checkpoint, not final product acceptance.
 | Critical routes | local | offline smoke | PASS 52/52 | /private/tmp/plp-release-c-smoke.log |
 | Admin responsive content | local | actual component fixtures | PASS measured six widths | admin-teams/metrics.json, admin-reviews/metrics.json |
 | Public artifact/visual guard | local | built artifact/screenshots | PASS 211 files; desktop 0.000%, mobile 0.146% | /private/tmp/plp-release-c-artifact.log, /private/tmp/plp-release-c-public-visual.log |
-| Admin saved login/catalog | PROD | read-only authenticated browser | PASS | team baseline captures; no catalog toggle |
+| Admin saved login/catalog | PROD | read-only authenticated browser | PASS | team baseline captures; requested widths only, actual CSS widths not recorded; no toggle |
 | Tim/review authenticated writes | DEV/PROD | real E2E | NOT RUN | no production mutation used as test |
-| Member login | DEV acceptance browser | read-only | BLOCKED at Vercel SSO | DaddyMissWar screenshot is production in a different browser space |
+| Member login | DEV acceptance browser | authenticated SDK/query | PASS Clerk login; profile absent | username daddymisswar, profile query success/null; loader issue under investigation |
 | Acceptance A/B | DEV | authenticated full journeys | NOT RUN | still required |
 | Physical native push/PWA | device | physical device | NOT RUN | still required |
 
@@ -34,7 +34,8 @@ existing native exports remain available.
 
 After captures use the real page components with synthetic data, without the full Admin
 shell. This isolates page content comparison. Before Tim captures use authenticated
-production read-only. They are not equivalent datasets or a pixel-diff comparison.
+production read-only. Filenames now mark requested widths; actual CSS viewport was
+not recorded for those captures. They are not a pixel-diff comparison.
 Review before-runtime capture was not collected. No pixel-perfect claim is made.
 
 Both pages: actual widths 1920/1440/1024/768/390/320, horizontal overflow 0. Browser
@@ -63,3 +64,23 @@ public DEV values were installed only for that Preview branch. READY deployment:
 dpl_6yPaDTp99DSmGfchRnztdkdJGL1b, source 6731af1. Production env unchanged.
 Owner screenshot shows production Home as DaddyMissWar in a separate browser space;
 it is not DEV E2E evidence. The acceptance space is handed to the owner for DEV login.
+
+## P0 production result
+
+All ten official release:check steps PASS on clean, pushed 25012ac, including 4856
+tests, production build/artifact, public visual/Hermes isolation and offline smoke
+52/52. Reviewed SQL `20261130120000` applied once to suvtgnqkjbafvaqcnpes.
+Function definition now reads live documents. Anonymous RPC and authoritative SELECT
+agree at inspection: members 1002, active rooms 5, seasons 10, cities 297, reviews 20.
+Source snapshot marker is absent. `/about` renders the four aggregate values; Landing
+renders the current first public review from that RPC. Landing does not display the
+aggregate stats prop in its approved composition; no new stats UI was added.
+
+Production browser facts recorded actual CSS widths **1309** and **291** when 1440
+and 320 were requested (native browser zoom). These requested widths are NOT counted
+as tested production viewports. Both actual widths had zero overflow. Admin after
+fixtures separately assert their actual requested viewport widths.
+
+Evidence/rollback: `p0-production/verification.json`, `browser-facts.json`, screenshots,
+and `rollback-summary.sql` (exact pre-change deployed function). No frontend/runtime
+redeploy for this SQL release. Frontend remains GngTp7..., runtime inspected ACTIVE v15.

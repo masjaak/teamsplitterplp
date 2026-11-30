@@ -1,0 +1,50 @@
+[
+  {
+    "requested": 1440,
+    "width": 1309,
+    "height": 909,
+    "overflow": 0,
+    "facts": [
+      {
+        "label": "Member di PLP Apps",
+        "value": "1.002"
+      },
+      {
+        "label": "Kota terpantau",
+        "value": "297"
+      },
+      {
+        "label": "Room aktif",
+        "value": "5"
+      },
+      {
+        "label": "Season tercatat",
+        "value": "10"
+      }
+    ]
+  },
+  {
+    "requested": 320,
+    "width": 291,
+    "height": 909,
+    "overflow": 0,
+    "facts": [
+      {
+        "label": "Member di PLP Apps",
+        "value": "1.002"
+      },
+      {
+        "label": "Kota terpantau",
+        "value": "297"
+      },
+      {
+        "label": "Room aktif",
+        "value": "5"
+      },
+      {
+        "label": "Season tercatat",
+        "value": "10"
+      }
+    ]
+  }
+]

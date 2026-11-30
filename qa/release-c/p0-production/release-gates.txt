@@ -1,0 +1,23 @@
+[release:check 1/10] typecheck and Convex contract
+[release:check 2/10] unit and component tests
+ Test Files  492 passed (492)
+      Tests  4856 passed (4856)
+[release:check 3/10] production build
+[release:check 4/10] built public artifact contract
+✅ public artifact contract passed (211 files)
+[release:check 5/10] desktop and mobile public visual contract
+✅ desktop visual diff 0.049%
+✅ mobile visual diff 0.146%
+[release:check 6/10] Hermes-only build isolation
+✅ public artifact contract passed (211 files)
+✅ desktop visual diff 0.049%
+✅ mobile visual diff 0.146%
+✅ Hermes-only build and desktop/mobile visual isolation passed
+[release:check 7/10] stable route structure
+✅ check-stable-routes: all 29 stable route files present.
+[release:check 8/10] browser route smoke
+MODE: ROUTE_SMOKE_ISOLATED / offline-fixture; 52-route sweep 52/52; hydrated 52/52; runtime errors 0; unexpected external browser attempts 0. Backend E2E is not part of this mode.
+[release:check 9/10] git diff validation
+[release:check 10/10] production release guard
+✅ release:guard passed (ADMIN_FEATURE_FIX; 25012ac83653f5d50b9391905c069dea2464b1c7)
+✅ release:check passed. This commit is ready for deployment review.

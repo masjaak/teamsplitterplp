@@ -1,0 +1,30 @@
+{
+  "observedAtUtc": "2026-11-30T04:42:24.036111+00:00",
+  "projectRef": "suvtgnqkjbafvaqcnpes",
+  "migration": "20261130120000_plp_public_landing_summary_live.sql",
+  "candidate": "25012ac83653f5d50b9391905c069dea2464b1c7",
+  "releaseGate": "PASS all 10 steps; 4856 tests; 52/52 offline smoke",
+  "functionReadsLive": true,
+  "anonymousRpc": {
+    "httpStatus": 200,
+    "signedInMembersCount": 1002,
+    "activeRoomCount": 5,
+    "seasonCount": 10,
+    "uniqueCitiesCount": 297,
+    "reviewCount": 20,
+    "sourceSnapshotDate": null
+  },
+  "authoritativeSelect": {
+    "signedInMembersCount": 1002,
+    "activeRoomCount": 5,
+    "seasonCount": 10,
+    "uniqueCitiesCount": 297,
+    "reviewCount": 20
+  },
+  "landingRenderedLatestPublicReview": true,
+  "frontend": "dpl_GngTp7HKBT4R59jyDnnPHECasBSP (unchanged)",
+  "runtime": "plp-runtime v15 ACTIVE (changed by concurrent workstream, not this SQL release)",
+  "worker": "unchanged by this workstream; live version NOT VERIFIED",
+  "frontendGitSha": "NOT VERIFIED: provider metadata has no gitSource/commit SHA",
+  "sqlApplication": "Reviewed SQL applied once via db query; function definition and public RPC verified. Migration history registration not asserted."
+}
