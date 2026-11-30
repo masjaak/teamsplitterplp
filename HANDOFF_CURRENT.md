@@ -1,5 +1,12 @@
 # HANDOFF_CURRENT.md
 
+## P0 squad approval — Claude Code owns Release C (2026-11-30 ~22:00 WIB)
+- Owner transferred full ownership to Claude Code. Leftover Codex `release:check` (run with production VITE vars) terminated; Codex's last turn ended 21:40 WIB, nothing deployed by it.
+- 4 TeamManagement failures reproduced: production `VITE_*` in the shell (4/4 fail "No QueryClient"), clean env 4/4 pass. `release:check` already strips VITE_ for its test step.
+- PROD read-only root cause: 9 of 10 "waiting" Squad Clash squads are fully accepted but never finalized by the PIC; revoked-history invitations made current rows count short (7/8). Local replay of the live roster data (redacted, deleted afterwards): 9 ready + PLP VIP 6/7; each of 11 approvable, capacity stops at 8.
+- Added on top of e0d29bc/f75b5b8: row-level Approve/Hold/Reject/Resume, one review dialog (roster, conflicts block confirm, approval note optional), named conflicts, hold/resume notify PIC only.
+- PLP VIP pending invite expires 2026-12-01 12:00 WIB (registration deadline); expired invites are never overridden.
+
 ## P0 release-gate correction (2026-11-30 21:18 WIB)
 - e0d29bc committed/pushed. Existing smoke completed PASS 52/52. Additional eight-current-accepted plus revoked-history regression PASS (56 rule tests).
 - Official gate STOPPED: squad handler 712 lines exceeded 700; reset-teams elapsed-time assertion also failed at95ms boundary. No deployment performed.

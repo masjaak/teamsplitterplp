@@ -87,10 +87,8 @@ export async function reviewSquadHandler(
     const ready = readiness(squad, now);
     if (squad.disputedByProfileIds?.length)
       throw new ConvexError("Selesaikan laporan roster sebelum menyetujui squad.");
-    if (!ready.ready && (!args.confirmPending || !args.reason?.trim())) {
-      throw new ConvexError(
-        "Konfirmasi admin dan catatan wajib untuk undangan yang masih menunggu.",
-      );
+    if (!ready.ready && !args.confirmPending) {
+      throw new ConvexError("Konfirmasi admin diperlukan untuk undangan yang masih menunggu.");
     }
     if (ready.rejected || ready.expired)
       throw new ConvexError(
@@ -113,13 +111,18 @@ export async function reviewSquadHandler(
         confirmationSource: "admin" as const,
         adminConfirmedAt: now,
         adminConfirmedBy: actor,
-        adminConfirmationReason: args.reason!.trim().slice(0, 300),
+        adminConfirmationReason: args.reason?.trim().slice(0, 300) || undefined,
       };
     });
     if (!readiness({ ...squad, invitations }, now).ready)
       throw new ConvexError("Undangan roster tidak lengkap. Perbaiki roster terlebih dahulu.");
     await assertEligibleProfiles(ctx, [...squad.playerProfileIds, ...squad.substituteProfileIds]);
-    assertNoConflicts(squads, { id: squad._id, nameKey: squad.nameKey, roster: rosterIds(squad) });
+    assertNoConflicts(squads, {
+      id: squad._id,
+      nameKey: squad.nameKey,
+      roster: rosterIds(squad),
+      nameClash: true,
+    });
     const participantId = await ctx.db.insert("tournamentParticipants", {
       tournamentId: tournament._id,
       sourceType: "team",
@@ -163,10 +166,11 @@ export async function reviewSquadHandler(
       : args.decision === "hold"
         ? "Squad ditahan"
         : "Review squad dilanjutkan";
+  // Hold and resume are the PIC's business; approval and rejection change every member's status.
+  const wholeRoster = args.decision === "approve" || args.decision === "reject";
   for (const profileId of new Set([
     squad.captainProfileId,
-    ...squad.playerProfileIds,
-    ...squad.substituteProfileIds,
+    ...(wholeRoster ? [...squad.playerProfileIds, ...squad.substituteProfileIds] : []),
   ]))
     await notifyMemberProfile(ctx, profileId, {
       title,

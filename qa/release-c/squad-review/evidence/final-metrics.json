@@ -1,80 +1,110 @@
 [
   {
-    "requestedWidth": 1440,
-    "actualWidth": 1440,
-    "documentWidth": 1440,
+    "width": 1440,
+    "offscreenActions": 0,
     "overflow": 0,
-    "dialog": {
-      "left": 469.4126281738281,
-      "right": 970.58740234375,
-      "width": 501.1747741699219,
-      "clientWidth": 510,
-      "scrollWidth": 510
-    }
+    "dialogs": {
+      "approval": {
+        "left": 469.4285888671875,
+        "right": 970.5714111328125,
+        "overflow": 0
+      },
+      "reject": {
+        "left": 475.89373779296875,
+        "right": 964.1062622070312,
+        "overflow": 0
+      }
+    },
+    "errors": []
   },
   {
-    "requestedWidth": 1024,
-    "actualWidth": 1024,
-    "documentWidth": 1024,
+    "width": 1024,
+    "offscreenActions": 0,
     "overflow": 0,
-    "dialog": {
-      "left": 256,
-      "right": 768,
-      "width": 512,
-      "clientWidth": 510,
-      "scrollWidth": 510
-    }
+    "dialogs": {
+      "approval": {
+        "left": 261.41717529296875,
+        "right": 762.5828247070312,
+        "overflow": 0
+      },
+      "reject": {
+        "left": 267.8935546875,
+        "right": 756.1064453125,
+        "overflow": 0
+      }
+    },
+    "errors": []
   },
   {
-    "requestedWidth": 768,
-    "actualWidth": 768,
-    "documentWidth": 768,
+    "width": 768,
+    "offscreenActions": 0,
     "overflow": 0,
-    "dialog": {
-      "left": 128,
-      "right": 640,
-      "width": 512,
-      "clientWidth": 510,
-      "scrollWidth": 510
-    }
+    "dialogs": {
+      "approval": {
+        "left": 133.41717529296875,
+        "right": 634.5828247070312,
+        "overflow": 0
+      },
+      "reject": {
+        "left": 139.89373779296875,
+        "right": 628.1062622070312,
+        "overflow": 0
+      }
+    },
+    "errors": []
   },
   {
-    "requestedWidth": 390,
-    "actualWidth": 390,
-    "documentWidth": 390,
+    "width": 390,
+    "offscreenActions": 0,
     "overflow": 0,
-    "dialog": {
-      "left": 0,
-      "right": 390,
-      "width": 390,
-      "clientWidth": 388,
-      "scrollWidth": 388
-    }
+    "dialogs": {
+      "approval": {
+        "left": 5.76658821105957,
+        "right": 384.2333984375,
+        "overflow": 0
+      },
+      "reject": {
+        "left": 9.750001907348633,
+        "right": 380.25,
+        "overflow": 0
+      }
+    },
+    "errors": []
   },
   {
-    "requestedWidth": 360,
-    "actualWidth": 360,
-    "documentWidth": 360,
+    "width": 360,
+    "offscreenActions": 0,
     "overflow": 0,
-    "dialog": {
-      "left": 0,
-      "right": 360,
-      "width": 360,
-      "clientWidth": 358,
-      "scrollWidth": 358
-    }
+    "dialogs": {
+      "approval": {
+        "left": 3.816976547241211,
+        "right": 356.1830139160156,
+        "overflow": 0
+      },
+      "reject": {
+        "left": 9.000001907348633,
+        "right": 351,
+        "overflow": 0
+      }
+    },
+    "errors": []
   },
   {
-    "requestedWidth": 320,
-    "actualWidth": 320,
-    "documentWidth": 320,
+    "width": 320,
+    "offscreenActions": 0,
     "overflow": 0,
-    "dialog": {
-      "left": 0,
-      "right": 320,
-      "width": 320,
-      "clientWidth": 318,
-      "scrollWidth": 318
-    }
+    "dialogs": {
+      "approval": {
+        "left": 3.3904361724853516,
+        "right": 316.60955810546875,
+        "overflow": 0
+      },
+      "reject": {
+        "left": 8.000001907348633,
+        "right": 312,
+        "overflow": 0
+      }
+    },
+    "errors": []
   }
 ]

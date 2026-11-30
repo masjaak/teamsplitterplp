@@ -173,14 +173,20 @@ export async function assertEligibleProfiles(ctx: Ctx, ids: Id<"profiles">[]) {
   for (const id of ids) {
     const profile = await ctx.db.get(id);
     if (!profile || !isEligibleMemberProfile(profile) || profile.participationStatus !== "active") {
-      throw new ConvexError("Semua pemain harus member PLP terverifikasi dan aktif.");
+      const name = profile?.ingameNicknameDisplay ?? profile?.ingameNickname ?? "profil hilang";
+      throw new ConvexError(`Semua pemain harus member PLP terverifikasi dan aktif: ${name}.`);
     }
   }
 }
 
 export function assertNoConflicts(
   squads: Doc<"tournamentSquads">[],
-  candidate: { id?: Id<"tournamentSquads">; nameKey: string; roster: string[] },
+  candidate: {
+    id?: Id<"tournamentSquads">;
+    nameKey: string;
+    roster: string[];
+    nameClash?: boolean; // Admin review only: members must not learn other squads' rosters.
+  },
 ) {
   const others = squads.filter(
     (squad) => squad._id !== candidate.id && LIVE.includes(squad.status as SquadStatus),
@@ -188,9 +194,14 @@ export function assertNoConflicts(
   if (others.some((squad) => squad.nameKey === candidate.nameKey)) {
     throw new ConvexError("Nama squad sudah dipakai di turnamen ini.");
   }
-  const taken = new Set(others.flatMap(committedIds));
-  if (candidate.roster.some((id) => taken.has(id))) {
-    throw new ConvexError("Ada pemain yang sudah bergabung di squad lain pada turnamen ini.");
+  const clash = others.find((squad) =>
+    committedIds(squad).some((id) => candidate.roster.includes(id)),
+  );
+  if (clash) {
+    const detail = candidate.nameClash ? ` (${clash.name})` : "";
+    throw new ConvexError(
+      `Ada pemain yang sudah bergabung di squad lain${detail} pada turnamen ini.`,
+    );
   }
 }
 

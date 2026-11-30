@@ -795,6 +795,61 @@ describe("squad invitations", () => {
     );
   });
 
+  it("approves pending consent without a note and still requires explicit confirmation", async () => {
+    const ctx = await setup();
+    const { squadId } = await submitDraft(ctx, 0);
+    const review = (extra: object) =>
+      ctx.t.mutation(api.tournamentSquads.review, {
+        adminToken: ADMIN,
+        squadId,
+        decision: "approve",
+        ...extra,
+      });
+    await expect(review({})).rejects.toThrow(/Konfirmasi admin/);
+    await review({ confirmPending: true });
+    const row = await ctx.t.run((db) => db.db.get(squadId));
+    expect(row.status).toBe("approved");
+    const pending = row.invitations.filter((i: { status: string }) => i.status === "pending");
+    expect(pending).toHaveLength(4);
+    for (const invite of pending) {
+      expect(invite.confirmationSource).toBe("admin");
+      expect(invite.adminConfirmationReason).toBeUndefined();
+    }
+  });
+
+  it("names the ineligible member that blocks approval", async () => {
+    const ctx = await setup();
+    const { squadId } = await register(ctx, 0);
+    await ctx.t.run((db) =>
+      db.db.patch(ctx.members[0][2] as Id<"profiles">, { participationStatus: "inactive" }),
+    );
+    await expect(
+      ctx.t.mutation(api.tournamentSquads.review, {
+        adminToken: ADMIN,
+        squadId,
+        decision: "approve",
+      }),
+    ).rejects.toThrow(/Nick s0p2/);
+  });
+
+  it("notifies only the PIC on hold and resume", async () => {
+    const ctx = await setup();
+    const { squadId } = await register(ctx, 0);
+    const titles = async (clerkId: string) => (await inbox(ctx, clerkId)).map((row) => row.title);
+    for (const decision of ["hold", "resume"])
+      await ctx.t.mutation(api.tournamentSquads.review, {
+        adminToken: ADMIN,
+        squadId,
+        decision,
+        reason: "Check roster",
+      });
+    expect(await titles("s0p0")).toEqual(
+      expect.arrayContaining(["Squad ditahan", "Review squad dilanjutkan"]),
+    );
+    expect(await titles("s0p1")).not.toContain("Squad ditahan");
+    expect(await titles("s0p1")).not.toContain("Review squad dilanjutkan");
+  });
+
   it.each(["rejected", "expired", "revoked"])("never overrides %s consent", async (status) => {
     const ctx = await setup();
     const { squadId } = await submitDraft(ctx, 0);

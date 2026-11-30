@@ -36,7 +36,7 @@ describe("admin squad review", () => {
       ],
     };
     render(<TournamentSquadReviewPanel tournamentId="x" />);
-    expect(screen.getByText("Perlu perbaikan roster")).toBeTruthy();
+    expect(screen.getAllByText("Perlu perbaikan roster")).toHaveLength(2); // column + phone summary
   });
   it("shows the current invitation instead of historical confirmation", () => {
     state.data = {
@@ -58,7 +58,49 @@ describe("admin squad review", () => {
     expect(screen.queryByText(/dikonfirmasi Admin/)).toBeNull();
     expect(screen.getByText("· menunggu", { selector: "span" })).toBeTruthy();
   });
-  it("requires a roster confirmation and note before manual approval", () => {
+  it("shows approve, hold and reject on every row without opening the detail", () => {
+    state.data = {
+      capacity: 8,
+      approvedCount: 0,
+      canReview: true,
+      squads: [squad("a", "draft"), squad("b", "pending"), squad("h", "held")],
+    };
+    render(<TournamentSquadReviewPanel tournamentId="x" />);
+    expect(screen.getByRole("button", { name: "Approve Squad a" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hold Squad b" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reject Squad h" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lanjutkan review Squad h" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Hold Squad h" })).toBeNull();
+  });
+
+  it("blocks confirmation and names each roster conflict", () => {
+    state.data = {
+      capacity: 8,
+      approvedCount: 0,
+      canReview: true,
+      squads: [
+        {
+          ...squad("b", "draft"),
+          disputedCount: 1,
+          readiness: { accepted: 3, total: 5, ready: false, rejected: 1, expired: 1 },
+          invitations: [
+            { profileId: "b2", role: "player", status: "rejected" },
+            { profileId: "b3", role: "player", status: "expired" },
+          ],
+        },
+      ],
+    };
+    render(<TournamentSquadReviewPanel tournamentId="x" />);
+    fireEvent.click(screen.getByRole("button", { name: "Approve Squad b" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/P2.*P3|ditolak.*kedaluwarsa/s);
+    expect(screen.getByRole("alert").textContent).toMatch(/laporan roster/);
+    expect(
+      (screen.getByRole("button", { name: "Konfirmasi persetujuan" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it("confirms pending invitations from the roster dialog without demanding a note", () => {
     state.data = {
       capacity: 8,
       approvedCount: 0,
@@ -72,20 +114,16 @@ describe("admin squad review", () => {
       ],
     };
     render(<TournamentSquadReviewPanel tournamentId="x" />);
-    fireEvent.click(screen.getByRole("button", { name: "Detail" }));
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve Squad b" }));
     expect(state.mutate).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.getByText(/Admin mengonfirmasi atas nama pemain/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Catatan persetujuan admin"), {
-      target: { value: "venue" },
-    });
+    expect(screen.getByText("P5", { exact: false, selector: "[role=dialog] li" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Konfirmasi persetujuan" }));
     expect(state.mutate).toHaveBeenCalledWith(expect.anything(), {
       squadId: "b",
       decision: "approve",
       confirmPending: true,
-      reason: "venue",
     });
   });
   it("shows capacity, filters by search, and disables approve when full", () => {
@@ -99,13 +137,15 @@ describe("admin squad review", () => {
     expect(screen.getByText(/Approved 1 \/ 1/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Cari squad atau kapten"), { target: { value: "teh" } });
     expect(screen.queryByText("Kopi")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Detail" }));
-    expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(
+      (screen.getByRole("button", { name: "Approve Teh" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
-  it("requires a reason before rejecting", async () => {
+  it.each([
+    ["Reject", "reject", "Konfirmasi penolakan"],
+    ["Hold", "hold", "Konfirmasi penahanan"],
+  ])("requires a reason in the %s dialog", (label, decision, confirm) => {
     state.data = {
       capacity: 8,
       approvedCount: 0,
@@ -113,17 +153,14 @@ describe("admin squad review", () => {
       squads: [squad("b", "pending")],
     };
     render(<TournamentSquadReviewPanel tournamentId="x" />);
-    fireEvent.click(screen.getByRole("button", { name: "Detail" }));
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
-    expect(state.error).toHaveBeenCalledWith("Isi alasan penolakan.");
-    expect(state.mutate).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Alasan penolakan Squad b"), {
-      target: { value: "logo" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    fireEvent.click(screen.getByRole("button", { name: `${label} Squad b` }));
+    const submit = screen.getByRole("button", { name: confirm }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Alasan"), { target: { value: " logo " } });
+    fireEvent.click(submit);
     expect(state.mutate).toHaveBeenCalledWith(expect.anything(), {
       squadId: "b",
-      decision: "reject",
+      decision,
       reason: "logo",
     });
   });
