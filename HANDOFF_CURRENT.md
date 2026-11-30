@@ -428,6 +428,17 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `players.assignedRole?: string` — final role chosen by the splitter
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
+## Release C — checkpoint 2026-11-30 (C4) — DEPLOYED TO PRODUCTION (owner approved)
+
+- HEAD `94c67e6`. Gates: vitest 4835/4835, typecheck + contract, build, route smoke 52/52.
+- PROD: migration `20261130090000` applied (DEV then PROD), runtime v12 → **v13**, Vercel `dpl_JeHMLhWCGdNzXTqBf6qK6UWdpqqk` → **`dpl_8N9sfmLGuSBD8DgFNWwtP4F95fqf`**. Rollback: re-run `20261126120000_plp_public_tournament_list.sql` via `npx supabase db query --remote=<ref> --yes -f`; runtime from `cfa6f22`; `npx vercel promote dpl_JeHMLhWCGdNzXTqBf6qK6UWdpqqk`.
+- **Team Splitter draft**: `tournament.teamDraft` + `tournaments:saveTeamDraft` (lenient: pool, incomplete teams) and `tournaments:publishTeamDraft` (team count, size, captains, nobody unassigned; then existing `generateTeams` role check + roster lock + member notification, names/captains applied, draft cleared; one transaction). UI `TeamDraftBoard` replaces the V2 preview/save/edit/lock sequence whenever the V2 roster is unpublished and the eligible count fits. Rules: `convex/team_draft_rules.ts`; ops: `team-draft-ops.ts`. Old `TournamentGenerationPreview`/`random-teams`/hook preview actions are now unreachable for V2 (left in place; remove later). Team logo upload: NOT DONE.
+- **One event URL**: `/tournament/$id` forwards to `/room/$roomCode` (route kept for stable links); admin has one "Salin link event". Hub bracket section now shows per-stage standings (`StageStandings`). The per-participant page `/tournament/$id/player/$pid` is unchanged.
+- **Dummy isolation**: member history skips test/trashed rooms. `/turnamen` RPC now reads live `plp_runtime.documents` (was frozen 26-Nov snapshot `plp_domain.rooms`/`compat_documents`, missing 3 of 11 PROD rooms) and hides test/trashed rooms. Other public RPCs reading `plp_domain.*` (landing summary, published content, admin dashboard summary, review avatar) likely have the same staleness: NOT FIXED.
+- Admin view now exposes `squadCapacity` (rail showed "?") and `teamDraft`.
+- Browser (Ego-Lite, read-only): `/turnamen` lists 3× SQUAD CLASH + "testroom" (real, unflagged PROD rooms — owner may trash). `/tournament/<id>` → sign-up (no member session in profile): redirect NOT VERIFIED in browser.
+- NOT DONE: acceptance scenarios A/B (need DEV member sessions: Clerk bot protection + Vercel SSO), Pencil page groups, Squad/Player/Match card redesign beyond existing cards, new notifications/formats, team logo upload.
+
 ## Release C — checkpoint 2026-11-30 (C3) — DEPLOYED TO PRODUCTION (owner approved)
 
 - PROD `plp-runtime` v11 → **v12** from `925c19b` sources; smoke: `trashEvent`/`updateTeamDetails` resolve, public queries OK. Rollback: check out `e97a329`, `node scripts/runtime/build.mjs`, redeploy to `suvtgnqkjbafvaqcnpes`.
