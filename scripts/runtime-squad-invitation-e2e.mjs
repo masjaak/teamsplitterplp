@@ -4,7 +4,10 @@
 // Flow: isolated test event -> PIC uploads logo -> sends invitations -> members accept/reject
 // -> cross-squad conflict -> PIC replaces -> finalize -> admin approve -> readback -> cleanup.
 // Fixture verification: the fresh test profiles are marked verified on DEV only.
-// Usage: SUPABASE_BIN=<cli> PLP_PUBLISHABLE_KEY=<DEV key> CLERK_FAPI=<dev fapi host> node scripts/runtime-squad-invitation-e2e.mjs
+// Usage: SUPABASE_BIN=<cli> PLP_PUBLISHABLE_KEY=<DEV key> CLERK_FAPI=<dev fapi host> \
+//   node --env-file-if-exists=.env.e2e.local scripts/runtime-squad-invitation-e2e.mjs
+// DEV Clerk bot protection rejects scripted sign-ups; CLERK_SECRET_KEY (DEV sk_test_ only, from the
+// gitignored .env.e2e.local) mints a Clerk Testing Token that FAPI accepts instead.
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { pbkdf2Sync, randomBytes } from "node:crypto";
@@ -17,6 +20,20 @@ const KEY = process.env.PLP_PUBLISHABLE_KEY;
 const SB = process.env.SUPABASE_BIN ?? "supabase";
 const run = `sqe2e${Date.now()}`;
 assert.ok(KEY && process.env.CLERK_FAPI, "PLP_PUBLISHABLE_KEY and CLERK_FAPI are required");
+const SECRET = process.env.CLERK_SECRET_KEY;
+assert.ok(!SECRET || SECRET.startsWith("sk_test_"), "CLERK_SECRET_KEY must be a DEV (sk_test_) key");
+const testingToken = SECRET
+  ? (
+      await (
+        await fetch("https://api.clerk.com/v1/testing_tokens", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${SECRET}` },
+        })
+      ).json()
+    ).token
+  : null;
+const withTesting = (url) =>
+  testingToken ? `${url}${url.includes("?") ? "&" : "?"}__clerk_testing_token=${testingToken}` : url;
 
 const sql = (q) => {
   const out = execFileSync(SB, ["db", "query", `--remote=${REF}`, "--yes", "--agent", "no", "-o", "json", q], {
@@ -29,7 +46,7 @@ const sql = (q) => {
 };
 
 async function clerk(path, db, body, method = "POST") {
-  const r = await fetch(`${FAPI}${path}${path.includes("?") ? "&" : "?"}__clerk_db_jwt=${db}`, {
+  const r = await fetch(withTesting(`${FAPI}${path}${path.includes("?") ? "&" : "?"}__clerk_db_jwt=${db}`), {
     method,
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: body ? new URLSearchParams(body) : undefined,
@@ -40,7 +57,7 @@ async function clerk(path, db, body, method = "POST") {
 }
 
 async function createMember(tag) {
-  const { token: db } = await (await fetch(`${FAPI}/v1/dev_browser`, { method: "POST" })).json();
+  const { token: db } = await (await fetch(withTesting(`${FAPI}/v1/dev_browser`), { method: "POST" })).json();
   const id = randomBytes(4).toString("hex");
   const su = await clerk("/v1/client/sign_ups", db, {
     email_address: `plp-e2e-${tag}-${id}+clerk_test@example.com`,
