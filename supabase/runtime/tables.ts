@@ -68,6 +68,7 @@ export const TABLE_NUMBERS: Record<string, number> = {
   tournamentMatches: 10054,
   tournamentParticipants: 10055,
   tournamentResponses: 10018,
+  tournamentSquads: 10072, // Added after the export; not a Convex-assigned number.
   tournamentStages: 10056,
   tournaments: 10057,
   userNotifications: 10040,
