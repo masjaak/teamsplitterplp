@@ -1,5 +1,35 @@
 # HANDOFF_CURRENT.md
 
+## Release C event cleanup — PRODUCTION (2026-11-30, Claude Code)
+- Deleting dummy events was broken for three reasons: (1) plain rooms (no tournament) never
+  appear in the tournament-based Event Management list, so a trashed plain room could not be
+  reached again; (2) test events with results/completed status were blocked from Trash;
+  (3) purge was two separate client calls and left squads and room-scoped rows behind.
+- Fix: `tournaments.previewEventPurge/purgeEvent` (one transaction, previewToken, retry-safe),
+  `markLegacyTestEvent` (rejects rooms with registrations/squads/matches/results; one
+  owner-authorized exception `OWNER_AUTHORIZED_TEST_ROOMS` = p5ju44), Room Management Trash
+  with restore/purge, shared `src/components/admin/EventPurgeDialog.tsx` (shows real counts).
+- "Members already joined" on a new room: NOT database contamination. The room-tools page fell back to
+  another open room while the new room was still loading. Fixed with `src/lib/roomSelection.ts` (tests).
+- Gates: release:check 10/10 at 154f99a (4915 tests) and 05c63eb (4916). Pushed 05c63eb.
+- Deployed: PROD plp-runtime v19 (v18 = 154f99a), DEV same source; Vercel prod
+  `dpl_61inLJpDbk455MuwtFxhZXYZaC6h` (154f99a frontend; 05c63eb is backend-only).
+- Rollback: frontend `vercel promote dpl_5htu9in7KeDfKngCABq7hXguFe7A`; runtime: build from 5bf37dc and deploy.
+- Cleanup executed through the PROD admin UI after owner authorization: purged d2js9f, peeycv,
+  iuzeyd, bqziip, itqnng, ihbp5x, zso7s4, testroom, fqv662, bi2q2j, p5ju44 (11; p5ju44 had 10 solo
+  rows). c4g5jm archived (15 registrations kept). Recovery snapshot (46 docs, contains member
+  data, NOT in Git): scratchpad `prod-cleanup-snapshot-2026-11-30.json` of session 2f65f727.
+- Verified after cleanup: 0 snapshot docs remain; 0 orphan tournaments/children/players; profiles 882;
+  15 audit rows (event.purge/event.mark_test). 108 orphan room-scoped rows are older (July 2026) leftovers
+  from rooms deleted before this cleanup; left untouched.
+  Active (Open/Closed) rooms: none. Remaining rooms (7): afterbedtimemabar, pakloginpakseason2, 2dogru,
+  turney17agus, tn6uxn, player-cadangan, c4g5jm (all Finished/Archived). Deleted codes resolve null.
+- New-event isolation on PROD: test event ufps3i created with Squad Clash preset -> squad_v1, 8 squads,
+  max 2 subs, group_to_single BO1/BO3/BO5, 0 rows; admin shows "0 / 8 squad disetujui"; then purged.
+- Official Squad Clash: NOT created (owner decision; schedule pending).
+- Still open: authenticated DEV squad E2E (Clerk bot protection), Admin Pencil pages, Event Hub cards,
+  Team Splitter logo, six-format matrix, lifecycle notifications, acceptance runs A/B.
+
 ## Release C squad invitations + logo optimizer — PRODUCTION (2026-11-30, Claude Code)
 - Owner screenshot root cause (read-only PROD SQL + runtime): event `p5ju44` "SQUAD CLASH"
   (room jd7czc053w802jh8263tmdnhbtnrqvsr, created 2026-11-29 16:31Z) is a plain room with NO

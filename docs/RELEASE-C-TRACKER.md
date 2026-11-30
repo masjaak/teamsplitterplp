@@ -39,7 +39,7 @@ data, active Squad Clash and permissions must remain compatible.
 
 | Workstream | Implementation | Automated QA | Browser QA | DEV | Production | Evidence |
 |---|---|---|---|---|---|---|
-| Registration mode correction (p5ju44) | ROOT CAUSE: plain room, no tournament; code correct | n/a | runtime summary null verified | n/a | NOT CHANGED — owner decision (HANDOFF options A/B/C) | handoff 2026-11-30 |
+| Registration mode correction (p5ju44) | owner decision: delete | n/a | verified | n/a | PURGED (owner-authorized) | handoff 2026-11-30 |
 | Squad invitation system (main + substitute) | IMPLEMENTED | TESTED (rules 48, integration 19, UI 17) | NOT VERIFIED (authenticated multi-member) | DEPLOYED runtime | DEPLOYED runtime v17 + `dpl_5htu9in7` | `170554a`, `e38e7fe` |
 | PIC management / finalize / admin review gate | IMPLEMENTED (finalize, replace, resend, readiness, admin counts) | TESTED | NOT VERIFIED | DEPLOYED | DEPLOYED | same |
 | Automatic logo optimization (squad) | IMPLEMENTED | TESTED (guards, UI) | NOT VERIFIED on phone | — | DEPLOYED | `src/lib/compress-image.ts` |
@@ -59,7 +59,7 @@ data, active Squad Clash and permissions must remain compatible.
 | Format compatibility | IN PROGRESS | existing four-format matrix | NOT STARTED | NOT STARTED | six formats exposed | expand 6 × registration/mode |
 | Additional justified presets | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | Squad Clash exists | optional only if justified |
 | Notifications | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | existing notifications deployed | `NOTIFICATION-FLOW.md` |
-| Legacy cleanup | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | prove consumers before removal |
+| Legacy cleanup / event purge | IMPLEMENTED | TESTED (event_purge 7, roomSelection 4, gates 10/10) | VERIFIED (PROD admin UI) | DEPLOYED | DEPLOYED runtime v19 + `dpl_61inLJpD`; 11 events purged, c4g5jm archived | handoff 2026-11-30 |
 | Dummy isolation | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | C3/C4 deployed | direct-link policy still needs audit |
 | Acceptance A | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | isolated DEV only |
 | Acceptance B | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | isolated DEV only |
