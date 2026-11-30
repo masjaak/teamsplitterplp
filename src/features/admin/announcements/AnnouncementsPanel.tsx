@@ -9,6 +9,16 @@ import { getAdminToken } from "@/lib/admin-auth";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { normalizeAnnouncementRoute } from "@/lib/internal-announcement-route";
 import { usePushSubscriptionLifecycle } from "@/components/PushSubscriptionLifecycle";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/ui/alert-dialog";
 import { AnnouncementHistoryItem } from "./AnnouncementHistoryItem";
 import type { Announcement, AudienceStats, PushActionResult } from "./types";
 
@@ -43,6 +53,7 @@ export function AnnouncementsPanel() {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const pendingTestKey = useRef<string | null>(null);
   const pendingBroadcastKey = useRef<string | null>(null);
 
@@ -164,22 +175,21 @@ export function AnnouncementsPanel() {
     }
   };
 
-  const handleBroadcast = async () => {
-    if (!adminToken) return;
+  const validateBroadcast = () => {
+    if (!adminToken) return false;
     if (!title.trim() || !body.trim()) {
       toast.error("Judul + pesan wajib diisi.");
-      return;
+      return false;
     }
     if (link.trim() && !normalizedLink) {
       toast.error("Tujuan announcement harus berupa route internal PLP yang didukung.");
-      return;
+      return false;
     }
-    if (
-      !confirm(
-        `Buat ${audience?.inboxEligibleProfiles ?? 0} Inbox dan antrekan push ke ${audience?.activePushDevices ?? 0} device aktif? Tidak bisa di-undo.`,
-      )
-    )
-      return;
+    return true;
+  };
+
+  const handleBroadcast = async () => {
+    if (!validateBroadcast()) return;
     setBusy(true);
     try {
       pendingBroadcastKey.current ??= crypto.randomUUID();
@@ -195,6 +205,7 @@ export function AnnouncementsPanel() {
         `Inbox dibuat: ${result.inboxCreated}. Push dijadwalkan untuk ${result.subscriptionsFound} device aktif.`,
       );
       pendingBroadcastKey.current = null;
+      setReviewOpen(false);
       reset();
     } catch (e) {
       toast.error(extractErrorMessage(e, "Broadcast gagal."));
@@ -204,10 +215,18 @@ export function AnnouncementsPanel() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <header>
-        <p className="eyebrow">Admin Panel</p>
-        <h1 className="hero-display-md mt-1">Push Announcements</h1>
+    <div className="space-y-6">
+      <h2 className="text-[26px] font-bold sm:text-[32px]">Pengumuman</h2>
+      <nav aria-label="Bagian pengumuman" className="flex flex-wrap gap-3">
+        <a href="#announcement-compose" className="soft-button-secondary">
+          Tulis pengumuman
+        </a>
+        <a href="#announcement-history" className="soft-button-secondary">
+          Riwayat pengiriman
+        </a>
+      </nav>
+      <details className="rounded-md bg-[var(--surface-subtle)] p-4">
+        <summary className="cursor-pointer text-sm font-semibold">Audience dan perangkat</summary>
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">
           Kirim announcement berdasarkan profil app dan device push yang aktif.
           {audience !== undefined && (
@@ -257,17 +276,20 @@ export function AnnouncementsPanel() {
             Refresh halaman
           </button>
         )}
-      </header>
+      </details>
 
-      {/* ===== Compose form ===== */}
-      <section className="soft-card space-y-4 p-5 sm:p-6">
-        <h2 className="text-base font-bold text-[var(--ink)]">Compose</h2>
+      <section id="announcement-compose" className="scroll-mt-40 space-y-4">
+        <h3 className="text-xl font-semibold text-[var(--ink)]">Tulis pengumuman</h3>
+        <p className="text-sm text-[var(--ink-secondary)]">
+          Audience Inbox dan perangkat push tetap dibedakan.
+        </p>
 
         <label className="block">
           <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
             Judul (max 100)
           </p>
           <input
+            disabled={busy}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Contoh: Mabar Sabtu Malam — Yuk Daftar"
@@ -282,6 +304,7 @@ export function AnnouncementsPanel() {
             Pesan (max 300)
           </p>
           <textarea
+            disabled={busy}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={3}
@@ -297,6 +320,7 @@ export function AnnouncementsPanel() {
             Route internal (opsional)
           </p>
           <input
+            disabled={busy}
             value={link}
             onChange={(e) => setLink(e.target.value)}
             placeholder="/room/pakloginpakseason3, /upcoming-event, atau /profile"
@@ -335,26 +359,27 @@ export function AnnouncementsPanel() {
               </button>
             </div>
           ) : (
-            <label
-              className={
-                "mt-1.5 flex aspect-[2/1] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm transition-colors " +
-                (uploading
-                  ? "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)]"
-                  : "border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)] hover:border-[var(--ink-muted)]")
-              }
-            >
-              {uploading ? (
-                <span className="text-xs font-bold">Lagi upload pak…</span>
-              ) : (
-                <>
-                  <Upload className="h-5 w-5" />
-                  <span className="text-xs font-bold">
-                    Pilih gambar (PNG / JPG / WEBP, max 2MB)
-                  </span>
-                </>
-              )}
+            <div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading || busy}
+                className="soft-button-secondary mt-1.5 inline-flex min-h-12 w-full items-center justify-center gap-2 sm:w-auto"
+              >
+                {uploading ? (
+                  <span className="text-xs font-bold">Lagi upload pak…</span>
+                ) : (
+                  <>
+                    <Upload className="h-5 w-5" />
+                    <span className="text-xs font-bold">
+                      Pilih gambar (PNG / JPG / WEBP, max 2MB)
+                    </span>
+                  </>
+                )}
+              </button>
               <input
                 ref={fileInputRef}
+                aria-label="Gambar pengumuman"
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 className="hidden"
@@ -364,17 +389,28 @@ export function AnnouncementsPanel() {
                   if (f) handleImageFile(f);
                 }}
               />
-            </label>
+            </div>
           )}
           <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
             Dipakai pada announcement di aplikasi. Payload push tetap ringkas.
           </p>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="flex flex-col gap-4 sm:items-start">
           <button
             type="button"
-            onClick={handleBroadcast}
+            onClick={handleTest}
+            disabled={busy || uploading}
+            className="soft-button-secondary inline-flex w-full items-center justify-center gap-2 disabled:opacity-50 sm:!w-auto"
+          >
+            <Bell className="h-4 w-4" />
+            {busy ? "…" : "Tes ke perangkat sendiri"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (validateBroadcast()) setReviewOpen(true);
+            }}
             disabled={
               busy ||
               uploading ||
@@ -382,26 +418,18 @@ export function AnnouncementsPanel() {
               audience.targetMembers === 0 ||
               Boolean(link.trim() && !normalizedLink)
             }
-            className="soft-button-primary inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            className="soft-button-primary inline-flex w-full items-center justify-center gap-2 disabled:opacity-50 sm:!w-auto"
           >
             <Send className="h-4 w-4" />
-            {busy ? "Lagi kirim…" : "Kirim ke Semua Member"}
-          </button>
-          <button
-            type="button"
-            onClick={handleTest}
-            disabled={busy || uploading}
-            className="soft-button-secondary inline-flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            <Bell className="h-4 w-4" />
-            {busy ? "…" : "Test ke Gue Doang"}
+            {busy ? "Lagi kirim…" : "Tinjau broadcast"}
           </button>
         </div>
       </section>
 
-      {/* ===== History ===== */}
-      <section className="soft-card p-5 sm:p-6">
-        <h2 className="text-base font-bold text-[var(--ink)]">History (50 terakhir)</h2>
+      <section id="announcement-history" className="scroll-mt-40">
+        <h3 className="text-xl font-semibold text-[var(--ink)]">
+          Riwayat pengiriman (50 terakhir)
+        </h3>
         {history === undefined ? (
           <div className="mt-2 text-sm text-[var(--ink-muted)]">
             {slowLoading ? "History announcement belum kebaca dari staging." : "Memuat history..."}
@@ -416,7 +444,46 @@ export function AnnouncementsPanel() {
           </ul>
         )}
       </section>
+      <aside className="rounded-md bg-[var(--surface-subtle)] p-4 text-sm">
+        <p className="font-semibold">Sebelum mengirim</p>
+        <p className="mt-1">Tinjau isi dan audience. Retry memakai kunci idempotency yang sama.</p>
+      </aside>
+      <AlertDialog open={reviewOpen} onOpenChange={setReviewOpen}>
+        <AlertDialogContent className="plp-admin max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto bg-[var(--surface)] text-[var(--ink)]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tinjau broadcast</AlertDialogTitle>
+            <AlertDialogDescription>
+              {audience?.inboxEligibleProfiles ?? 0} Inbox · {audience?.activePushDevices ?? 0}{" "}
+              perangkat push. Pengiriman tidak dapat ditarik kembali.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <p className="break-words font-semibold">{title}</p>
+          <p className="whitespace-pre-wrap break-words text-sm">{body}</p>
+          {normalizedLink && <p className="break-all text-sm">Tujuan: {normalizedLink}</p>}
+          {previewUrl && (
+            <img
+              src={previewUrl}
+              alt="Gambar pengumuman"
+              className="max-h-40 w-full object-contain"
+            />
+          )}
+          <AlertDialogFooter className="flex-col gap-3 sm:flex-row">
+            <AlertDialogCancel className="min-h-12" disabled={busy}>
+              Batal
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="min-h-12"
+              disabled={busy || !audience || audience.targetMembers === 0}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleBroadcast();
+              }}
+            >
+              {busy ? "Mengirim…" : "Kirim broadcast"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
-
