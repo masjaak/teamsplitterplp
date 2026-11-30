@@ -1,5 +1,17 @@
 # HANDOFF_CURRENT.md
 
+## DEPLOYED performance batch (2026-11-30 11:42-11:49Z, Claude Code)
+- PROD runtime v26 (0c97ad4, gates 10/10, 4959 tests) + Vercel `dpl_BRV16n8C5sgMNWNih8oSDMYkfJBR` promoted 11:49Z.
+  Rollback: `vercel promote dpl_HCtYFa4vydYagNYYZX1uEQmrbKy1`; runtime rebuild from 636bece.
+- AFTER (authenticated /admin overview, 20 s idle): 15 calls (was 42); pendingCount 148 ms (was 5-6 s),
+  dashboardSummary 144 ms (was up to 4.7 s), auth ~0.1 s (was up to 2.7 s). Remaining slow: hermesOps:getOps
+  2-4 s / 23 KB, polled. PROD edge requests fell from ~22k/5 min as tabs reload the new bundle (verify later).
+- Ready, NOT deployed: branch `claude/acceptance-defects` (scratch worktree `fixes`) = format matrix 18/18 PASS +
+  fixture acceptance A/B PASS + fixes (waitlist blocked 5v5 solo brackets; members saw catalog not published
+  team names) + Member Event Hub/cards (`memberEventHub:getForRoom`; deploy runtime BEFORE frontend).
+  Needs full gate. Admin Pencil agent stopped at usage limit: branch `worktree-agent-a82ade35884b21300`
+  (review its commits; partial). E2E still needs DEV CLERK_SECRET_KEY in `.env.e2e.local`.
+
 ## Admin/Member performance batch (2026-11-30, Claude Code) — DEV, pending PROD window
 - BEFORE (PROD v25, authenticated Superadmin, Ego-Lite, idle /admin overview, 15 s window): 42 runtime calls,
   the same 10 queries refetched every 2-3 s (getCurrentAdmin x9, getVapidConfig x6); publicReviews:pendingCount
