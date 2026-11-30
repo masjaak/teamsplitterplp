@@ -125,3 +125,78 @@ function canvasToJpegBlob(
     );
   });
 }
+
+// ---- Squad / team logo optimizer -------------------------------------------
+// Members pick any phone image; we decode it (EXIF orientation applied), fit it
+// inside 1024×1024, and re-encode as WebP ≤ 2 MB (PNG/JPEG fallback). Re-encoding
+// drops EXIF/GPS metadata. The server still validates type and size.
+
+export const LOGO_SOURCE_MAX_BYTES = 20 * 1024 * 1024;
+export const LOGO_OUTPUT_MAX_BYTES = 2 * 1024 * 1024;
+export const LOGO_MAX_EDGE = 1024;
+const LOGO_MAX_DECODED_PIXELS = 50_000_000; // ~200 MB RGBA; larger decodes crash phone tabs
+
+export function fitWithin(width: number, height: number, max: number) {
+  const scale = Math.min(1, max / Math.max(width, height));
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+const NOT_IMAGE =
+  "File ini bukan gambar yang bisa dibaca browser. Pilih foto JPG, PNG atau WebP dari galeri.";
+
+async function decodeImage(file: Blob): Promise<ImageBitmap> {
+  if (typeof createImageBitmap !== "function") throw new CompressImageError(NOT_IMAGE);
+  try {
+    return await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new CompressImageError(NOT_IMAGE);
+  }
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number) {
+  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+}
+
+export async function optimizeLogoImage(file: File): Promise<File> {
+  if (file.size > LOGO_SOURCE_MAX_BYTES) {
+    throw new CompressImageError("Ukuran foto maksimal 20 MB. Pilih foto lain.");
+  }
+  const bitmap = await decodeImage(file);
+  try {
+    if (bitmap.width * bitmap.height > LOGO_MAX_DECODED_PIXELS) {
+      throw new CompressImageError("Resolusi foto terlalu besar. Pilih foto lain.");
+    }
+    const { width, height } = fitWithin(bitmap.width, bitmap.height, LOGO_MAX_EDGE);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new CompressImageError("Browser tidak mendukung pengolahan gambar.");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, width, height);
+
+    // WebP keeps transparency; browsers without a WebP encoder return PNG instead.
+    for (const quality of [0.9, 0.8, 0.65, 0.5]) {
+      const blob = await canvasToBlob(canvas, "image/webp", quality);
+      if (blob && blob.type === "image/webp" && blob.size <= LOGO_OUTPUT_MAX_BYTES) {
+        return new File([blob], "logo.webp", { type: "image/webp" });
+      }
+      if (blob && blob.type !== "image/webp") break;
+    }
+    const png = await canvasToBlob(canvas, "image/png");
+    if (png && png.size <= LOGO_OUTPUT_MAX_BYTES) {
+      return new File([png], "logo.png", { type: "image/png" });
+    }
+    const jpeg = await canvasToBlob(canvas, "image/jpeg", 0.8);
+    if (jpeg && jpeg.size <= LOGO_OUTPUT_MAX_BYTES) {
+      return new File([jpeg], "logo.jpg", { type: "image/jpeg" });
+    }
+    throw new CompressImageError("Gagal mengecilkan gambar. Coba foto lain.");
+  } finally {
+    bitmap.close();
+  }
+}

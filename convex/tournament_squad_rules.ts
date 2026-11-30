@@ -1,25 +1,37 @@
 import { ConvexError } from "convex/values";
 
 // Squad registration state machine.
+// draft    --finalize--> pending   (PIC, only when every roster invitation is accepted)
+// any live --invite----> draft     (roster/role change needs fresh member consent)
 // pending  --approve--> approved   (admin, capacity-checked)
 // pending  --reject---> rejected   (admin, reason required)
 // any live --edit-----> pending    (captain change needs fresh review)
 // approved --dispute--> pending    (a listed member reports wrong inclusion)
 // live     --withdraw-> withdrawn  (terminal; captain may register anew)
-export const SQUAD_STATUSES = ["pending", "approved", "rejected", "withdrawn"] as const;
+// "Ready to submit" is derived (squadReadiness); "roster locked" is derived from tournament status.
+export const SQUAD_STATUSES = ["draft", "pending", "approved", "rejected", "withdrawn"] as const;
 export type SquadStatus = (typeof SQUAD_STATUSES)[number];
-export type SquadEvent = "approve" | "reject" | "edit" | "dispute" | "withdraw";
+export type SquadEvent =
+  | "approve"
+  | "reject"
+  | "edit"
+  | "dispute"
+  | "withdraw"
+  | "invite"
+  | "finalize";
 
 const TRANSITIONS: Record<SquadStatus, Partial<Record<SquadEvent, SquadStatus>>> = {
+  draft: { edit: "draft", invite: "draft", finalize: "pending", withdraw: "withdrawn" },
   pending: {
+    invite: "draft",
     approve: "approved",
     reject: "rejected",
     edit: "pending",
     dispute: "pending",
     withdraw: "withdrawn",
   },
-  approved: { edit: "pending", dispute: "pending", withdraw: "withdrawn", reject: "rejected" },
-  rejected: { edit: "pending" },
+  approved: { invite: "draft", edit: "pending", dispute: "pending", withdraw: "withdrawn", reject: "rejected" },
+  rejected: { edit: "pending", invite: "draft" },
   withdrawn: {},
 };
 
@@ -54,4 +66,71 @@ export function validateSquadRoster(players: string[], substitutes: string[], ru
   if (new Set(all).size !== all.length) {
     throw new ConvexError("Pemain tidak boleh dipilih dua kali.");
   }
+}
+
+// Invitation state machine (one invitation per roster member, embedded in the squad doc).
+// pending  --accept--> accepted   (invited member only)
+// pending|accepted --reject--> rejected (member declines or leaves before lock)
+// any non-revoked --revoke--> revoked (PIC removes the member or changes their role)
+// pending past expiresAt reads as expired (derived; no job needed). Same-status repeats are no-ops.
+export const INVITE_STATUSES = ["pending", "accepted", "rejected", "revoked", "expired"] as const;
+export type InviteStatus = (typeof INVITE_STATUSES)[number];
+export type InviteEvent = "accept" | "reject" | "revoke";
+export type InviteRole = "player" | "substitute";
+export type SquadInvitation = {
+  profileId: string;
+  role: InviteRole;
+  status: InviteStatus;
+  invitedAt: number;
+  expiresAt: number;
+  respondedAt?: number;
+  notifiedAt?: number;
+};
+
+const INVITE_TRANSITIONS: Record<InviteStatus, Partial<Record<InviteEvent, InviteStatus>>> = {
+  pending: { accept: "accepted", reject: "rejected", revoke: "revoked" },
+  accepted: { accept: "accepted", reject: "rejected", revoke: "revoked" },
+  rejected: { reject: "rejected", revoke: "revoked" },
+  revoked: {},
+  expired: { revoke: "revoked" },
+};
+
+const INVITE_ERRORS: Partial<Record<InviteStatus, string>> = {
+  rejected: "Undangan sudah lu tolak. Minta PIC mengundang ulang.",
+  revoked: "Undangan ini sudah dibatalkan PIC.",
+  expired: "Undangan ini sudah kedaluwarsa.",
+};
+
+export function nextInviteStatus(status: InviteStatus, event: InviteEvent): InviteStatus {
+  const next = INVITE_TRANSITIONS[status]?.[event];
+  if (!next) throw new ConvexError(INVITE_ERRORS[status] ?? `Undangan tidak bisa ${event}.`);
+  return next;
+}
+
+export function effectiveInviteStatus(
+  invite: Pick<SquadInvitation, "status" | "expiresAt">,
+  now: number,
+): InviteStatus {
+  return invite.status === "pending" && now > invite.expiresAt ? "expired" : invite.status;
+}
+
+export function squadReadiness(
+  squad: { playerProfileIds: string[]; substituteProfileIds: string[] },
+  invitations: SquadInvitation[],
+  now: number,
+) {
+  const counts = { accepted: 0, pending: 0, rejected: 0, expired: 0 };
+  const roster: [string, InviteRole][] = [
+    ...squad.playerProfileIds.map((id) => [String(id), "player"] as [string, InviteRole]),
+    ...squad.substituteProfileIds.map((id) => [String(id), "substitute"] as [string, InviteRole]),
+  ];
+  for (const [id, role] of roster) {
+    const invite = invitations.find((row) => String(row.profileId) === id && row.role === role);
+    const status = invite ? effectiveInviteStatus(invite, now) : "pending";
+    if (status === "accepted") counts.accepted++;
+    else if (status === "rejected" || status === "revoked") counts.rejected++;
+    else if (status === "expired") counts.expired++;
+    else counts.pending++;
+  }
+  return { ...counts, total: roster.length, ready: counts.accepted === roster.length };
 }

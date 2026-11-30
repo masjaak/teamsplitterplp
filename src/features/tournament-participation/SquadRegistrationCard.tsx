@@ -4,13 +4,94 @@ import { anyApi } from "convex/server";
 import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/errors";
-import { SquadForm, SquadLogo, type MySquad } from "./SquadRegistrationForm";
+import {
+  SquadForm,
+  SquadLogo,
+  type IncomingInvitation,
+  type InviteStatus,
+  type MySquad,
+} from "./SquadRegistrationForm";
 
 const STATUS_LABEL = {
+  draft: "Menunggu konfirmasi pemain",
   pending: "Menunggu review admin",
   approved: "Disetujui — squad masuk turnamen",
   rejected: "Ditolak",
 } as const;
+
+const ROLE_LABEL = { player: "Pemain Utama", substitute: "Pemain Cadangan" } as const;
+const INVITE_LABEL: Record<InviteStatus, string> = {
+  pending: "Menunggu",
+  accepted: "Diterima",
+  rejected: "Ditolak",
+  revoked: "Dibatalkan",
+  expired: "Kedaluwarsa",
+};
+
+const formatDeadline = (ms: number) =>
+  new Date(ms).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+
+async function run(action: () => Promise<unknown>, success: string) {
+  try {
+    await action();
+    toast.success(success);
+  } catch (error) {
+    toast.error(extractErrorMessage(error, "Aksi gagal."));
+  }
+}
+
+/** Reusable invitation card: the invited member accepts or declines in place. */
+export function SquadInvitationCard({ invitation }: { invitation: IncomingInvitation }) {
+  const respond = useMutation(anyApi.tournamentSquads.respondInvitation);
+  const [busy, setBusy] = useState(false);
+  const act = async (accept: boolean) => {
+    setBusy(true);
+    await run(
+      () => respond({ squadId: invitation.squadId as never, accept }),
+      accept ? "Undangan diterima. Lu sekarang bagian dari squad." : "Undangan ditolak.",
+    );
+    setBusy(false);
+  };
+  const expired = invitation.status === "expired";
+  return (
+    <div className="plp-m-reg-panel" data-testid="squad-invitation">
+      <div className="plp-m-squad-head">
+        <SquadLogo url={invitation.logoUrl} name={invitation.squadName} />
+        <div>
+          <h2 className="plp-m-section-title">Undangan {invitation.squadName}</h2>
+          <p className="plp-m-status plp-m-status--neutral">{ROLE_LABEL[invitation.role]}</p>
+        </div>
+      </div>
+      <p className="plp-m-body-secondary">
+        Kamu diundang oleh {invitation.captainName} untuk bergabung dengan {invitation.squadName}{" "}
+        sebagai {ROLE_LABEL[invitation.role]} di {invitation.eventName}.
+      </p>
+      {invitation.matchAt && (
+        <p className="plp-m-slide-meta">Jadwal: {formatDeadline(Date.parse(invitation.matchAt))}</p>
+      )}
+      <p className="plp-m-slide-meta">
+        {expired
+          ? "Undangan kedaluwarsa. Minta PIC mengirim ulang."
+          : `Jawab sebelum ${formatDeadline(invitation.expiresAt)}`}
+      </p>
+      {!expired && (
+        <div className="plp-m-reg-actions">
+          <button type="button" className="plp-m-btn" disabled={busy} onClick={() => act(true)}>
+            Terima Undangan
+          </button>
+          <button
+            type="button"
+            className="plp-m-btn plp-m-btn--secondary"
+            disabled={busy}
+            onClick={() => act(false)}
+          >
+            Tolak Undangan
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function SquadRegistrationCard({
   roomId,
@@ -46,7 +127,14 @@ export function SquadRegistrationCard({
       </div>
     );
   }
-  return <SquadPanel roomId={roomId} tournamentId={tournamentId} mine={mine} />;
+  return (
+    <>
+      {mine.invitations.map((invitation) => (
+        <SquadInvitationCard key={invitation.squadId} invitation={invitation} />
+      ))}
+      <SquadPanel roomId={roomId} tournamentId={tournamentId} mine={mine} />
+    </>
+  );
 }
 
 function SquadPanel({
@@ -62,8 +150,12 @@ function SquadPanel({
   const squad = mine.squad;
   const withdraw = useMutation(anyApi.tournamentSquads.withdraw);
   const dispute = useMutation(anyApi.tournamentSquads.disputeRoster);
+  const respond = useMutation(anyApi.tournamentSquads.respondInvitation);
+  const finalize = useMutation(anyApi.tournamentSquads.finalize);
+  const resend = useMutation(anyApi.tournamentSquads.resendInvitation);
   const slotsLeft = mine.capacity === null ? null : Math.max(0, mine.capacity - mine.approvedCount);
 
+  if (!squad && !editing && mine.invitations.length > 0) return null;
   if (!squad || editing) {
     if (!mine.canEdit) {
       return (
@@ -78,15 +170,6 @@ function SquadPanel({
         onDone={() => setEditing(false)}
       />
     );
-  }
-
-  async function run(action: () => Promise<unknown>, success: string) {
-    try {
-      await action();
-      toast.success(success);
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Aksi gagal."));
-    }
   }
 
   return (
@@ -113,21 +196,39 @@ function SquadPanel({
       )}
       <p className="plp-m-field-label">Kapten</p>
       <p className="plp-m-body-secondary">{squad.captain?.ingameNickname ?? "-"}</p>
-      <p className="plp-m-field-label">Pemain utama</p>
-      <ul className="plp-m-player-list">
-        {squad.players.map((player) => (
-          <li key={player._id}>{player.ingameNickname}</li>
-        ))}
-      </ul>
+      <RosterList
+        title="Pemain Utama"
+        members={squad.players}
+        role="player"
+        squad={squad}
+        onResend={(profileId) =>
+          run(
+            () => resend({ squadId: squad._id as never, profileId: profileId as never }),
+            "Undangan dikirim ulang.",
+          )
+        }
+      />
       {squad.substitutes.length > 0 && (
-        <>
-          <p className="plp-m-field-label">Cadangan</p>
-          <ul className="plp-m-player-list">
-            {squad.substitutes.map((player) => (
-              <li key={player._id}>{player.ingameNickname}</li>
-            ))}
-          </ul>
-        </>
+        <RosterList
+          title="Pemain Cadangan"
+          members={squad.substitutes}
+          role="substitute"
+          squad={squad}
+          onResend={(profileId) =>
+            run(
+              () => resend({ squadId: squad._id as never, profileId: profileId as never }),
+              "Undangan dikirim ulang.",
+            )
+          }
+        />
+      )}
+      {squad.consentModel === "invitation" && (
+        <p className="plp-m-slide-meta" data-testid="squad-readiness">
+          {squad.readiness.accepted} dari {squad.readiness.total} pemain menerima undangan
+          {squad.readiness.pending ? ` · ${squad.readiness.pending} menunggu` : ""}
+          {squad.readiness.rejected ? ` · ${squad.readiness.rejected} menolak` : ""}
+          {squad.readiness.expired ? ` · ${squad.readiness.expired} kedaluwarsa` : ""}
+        </p>
       )}
       {slotsLeft !== null && squad.status !== "approved" && (
         <p className="plp-m-slide-meta">
@@ -138,8 +239,27 @@ function SquadPanel({
         <div className="plp-m-reg-actions">
           {squad.isCaptain ? (
             <>
-              <button type="button" className="plp-m-btn" onClick={() => setEditing(true)}>
-                Edit squad
+              {squad.status === "draft" && (
+                <button
+                  type="button"
+                  className="plp-m-btn"
+                  disabled={!squad.readiness.ready}
+                  onClick={() =>
+                    run(
+                      () => finalize({ squadId: squad._id as never }),
+                      "Squad difinalisasi. Tunggu review admin.",
+                    )
+                  }
+                >
+                  Finalisasi pendaftaran
+                </button>
+              )}
+              <button
+                type="button"
+                className="plp-m-btn plp-m-btn--secondary"
+                onClick={() => setEditing(true)}
+              >
+                {squad.readiness.rejected || squad.readiness.expired ? "Ganti pemain" : "Edit squad"}
               </button>
               <button
                 type="button"
@@ -159,10 +279,15 @@ function SquadPanel({
               type="button"
               className="plp-m-btn plp-m-btn--secondary"
               onClick={() =>
-                run(
-                  () => dispute({ squadId: squad._id as never }),
-                  "Laporan terkirim. Admin akan meninjau roster.",
-                )
+                squad.consentModel === "invitation"
+                  ? run(
+                      () => respond({ squadId: squad._id as never, accept: false }),
+                      "Lu keluar dari squad ini.",
+                    )
+                  : run(
+                      () => dispute({ squadId: squad._id as never }),
+                      "Laporan terkirim. Admin akan meninjau roster.",
+                    )
               }
             >
               Saya tidak ikut squad ini
@@ -171,5 +296,56 @@ function SquadPanel({
         </div>
       )}
     </div>
+  );
+}
+
+type PanelSquad = NonNullable<Extract<MySquad, { eligible: true }>["squad"]>;
+
+function RosterList({
+  title,
+  members,
+  role,
+  squad,
+  onResend,
+}: {
+  title: string;
+  members: PanelSquad["players"];
+  role: "player" | "substitute";
+  squad: PanelSquad;
+  onResend: (profileId: string) => void;
+}) {
+  return (
+    <>
+      <p className="plp-m-field-label">{title}</p>
+      <ul className="plp-m-player-list">
+        {members.map((player) => {
+          const invite = squad.invitations.find(
+            (row) => row.profileId === player._id && row.role === role,
+          );
+          const canResend =
+            squad.isCaptain && invite && ["pending", "expired", "rejected"].includes(invite.status);
+          return (
+            <li key={player._id}>
+              {player.ingameNickname}
+              {invite && (
+                <span className="plp-m-slide-meta" data-invite-status={invite.status}>
+                  {" "}
+                  · {INVITE_LABEL[invite.status]}
+                </span>
+              )}
+              {canResend && (
+                <button
+                  type="button"
+                  className="plp-m-btn plp-m-btn--secondary"
+                  onClick={() => onResend(player._id)}
+                >
+                  Kirim ulang
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

@@ -58,6 +58,10 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
     "Member squad logo upload; requireRoomEligibleMemberProfile binds the Clerk identity.",
   "tournamentSquads.ts:submit":
     "Captain squad submission; identity from requireRoomEligibleMemberProfile, server-validated roster.",
+  "tournamentSquads.ts:respondInvitation":
+    "Invited member only; the invitation is matched to the caller's verified profile.",
+  "tournamentSquads.ts:resendInvitation": "PIC-only, rate limited; ownership checked against the token identity.",
+  "tournamentSquads.ts:finalize": "PIC-only; requires every roster invitation accepted.",
   "tournamentSquads.ts:withdraw": "Captain-only withdraw; ownership checked against the token identity.",
   "tournamentSquads.ts:disputeRoster":
     "Listed player reports wrong roster inclusion; membership checked against the token identity.",

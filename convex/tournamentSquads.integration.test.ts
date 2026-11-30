@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { anyApi } from "convex/server";
 import { describe, expect, it } from "vitest";
 import schema from "./schema";
+import type { Id } from "./_generated/dataModel";
 import { convexModules } from "./test.setup";
 import { createTestSuperadmin } from "./test_admin_helpers";
 
@@ -89,7 +90,7 @@ async function setup(
   return { t, tournamentId: event.tournamentId, roomId: event.roomId, members };
 }
 
-async function register(
+async function submitDraft(
   ctx: Awaited<ReturnType<typeof setup>>,
   squad: number,
   overrides: Record<string, unknown> = {},
@@ -100,8 +101,44 @@ async function register(
     logoStorageId: await logo(ctx.t),
     playerProfileIds: ctx.members[squad],
     substituteProfileIds: [],
-    consentConfirmed: true,
     ...overrides,
+  });
+}
+
+async function clerkIdOf(t: ReturnType<typeof createTest>, profileId: string) {
+  return await t.run(async (ctx) => (await ctx.db.get(profileId as never as Id<"profiles">))!.clerkUserId);
+}
+
+async function respond(
+  ctx: Awaited<ReturnType<typeof setup>>,
+  clerkId: string,
+  squadId: string,
+  accept = true,
+) {
+  return await as(ctx.t, clerkId).mutation(api.tournamentSquads.respondInvitation, {
+    squadId,
+    accept,
+  });
+}
+
+// Submit, have every invited member accept, then finalize for admin review.
+async function register(
+  ctx: Awaited<ReturnType<typeof setup>>,
+  squad: number,
+  overrides: Record<string, unknown> = {},
+) {
+  const result = await submitDraft(ctx, squad, overrides);
+  if (result.status !== "draft") return result;
+  const roster = [
+    ...((overrides.playerProfileIds as string[] | undefined) ?? ctx.members[squad]),
+    ...((overrides.substituteProfileIds as string[] | undefined) ?? []),
+  ];
+  for (const id of roster) {
+    const clerkId = await clerkIdOf(ctx.t, id);
+    if (clerkId !== `s${squad}p0`) await respond(ctx, clerkId, result.squadId);
+  }
+  return await as(ctx.t, `s${squad}p0`).mutation(api.tournamentSquads.finalize, {
+    squadId: result.squadId,
   });
 }
 
@@ -145,7 +182,6 @@ describe("squad registration (squad_v1)", () => {
     await expect(
       register(ctx, 1, { playerProfileIds: ctx.members[1].slice(0, 4) }),
     ).rejects.toThrow(/tepat 5/);
-    await expect(register(ctx, 1, { consentConfirmed: false })).rejects.toThrow(/setuju/);
     await expect(
       register(ctx, 1, { logoStorageId: await logo(ctx.t, "image/svg+xml") }),
     ).rejects.toThrow(/Logo/);
@@ -165,7 +201,7 @@ describe("squad registration (squad_v1)", () => {
         logoStorageId: await logo(ctx.t),
         playerProfileIds: ctx.members[1],
         substituteProfileIds: [],
-        consentConfirmed: true,
+
       }),
     ).rejects.toThrow(/sudah mendaftarkan/);
     // Individual entry is closed for squad events.
@@ -597,7 +633,10 @@ describe("squad registration (squad_v1)", () => {
       }),
     ).rejects.toThrow();
 
-    const rows = await ctx.t.run((db) => db.db.query("userNotifications").collect());
+    // Invitation traffic is covered separately; this test is about review notices.
+    const rows = (await ctx.t.run((db) => db.db.query("userNotifications").collect())).filter(
+      (row) => row.title === "Squad disetujui" || row.title === "Squad ditolak",
+    );
     const byRecipient = (id: string) => rows.filter((row) => row.recipientClerkUserId === id);
     expect(byRecipient("s0p0")).toHaveLength(1);
     expect(byRecipient("s0p0")[0]).toMatchObject({
@@ -615,7 +654,9 @@ describe("squad registration (squad_v1)", () => {
     expect(rows).toHaveLength(2);
 
     const inbox = await as(ctx.t, "s1p0").query(api.notifications.listMine, {});
-    expect(inbox.page.map((row: { title: string }) => row.title)).toEqual(["Squad ditolak"]);
+    const titles = inbox.page.map((row: { title: string }) => row.title);
+    expect(titles).toContain("Squad ditolak");
+    expect(titles).not.toContain("Squad disetujui");
   });
 
   it("honours a configured substitute limit", async () => {
@@ -626,5 +667,166 @@ describe("squad registration (squad_v1)", () => {
       /cadangan/,
     );
     await expect(setup({ squadMaxSubstitutes: 9 })).rejects.toThrow(/cadangan/);
+  });
+});
+
+describe("squad invitations", () => {
+  const view = (ctx: Awaited<ReturnType<typeof setup>>, clerkId: string) =>
+    as(ctx.t, clerkId).query(api.tournamentSquads.getMine, { tournamentId: ctx.tournamentId });
+  const inbox = (ctx: Awaited<ReturnType<typeof setup>>, clerkId: string) =>
+    ctx.t.run((db) =>
+      db.db
+        .query("userNotifications")
+        .collect()
+        .then((rows) => rows.filter((row) => row.recipientClerkUserId === clerkId)),
+    );
+
+  it("creates a draft, auto-confirms the playing PIC and invites everyone else", async () => {
+    const ctx = await setup();
+    const sub = ctx.members[9][0];
+    const { squadId, status } = await submitDraft(ctx, 0, { substituteProfileIds: [sub] });
+    expect(status).toBe("draft");
+    const pic = await view(ctx, "s0p0");
+    expect(pic.squad.readiness).toMatchObject({ accepted: 1, pending: 5, ready: false });
+    const roles = Object.fromEntries(
+      pic.squad.invitations.map((row: { profileId: string; role: string; status: string }) => [
+        row.profileId,
+        `${row.role}:${row.status}`,
+      ]),
+    );
+    expect(roles[ctx.members[0][0]]).toBe("player:accepted");
+    expect(roles[ctx.members[0][1]]).toBe("player:pending");
+    expect(roles[sub]).toBe("substitute:pending");
+
+    const [mainInvite] = await inbox(ctx, "s0p1");
+    expect(mainInvite.body).toBe(
+      "Kamu diundang oleh Member s0p0 untuk bergabung dengan Squad 0 sebagai Pemain Utama di Squad Clash Warm Up S4.",
+    );
+    const [subInvite] = await inbox(ctx, "s9p0");
+    expect(subInvite.body).toContain("sebagai Pemain Cadangan");
+    expect(await inbox(ctx, "s0p0")).toHaveLength(0);
+    expect(await inbox(ctx, "s5p0")).toHaveLength(0);
+
+    const invited = await view(ctx, "s9p0");
+    expect(invited.invitations).toHaveLength(1);
+    expect(invited.invitations[0]).toMatchObject({ squadId, squadName: "Squad 0", role: "substitute", status: "pending" });
+    expect(invited.squad).toBeNull();
+
+    // Draft cannot be approved or finalized until every member accepted.
+    await expect(
+      ctx.t.mutation(api.tournamentSquads.review, { adminToken: ADMIN, squadId, decision: "approve" }),
+    ).rejects.toThrow();
+    await expect(
+      as(ctx.t, "s0p0").mutation(api.tournamentSquads.finalize, { squadId }),
+    ).rejects.toThrow(/belum/);
+  });
+
+  it("only the invited member can respond; responses are idempotent and notify the PIC", async () => {
+    const ctx = await setup();
+    const { squadId } = await submitDraft(ctx, 0);
+    await expect(respond(ctx, "s0p0", squadId)).rejects.toThrow(/undangan/i);
+    await expect(respond(ctx, "s5p0", squadId)).rejects.toThrow(/undangan/i);
+    await respond(ctx, "s0p1", squadId);
+    await respond(ctx, "s0p1", squadId);
+    await respond(ctx, "s0p2", squadId, false);
+    await expect(respond(ctx, "s0p2", squadId)).rejects.toThrow(/tolak/);
+    const pic = await view(ctx, "s0p0");
+    expect(pic.squad.readiness).toMatchObject({ accepted: 2, rejected: 1, pending: 2 });
+    const titles = (await inbox(ctx, "s0p0")).map((row) => row.title).sort();
+    expect(titles).toEqual(["Undangan squad diterima", "Undangan squad ditolak"]);
+  });
+
+  it("lets the PIC replace a rejected player and keeps confirmed members", async () => {
+    const ctx = await setup();
+    const { squadId } = await submitDraft(ctx, 0);
+    for (const p of ["s0p1", "s0p2", "s0p3"]) await respond(ctx, p, squadId);
+    await respond(ctx, "s0p4", squadId, false);
+    const replacement = ctx.members[9][1];
+    const roster = [...ctx.members[0].slice(0, 4), replacement];
+    await submitDraft(ctx, 0, { squadId, playerProfileIds: roster });
+    let pic = await view(ctx, "s0p0");
+    expect(pic.squad.readiness).toMatchObject({ accepted: 4, pending: 1, rejected: 0 });
+    await respond(ctx, "s9p1", squadId);
+    const done = await as(ctx.t, "s0p0").mutation(api.tournamentSquads.finalize, { squadId });
+    expect(done.status).toBe("pending");
+    // The removed member's invitation is revoked and cannot be revived.
+    await expect(respond(ctx, "s0p4", squadId)).rejects.toThrow(/dibatalkan|tolak/);
+    pic = await view(ctx, "s0p0");
+    expect(pic.squad.status).toBe("pending");
+  });
+
+  it("requires renewed consent when a member's role changes", async () => {
+    const ctx = await setup();
+    const sub = ctx.members[9][0];
+    const result = await register(ctx, 0, { substituteProfileIds: [sub] });
+    expect(result.status).toBe("pending");
+    const swapped = [...ctx.members[0].slice(0, 4), sub];
+    const edit = await submitDraft(ctx, 0, {
+      squadId: result.squadId,
+      playerProfileIds: swapped,
+      substituteProfileIds: [ctx.members[0][4]],
+    });
+    expect(edit.status).toBe("draft");
+    const pic = await view(ctx, "s0p0");
+    expect(pic.squad.readiness).toMatchObject({ pending: 2, ready: false });
+  });
+
+  it("enforces one squad per member per event, declining other pending invitations", async () => {
+    const ctx = await setup();
+    const shared = ctx.members[9][2];
+    const a = await submitDraft(ctx, 0, { substituteProfileIds: [shared] });
+    const b = await submitDraft(ctx, 1, { substituteProfileIds: [shared] });
+    const invited = await view(ctx, "s9p2");
+    expect(invited.invitations).toHaveLength(2);
+    await respond(ctx, "s9p2", a.squadId);
+    await expect(respond(ctx, "s9p2", b.squadId)).rejects.toThrow();
+    const picB = await view(ctx, "s1p0");
+    expect(picB.squad.readiness).toMatchObject({ rejected: 1 });
+    expect((await view(ctx, "s9p2")).squad).toMatchObject({ name: "Squad 0", isCaptain: false });
+  });
+
+  it("refuses expired invitations", async () => {
+    const ctx = await setup();
+    const { squadId } = await submitDraft(ctx, 0);
+    await ctx.t.run(async (db) => {
+      const squad = (await db.db.get(squadId as Id<"tournamentSquads">))!;
+      await db.db.patch(squad._id, {
+        invitations: squad.invitations!.map((row) => ({ ...row, expiresAt: 1 })),
+      });
+    });
+    await expect(respond(ctx, "s0p1", squadId)).rejects.toThrow(/kedaluwarsa/);
+    // Resending renews the deadline.
+    const profileId = ctx.members[0][1];
+    await as(ctx.t, "s0p0").mutation(api.tournamentSquads.resendInvitation, { squadId, profileId });
+    await expect(
+      as(ctx.t, "s0p0").mutation(api.tournamentSquads.resendInvitation, { squadId, profileId }),
+    ).rejects.toThrow(/tunggu/i);
+    await respond(ctx, "s0p1", squadId);
+  });
+
+  it("keeps legacy captain-consent squads reviewable without inventing acceptances", async () => {
+    const ctx = await setup();
+    const logoId = await logo(ctx.t);
+    const squadId = await ctx.t.run(async (db) => {
+      const now = Date.now();
+      return await db.db.insert("tournamentSquads", {
+        tournamentId: ctx.tournamentId,
+        name: "Legacy",
+        nameKey: "legacy",
+        logoStorageId: logoId,
+        captainProfileId: ctx.members[0][0] as never,
+        playerProfileIds: ctx.members[0] as never,
+        substituteProfileIds: [],
+        status: "pending",
+        consentConfirmedAt: now,
+        submittedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+    const pic = await view(ctx, "s0p0");
+    expect(pic.squad.consentModel).toBe("captain_confirmed");
+    expect(pic.squad.invitations).toEqual([]);
+    await ctx.t.mutation(api.tournamentSquads.review, { adminToken: ADMIN, squadId, decision: "approve" });
   });
 });

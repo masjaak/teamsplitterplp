@@ -72,7 +72,23 @@ export const tournamentTables = {
     rejectionReason: v.optional(v.string()),
     disputedByProfileIds: v.optional(v.array(v.id("profiles"))),
     participantId: v.optional(v.id("tournamentParticipants")),
-    consentConfirmedAt: v.number(),
+    // Legacy captain-confirmed consent; invitation-era squads leave it unset.
+    consentConfirmedAt: v.optional(v.number()),
+    // Absent on legacy squads. One row per invited member (see tournament_squad_rules.ts).
+    invitations: v.optional(
+      v.array(
+        v.object({
+          profileId: v.id("profiles"),
+          role: v.string(),
+          status: v.string(),
+          invitedAt: v.number(),
+          expiresAt: v.number(),
+          respondedAt: v.optional(v.number()),
+          notifiedAt: v.optional(v.number()),
+        }),
+      ),
+    ),
+    finalizedAt: v.optional(v.number()),
     submittedAt: v.number(),
     reviewedAt: v.optional(v.number()),
     reviewedBy: v.optional(v.string()),

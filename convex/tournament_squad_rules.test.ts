@@ -4,6 +4,9 @@ import {
   normalizeSquadName,
   validateSquadRoster,
   DEFAULT_SQUAD_RULES,
+  effectiveInviteStatus,
+  nextInviteStatus,
+  squadReadiness,
 } from "./tournament_squad_rules";
 
 describe("squad status machine", () => {
@@ -68,5 +71,72 @@ describe("squad roster", () => {
     expect(() =>
       validateSquadRoster(ids.slice(0, 3), ["p4"], { activePlayers: 3, maxSubstitutes: 0 }),
     ).toThrow();
+  });
+});
+
+describe("squad invitation lifecycle (draft)", () => {
+  it.each([
+    ["draft", "finalize", "pending"],
+    ["draft", "edit", "draft"],
+    ["draft", "invite", "draft"],
+    ["draft", "withdraw", "withdrawn"],
+    ["pending", "invite", "draft"],
+    ["approved", "invite", "draft"],
+    ["rejected", "invite", "draft"],
+  ] as const)("%s + %s -> %s", (from, event, to) => {
+    expect(nextSquadStatus(from, event)).toBe(to);
+  });
+  it.each([
+    ["draft", "approve"],
+    ["draft", "reject"],
+    ["pending", "finalize"],
+    ["withdrawn", "invite"],
+  ] as const)("rejects %s + %s", (from, event) => {
+    expect(() => nextSquadStatus(from, event)).toThrow();
+  });
+});
+
+describe("invitation state machine", () => {
+  it.each([
+    ["pending", "accept", "accepted"],
+    ["pending", "reject", "rejected"],
+    ["pending", "revoke", "revoked"],
+    ["accepted", "accept", "accepted"],
+    ["accepted", "reject", "rejected"],
+    ["accepted", "revoke", "revoked"],
+    ["rejected", "reject", "rejected"],
+    ["rejected", "revoke", "revoked"],
+  ] as const)("%s + %s -> %s", (from, event, to) => {
+    expect(nextInviteStatus(from, event)).toBe(to);
+  });
+  it.each([
+    ["rejected", "accept"],
+    ["revoked", "accept"],
+    ["revoked", "reject"],
+    ["expired", "accept"],
+  ] as const)("rejects %s + %s", (from, event) => {
+    expect(() => nextInviteStatus(from, event)).toThrow();
+  });
+
+  const invite = (status: string, expiresAt = 100) => ({ status, expiresAt }) as never;
+  it("derives expired only for pending invitations past the deadline", () => {
+    expect(effectiveInviteStatus(invite("pending"), 101)).toBe("expired");
+    expect(effectiveInviteStatus(invite("pending"), 100)).toBe("pending");
+    expect(effectiveInviteStatus(invite("accepted"), 999)).toBe("accepted");
+  });
+
+  it("is ready only when every roster member accepted in their current role", () => {
+    const roster = { playerProfileIds: ["a", "b"], substituteProfileIds: ["c"] };
+    const inv = (profileId: string, role: string, status: string) => ({
+      profileId,
+      role,
+      status,
+      expiresAt: 1e15,
+    });
+    const all = [inv("a", "player", "accepted"), inv("b", "player", "accepted"), inv("c", "substitute", "accepted")];
+    expect(squadReadiness(roster as never, all as never, 0).ready).toBe(true);
+    expect(squadReadiness(roster as never, [...all.slice(0, 2), inv("c", "player", "accepted")] as never, 0).ready).toBe(false);
+    expect(squadReadiness(roster as never, [all[0], inv("b", "player", "pending"), all[2]] as never, 0)).toMatchObject({ ready: false, pending: 1 });
+    expect(squadReadiness(roster as never, [all[0], inv("b", "player", "rejected"), all[2]] as never, 0)).toMatchObject({ ready: false, rejected: 1 });
   });
 });

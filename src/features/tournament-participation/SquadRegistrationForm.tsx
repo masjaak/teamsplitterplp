@@ -8,9 +8,29 @@ import { extractErrorMessage } from "@/lib/errors";
 import { uploadCommunityImage } from "@/lib/community-image-upload";
 import type { MemberPickerOption } from "./types";
 
-import { LOGO_MAX_BYTES, LOGO_RULE_TEXT, LOGO_TYPES } from "../../../convex/logo_rules";
+import { optimizeLogoImage } from "@/lib/compress-image";
 
 type RosterMember = { _id: string; ingameNickname: string; avatar?: string | null };
+export type InviteStatus = "pending" | "accepted" | "rejected" | "revoked" | "expired";
+export type SquadInvitationRow = {
+  profileId: string;
+  role: "player" | "substitute";
+  status: InviteStatus;
+  expiresAt: number;
+  displayName: string;
+};
+export type IncomingInvitation = {
+  squadId: string;
+  squadName: string;
+  logoUrl: string | null;
+  captainName: string;
+  eventName: string;
+  matchAt: string | null;
+  role: "player" | "substitute";
+  status: InviteStatus;
+  expiresAt: number;
+};
+
 export type MySquad =
   | { eligible: false }
   | {
@@ -20,10 +40,14 @@ export type MySquad =
       capacity: number | null;
       approvedCount: number;
       canEdit: boolean;
+      invitations: IncomingInvitation[];
       squad: null | {
         _id: string;
         name: string;
-        status: "pending" | "approved" | "rejected";
+        status: "draft" | "pending" | "approved" | "rejected";
+        consentModel: "invitation" | "captain_confirmed";
+        readiness: { accepted: number; pending: number; rejected: number; expired: number; total: number; ready: boolean };
+        invitations: SquadInvitationRow[];
         rejectionReason?: string;
         logoUrl: string | null;
         logoStorageId: string;
@@ -35,16 +59,6 @@ export type MySquad =
       };
     };
 
-/** A file with an image MIME type can still be corrupt; only a successful decode proves it. */
-export async function isDecodableImage(file: Blob): Promise<boolean> {
-  if (typeof createImageBitmap !== "function") return true; // shortcut: old browsers skip this check; the server still checks type and size
-  try {
-    (await createImageBitmap(file)).close();
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function SquadLogo({ url, name }: { url: string | null; name: string }) {
   const [broken, setBroken] = useState(false);
@@ -101,7 +115,6 @@ export function SquadForm({
     return known;
   });
   const [search, setSearch] = useState("");
-  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const { user } = useUser();
@@ -119,16 +132,12 @@ export function SquadForm({
     });
   }, [options]);
 
-  async function pickLogo(file: File | undefined) {
+  async function pickLogo(picked: File | undefined) {
+    let file = picked;
     if (!file) return;
-    if (!LOGO_TYPES.includes(file.type))
-      return toast.error("Format logo harus PNG, JPG, atau WebP.");
-    if (file.size > LOGO_MAX_BYTES)
-      return toast.error("Ukuran logo maksimal 2 MB. Kompres atau pilih file lain.");
-    if (!(await isDecodableImage(file)))
-      return toast.error("File logo rusak atau bukan gambar. Pilih file lain.");
-    setUploading("Menyiapkan upload...");
+    setUploading("Menyesuaikan gambar...");
     try {
+      file = await optimizeLogoImage(file);
       const storageId = await uploadCommunityImage(
         file,
         () => generateUploadUrl({}),
@@ -138,7 +147,7 @@ export function SquadForm({
             stage === "STORAGE_UPLOAD_STARTED" ? "Mengunggah logo..." : "Menyiapkan upload...",
           ),
       );
-      setLogo({ storageId, previewUrl: URL.createObjectURL(file) });
+      setLogo({ storageId, previewUrl: URL.createObjectURL(file!) });
     } catch (error) {
       // The previous logo stays selected, so a failed retry never breaks the registration.
       toast.error(extractErrorMessage(error, "Upload logo gagal. Coba lagi."));
@@ -166,9 +175,7 @@ export function SquadForm({
         ? "Upload logo squad."
         : players.length !== activePlayers
           ? `Pilih tepat ${activePlayers} pemain utama (${players.length}/${activePlayers}).`
-          : !consent
-            ? "Centang konfirmasi persetujuan pemain."
-            : null;
+          : null;
 
   async function onSubmit() {
     if (busyRef.current || problem || !logo) return;
@@ -182,9 +189,8 @@ export function SquadForm({
         logoStorageId: logo.storageId as never,
         playerProfileIds: players as never,
         substituteProfileIds: substitutes as never,
-        consentConfirmed: consent,
       });
-      toast.success("Squad terkirim. Tunggu review admin.");
+      toast.success("Undangan terkirim. Tunggu pemain menerima, lalu finalisasi squad.");
       onDone();
     } catch (error) {
       toast.error(extractErrorMessage(error, "Pendaftaran squad gagal."));
@@ -223,7 +229,7 @@ export function SquadForm({
           {logo ? "Ganti logo" : "Pilih logo"}
           <input
             type="file"
-            accept={LOGO_TYPES.join(",")}
+            accept="image/*"
             className="sr-only"
             disabled={uploading !== null || busy}
             onChange={(event) => {
@@ -238,7 +244,7 @@ export function SquadForm({
           </span>
         )}
       </div>
-      <p className="plp-m-slide-meta">{LOGO_RULE_TEXT}</p>
+      <p className="plp-m-slide-meta">Pilih gambar dari galeri HP. Ukuran dan format akan disesuaikan otomatis.</p>
 
       <p className="plp-m-field-label">
         Pemain utama {players.length}/{activePlayers} · Cadangan {substitutes.length}/
@@ -340,16 +346,10 @@ export function SquadForm({
         </div>
       </div>
 
-      <label className="plp-m-choice">
-        <input
-          type="checkbox"
-          checked={consent}
-          onChange={(event) => setConsent(event.target.checked)}
-        />
-        <span className="plp-m-choice-desc">
-          Saya sudah minta izin ke semua pemain di atas untuk didaftarkan di squad ini.
-        </span>
-      </label>
+      <p className="plp-m-slide-meta">
+        Setiap pemain akan menerima undangan dan harus menerimanya sendiri sebelum squad bisa
+        difinalisasi.
+      </p>
       {problem && <p className="plp-m-slide-meta">{problem}</p>}
       <div className="plp-m-reg-actions">
         <button
@@ -358,7 +358,7 @@ export function SquadForm({
           disabled={busy || uploading !== null || problem !== null}
           onClick={onSubmit}
         >
-          {busy ? "Mengirim..." : existing ? "Kirim perubahan" : "Kirim pendaftaran"}
+          {busy ? "Mengirim..." : existing ? "Simpan & kirim undangan" : "Kirim Undangan"}
         </button>
         {existing && (
           <button type="button" className="plp-m-btn plp-m-btn--secondary" onClick={onDone}>

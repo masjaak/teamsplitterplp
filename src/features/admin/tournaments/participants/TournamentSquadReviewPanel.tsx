@@ -13,7 +13,10 @@ type Member = { _id: string; ingameNickname: string };
 type SquadRow = {
   _id: string;
   name: string;
-  status: "pending" | "approved" | "rejected" | "withdrawn";
+  status: "draft" | "pending" | "approved" | "rejected" | "withdrawn";
+  consentModel?: "invitation" | "captain_confirmed";
+  readiness?: { accepted: number; total: number; ready: boolean };
+  invitations?: { profileId: string; role: string; status: string }[];
   rejectionReason?: string;
   logoUrl: string | null;
   captain: Member | null;
@@ -26,6 +29,8 @@ type SquadRow = {
 type SquadList = {
   capacity: number | null;
   approvedCount: number;
+  pendingReviewCount?: number;
+  awaitingMembersCount?: number;
   canReview: boolean;
   squads: SquadRow[];
 };
@@ -34,6 +39,7 @@ const STATUS: Record<
   SquadRow["status"],
   { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
 > = {
+  draft: { label: "Menunggu konfirmasi pemain", variant: "outline" },
   pending: { label: "Pending review", variant: "secondary" },
   approved: { label: "Approved", variant: "default" },
   rejected: { label: "Rejected", variant: "destructive" },
@@ -97,8 +103,12 @@ export function TournamentSquadReviewPanel({ tournamentId }: { tournamentId: str
           <h2 className="text-lg font-bold">Squad terdaftar</h2>
           <p className="text-sm text-[var(--ink-muted)]">
             Approved {data.approvedCount}
-            {data.capacity !== null ? ` / ${data.capacity}` : ""} · total {data.squads.length}{" "}
-            pendaftaran. Hanya squad approved yang masuk group stage.
+            {data.capacity !== null ? ` / ${data.capacity}` : ""} · pending review{" "}
+            {data.pendingReviewCount ?? 0} · menunggu konfirmasi pemain {data.awaitingMembersCount ?? 0}
+            {data.capacity !== null
+              ? ` · sisa ${Math.max(0, data.capacity - data.approvedCount)} slot`
+              : ""}
+            . Hanya squad approved yang masuk group stage.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -247,7 +257,10 @@ function SquadTableRow(props: {
                 </p>
                 <ul className="mt-1 list-inside list-disc">
                   {row.players.map((member) => (
-                    <li key={member._id}>{member.ingameNickname}</li>
+                    <li key={member._id}>
+                      {member.ingameNickname}
+                      <InviteNote row={row} id={member._id} role="player" />
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -258,12 +271,22 @@ function SquadTableRow(props: {
                 ) : (
                   <ul className="mt-1 list-inside list-disc">
                     {row.substitutes.map((member) => (
-                      <li key={member._id}>{member.ingameNickname}</li>
+                      <li key={member._id}>
+                        {member.ingameNickname}
+                        <InviteNote row={row} id={member._id} role="substitute" />
+                      </li>
                     ))}
                   </ul>
                 )}
               </div>
             </div>
+            <p className="text-sm text-[var(--ink-muted)]">
+              {row.consentModel === "captain_confirmed"
+                ? "Pendaftaran lama: persetujuan dikonfirmasi kapten (tanpa undangan)."
+                : row.readiness
+                  ? `${row.readiness.accepted} dari ${row.readiness.total} pemain menerima undangan.`
+                  : null}
+            </p>
             {row.rejectionReason && (
               <p className="text-sm">Alasan penolakan: {row.rejectionReason}</p>
             )}
@@ -303,4 +326,17 @@ function SquadTableRow(props: {
       )}
     </>
   );
+}
+
+const INVITE_NOTE: Record<string, string> = {
+  accepted: "diterima",
+  pending: "menunggu",
+  rejected: "ditolak",
+  expired: "kedaluwarsa",
+};
+
+function InviteNote({ row, id, role }: { row: SquadRow; id: string; role: string }) {
+  const invite = row.invitations?.find((item) => item.profileId === id && item.role === role);
+  if (!invite) return null;
+  return <span className="text-[var(--ink-muted)]"> · {INVITE_NOTE[invite.status] ?? invite.status}</span>;
 }

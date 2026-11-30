@@ -7,6 +7,9 @@ const state = vi.hoisted(() => ({
   options: [] as unknown,
   submit: vi.fn(),
   upload: vi.fn(),
+  optimize: vi.fn(),
+  respond: vi.fn(),
+  finalize: vi.fn(),
 }));
 vi.mock("@clerk/tanstack-react-start", () => ({
   useUser: () => ({ user: { id: "captain" }, isLoaded: true }),
@@ -16,10 +19,16 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("convex/react", () => ({
   useQuery: (ref: unknown) =>
     getFunctionName(ref as never).endsWith("getMine") ? state.mine : state.options,
-  useMutation: (ref: unknown) =>
-    getFunctionName(ref as never).endsWith("submit") ? state.submit : vi.fn(),
+  useMutation: (ref: unknown) => {
+    const name = getFunctionName(ref as never);
+    if (name.endsWith("submit")) return state.submit;
+    if (name.endsWith("respondInvitation")) return state.respond;
+    if (name.endsWith("finalize")) return state.finalize;
+    return vi.fn();
+  },
 }));
 vi.mock("@/lib/community-image-upload", () => ({ uploadCommunityImage: state.upload }));
+vi.mock("@/lib/compress-image", () => ({ optimizeLogoImage: state.optimize }));
 import { toast } from "sonner";
 import { waitFor } from "@testing-library/react";
 import { SquadRegistrationCard } from "./SquadRegistrationCard";
@@ -31,7 +40,17 @@ const base = {
   capacity: 8,
   approvedCount: 3,
   canEdit: true,
+  invitations: [],
 };
+const readiness = (over = {}) => ({
+  accepted: 1,
+  pending: 0,
+  rejected: 0,
+  expired: 0,
+  total: 1,
+  ready: true,
+  ...over,
+});
 afterEach(cleanup);
 
 describe("member squad registration", () => {
@@ -41,11 +60,11 @@ describe("member squad registration", () => {
     expect(screen.getByText(/member PLP terverifikasi/)).toBeTruthy();
   });
 
-  it("blocks submit until name, logo, full roster and consent are present", () => {
+  it("blocks sending invitations until name, logo and full roster are present", () => {
     state.mine = { ...base, squad: null };
     state.options = [{ _id: "p2", ingameNickname: "Two", mainRole: "Mid", currentRank: "Epic" }];
     render(<SquadRegistrationCard roomId="room" tournamentId="t" />);
-    const submit = screen.getByRole("button", { name: "Kirim pendaftaran" }) as HTMLButtonElement;
+    const submit = screen.getByRole("button", { name: "Kirim Undangan" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     expect(screen.getByText("Isi nama squad.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Nama squad"), { target: { value: "Kopi" } });
@@ -69,6 +88,9 @@ describe("member squad registration", () => {
         substitutes: [],
         disputedCount: 0,
         isCaptain: true,
+        consentModel: "invitation",
+        readiness: readiness(),
+        invitations: [],
       },
     };
     render(<SquadRegistrationCard roomId="room" tournamentId="t" />);
@@ -78,9 +100,78 @@ describe("member squad registration", () => {
     expect(screen.getByRole("button", { name: "Edit squad" })).toBeTruthy();
   });
 
-  describe("logo upload (2 MB = 2,097,152 bytes)", () => {
-    const file = (size: number, type = "image/png") =>
-      new File([new Uint8Array(size)], "logo", { type });
+  it("shows per-member invitation status and enables finalize only when everyone accepted", () => {
+    const squad = {
+      _id: "s",
+      name: "Kopi",
+      status: "draft",
+      logoUrl: null,
+      logoStorageId: "x",
+      captain: { _id: "me", ingameNickname: "Cap" },
+      players: [
+        { _id: "me", ingameNickname: "Cap" },
+        { _id: "p2", ingameNickname: "Two" },
+      ],
+      substitutes: [{ _id: "p3", ingameNickname: "Three" }],
+      disputedCount: 0,
+      isCaptain: true,
+      consentModel: "invitation",
+      readiness: readiness({ accepted: 1, pending: 1, rejected: 1, total: 3, ready: false }),
+      invitations: [
+        { profileId: "me", role: "player", status: "accepted", expiresAt: 0, displayName: "Cap" },
+        { profileId: "p2", role: "player", status: "pending", expiresAt: 0, displayName: "Two" },
+        { profileId: "p3", role: "substitute", status: "rejected", expiresAt: 0, displayName: "Three" },
+      ],
+    };
+    state.mine = { ...base, squad };
+    render(<SquadRegistrationCard roomId="room" tournamentId="t" />);
+    expect(screen.getByText("Menunggu konfirmasi pemain")).toBeTruthy();
+    expect(screen.getByText("Pemain Cadangan")).toBeTruthy();
+    expect(screen.getByTestId("squad-readiness").textContent).toMatch(/1 dari 3.*1 menunggu.*1 menolak/);
+    const finalize = screen.getByRole("button", { name: "Finalisasi pendaftaran" }) as HTMLButtonElement;
+    expect(finalize.disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Ganti pemain" })).toBeTruthy();
+    cleanup();
+    state.mine = { ...base, squad: { ...squad, readiness: readiness({ total: 3, accepted: 3 }) } };
+    render(<SquadRegistrationCard roomId="room" tournamentId="t" />);
+    fireEvent.click(screen.getByRole("button", { name: "Finalisasi pendaftaran" }));
+    expect(state.finalize).toHaveBeenCalledWith({ squadId: "s" });
+  });
+
+  it("lets an invited member accept or decline without filling a form", async () => {
+    state.mine = {
+      ...base,
+      squad: null,
+      invitations: [
+        {
+          squadId: "s9",
+          squadName: "Kopi",
+          logoUrl: null,
+          captainName: "Cap",
+          eventName: "Squad Clash",
+          matchAt: null,
+          role: "substitute",
+          status: "pending",
+          expiresAt: Date.now() + 1000,
+        },
+      ],
+    };
+    render(<SquadRegistrationCard roomId="room" tournamentId="t" />);
+    expect(
+      screen.getByText(/Kamu diundang oleh Cap untuk bergabung dengan Kopi sebagai Pemain Cadangan di Squad Clash/),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Nama squad")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Terima Undangan" }));
+    expect(state.respond).toHaveBeenCalledWith({ squadId: "s9", accept: true });
+    const decline = screen.getByRole("button", { name: "Tolak Undangan" }) as HTMLButtonElement;
+    await waitFor(() => expect(decline.disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Tolak Undangan" }));
+    expect(state.respond).toHaveBeenCalledWith({ squadId: "s9", accept: false });
+  });
+
+  describe("logo upload (automatic optimization)", () => {
+    const file = (size: number, type = "image/png", name = "logo") =>
+      new File([new Uint8Array(size)], name, { type });
     const pick = (f: File) =>
       fireEvent.change(screen.getByLabelText("Pilih logo", { selector: "input" }), {
         target: { files: [f] },
@@ -89,38 +180,33 @@ describe("member squad registration", () => {
       state.mine = { ...base, squad: null };
       state.options = [];
       URL.createObjectURL = () => "blob:preview";
-      // Decoding is stubbed: name "corrupt" fails like a broken image would in a real browser.
-      globalThis.createImageBitmap = (async (f: File) => {
-        if (f.name === "corrupt") throw new Error("decode");
-        return { close() {} };
-      }) as never;
+      state.optimize.mockReset().mockImplementation(async (f: File) => {
+        if (f.name === "corrupt") throw new Error("File ini bukan gambar yang bisa dibaca browser.");
+        return new File([new Uint8Array(100)], "logo.webp", { type: "image/webp" });
+      });
       render(<SquadRegistrationCard roomId="room" tournamentId="t" />);
-      expect(screen.getByText(/Maksimal 2 MB/)).toBeTruthy();
+      expect(screen.getByText(/disesuaikan otomatis/)).toBeTruthy();
     };
 
-    it.each([512 * 1024, 1_500_000, 2_097_152])("uploads a %i-byte PNG", async (size) => {
+    it.each([
+      ["a 3 MB phone JPG with an uppercase extension", file(3_000_000, "image/jpeg", "IMG_01.JPG")],
+      ["a file with no MIME type", file(1000, "", "logo")],
+      ["a 2 MB PNG", file(2_097_152)],
+    ])("optimizes and uploads %s", async (_label, source) => {
       state.upload.mockReset().mockResolvedValue("storage-1");
       open();
-      pick(file(size));
+      pick(source);
       await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
+      expect(state.optimize).toHaveBeenCalledWith(source);
+      expect((state.upload.mock.calls[0][0] as File).type).toBe("image/webp");
       await screen.findByRole("img", { name: /Logo/ });
     });
 
-    it("rejects a file over 2 MB and an unsupported format without uploading", () => {
+    it("rejects an undecodable file before uploading", async () => {
       state.upload.mockReset();
       open();
-      pick(file(2_097_153));
-      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/maksimal 2 MB/));
-      pick(file(100, "image/gif"));
-      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/PNG, JPG, atau WebP/));
-      expect(state.upload).not.toHaveBeenCalled();
-    });
-
-    it("rejects a corrupted image before uploading", async () => {
-      state.upload.mockReset();
-      open();
-      pick(new File([new Uint8Array(10)], "corrupt", { type: "image/png" }));
-      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/rusak/)));
+      pick(file(10, "image/png", "corrupt"));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/bukan gambar/)));
       expect(state.upload).not.toHaveBeenCalled();
     });
 

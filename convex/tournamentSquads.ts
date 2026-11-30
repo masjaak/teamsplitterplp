@@ -10,6 +10,11 @@ import {
   submitSquadHandler,
   withdrawSquadHandler,
 } from "./tournament_squad_handlers";
+import {
+  finalizeSquadHandler,
+  resendSquadInvitationHandler,
+  respondSquadInvitationHandler,
+} from "./tournament_squad_invitations";
 
 export const generateLogoUploadUrl = mutation({
   args: {},
@@ -24,9 +29,25 @@ export const submit = mutation({
     logoStorageId: v.id("_storage"),
     playerProfileIds: v.array(v.id("profiles")),
     substituteProfileIds: v.array(v.id("profiles")),
-    consentConfirmed: v.boolean(),
+    // Ignored: consent now comes from member invitations. Kept for older clients.
+    consentConfirmed: v.optional(v.boolean()),
   },
   handler: submitSquadHandler,
+});
+
+export const respondInvitation = mutation({
+  args: { squadId: v.id("tournamentSquads"), accept: v.boolean() },
+  handler: respondSquadInvitationHandler,
+});
+
+export const resendInvitation = mutation({
+  args: { squadId: v.id("tournamentSquads"), profileId: v.id("profiles") },
+  handler: resendSquadInvitationHandler,
+});
+
+export const finalize = mutation({
+  args: { squadId: v.id("tournamentSquads") },
+  handler: finalizeSquadHandler,
 });
 
 export const withdraw = mutation({

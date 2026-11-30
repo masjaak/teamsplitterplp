@@ -9,19 +9,117 @@ import { canonicalActor, registrationProjection, writeAudit } from "./tournament
 import { notifyMemberProfile } from "./notificationModel";
 import {
   DEFAULT_SQUAD_RULES,
+  effectiveInviteStatus,
+  nextInviteStatus,
   nextSquadStatus,
   normalizeSquadName,
+  squadReadiness,
   validateSquadRoster,
+  type InviteRole,
   type SquadEvent,
+  type SquadInvitation,
   type SquadStatus,
 } from "./tournament_squad_rules";
 
-const LIVE: SquadStatus[] = ["pending", "approved"];
-const REVIEWABLE_TOURNAMENT_STATES = ["registration_open", "registration_closed"];
+export const LIVE: SquadStatus[] = ["draft", "pending", "approved"];
+const INVITE_TTL_MS = 48 * 3_600_000;
+export const RESEND_COOLDOWN_MS = 10 * 60_000;
+export const ROLE_LABEL: Record<InviteRole, string> = {
+  player: "Pemain Utama",
+  substitute: "Pemain Cadangan",
+};
+
+export type Invitation = NonNullable<Doc<"tournamentSquads">["invitations"]>[number];
+const asRule = (rows: Invitation[] | undefined) => (rows ?? []) as unknown as SquadInvitation[];
+
+export function readiness(squad: Doc<"tournamentSquads">, now = Date.now()) {
+  // Legacy squads carry captain-confirmed consent and are treated as confirmed as-is.
+  if (!squad.invitations) {
+    const total = squad.playerProfileIds.length + squad.substituteProfileIds.length;
+    return { accepted: total, pending: 0, rejected: 0, expired: 0, total, ready: true };
+  }
+  return squadReadiness(
+    {
+      playerProfileIds: squad.playerProfileIds.map(String),
+      substituteProfileIds: squad.substituteProfileIds.map(String),
+    },
+    asRule(squad.invitations),
+    now,
+  );
+}
+
+// Members who have actually committed to this squad (accepted, or legacy roster).
+export function committedIds(squad: Doc<"tournamentSquads">) {
+  if (!LIVE.includes(squad.status as SquadStatus)) return [];
+  if (!squad.invitations) return squad.status === "draft" ? [] : rosterIds(squad);
+  const roster = new Set(rosterIds(squad));
+  return squad.invitations
+    .filter((row) => row.status === "accepted" && roster.has(String(row.profileId)))
+    .map((row) => String(row.profileId));
+}
+
+export function liveInvite(squad: Doc<"tournamentSquads">, profileId: Id<"profiles">) {
+  return squad.invitations?.find((row) => row.profileId === profileId && row.status !== "revoked");
+}
+
+export async function inviteDeadline(ctx: Ctx, tournament: Doc<"tournaments">, now: number) {
+  const room = await ctx.db.get(tournament.roomId);
+  const deadline = Date.parse(room?.registrationDeadlineAt ?? "");
+  const ttl = now + INVITE_TTL_MS;
+  return Number.isFinite(deadline) && deadline > now ? Math.min(ttl, deadline) : ttl;
+}
+
+export async function roomAction(ctx: Ctx, tournament: Doc<"tournaments">) {
+  const room = await ctx.db.get(tournament.roomId);
+  return room
+    ? { actionType: "open_room" as const, actionReference: room.roomCode }
+    : { actionType: "open_inbox" as const };
+}
+
+export async function memberName(ctx: Ctx, profileId: Id<"profiles">) {
+  const profile = await ctx.db.get(profileId);
+  return profile?.displayName ?? "Member PLP";
+}
+
+export async function sendInvitation(
+  ctx: MutationCtx,
+  tournament: Doc<"tournaments">,
+  squad: { _id: Id<"tournamentSquads">; name: string; captainProfileId: Id<"profiles"> },
+  invite: Invitation,
+) {
+  const captainName = await memberName(ctx, squad.captainProfileId);
+  await notifyMemberProfile(ctx, invite.profileId, {
+    title: "Undangan squad",
+    body: `Kamu diundang oleh ${captainName} untuk bergabung dengan ${squad.name} sebagai ${ROLE_LABEL[invite.role as InviteRole]} di ${tournament.name}.`,
+    ...(await roomAction(ctx, tournament)),
+    sourceType: "tournament_squad",
+    sourceReference: String(squad._id),
+    dedupeKey: `squad-invite:${squad._id}:${invite.profileId}:${invite.invitedAt}`,
+  });
+}
+
+export async function notifyCaptain(
+  ctx: MutationCtx,
+  tournament: Doc<"tournaments">,
+  squad: Doc<"tournamentSquads">,
+  title: string,
+  body: string,
+  key: string,
+) {
+  await notifyMemberProfile(ctx, squad.captainProfileId, {
+    title,
+    body,
+    ...(await roomAction(ctx, tournament)),
+    sourceType: "tournament_squad",
+    sourceReference: String(squad._id),
+    dedupeKey: `squad:${squad._id}:${key}`,
+  });
+}
+export const REVIEWABLE_TOURNAMENT_STATES = ["registration_open", "registration_closed"];
 
 type Ctx = QueryCtx | MutationCtx;
 
-async function squadTournament(ctx: Ctx, tournamentId: Id<"tournaments">) {
+export async function squadTournament(ctx: Ctx, tournamentId: Id<"tournaments">) {
   const tournament = await ctx.db.get(tournamentId);
   if (!tournament || tournament.registrationPolicy !== "squad_v1") {
     throw new ConvexError("Turnamen ini tidak menerima pendaftaran squad.");
@@ -29,20 +127,20 @@ async function squadTournament(ctx: Ctx, tournamentId: Id<"tournaments">) {
   return tournament;
 }
 
-async function listSquads(ctx: Ctx, tournamentId: Id<"tournaments">) {
+export async function listSquads(ctx: Ctx, tournamentId: Id<"tournaments">) {
   return await ctx.db
     .query("tournamentSquads")
     .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournamentId))
     .collect();
 }
 
-function rosterIds(
+export function rosterIds(
   squad: Pick<Doc<"tournamentSquads">, "playerProfileIds" | "substituteProfileIds">,
 ) {
   return [...squad.playerProfileIds, ...squad.substituteProfileIds].map(String);
 }
 
-async function assertRegistrationOpen(ctx: Ctx, tournament: Doc<"tournaments">) {
+export async function assertRegistrationOpen(ctx: Ctx, tournament: Doc<"tournaments">) {
   const room = await ctx.db.get(tournament.roomId);
   if (
     tournament.status !== "registration_open" ||
@@ -65,7 +163,7 @@ async function assertValidLogo(ctx: Ctx, storageId: Id<"_storage">) {
   }
 }
 
-async function assertEligibleProfiles(ctx: Ctx, ids: Id<"profiles">[]) {
+export async function assertEligibleProfiles(ctx: Ctx, ids: Id<"profiles">[]) {
   for (const id of ids) {
     const profile = await ctx.db.get(id);
     if (!profile || !isEligibleMemberProfile(profile) || profile.participationStatus !== "active") {
@@ -74,7 +172,7 @@ async function assertEligibleProfiles(ctx: Ctx, ids: Id<"profiles">[]) {
   }
 }
 
-function assertNoConflicts(
+export function assertNoConflicts(
   squads: Doc<"tournamentSquads">[],
   candidate: { id?: Id<"tournamentSquads">; nameKey: string; roster: string[] },
 ) {
@@ -84,9 +182,9 @@ function assertNoConflicts(
   if (others.some((squad) => squad.nameKey === candidate.nameKey)) {
     throw new ConvexError("Nama squad sudah dipakai di turnamen ini.");
   }
-  const taken = new Set(others.flatMap(rosterIds));
+  const taken = new Set(others.flatMap(committedIds));
   if (candidate.roster.some((id) => taken.has(id))) {
-    throw new ConvexError("Ada pemain yang sudah terdaftar di squad lain pada turnamen ini.");
+    throw new ConvexError("Ada pemain yang sudah bergabung di squad lain pada turnamen ini.");
   }
 }
 
@@ -103,7 +201,7 @@ async function detachParticipant(ctx: MutationCtx, squad: Doc<"tournamentSquads"
   await ctx.db.delete(squad.participantId);
 }
 
-async function transition(
+export async function transition(
   ctx: MutationCtx,
   squad: Doc<"tournamentSquads">,
   event: SquadEvent,
@@ -134,15 +232,12 @@ export async function submitSquadHandler(
     logoStorageId: Id<"_storage">;
     playerProfileIds: Id<"profiles">[];
     substituteProfileIds: Id<"profiles">[];
-    consentConfirmed: boolean;
+    consentConfirmed?: boolean;
   },
 ) {
   const captain = await requireRoomEligibleMemberProfile(ctx);
   const tournament = await squadTournament(ctx, args.tournamentId);
   await assertRegistrationOpen(ctx, tournament);
-  if (args.consentConfirmed !== true) {
-    throw new ConvexError("Konfirmasi dulu bahwa semua pemain sudah setuju didaftarkan.");
-  }
   const { name, key } = normalizeSquadName(args.name);
   validateSquadRoster(
     args.playerProfileIds.map(String),
@@ -173,38 +268,90 @@ export async function submitSquadHandler(
       (squad) =>
         squad._id !== existing?._id &&
         squad.captainProfileId !== captain._id &&
-        LIVE.includes(squad.status as SquadStatus) &&
-        rosterIds(squad).includes(String(captain._id)),
+        committedIds(squad).includes(String(captain._id)),
     )
   ) {
     throw new ConvexError("Lu sudah terdaftar sebagai pemain di squad lain.");
   }
 
   const now = Date.now();
+  const expiresAt = await inviteDeadline(ctx, tournament, now);
+  const previous = existing?.invitations ?? [];
+  const wanted: [Id<"profiles">, InviteRole][] = [
+    ...args.playerProfileIds.map((id) => [id, "player"] as [Id<"profiles">, InviteRole]),
+    ...args.substituteProfileIds.map((id) => [id, "substitute"] as [Id<"profiles">, InviteRole]),
+  ];
+  const kept: Invitation[] = [];
+  const fresh: Invitation[] = [];
+  for (const [profileId, role] of wanted) {
+    const prior = previous.find(
+      (row) => row.profileId === profileId && row.role === role && row.status !== "revoked",
+    );
+    if (prior) kept.push(prior);
+    else if (profileId === captain._id) {
+      // A playing PIC confirms their own participation by registering.
+      fresh.push({ profileId, role, status: "accepted", invitedAt: now, expiresAt, respondedAt: now });
+    } else fresh.push({ profileId, role, status: "pending", invitedAt: now, expiresAt, notifiedAt: now });
+  }
+  const revoked = previous
+    .filter((row) => row.status !== "revoked" && !kept.includes(row))
+    .map((row) => ({ ...row, status: "revoked" }));
+  const history = previous.filter((row) => row.status === "revoked");
+  const invitations = [...history, ...revoked, ...kept, ...fresh];
+
   const fields = {
     name,
     nameKey: key,
     logoStorageId: args.logoStorageId,
     playerProfileIds: args.playerProfileIds,
     substituteProfileIds: args.substituteProfileIds,
-    consentConfirmedAt: now,
+    invitations,
+    consentConfirmedAt: undefined,
     submittedAt: now,
     rejectionReason: undefined,
     disputedByProfileIds: undefined,
   };
+  const ready = squadReadiness(
+    { playerProfileIds: roster.slice(0, args.playerProfileIds.length), substituteProfileIds: roster.slice(args.playerProfileIds.length) },
+    asRule(invitations),
+    now,
+  ).ready;
+  let squadId: Id<"tournamentSquads">;
+  let status: SquadStatus;
   if (existing) {
-    const status = await transition(ctx, existing, "edit", fields);
-    return { squadId: existing._id, status };
+    const rosterChanged = fresh.length > 0 || revoked.length > 0 || !existing.invitations;
+    const event: SquadEvent = rosterChanged || !ready ? "invite" : "edit";
+    status = await transition(ctx, existing, event, {
+      ...fields,
+      ...(event === "invite" ? { finalizedAt: undefined } : {}),
+    });
+    squadId = existing._id;
+  } else {
+    status = "draft";
+    squadId = await ctx.db.insert("tournamentSquads", {
+      ...fields,
+      tournamentId: tournament._id,
+      captainProfileId: captain._id,
+      status,
+      createdAt: now,
+      updatedAt: now,
+    });
   }
-  const squadId = await ctx.db.insert("tournamentSquads", {
-    ...fields,
-    tournamentId: tournament._id,
-    captainProfileId: captain._id,
-    status: "pending",
-    createdAt: now,
-    updatedAt: now,
-  });
-  return { squadId, status: "pending" as const };
+  const squadRef = { _id: squadId, name, captainProfileId: captain._id };
+  for (const invite of fresh) {
+    if (invite.status === "pending") await sendInvitation(ctx, tournament, squadRef, invite);
+  }
+  for (const invite of revoked) {
+    await notifyMemberProfile(ctx, invite.profileId, {
+      title: "Undangan squad dibatalkan",
+      body: `Undangan ${name} untuk ${tournament.name} dibatalkan oleh PIC.`,
+      ...(await roomAction(ctx, tournament)),
+      sourceType: "tournament_squad",
+      sourceReference: String(squadId),
+      dedupeKey: `squad-revoke:${squadId}:${invite.profileId}:${now}`,
+    });
+  }
+  return { squadId, status };
 }
 
 export async function withdrawSquadHandler(
@@ -260,6 +407,21 @@ async function squadView(ctx: Ctx, squad: Doc<"tournamentSquads">) {
     substitutes: await rosterView(ctx, squad.substituteProfileIds),
     disputedCount: squad.disputedByProfileIds?.length ?? 0,
     submittedAt: squad.submittedAt,
+    finalizedAt: squad.finalizedAt ?? null,
+    consentModel: squad.invitations ? ("invitation" as const) : ("captain_confirmed" as const),
+    readiness: readiness(squad),
+    invitations: await Promise.all(
+      (squad.invitations ?? [])
+        .filter((row) => row.status !== "revoked")
+        .map(async (row) => ({
+          profileId: row.profileId,
+          role: row.role,
+          status: effectiveInviteStatus(row as unknown as SquadInvitation, Date.now()),
+          expiresAt: row.expiresAt,
+          respondedAt: row.respondedAt ?? null,
+          displayName: await memberName(ctx, row.profileId),
+        })),
+    ),
   };
 }
 
@@ -273,13 +435,35 @@ export async function getMySquadHandler(
   const member = await requireRoomEligibleMemberProfile(ctx).catch(() => null);
   if (!member) return { eligible: false as const };
   const squads = await listSquads(ctx, tournamentId);
-  const mine = squads
-    .filter((squad) => squad.status !== "withdrawn")
-    .find(
-      (squad) =>
-        squad.captainProfileId === member._id || rosterIds(squad).includes(String(member._id)),
-    );
+  const mine = squads.find(
+    (squad) =>
+      (squad.captainProfileId === member._id && LIVE.includes(squad.status as SquadStatus)) ||
+      committedIds(squad).includes(String(member._id)),
+  );
   const approvedCount = squads.filter((squad) => squad.status === "approved").length;
+  const now = Date.now();
+  const room = await ctx.db.get(tournament.roomId);
+  const invitations = await Promise.all(
+    squads
+      .filter((squad) => squad._id !== mine?._id && LIVE.includes(squad.status as SquadStatus))
+      .flatMap((squad) => {
+        const invite = liveInvite(squad, member._id);
+        if (!invite) return [];
+        const status = effectiveInviteStatus(invite as unknown as SquadInvitation, now);
+        return status === "pending" || status === "expired" ? [{ squad, invite, status }] : [];
+      })
+      .map(async ({ squad, invite, status }) => ({
+        squadId: squad._id,
+        squadName: squad.name,
+        logoUrl: await ctx.storage.getUrl(squad.logoStorageId),
+        captainName: await memberName(ctx, squad.captainProfileId),
+        eventName: tournament.name,
+        matchAt: room?.matchAt ?? null,
+        role: invite.role,
+        status,
+        expiresAt: invite.expiresAt,
+      })),
+  );
   return {
     eligible: true as const,
     myProfileId: member._id,
@@ -287,6 +471,7 @@ export async function getMySquadHandler(
     capacity: tournament.squadCapacity ?? null,
     approvedCount,
     canEdit: tournament.status === "registration_open",
+    invitations,
     squad: mine
       ? { ...(await squadView(ctx, mine)), isCaptain: mine.captainProfileId === member._id }
       : null,
@@ -309,6 +494,8 @@ export async function listSquadsAdminHandler(
     capacity: tournament.squadCapacity ?? null,
     rules: tournament.squadRules ?? DEFAULT_SQUAD_RULES,
     approvedCount: squads.filter((squad) => squad.status === "approved").length,
+    pendingReviewCount: squads.filter((squad) => squad.status === "pending").length,
+    awaitingMembersCount: squads.filter((squad) => squad.status === "draft").length,
     canReview: REVIEWABLE_TOURNAMENT_STATES.includes(tournament.status),
     squads: await Promise.all(
       squads
@@ -355,6 +542,9 @@ export async function reviewSquadHandler(
       throw new ConvexError(`Kuota ${tournament.squadCapacity} squad sudah penuh.`);
     }
     nextSquadStatus(squad.status as SquadStatus, "approve");
+    if (!readiness(squad, now).ready) {
+      throw new ConvexError("Roster belum dikonfirmasi semua pemain.");
+    }
     await assertEligibleProfiles(ctx, [...squad.playerProfileIds, ...squad.substituteProfileIds]);
     assertNoConflicts(squads, { id: squad._id, nameKey: squad.nameKey, roster: rosterIds(squad) });
     const participantId = await ctx.db.insert("tournamentParticipants", {
