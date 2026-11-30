@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRuntimeRequest } from "../../supabase/runtime/http_api";
+import { parseRuntimeRequest, publicErrorMessage } from "../../supabase/runtime/http_api";
 
 describe("Convex HTTP API compatibility (Hermes bridge)", () => {
   it("maps /api/<kind> with convex_encoded_json args arrays", () => {
@@ -23,5 +23,26 @@ describe("Convex HTTP API compatibility (Hermes bridge)", () => {
     expect(parseRuntimeRequest("/plp-runtime/api/admin", { path: "a:b", args: [] })).toBeNull();
     expect(parseRuntimeRequest("/plp-runtime", { kind: "drop", path: "a:b" })).toBeNull();
     expect(parseRuntimeRequest("/plp-runtime/api/action", { path: 3, args: [] })).toBeNull();
+  });
+});
+
+describe("publicErrorMessage", () => {
+  it("explains transient database failures in Indonesian and keeps the correlation id", () => {
+    for (const message of [
+      "remaining connection slots are reserved for roles with the SUPERUSER attribute",
+      "sorry, too many clients already",
+      "could not serialize access due to read/write dependencies among transactions",
+      "write CONNECT_TIMEOUT aws-1-ap-southeast-1.pooler.supabase.com:6543",
+    ]) {
+      const text = publicErrorMessage(message, "3846e56a-5b73-40ab", true);
+      expect(text).toMatch(/^Server sedang sibuk/);
+      expect(text).toContain("3846e56a");
+    }
+  });
+
+  it("keeps the generic production message for other failures and the raw one on DEV", () => {
+    expect(publicErrorMessage("boom", "abc", true)).toBe("Server Error [abc]");
+    expect(publicErrorMessage("boom", "abc", false)).toBe("boom");
+    expect(publicErrorMessage("Room not found", "abc", true)).toBe("Room not found");
   });
 });

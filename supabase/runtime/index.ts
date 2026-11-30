@@ -9,7 +9,7 @@ import { verifyIdentity } from "./auth.ts";
 import { runtimeDatabaseUrl } from "./db_url.ts";
 import { createStorage, registerUpload } from "./storage.ts";
 import { runTick, type CronSpec } from "./scheduler.ts";
-import { parseRuntimeRequest } from "./http_api.ts";
+import { parseRuntimeRequest, publicErrorMessage } from "./http_api.ts";
 import crons from "../../convex/crons.ts";
 import type { Indexes, Value } from "./database.ts";
 
@@ -162,14 +162,12 @@ Deno.serve(async (request) => {
     }
     const message = error instanceof Error ? error.message : String(error);
     console.error(JSON.stringify({ correlationId, path, kind, message: message.slice(0, 500) }));
-    const notFound = /not found|ArgumentValidationError/.test(message);
     return reply(
-      // DEV returns the internal message to speed up parity work; PROD only the correlation id.
       {
         status: "error",
-        errorMessage: notFound || !production ? message : `Server Error [${correlationId}]`,
+        errorMessage: publicErrorMessage(message, correlationId, production),
       },
-      notFound ? 400 : 500,
+      /not found|ArgumentValidationError/.test(message) ? 400 : 500,
     );
   }
 });

@@ -51,7 +51,10 @@ const readiness = (over = {}) => ({
   ready: true,
   ...over,
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+});
 
 describe("member squad registration", () => {
   it("explains ineligibility instead of showing the form", () => {
@@ -72,6 +75,21 @@ describe("member squad registration", () => {
     expect(screen.getByText(/Pemain utama 1\/5/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Two sebagai pemain utama" }));
     expect(screen.getByText(/Pemain utama 2\/5/)).toBeTruthy();
+  });
+
+  it("restores an unsent squad draft per event after the form remounts", async () => {
+    state.mine = { ...base, squad: null };
+    state.options = [{ _id: "p2", ingameNickname: "Two", mainRole: "Mid", currentRank: "Epic" }];
+    const first = render(<SquadRegistrationCard roomId="room" tournamentId="t" />);
+    fireEvent.change(screen.getByLabelText("Nama squad"), { target: { value: "Kopi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Two sebagai pemain utama" }));
+    first.unmount();
+    render(<SquadRegistrationCard roomId="room" tournamentId="t" />);
+    expect((screen.getByLabelText("Nama squad") as HTMLInputElement).value).toBe("Kopi");
+    expect(screen.getByText(/Pemain utama 2\/5/)).toBeTruthy();
+    cleanup();
+    render(<SquadRegistrationCard roomId="room" tournamentId="other" />);
+    expect((screen.getByLabelText("Nama squad") as HTMLInputElement).value).toBe("");
   });
 
   it("shows status, roster and remaining slots for a pending squad", () => {

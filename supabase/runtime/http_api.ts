@@ -14,3 +14,14 @@ export function parseRuntimeRequest(
   if (typeof args !== "object" || args === null || Array.isArray(args)) return null;
   return { kind, path: body.path, args: args as Record<string, Value> };
 }
+
+const TRANSIENT_DB_FAILURE =
+  /remaining connection slots|too many clients|could not serialize|CONNECT_TIMEOUT|Connection terminated|ECONNRESET|max client connections/i;
+
+/** Client-visible text for an unexpected runtime error; PROD hides internals behind the correlation id. */
+export function publicErrorMessage(message: string, correlationId: string, production: boolean) {
+  if (/not found|ArgumentValidationError/.test(message) || !production) return message;
+  if (TRANSIENT_DB_FAILURE.test(message))
+    return `Server sedang sibuk. Silakan coba lagi sebentar lagi. (Kode: ${correlationId.slice(0, 8)})`;
+  return `Server Error [${correlationId}]`;
+}

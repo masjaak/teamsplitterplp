@@ -60,6 +60,34 @@ export type MySquad =
     };
 
 
+type SquadDraft = {
+  name: string;
+  logo: { storageId: string; previewUrl: string } | null;
+  players: string[];
+  substitutes: string[];
+  names: Record<string, string>;
+};
+const draftKey = (tournamentId: string) => `plp:squad-draft:${tournamentId}`;
+
+// An unsent new-squad form survives remounts and reloads (a backend blip must not wipe it).
+// After a reload the logo preview falls back to initials, but the uploaded logo is kept.
+function readDraft(tournamentId: string): SquadDraft | null {
+  try {
+    const raw = sessionStorage.getItem(draftKey(tournamentId));
+    return raw ? (JSON.parse(raw) as SquadDraft) : null;
+  } catch {
+    return null;
+  }
+}
+function writeDraft(tournamentId: string, draft: SquadDraft | null) {
+  try {
+    if (draft) sessionStorage.setItem(draftKey(tournamentId), JSON.stringify(draft));
+    else sessionStorage.removeItem(draftKey(tournamentId));
+  } catch {
+    // Storage unavailable (private mode): the in-memory form still works.
+  }
+}
+
 export function SquadLogo({ url, name }: { url: string | null; name: string }) {
   const [broken, setBroken] = useState(false);
   if (!url || broken) {
@@ -96,19 +124,22 @@ export function SquadForm({
   const { activePlayers, maxSubstitutes } = mine.rules;
   const generateUploadUrl = useMutation(anyApi.tournamentSquads.generateLogoUploadUrl);
   const submit = useMutation(anyApi.tournamentSquads.submit);
-  const [name, setName] = useState(existing?.name ?? "");
+  const [draft] = useState(() => (existing ? null : readDraft(tournamentId)));
+  const [name, setName] = useState(existing?.name ?? draft?.name ?? "");
   const [logo, setLogo] = useState<{ storageId: string; previewUrl: string } | null>(
-    existing?.logoUrl ? { storageId: existing.logoStorageId, previewUrl: existing.logoUrl } : null,
+    existing?.logoUrl
+      ? { storageId: existing.logoStorageId, previewUrl: existing.logoUrl }
+      : (draft?.logo ?? null),
   );
   const [uploading, setUploading] = useState<string | null>(null);
   const [players, setPlayers] = useState<string[]>(
-    existing ? existing.players.map((p) => p._id) : [mine.myProfileId],
+    existing ? existing.players.map((p) => p._id) : (draft?.players ?? [mine.myProfileId]),
   );
   const [substitutes, setSubstitutes] = useState<string[]>(
-    existing ? existing.substitutes.map((p) => p._id) : [],
+    existing ? existing.substitutes.map((p) => p._id) : (draft?.substitutes ?? []),
   );
   const [names, setNames] = useState<Record<string, string>>(() => {
-    const known: Record<string, string> = { [mine.myProfileId]: "Saya (kapten)" };
+    const known: Record<string, string> = { ...draft?.names, [mine.myProfileId]: "Saya (kapten)" };
     for (const p of [...(existing?.players ?? []), ...(existing?.substitutes ?? [])]) {
       known[p._id] = p.ingameNickname;
     }
@@ -122,6 +153,10 @@ export function SquadForm({
     anyApi.tournamentParticipation.listMemberPickerOptions,
     user ? { clerkUserId: user.id, roomId: roomId as never, search } : "skip",
   ) as MemberPickerOption[] | undefined;
+
+  useEffect(() => {
+    if (!existing) writeDraft(tournamentId, { name, logo, players, substitutes, names });
+  }, [existing, tournamentId, name, logo, players, substitutes, names]);
 
   useEffect(() => {
     if (!options) return;
@@ -190,6 +225,7 @@ export function SquadForm({
         playerProfileIds: players as never,
         substituteProfileIds: substitutes as never,
       });
+      writeDraft(tournamentId, null);
       toast.success("Undangan terkirim. Tunggu pemain menerima, lalu finalisasi squad.");
       onDone();
     } catch (error) {

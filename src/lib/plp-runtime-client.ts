@@ -97,6 +97,10 @@ export class PlpRuntimeClient {
           watch.stale = false;
           return this.refresh(watch);
         }
+        // A transient server failure keeps the last good value: throwing would send the route to
+        // its error boundary and wipe in-progress forms. Domain errors (ConvexError) still surface.
+        const transient = !result.ok && !(result.error instanceof ConvexError);
+        if (transient && watch.result?.ok) return;
         watch.result = result;
         for (const listener of [...watch.listeners]) listener();
       });

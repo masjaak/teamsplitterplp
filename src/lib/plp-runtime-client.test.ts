@@ -85,6 +85,39 @@ describe("PlpRuntimeClient (ConvexReactClient-compatible)", () => {
     expect(watch.localQueryResult()).toBe(3);
   });
 
+  it("keeps the last good value when a refetch hits a transient server failure", async () => {
+    // 2026-11-30: a 53300 blip threw into the route error boundary and wiped the squad form.
+    let fail = false;
+    const fetcher = server(() =>
+      fail ? { status: "error", errorMessage: "Server Error [abc]" } : { status: "success", value: 7 },
+    );
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.a.mine as never, {});
+    watch.onUpdate(() => {});
+    await flush();
+    fail = true;
+    client.invalidate();
+    await flush();
+    expect(watch.localQueryResult()).toBe(7);
+  });
+
+  it("still surfaces domain errors (ConvexError) after a good value", async () => {
+    let fail = false;
+    const fetcher = server(() =>
+      fail
+        ? { status: "error", errorMessage: "x", errorData: { code: "ADMIN_SESSION_EXPIRED" } }
+        : { status: "success", value: 7 },
+    );
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.a.mine as never, {});
+    watch.onUpdate(() => {});
+    await flush();
+    fail = true;
+    client.invalidate();
+    await flush();
+    expect(() => watch.localQueryResult()).toThrow(ConvexError);
+  });
+
   it("shares one request between identical watches and stops refetching unsubscribed ones", async () => {
     const fetcher = server(() => ({ status: "success", value: 1 }));
     const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
