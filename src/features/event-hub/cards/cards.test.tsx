@@ -69,9 +69,17 @@ describe("SquadCard", () => {
     expect(screen.getByText("Tim Kamu")).toBeTruthy();
     expect(field("PIC")).toBe("Kapten Kopi");
     const main = screen.getByRole("list", { name: "Pemain Utama" });
-    expect(within(main).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["A", "B"]);
+    expect(
+      within(main)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["A", "B"]);
     const subs = screen.getByRole("list", { name: "Pemain Cadangan" });
-    expect(within(subs).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["C"]);
+    expect(
+      within(subs)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["C"]);
     expect(field("Undangan")).toBe("2 dari 3 menerima");
     expect(field("Peran kamu")).toBe("Pemain Utama");
     expect(field("Persetujuan")).toBe("Disetujui");
@@ -83,7 +91,9 @@ describe("SquadCard", () => {
   });
 
   it("renders a published roster without personal fields and falls back to initials", () => {
-    render(<SquadCard name="Teh Manis" logoUrl={null} picName="PIC" players={["A"]} substitutes={[]} />);
+    render(
+      <SquadCard name="Teh Manis" logoUrl={null} picName="PIC" players={["A"]} substitutes={[]} />,
+    );
     expect(screen.queryByText("Tim Kamu")).toBeNull();
     expect(screen.queryByText("Peran kamu")).toBeNull();
     expect(screen.queryByRole("list", { name: "Pemain Cadangan" })).toBeNull();

@@ -184,7 +184,12 @@ const STATE_FIXTURE: Row[] = [
   },
   {
     name: "squad PIC collecting confirmations",
-    input: { signedIn: true, summary: summary(), squad: squad({ squad: squadRow() }), hub: unpublished },
+    input: {
+      signedIn: true,
+      summary: summary(),
+      squad: squad({ squad: squadRow() }),
+      hub: unpublished,
+    },
     state: "squad_pic",
     action: "manage_squad",
   },
@@ -603,7 +608,10 @@ describe("event hub lifecycle transitions", () => {
       {
         signedIn: true,
         summary: summary(),
-        squad: squad({ myProfileId: "e", squad: squadRow({ isCaptain: false, status: "pending" }) }),
+        squad: squad({
+          myProfileId: "e",
+          squad: squadRow({ isCaptain: false, status: "pending" }),
+        }),
         hub: unpublished,
       },
     ]);
@@ -614,7 +622,12 @@ describe("event hub lifecycle transitions", () => {
   it("solo team-mode journey", () => {
     const soloSummary = summary({ registrationPolicy: "solo_v2" });
     const states = replay([
-      { signedIn: true, summary: soloSummary, solo: solo({ tournamentMode: "team" }), hub: unpublished },
+      {
+        signedIn: true,
+        summary: soloSummary,
+        solo: solo({ tournamentMode: "team" }),
+        hub: unpublished,
+      },
       {
         signedIn: true,
         summary: soloSummary,

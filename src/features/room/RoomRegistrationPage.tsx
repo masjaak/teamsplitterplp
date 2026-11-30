@@ -12,7 +12,21 @@ import { canShowTournamentCard } from "@/features/tournament-participation/regis
 import { PublicBracketSection } from "@/features/room-bracket/PublicRoomBracketSection";
 import { PublicParticipantList } from "@/features/room-participants/PublicParticipantList";
 import { SubmittedConfirmationCard } from "@/features/room-confirmation/SubmittedConfirmationCard";
-import type { MemberTournamentBracket } from "@/features/tournament-participation/types";
+import {
+  guestTournamentParticipation,
+  type MemberTournamentBracket,
+  type RoomTournamentSummary,
+  type TournamentParticipationView,
+} from "@/features/tournament-participation/types";
+import type { MySquad } from "@/features/tournament-participation/SquadRegistrationForm";
+import { MemberEventHub } from "@/features/event-hub/MemberEventHub";
+import { EventCard } from "@/features/event-hub/cards/EventCard";
+import { deriveEventHubContext, type EventHubRecord } from "@/features/event-hub/eventHubContext";
+import {
+  capacityLabel,
+  HUB_STATUS_LABEL,
+  registrationModeLabel,
+} from "@/features/event-hub/eventHubViewModel";
 import {
   insertPlayerToRoom,
   countValidPlayersByRoom,
@@ -81,6 +95,12 @@ const initial: FormState = {
 // `?? []` in JSX for memo'd children.
 const EMPTY_MATCHES: BracketMatchRow[] = [];
 const EMPTY_PLAYERS: Player[] = [];
+// Client-known room ineligibility: never subscribe the throwing participation query.
+const INELIGIBLE_SOLO: TournamentParticipationView = {
+  ...guestTournamentParticipation,
+  isLoggedIn: true,
+  status: "missing_profile",
+};
 
 // Wall-clock tick for time-dependent UI (registration deadline,
 // effective room status). Decoupled from data fetch — Convex
@@ -150,6 +170,33 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
       }
     | null
     | undefined;
+  // Member Event Hub reads. Same args as the registration cards, so subscriptions are shared.
+  const isSquadEvent = tournamentSummary?.registrationPolicy === "squad_v1";
+  const roomEligible = profile?.participationStatus === "active";
+  const mySquad = useQuery(
+    anyApi.tournamentSquads.getMine,
+    user && isSquadEvent && tournamentSummary?.tournamentId
+      ? { tournamentId: tournamentSummary.tournamentId as never }
+      : "skip",
+  ) as MySquad | undefined;
+  const mySolo = useQuery(
+    anyApi.tournamentParticipation.getMyTournamentParticipation,
+    user && roomEligible && tournamentSummary && !isSquadEvent && roomRow
+      ? { clerkUserId: user.id, roomId: roomRow._id as never }
+      : "skip",
+  ) as TournamentParticipationView | undefined;
+  const hubRecord = useQuery(
+    api.memberEventHub.getForRoom,
+    roomRow ? { roomId: roomRow._id as never } : "skip",
+  ) as EventHubRecord | null | undefined;
+  const hubContext = deriveEventHubContext({
+    signedIn: userLoaded ? Boolean(user) : undefined,
+    // Server narrows participantMode to team|individual (or returns null).
+    summary: tournamentSummary as RoomTournamentSummary | null | undefined,
+    squad: mySquad,
+    solo: isSquadEvent ? undefined : user && !roomEligible ? INELIGIBLE_SOLO : mySolo,
+    hub: hubRecord,
+  });
 
   const room = useMemo(
     () => (roomRow ? rowToRoom(roomRow) : roomRow === null ? null : null),
@@ -374,6 +421,11 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
 
   const statusKind =
     room && state ? deriveCardStatus(state, room.status === "Archived").kind : null;
+  // Viewer-local time when their TZ differs from the organizer's.
+  const withViewerTime = (text: string, at: string | undefined | null) =>
+    room && viewerTz && at && viewerTz !== (room.timezoneLabel ?? "WIB")
+      ? `${text} · Waktu kamu ${formatTimeInTz(at, viewerTz)}`
+      : text;
 
   // Room detail — Pen rGeit (390) / iuP7g (1440): back → intro → status +
   // capacity → registration panel → bracket → roster.
@@ -409,58 +461,44 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
             <Link to="/jadwal" className="plp-m-btn plp-m-btn--tertiary plp-m-btn--fixed">
               Kembali ke Room
             </Link>
-            <section className="plp-m-intro">
-              <p className="plp-m-room-code">Room {room.roomCode.toUpperCase()}</p>
-              <h1 className="plp-m-page-title">{room.title}</h1>
-              <p className="plp-m-body-secondary">
-                {room.matchAt
+            <EventCard
+              title={room.title}
+              code={room.roomCode.toUpperCase()}
+              artworkUrl={room.ogImageUrl}
+              schedule={withViewerTime(
+                room.matchAt
                   ? formatRoomSchedule(room.matchAt, room.timezoneLabel)
-                  : `${room.matchTime} WIB`}
-                {/* Viewer-local time when their TZ differs from the organizer's. */}
-                {viewerTz && room.matchAt && viewerTz !== (room.timezoneLabel ?? "WIB") && (
-                  <> · Waktu kamu {formatTimeInTz(room.matchAt, viewerTz)}</>
-                )}
-              </p>
-              <p className="plp-m-body-secondary">
-                Form tutup{" "}
-                {room.registrationDeadlineAt
-                  ? formatRoomSchedule(room.registrationDeadlineAt, room.timezoneLabel)
-                  : `${room.registrationDeadline} WIB`}
-                {viewerTz &&
-                  room.registrationDeadlineAt &&
-                  viewerTz !== (room.timezoneLabel ?? "WIB") && (
-                    <> · Waktu kamu {formatTimeInTz(room.registrationDeadlineAt, viewerTz)}</>
-                  )}
-              </p>
-            </section>
-            {room.ogImageUrl && (
-              <img
-                src={room.ogImageUrl}
-                alt={`Banner ${room.title}`}
-                loading="eager"
-                className="plp-m-room-cover"
-              />
-            )}
-            <section className="plp-m-room-status">
-              {statusKind && (
-                <span className="plp-m-chip" data-status={statusKind}>
-                  {statusKind}
-                </span>
+                  : `${room.matchTime} WIB`,
+                room.matchAt,
               )}
-              <p className="plp-m-body-secondary">
-                {tournamentSummary?.registrationPolicy === "squad_v1" &&
-                tournamentSummary.squadCapacity !== undefined
-                  ? `${tournamentSummary.approvedSquads ?? 0} dari ${tournamentSummary.squadCapacity} squad disetujui`
-                  : `${playerCount} dari ${room.maxPlayers} slot terisi`}
-                {bracket?.matches.length
+              deadline={withViewerTime(
+                room.registrationDeadlineAt
+                  ? formatRoomSchedule(room.registrationDeadlineAt, room.timezoneLabel)
+                  : `${room.registrationDeadline} WIB`,
+                room.registrationDeadlineAt,
+              )}
+              registrationMode={registrationModeLabel(tournamentSummary)}
+              capacity={`${capacityLabel(tournamentSummary, playerCount, room.maxPlayers)}${
+                bracket?.matches.length
                   ? ` · ${bracket.matches.filter((m) => m.status !== "Bye").length} Match`
-                  : ""}
-              </p>
-            </section>
+                  : ""
+              }`}
+              statusChip={statusKind}
+              personalStatus={
+                tournamentSummary && !user
+                  ? "Masuk untuk melihat status kamu."
+                  : (HUB_STATUS_LABEL[hubContext.state] ?? null)
+              }
+              action={hubContext.action}
+            />
 
             <div className="plp-m-room-sections">
               <div className="plp-m-room-main">
-                <section className="plp-m-room-registration" aria-label="Pendaftaran room">
+                <section
+                  id="event-registration"
+                  className="plp-m-room-registration"
+                  aria-label="Pendaftaran room"
+                >
                   {submittedLockForGuest ? (
                     <SubmittedConfirmationCard
                       lock={submittedLockForGuest}
@@ -485,8 +523,9 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
                         roomId={room.id}
                         matchAtMs={room.matchAt ? new Date(room.matchAt).getTime() : null}
                       />
-                      {tournamentSummary?.registrationPolicy === "squad_v1" &&
-                      tournamentSummary.tournamentId ? (
+                      {/* A published competitor's squad/team lives in the hub card below. */}
+                      {!hubContext.showRegistrationPanel ? null : tournamentSummary?.registrationPolicy ===
+                          "squad_v1" && tournamentSummary.tournamentId ? (
                         <SquadRegistrationCard
                           roomId={room.id}
                           tournamentId={tournamentSummary.tournamentId}
@@ -519,6 +558,15 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
                       Memuat bracket…
                     </p>
                   )}
+                  <MemberEventHub
+                    context={hubContext}
+                    hub={hubRecord}
+                    bracket={
+                      tournamentBracketRaw?.state === "published" ? tournamentBracketRaw : null
+                    }
+                    squad={mySquad}
+                    solo={mySolo}
+                  />
                   {tournamentBracketRaw?.state === "published" && (
                     <TournamentMemberBracketSection data={tournamentBracketRaw} />
                   )}

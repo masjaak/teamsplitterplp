@@ -20,13 +20,66 @@ const bracket = (over: Partial<MemberTournamentBracket> = {}): MemberTournamentB
     { _id: "y", displayName: "Susu", group: "B" },
   ],
   matches: [
-    { _id: "m3", stageId: "p", matchKey: "p-2", round: 2, matchNumber: 1, status: "scheduled", participantAId: "me" },
-    { _id: "m1", stageId: "g", matchKey: "g-1", round: 1, matchNumber: 1, status: "finished", participantAId: "me", participantBId: "x", scoreA: 2, scoreB: 0, winnerParticipantId: "me" },
-    { _id: "m2", stageId: "p", matchKey: "p-1", round: 1, matchNumber: 1, status: "finished", participantAId: "y", participantBId: "me", scoreA: 1, scoreB: 2, winnerParticipantId: "me", scheduledAt: 10 },
-    { _id: "m4", stageId: "p", matchKey: "p-x", round: 1, matchNumber: 2, status: "scheduled", participantAId: "x", participantBId: "y" },
+    {
+      _id: "m3",
+      stageId: "p",
+      matchKey: "p-2",
+      round: 2,
+      matchNumber: 1,
+      status: "scheduled",
+      participantAId: "me",
+    },
+    {
+      _id: "m1",
+      stageId: "g",
+      matchKey: "g-1",
+      round: 1,
+      matchNumber: 1,
+      status: "finished",
+      participantAId: "me",
+      participantBId: "x",
+      scoreA: 2,
+      scoreB: 0,
+      winnerParticipantId: "me",
+    },
+    {
+      _id: "m2",
+      stageId: "p",
+      matchKey: "p-1",
+      round: 1,
+      matchNumber: 1,
+      status: "finished",
+      participantAId: "y",
+      participantBId: "me",
+      scoreA: 1,
+      scoreB: 2,
+      winnerParticipantId: "me",
+      scheduledAt: 10,
+    },
+    {
+      _id: "m4",
+      stageId: "p",
+      matchKey: "p-x",
+      round: 1,
+      matchNumber: 2,
+      status: "scheduled",
+      participantAId: "x",
+      participantBId: "y",
+    },
   ],
   standings: [
-    { stageId: "g", participantId: "me", displayName: "Kopi", group: "A", rank: 1, played: 1, wins: 1, losses: 0, points: 3, scoreDiff: 2 },
+    {
+      stageId: "g",
+      participantId: "me",
+      displayName: "Kopi",
+      group: "A",
+      rank: 1,
+      played: 1,
+      wins: 1,
+      losses: 0,
+      points: 3,
+      scoreDiff: 2,
+    },
   ],
   ...over,
 });
@@ -80,8 +133,12 @@ describe("labels", () => {
   });
 
   it("names the registration mode", () => {
-    expect(registrationModeLabel({ registrationPolicy: "squad_v1", participantMode: "team" })).toBe("Squad");
-    expect(registrationModeLabel({ registrationPolicy: "solo_v2", participantMode: "team" })).toBe("Solo, dibagi ke team");
+    expect(registrationModeLabel({ registrationPolicy: "squad_v1", participantMode: "team" })).toBe(
+      "Squad",
+    );
+    expect(registrationModeLabel({ registrationPolicy: "solo_v2", participantMode: "team" })).toBe(
+      "Solo, dibagi ke team",
+    );
     expect(registrationModeLabel({ participantMode: "individual" })).toBe("Individual");
     expect(registrationModeLabel(null)).toBe("Mabar");
   });

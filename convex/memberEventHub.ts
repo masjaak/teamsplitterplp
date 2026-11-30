@@ -39,15 +39,11 @@ export const getForRoom = query({
     }
 
     const squads =
-      tournament.registrationPolicy === "squad_v1"
-        ? await approvedSquads(ctx, tournament._id)
-        : [];
+      tournament.registrationPolicy === "squad_v1" ? await approvedSquads(ctx, tournament._id) : [];
     return {
       tournamentId: tournament._id,
       published: true,
-      myParticipantId: member
-        ? await myParticipantId(ctx, room, tournament, member, squads)
-        : null,
+      myParticipantId: member ? await myParticipantId(ctx, room, tournament, member, squads) : null,
       championParticipantId:
         tournament.status === "completed" ? (tournament.championParticipantId ?? null) : null,
       squadRosters: await Promise.all(squads.map((squad) => publicRoster(ctx, squad))),

@@ -4,7 +4,8 @@ import { Fields } from "./Fields";
 export type SquadCardProps = {
   name: string;
   logoUrl: string | null;
-  picName: string;
+  /** Squads only; solo-generated teams have no PIC. */
+  picName?: string | null;
   players: string[];
   substitutes: string[];
   invitationStatus?: string | null;

@@ -217,7 +217,11 @@ function finish(base: Base, myParticipantId: string | null, registrationOpen: bo
   } as EventHubContext;
 }
 
-function fromSquad(mine: MySquad, registrationOpen: boolean, published: boolean): Base | EventHubContext {
+function fromSquad(
+  mine: MySquad,
+  registrationOpen: boolean,
+  published: boolean,
+): Base | EventHubContext {
   if (!mine.eligible) return make("ineligible", "open_profile");
   const squad = mine.squad;
   if (squad) {
@@ -237,7 +241,11 @@ function fromSquad(mine: MySquad, registrationOpen: boolean, published: boolean)
     if (squad.status === "rejected") return make("squad_rejected", "view_squad", extra);
     if (squad.status === "approved") return make("approved_participant", "view_squad", extra);
     if (type === "pic") return make("squad_pic", "manage_squad", extra);
-    return make(type === "main_player" ? "invited_main_player" : "invited_substitute", "view_squad", extra);
+    return make(
+      type === "main_player" ? "invited_main_player" : "invited_substitute",
+      "view_squad",
+      extra,
+    );
   }
   const pending = mine.invitations
     .filter((row) => row.status === "pending")
@@ -275,7 +283,11 @@ function fromSolo(
         return make("pending_admin_review", "view_registration", extra);
       }
       // Legacy individual rooms have no roster lock; a published participant is approval.
-      if (view.status === "joined" && !team && (view.rosterStatus === "locked" || myParticipantId)) {
+      if (
+        view.status === "joined" &&
+        !team &&
+        (view.rosterStatus === "locked" || myParticipantId)
+      ) {
         return make("approved_participant", "view_registration", extra);
       }
       return make("individual_applicant", "view_registration", extra);

@@ -136,7 +136,8 @@ async function squadWorld(options: Setup = {}) {
   const t = createTest();
   const event = await seedEvent(t, options);
   const ids: Record<string, Id<"profiles">> = {};
-  for (const key of ["pic", "p1", "p2", "sub", "other", "rej"]) ids[key] = await seedProfile(t, key);
+  for (const key of ["pic", "p1", "p2", "sub", "other", "rej"])
+    ids[key] = await seedProfile(t, key);
   const approved = await seedSquad(t, event.tournamentId, "Kopi Susu", "approved", {
     pic: ids.pic,
     players: [ids.pic, ids.p1, ids.p2],
@@ -191,11 +192,15 @@ describe("memberEventHub.getForRoom", () => {
     });
     // No private profile field leaks anywhere in the payload.
     const wire = JSON.stringify(hub);
-    for (const secret of ["08123", "ml-", "Jakarta", "Display "]) expect(wire).not.toContain(secret);
+    for (const secret of ["08123", "ml-", "Jakarta", "Display "])
+      expect(wire).not.toContain(secret);
   });
 
   it("hides rosters, champion and the member's participant before publication", async () => {
-    const { t, roomId } = await squadWorld({ stageStatus: "configured", tournamentStatus: "completed" });
+    const { t, roomId } = await squadWorld({
+      stageStatus: "configured",
+      tournamentStatus: "completed",
+    });
     const hub = await as(t, "sub").query(api.memberEventHub.getForRoom, { roomId });
     expect(hub).toMatchObject({
       published: false,
@@ -224,7 +229,9 @@ describe("memberEventHub.getForRoom", () => {
     expect(live.championParticipantId).toBeNull();
 
     const done = await squadWorld({ tournamentStatus: "completed" });
-    await done.t.run((ctx) => ctx.db.patch(done.tournamentId, { championParticipantId: done.approved! }));
+    await done.t.run((ctx) =>
+      ctx.db.patch(done.tournamentId, { championParticipantId: done.approved! }),
+    );
     const final = await done.t.query(api.memberEventHub.getForRoom, { roomId: done.roomId });
     expect(final.championParticipantId).toBe(done.approved);
   });
@@ -232,7 +239,9 @@ describe("memberEventHub.getForRoom", () => {
   it("returns null to an authenticated caller who is not a verified member", async () => {
     const { t, roomId } = await squadWorld();
     await seedProfile(t, "pending-member", { memberStatus: "pending_review" });
-    expect(await as(t, "pending-member").query(api.memberEventHub.getForRoom, { roomId })).toBeNull();
+    expect(
+      await as(t, "pending-member").query(api.memberEventHub.getForRoom, { roomId }),
+    ).toBeNull();
   });
 
   it("ignores archived tournaments", async () => {
