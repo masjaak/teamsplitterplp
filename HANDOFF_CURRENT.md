@@ -1,5 +1,11 @@
 # HANDOFF_CURRENT.md
 
+## DEPLOYED P0 squad approval (2026-11-30 22:10 WIB, Claude Code)
+- Source 6b74ac5; `release:check` 10/10 (4985 tests, route smoke 52).
+- PROD plp-runtime **v27** (bundle sha256 8ad17014…, 15:09Z; DEV same bundle first). Rollback source (downloaded live v26): `~/Developer/plp-rollback/prod-runtime-v26-20261130/`, copy into `supabase/functions/plp-runtime/` and deploy.
+- Vercel production **dpl_Bka7EeFben1b7NUgQAaDeG3wTh1f** (aliases pakloginpak.web.id + www). Rollback: `vercel promote dpl_BRV16n8C5sgMNWNih8oSDMYkfJBR` (note: that frontend has no label for `held` squads). Preview dpl_CTodY… is obsolete; do not promote.
+- Verified: review mutation accepts approve/hold/reject/resume on PROD and rejects invalid admin tokens; live JS chunk contains the controls; v27 errors seen: pre-existing `hermesOnboarding:lookupMemberByTag`, one CPU-time. **NOT VERIFIED:** authenticated Admin click-through (login handed to owner, Ego space 18). No real squad was reviewed.
+
 ## P0 squad approval — Claude Code owns Release C (2026-11-30 ~22:00 WIB)
 - Owner transferred full ownership to Claude Code. Leftover Codex `release:check` (run with production VITE vars) terminated; Codex's last turn ended 21:40 WIB, nothing deployed by it.
 - 4 TeamManagement failures reproduced: production `VITE_*` in the shell (4/4 fail "No QueryClient"), clean env 4/4 pass. `release:check` already strips VITE_ for its test step.
