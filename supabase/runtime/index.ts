@@ -7,9 +7,10 @@ import { buildRegistry, invoke, type Kind } from "./invoke.ts";
 import { PostgresStore, storeStats } from "./postgres_store.ts";
 import { verifyIdentity } from "./auth.ts";
 import { runtimeDatabaseUrl } from "./db_url.ts";
+import { runSerializable } from "./transaction.ts";
 import { createStorage, registerUpload } from "./storage.ts";
 import { runTick, type CronSpec } from "./scheduler.ts";
-import { parseRuntimeRequest, publicErrorMessage } from "./http_api.ts";
+import { parseRuntimeRequest, publicErrorMessage, slowRequestLog } from "./http_api.ts";
 import crons from "../../convex/crons.ts";
 import type { Indexes, Value } from "./database.ts";
 
@@ -65,20 +66,8 @@ const allowedOrigin = (origin: string | null) =>
     (/^https:\/\/teamsplitterplp-[a-z0-9]+-masjaaks-projects\.vercel\.app$/.test(origin) ||
       /^http:\/\/localhost:\d+$/.test(origin)));
 
-async function serializable<T>(fn: (store: PostgresStore) => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      // deno-lint-ignore no-explicit-any
-      return (await sql.begin("isolation level serializable", (tx: any) =>
-        fn(new PostgresStore(tx)),
-      )) as T;
-    } catch (error) {
-      if ((error as { code?: string }).code !== "40001" || attempt >= 12) throw error;
-      // Jittered, growing backoff so contending transactions stop colliding in lockstep.
-      await new Promise((resolve) => setTimeout(resolve, Math.random() * 25 * attempt));
-    }
-  }
-}
+const serializable = <T>(fn: (store: PostgresStore) => Promise<T>) =>
+  runSerializable(sql, (tx) => fn(new PostgresStore(tx)));
 
 Deno.serve(async (request) => {
   const origin = request.headers.get("Origin");
@@ -132,6 +121,10 @@ Deno.serve(async (request) => {
   }
 
   const correlationId = crypto.randomUUID();
+  const started = performance.now();
+  // A request killed by the CPU limit leaves this line without a matching "slow"/error line.
+  console.log(JSON.stringify({ start: path, kind, correlationId }));
+  const store = new PostgresStore(sql);
   try {
     const identity = await verifyIdentity(request.headers.get("Authorization"), issuer).catch(
       () => {
@@ -139,7 +132,7 @@ Deno.serve(async (request) => {
       },
     );
     const deps = {
-      store: new PostgresStore(sql),
+      store,
       indexes,
       identity,
       transaction: serializable,
@@ -149,13 +142,23 @@ Deno.serve(async (request) => {
       kind === "query"
         ? // Consistent snapshot for multi-read queries.
           // deno-lint-ignore no-explicit-any
-          await sql.begin("isolation level repeatable read read only", (tx: any) =>
-            invoke(registry, { ...deps, store: new PostgresStore(tx) }, kind, path, args),
-          )
+          await sql.begin("isolation level repeatable read read only", (tx: any) => {
+            const txStore = new PostgresStore(tx);
+            txStore.stats = store.stats; // one counter set per request
+            txStore.tablesRead = store.tablesRead;
+            return invoke(registry, { ...deps, store: txStore }, kind, path, args);
+          })
         : await invoke(registry, deps, kind, path, args);
+    const slow = slowRequestLog(path, kind, correlationId, performance.now() - started, store.stats);
+    if (slow) console.log(JSON.stringify(slow));
     const stats = production ? undefined : { ...storeStats };
     Object.assign(storeStats, { calls: 0, rows: 0, ms: 0 });
-    return reply({ status: "success", value: value ?? null, ...(stats ? { stats } : {}) });
+    return reply({
+      status: "success",
+      value: value ?? null,
+      ...(kind === "query" ? { tables: [...store.tablesRead] } : {}),
+      ...(stats ? { stats } : {}),
+    });
   } catch (error) {
     if (error instanceof ConvexError) {
       return reply({ status: "error", errorMessage: String(error.message), errorData: error.data });

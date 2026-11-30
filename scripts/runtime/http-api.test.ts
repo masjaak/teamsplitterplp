@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRuntimeRequest, publicErrorMessage } from "../../supabase/runtime/http_api";
+import { parseRuntimeRequest, publicErrorMessage, slowRequestLog } from "../../supabase/runtime/http_api";
 
 describe("Convex HTTP API compatibility (Hermes bridge)", () => {
   it("maps /api/<kind> with convex_encoded_json args arrays", () => {
@@ -44,5 +44,28 @@ describe("publicErrorMessage", () => {
     expect(publicErrorMessage("boom", "abc", true)).toBe("Server Error [abc]");
     expect(publicErrorMessage("boom", "abc", false)).toBe("boom");
     expect(publicErrorMessage("Room not found", "abc", true)).toBe("Room not found");
+  });
+});
+
+describe("slowRequestLog", () => {
+  const stats = { calls: 3, rows: 10, ms: 12, loadedRows: 0 };
+  it("stays quiet for fast, small requests", () => {
+    expect(slowRequestLog("rooms:getRoomByCode", "query", "cid", 80, stats)).toBeNull();
+  });
+
+  it("reports slow requests and whole-table loads without arguments or payloads", () => {
+    expect(slowRequestLog("admin:overview", "query", "cid", 900, stats)).toEqual({
+      slow: "admin:overview",
+      kind: "query",
+      correlationId: "cid",
+      ms: 900,
+      calls: 3,
+      rows: 10,
+      dbMs: 12,
+      loadedRows: 0,
+    });
+    expect(
+      slowRequestLog("profiles:list", "query", "cid", 50, { ...stats, loadedRows: 5000 })?.slow,
+    ).toBe("profiles:list");
   });
 });

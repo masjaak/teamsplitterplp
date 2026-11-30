@@ -46,6 +46,10 @@ export class PostgresStore implements Store {
   }
 
   private lookups = new Map<string, number>();
+  /** Per-request counters for the slow-request log (storeStats is shared across requests). */
+  stats = { calls: 0, rows: 0, ms: 0, loadedRows: 0 };
+  /** Tables read, so clients refetch a query only when one of them changes ("*" = unknown). */
+  tablesRead = new Set<string>();
 
   private useLoadedTable(table: string): boolean {
     if (this.loading.has(table)) return true;
@@ -61,6 +65,7 @@ export class PostgresStore implements Store {
       pending = this
         .sql`select payload from plp_runtime.documents where collection_name = ${table}`.then(
         (rows: Array<{ payload: Doc }>) => {
+          this.stats.loadedRows += rows.length;
           const docs = new Map(rows.map((row) => [row.payload._id, row.payload]));
           this.loaded.set(table, docs);
           return docs;
@@ -74,9 +79,14 @@ export class PostgresStore implements Store {
   private async timed<T>(work: Promise<T>): Promise<T> {
     const start = performance.now();
     const result = await work;
+    const ms = performance.now() - start;
+    const rows = Array.isArray(result) ? result.length : result ? 1 : 0;
     storeStats.calls++;
-    storeStats.ms += performance.now() - start;
-    storeStats.rows += Array.isArray(result) ? result.length : result ? 1 : 0;
+    storeStats.ms += ms;
+    storeStats.rows += rows;
+    this.stats.calls++;
+    this.stats.ms += ms;
+    this.stats.rows += rows;
     return result;
   }
 
@@ -217,7 +227,12 @@ export class PostgresStore implements Store {
     direction: "asc" | "desc",
     limit: number,
   ): Promise<Doc[]> {
-    if (!LARGE_TABLES.has(table)) return this.scanRaw(table, eq);
+    // Top-n goes to SQL for every document table unless this request already holds it in memory.
+    if (PAYLOAD_TABLES[table] || ADMIN_AUTH.has(table) || this.loading.has(table))
+      return this.scanRaw(table, eq);
+    // jsonb compares strings by DB collation (en_US), not Convex byte order: only numeric bounds go to SQL.
+    if (bounds.some(([field, b]) => field !== "_creationTime" && typeof b.value !== "number"))
+      return this.scanRaw(table, eq);
     const sql = this.sql;
     const path = (field: string) => {
       if (!/^[A-Za-z0-9_.]+$/.test(field)) throw new Error(`Invalid index field ${field}`);
@@ -242,8 +257,15 @@ export class PostgresStore implements Store {
       );
     const nulls = direction === "asc" ? sql`nulls first` : sql`nulls last`;
     const dir = direction === "asc" ? sql`asc` : sql`desc`;
+    // Per field: JSON type, then numeric value, then text in byte order (Convex string ordering).
+    const orderBy = (field: string) =>
+      field === "_creationTime"
+        ? sql`creation_time_ms ${dir} ${nulls}`
+        : sql`jsonb_typeof(${path(field)}) ${dir} ${nulls},
+            (case when jsonb_typeof(${path(field)}) = 'number' then (${path(field)} #>> '{}')::numeric end) ${dir},
+            (${path(field)} #>> '{}') collate "C" ${dir}`;
     const order = orderFields.reduce(
-      (acc, field, i) => sql`${acc}${i ? sql`,` : sql``} ${path(field)} ${dir} ${nulls}`,
+      (acc, field, i) => sql`${acc}${i ? sql`,` : sql``} ${orderBy(field)}`,
       sql``,
     );
     const rows = await sql`
@@ -258,12 +280,15 @@ export class PostgresStore implements Store {
   }
 
   get(table: string | null, id: string) {
+    this.tablesRead.add(table ?? "*");
     return this.timed(this.getRaw(table, id));
   }
   scan(table: string, eq: Array<[string, Value]>) {
+    this.tablesRead.add(table);
     return this.timed(this.scanRaw(table, eq));
   }
   scanOrdered(...args: Parameters<PostgresStore["scanOrderedRaw"]>) {
+    this.tablesRead.add(args[0]);
     return this.timed(this.scanOrderedRaw(...args));
   }
 

@@ -3,7 +3,8 @@ import { PostgresStore } from "../../supabase/runtime/postgres_store";
 import type { Doc } from "../../supabase/runtime/database";
 
 // Fake postgres.js tag: records each documents query and answers from an in-memory table.
-function fakeSql(docs: Array<[string, Doc]>) {
+function fakeSql(seed: Array<[string, Doc]>) {
+  const docs = [...seed];
   const queries: string[] = [];
   const sql = (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.join("?");
@@ -70,5 +71,60 @@ describe("PostgresStore read strategy (2026-11-30 PROD connection exhaustion)", 
     await store.insert("profiles", { _id: "new", _creationTime: 99, clerkUserId: "user_new" });
     await store.scan("profiles", []);
     expect((await store.get("profiles", "new"))?.clerkUserId).toBe("user_new");
+  });
+});
+
+describe("PostgresStore per-request stats", () => {
+  it("counts rows loaded by whole-table reads", async () => {
+    const { sql } = fakeSql(profiles);
+    const store = new PostgresStore(sql);
+    await store.scan("profiles", []);
+    await store.get("profiles", "p1");
+    expect(store.stats.loadedRows).toBe(20);
+    expect(store.stats.calls).toBe(2);
+  });
+});
+
+describe("PostgresStore read-table tracking", () => {
+  it("records every table a request read, and '*' for id-only lookups", async () => {
+    const { sql } = fakeSql(profiles);
+    const store = new PostgresStore(sql);
+    await store.get("profiles", "p1");
+    await store.scan("rooms", [["status", "Open"]]);
+    await store.get(null, "x");
+    expect([...store.tablesRead].sort()).toEqual(["*", "profiles", "rooms"]);
+  });
+});
+
+describe("PostgresStore ordered pushdown", () => {
+  it("serves take(n)/first() on any document table with a limited SQL query", async () => {
+    const { sql, queries } = fakeSql(profiles);
+    const store = new PostgresStore(sql);
+    await store.scanOrdered("profiles", [], [], ["_creationTime"], "desc", 5);
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain("limit");
+  });
+
+  it("uses the already loaded table instead of another query", async () => {
+    const { sql, queries } = fakeSql(profiles);
+    const store = new PostgresStore(sql);
+    await store.scan("profiles", []);
+    const rows = await store.scanOrdered("profiles", [], [], ["_creationTime"], "desc", 5);
+    expect(queries).toHaveLength(1);
+    expect(rows).toHaveLength(20); // exact ordering/limit is applied by database.ts
+  });
+
+  it("does not push down string range bounds (DB collation is not Convex byte order)", async () => {
+    const { sql, queries } = fakeSql(profiles);
+    const store = new PostgresStore(sql);
+    await store.scanOrdered(
+      "profiles",
+      [],
+      [["clerkUserId", { op: "gte", value: "user_1" }]],
+      ["clerkUserId", "_creationTime"],
+      "asc",
+      5,
+    );
+    expect(queries[0]).not.toContain("limit");
   });
 });

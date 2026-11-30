@@ -118,6 +118,42 @@ describe("PlpRuntimeClient (ConvexReactClient-compatible)", () => {
     expect(() => watch.localQueryResult()).toThrow(ConvexError);
   });
 
+  it("refreshes only watches that read a changed table, coalescing bursts", async () => {
+    // 2026-11-30: every write anywhere refetched every watched query on every open tab.
+    const calls: string[] = [];
+    const fetcher = server((b) => {
+      calls.push(b.path);
+      const tables = b.path === "a:rooms" ? ["rooms"] : ["profiles"];
+      return { status: "success", value: calls.length, tables };
+    });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher, tableDelayMs: 0 });
+    client.watchQuery(anyApi.a.rooms as never, {}).onUpdate(() => {});
+    client.watchQuery(anyApi.a.profiles as never, {}).onUpdate(() => {});
+    await flush();
+    calls.length = 0;
+    client.invalidateTable("rooms");
+    client.invalidateTable("rooms");
+    client.invalidateTable("_scheduled_functions");
+    await flush();
+    await flush();
+    expect(calls).toEqual(["a:rooms"]);
+  });
+
+  it("refreshes a watch with no table information on any table change", async () => {
+    const calls: string[] = [];
+    const fetcher = server((b) => {
+      calls.push(b.path);
+      return { status: "success", value: 1 };
+    });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher, tableDelayMs: 0 });
+    client.watchQuery(anyApi.a.legacy as never, {}).onUpdate(() => {});
+    await flush();
+    client.invalidateTable("anything");
+    await flush();
+    await flush();
+    expect(calls).toEqual(["a:legacy", "a:legacy"]);
+  });
+
   it("shares one request between identical watches and stops refetching unsubscribed ones", async () => {
     const fetcher = server(() => ({ status: "success", value: 1 }));
     const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });

@@ -25,3 +25,27 @@ export function publicErrorMessage(message: string, correlationId: string, produ
     return `Server sedang sibuk. Silakan coba lagi sebentar lagi. (Kode: ${correlationId.slice(0, 8)})`;
   return `Server Error [${correlationId}]`;
 }
+
+const SLOW_MS = 300;
+const LARGE_LOAD_ROWS = 2000;
+
+/** One log line for a slow or table-loading request: names and counts only, never args or payloads. */
+export function slowRequestLog(
+  path: string,
+  kind: string,
+  correlationId: string,
+  ms: number,
+  stats: { calls: number; rows: number; ms: number; loadedRows: number },
+) {
+  if (ms < SLOW_MS && stats.loadedRows < LARGE_LOAD_ROWS) return null;
+  return {
+    slow: path,
+    kind,
+    correlationId,
+    ms: Math.round(ms),
+    calls: stats.calls,
+    rows: stats.rows,
+    dbMs: Math.round(stats.ms),
+    loadedRows: stats.loadedRows,
+  };
+}

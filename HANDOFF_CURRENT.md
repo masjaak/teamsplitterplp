@@ -1,5 +1,27 @@
 # HANDOFF_CURRENT.md
 
+## Admin/Member performance batch (2026-11-30, Claude Code) — DEV, pending PROD window
+- BEFORE (PROD v25, authenticated Superadmin, Ego-Lite, idle /admin overview, 15 s window): 42 runtime calls,
+  the same 10 queries refetched every 2-3 s (getCurrentAdmin x9, getVapidConfig x6); publicReviews:pendingCount
+  5.3-6.3 s for 30 bytes; getAdminDashboardStats 3.7-5.3 s; dashboardSummary 1.7-4.7 s; getVapidConfig (no DB
+  access) 0.6-7.9 s = queueing.
+- Root causes: (1) every write to ANY collection bumps plp_runtime_table_versions_v1 and each client refetched ALL
+  watched queries (live registration traffic = continuous refetch on every open tab, which also loads the DB);
+  (2) take(n)/first() pushed to SQL only for 4 large tables, so "latest N" loaded whole tables; (3) N+1 profile
+  lookups in pendingCount; (4) member picker loaded every profile per search.
+- Fixes: query responses carry `tables` read; realtime events refetch only watches that read the changed table,
+  coalesced per 500 ms (unknown/legacy watches still refresh); top-n pushdown for every document table with
+  byte-order-safe ordering (DB collation is en_US, Convex is byte order; string range bounds are not pushed
+  down); pendingCount looks up profiles only for pending candidates; member picker uses by_memberStatus.
+- Reliability: runSerializable probes the transaction after the handler; a handled DB error (e.g. subscribePush
+  catch-all) used to COMMIT->silent ROLLBACK while reporting success, now retried. Per-request logs:
+  `{start,kind,correlationId}` and `{slow,ms,calls,rows,dbMs,loadedRows}` (>300 ms or >2000 loaded rows); no
+  args/payloads. CPU-limit kills = start line without end line.
+- Hermes `lookupMemberByTag`: never existed on canonical (only a Hermes test fixture); Hermes wraps it in
+  try/catch -> harmless 400. Not recreated: tag->profile matching semantics need an owner decision.
+- Known contention source (not changed): the table-version trigger upserts one row per collection inside every
+  write transaction -> concurrent writers to one collection serialize/abort.
+
 ## Lifecycle notifications + checkpoint (2026-11-30 ~10:00Z, Claude Code)
 - Checkpoint 36e8595 = origin. PROD stable after the pooler fix: 0 slot errors since 09:32Z, ~0.6 errors/min
   (CPU-limit kills, push serialization swallowed inside `push:subscribePush`, external Hermes agent calling the

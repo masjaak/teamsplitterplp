@@ -11,6 +11,8 @@ type Watch = {
   result?: Result;
   inFlight?: Promise<void>;
   stale?: boolean;
+  /** Tables the last successful run read; undefined = unknown, refresh on any change. */
+  tables?: string[];
 };
 type FetchToken = (options: { forceRefreshToken: boolean }) => Promise<string | null | undefined>;
 
@@ -30,20 +32,25 @@ export class PlpRuntimeClient {
   private fetchToken: FetchToken | null = null;
   private fetcher: typeof fetch;
   private retryDelayMs: number;
+  private tableDelayMs: number;
+  private changedTables = new Set<string>();
+  private tableTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private endpoint: string,
     private publishableKey: string,
-    options: { fetcher?: typeof fetch; retryDelayMs?: number } = {},
+    options: { fetcher?: typeof fetch; retryDelayMs?: number; tableDelayMs?: number } = {},
   ) {
     this.fetcher = options.fetcher ?? ((...a) => fetch(...a));
     this.retryDelayMs = options.retryDelayMs ?? 400;
+    this.tableDelayMs = options.tableDelayMs ?? 500;
   }
 
   private async call(
     kind: "query" | "mutation" | "action",
     name: string,
     args: unknown,
+    meta?: { tables?: string[] },
   ): Promise<unknown> {
     const token = this.fetchToken
       ? await this.fetchToken({ forceRefreshToken: false }).catch(() => null)
@@ -76,8 +83,12 @@ export class PlpRuntimeClient {
       value?: unknown;
       errorMessage?: string;
       errorData?: unknown;
+      tables?: string[];
     };
-    if (body.status === "success") return body.value ?? null;
+    if (body.status === "success") {
+      if (meta) meta.tables = body.tables;
+      return body.value ?? null;
+    }
     if (body.errorData !== undefined) throw new ConvexError(body.errorData as never);
     throw new Error(body.errorMessage ?? "Server Error");
   }
@@ -88,8 +99,12 @@ export class PlpRuntimeClient {
       watch.stale = true;
       return watch.inFlight;
     }
-    watch.inFlight = this.call("query", watch.name, watch.args)
-      .then((value): Result => ({ ok: true, value }))
+    const meta: { tables?: string[] } = {};
+    watch.inFlight = this.call("query", watch.name, watch.args, meta)
+      .then((value): Result => {
+        watch.tables = meta.tables;
+        return { ok: true, value };
+      })
       .catch((error: Error): Result => ({ ok: false, error }))
       .then((result) => {
         watch.inFlight = undefined;
@@ -107,9 +122,23 @@ export class PlpRuntimeClient {
     return watch.inFlight;
   }
 
-  /** Refetch every watched query (after writes, realtime table changes, focus). */
+  /** Refetch every watched query (after own writes, focus, periodic fallback). */
   invalidate() {
     for (const watch of this.watches.values()) void this.refresh(watch);
+  }
+
+  /** A realtime table change: refetch only watches that read it, once per burst. */
+  invalidateTable(table: string) {
+    this.changedTables.add(table);
+    this.tableTimer ??= setTimeout(() => {
+      const changed = this.changedTables;
+      this.changedTables = new Set();
+      this.tableTimer = null;
+      for (const watch of this.watches.values()) {
+        if (!watch.tables || watch.tables.some((t) => t === "*" || changed.has(t)))
+          void this.refresh(watch);
+      }
+    }, this.tableDelayMs);
   }
 
   watchQuery(query: unknown, args: unknown = {}) {

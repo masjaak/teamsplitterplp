@@ -34,7 +34,11 @@ export function getRuntimeClient(): PlpRuntimeClient | null {
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "plp_runtime_table_versions_v1" },
-          () => client.invalidate(),
+          (change: { new?: { table_name?: string } }) => {
+            const table = change.new?.table_name;
+            if (table) client.invalidateTable(table);
+            else client.invalidate();
+          },
         )
         .subscribe();
     });

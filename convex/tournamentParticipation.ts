@@ -348,7 +348,11 @@ export const listMemberPickerOptions = query({
   handler: async (ctx, { roomId, search }) => {
     const current = await requireRoomEligibleMemberProfile(ctx);
     const term = normalizeTournamentMemberValue(search ?? "");
-    const profiles = await ctx.db.query("profiles").collect();
+    // Only verified members can be eligible; the index avoids loading every profile per search.
+    const profiles = await ctx.db
+      .query("profiles")
+      .withIndex("by_memberStatus", (q) => q.eq("memberStatus", "verified_member"))
+      .collect();
     const roomPlayers = await ctx.db
       .query("players")
       .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
