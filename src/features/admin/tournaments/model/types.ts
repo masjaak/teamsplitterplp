@@ -97,6 +97,15 @@ export type TournamentData = {
     revision: number;
     registrationPolicy?: "solo_v2" | "squad_v1";
     squadCapacity?: number;
+    teamDraft?: {
+      teams: Array<{
+        teamIndex: number;
+        name?: string;
+        captainPlayerId?: string;
+        playerIds: string[];
+      }>;
+      updatedAt: number;
+    };
     rosterStatus?: "pending" | "review" | "locked";
     rosterLockedAt?: number;
     archivedFromStatus?: string;

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("./TeamDraftWorkspace", () => ({ TeamDraftWorkspace: () => <p>draft-board</p> }));
 import { TournamentTeamReviewSection } from "./TournamentTeamReviewSection";
 import type { TournamentData } from "../model/types";
 
@@ -91,7 +92,7 @@ describe("V2 team generation review", () => {
     ).toBe(true);
   });
 
-  it("allows the initial preview at exact closed quota before generated teams exist", () => {
+  it("opens the team draft board at exact closed quota before teams exist", () => {
     const data = {
       tournament: {
         _id: "t1",
@@ -177,9 +178,8 @@ describe("V2 team generation review", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("button", { name: "Preview pembagian team" }).hasAttribute("disabled"),
-    ).toBe(false);
+    expect(screen.getByText("draft-board")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Preview pembagian team" })).toBeNull();
   });
 
   it("shows the server preview and requires explicit approval before applying it", () => {

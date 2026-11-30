@@ -1,3 +1,9 @@
+import {
+  publishTeamDraftArgs,
+  publishTeamDraftHandler,
+  saveTeamDraftArgs,
+  saveTeamDraftHandler,
+} from "./tournament_team_draft";
 import { updateTeamDetailsArgs, updateTeamDetailsHandler } from "./tournament_team_details";
 import { applySubstitutionArgs, substitutionArgs } from "./tournament_substitution_args";
 import {
@@ -159,6 +165,13 @@ export const getRuntimeCapabilities = query({
 export const previewPermanentDelete = query({
   args: previewPermanentDeleteArgs,
   handler: previewPermanentDeleteHandler,
+});
+
+export const saveTeamDraft = mutation({ args: saveTeamDraftArgs, handler: saveTeamDraftHandler });
+
+export const publishTeamDraft = mutation({
+  args: publishTeamDraftArgs,
+  handler: publishTeamDraftHandler,
 });
 
 export const updateTeamDetails = mutation({

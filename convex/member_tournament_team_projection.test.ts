@@ -664,3 +664,85 @@ describe("team details before publication", () => {
     ).rejects.toThrow(/dipublikasikan/);
   });
 });
+
+describe("team draft save and publish", () => {
+  async function closedV2() {
+    const t = createTest();
+    const fixture = await seedFixture(t);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(fixture.tournamentId, { registrationPolicy: "solo_v2", rosterStatus: "pending" });
+      for (const [i, id] of fixture.playerIds.entries()) {
+        await ctx.db.patch(id, {
+          tournamentId: fixture.tournamentId,
+          tournamentRegistrationState: "main",
+          tournamentQueueOrder: i + 1,
+        });
+      }
+    });
+    const preview = await t.query(anyApi.tournaments.previewTeamGeneration, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+    const balanced = preview.teams.map((team: any) => ({
+      teamIndex: team.teamIndex,
+      playerIds: team.players.map((p: any) => p.playerId),
+    }));
+    return { t, fixture, balanced };
+  }
+
+  it("saves an incomplete draft without publishing anything", async () => {
+    const { t, fixture, balanced } = await closedV2();
+    await t.mutation(anyApi.tournaments.saveTeamDraft, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      teams: [{ ...balanced[0], playerIds: balanced[0].playerIds.slice(0, 2) }, { teamIndex: 2, playerIds: [] }],
+    });
+    const state = await t.run(async (ctx) => ({
+      tournament: await ctx.db.get(fixture.tournamentId),
+      teams: (await ctx.db.query("tournamentParticipants").collect()).filter((p) => p.sourceType === "team"),
+    }));
+    expect(state.tournament?.teamDraft?.teams[0].playerIds).toHaveLength(2);
+    expect(state.tournament?.rosterStatus).toBe("pending");
+    expect(state.teams).toHaveLength(0);
+  });
+
+  it("refuses to publish a draft with blockers", async () => {
+    const { t, fixture, balanced } = await closedV2();
+    await t.mutation(anyApi.tournaments.saveTeamDraft, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      teams: balanced,
+    });
+    await expect(
+      t.mutation(anyApi.tournaments.publishTeamDraft, { adminToken: ADMIN_TOKEN, tournamentId: fixture.tournamentId }),
+    ).rejects.toThrow(/kapten/);
+  });
+
+  it("publishes a complete draft as the official locked teams with names and captains", async () => {
+    const { t, fixture, balanced } = await closedV2();
+    const teams = balanced.map((team: any, i: number) => ({
+      ...team,
+      name: `Team Draft ${i + 1}`,
+      captainPlayerId: team.playerIds[0],
+    }));
+    await t.mutation(anyApi.tournaments.saveTeamDraft, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      teams,
+    });
+    await t.mutation(anyApi.tournaments.publishTeamDraft, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+    const state = await t.run(async (ctx) => ({
+      tournament: await ctx.db.get(fixture.tournamentId),
+      teams: (await ctx.db.query("tournamentParticipants").collect()).filter(
+        (p) => p.sourceType === "team" && p.status === "selected",
+      ),
+    }));
+    expect(state.tournament).toMatchObject({ rosterStatus: "locked" });
+    expect(state.tournament?.teamDraft).toBeUndefined();
+    expect(state.teams.map((p) => p.displayName).sort()).toEqual(["Team Draft 1", "Team Draft 2"]);
+    for (const p of state.teams) expect(p.rosterPlayerIds).toContain(p.captainPlayerId);
+  });
+});

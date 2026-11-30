@@ -218,17 +218,24 @@ export async function promoteTournamentWaitlistEntry(input: {
   });
 }
 
-export async function updateTeamDetails(input: {
-  tournamentId: string;
-  participantId: string;
-  displayName?: string;
-  captainPlayerId?: string;
-}) {
-  return await adminMutation(anyApi.tournaments.updateTeamDetails, {
-    tournamentId: input.tournamentId as Id<"tournaments">,
-    participantId: input.participantId as Id<"tournamentParticipants">,
-    displayName: input.displayName,
-    captainPlayerId: input.captainPlayerId as Id<"players"> | undefined,
+export async function saveTeamDraft(
+  tournamentId: string,
+  teams: Array<{ teamIndex: number; name?: string; captainPlayerId?: string; playerIds: string[] }>,
+) {
+  return await adminMutation(anyApi.tournaments.saveTeamDraft, {
+    tournamentId: tournamentId as Id<"tournaments">,
+    teams: teams.map((team) => ({
+      teamIndex: team.teamIndex,
+      ...(team.name?.trim() ? { name: team.name.trim() } : {}),
+      ...(team.captainPlayerId ? { captainPlayerId: team.captainPlayerId as Id<"players"> } : {}),
+      playerIds: team.playerIds as Id<"players">[],
+    })),
+  });
+}
+
+export async function publishTeamDraft(tournamentId: string) {
+  return await adminMutation(anyApi.tournaments.publishTeamDraft, {
+    tournamentId: tournamentId as Id<"tournaments">,
   });
 }
 

@@ -1,6 +1,6 @@
 import { TournamentGenerationPreview } from "./TournamentGenerationPreview";
+import { TeamDraftWorkspace } from "./TeamDraftWorkspace";
 import { teamCountGuidance } from "./team-count-guidance";
-import { TeamDetailsEditor } from "./TeamDetailsEditor";
 import type { TeamGenerationPreview } from "./team-generation-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,6 +64,19 @@ export function TournamentTeamReviewSection({
     data.teamReadiness?.eligibleParticipantCount === data.room.maxPlayers &&
     data.teamReadiness.duplicateAssignmentCount === 0 &&
     data.teamReadiness.duplicateIdentityCount === 0;
+
+  // One draft board replaces preview → save → edit → lock while the V2 roster is unpublished.
+  const draftMode =
+    isV2 &&
+    rosterStatus !== "locked" &&
+    data.tournament.status === "registration_closed" &&
+    data.registration.state === "closed" &&
+    data.matches.length === 0 &&
+    teamCountGuidance(
+      data.teamReadiness?.eligibleParticipantCount ?? 0,
+      data.room.maxPlayers,
+      data.tournament.teamSize,
+    ) === null;
 
   return (
     <>
@@ -134,7 +147,9 @@ export function TournamentTeamReviewSection({
             </section>
           )}
 
-          {isV2 && generationPreview && (
+          {draftMode && <TeamDraftWorkspace data={data} />}
+
+          {!draftMode && isV2 && generationPreview && (
             <TournamentGenerationPreview
               preview={generationPreview}
               loading={previewLoading}
@@ -146,11 +161,7 @@ export function TournamentTeamReviewSection({
             />
           )}
 
-          {!generationPreview && hasGeneratedTeams && isV2 && rosterStatus === "review" && (
-            <TeamDetailsEditor data={data} />
-          )}
-
-          {!generationPreview && hasGeneratedTeams && (
+          {!draftMode && !generationPreview && hasGeneratedTeams && (
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <Button
                 variant="outline"
@@ -182,7 +193,7 @@ export function TournamentTeamReviewSection({
             </div>
           )}
 
-          {!generationPreview && !hasGeneratedTeams && (
+          {!draftMode && !generationPreview && !hasGeneratedTeams && (
             <>
               {!isV2 && (
                 <p className="mt-4 text-sm text-[var(--ink-muted)]">

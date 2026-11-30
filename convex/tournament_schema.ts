@@ -22,6 +22,20 @@ export const tournamentTables = {
     archivedAt: v.optional(v.number()),
     archivedFromStatus: v.optional(v.string()),
     deletedAt: v.optional(v.number()),
+    // Unpublished Team Splitter draft (admin only; cleared on publish).
+    teamDraft: v.optional(
+      v.object({
+        teams: v.array(
+          v.object({
+            teamIndex: v.number(),
+            name: v.optional(v.string()),
+            captainPlayerId: v.optional(v.id("players")),
+            playerIds: v.array(v.id("players")),
+          }),
+        ),
+        updatedAt: v.number(),
+      }),
+    ),
     registrationPolicy: v.optional(v.union(v.literal("solo_v2"), v.literal("squad_v1"))),
     // squad_v1 only: approved-squad cap and roster shape.
     squadCapacity: v.optional(v.number()),

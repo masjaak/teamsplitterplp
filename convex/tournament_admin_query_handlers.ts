@@ -323,6 +323,8 @@ export async function getAdminTournamentHandler(ctx: QueryCtx, args: AdminTourna
     archivedAt: tournament.archivedAt,
     archivedFromStatus: tournament.archivedFromStatus,
     championParticipantId: tournament.championParticipantId,
+    squadCapacity: tournament.squadCapacity,
+    teamDraft: tournament.teamDraft,
   };
   const roomView = {
     _id: room._id,
