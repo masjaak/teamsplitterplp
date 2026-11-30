@@ -428,6 +428,14 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `players.assignedRole?: string` — final role chosen by the splitter
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
+## Release C — checkpoint 2026-11-30 (C3) — DEV deployed, PROD awaiting permission
+
+- Commits after `fea7a9a`: `1ff91e9` test events + locked-down purge, `2e758b4` team rename/captain, uneven-count guidance, member captain label. Gates: vitest 4823/4823, typecheck + contract, build, route smoke 52/52. DEV `plp-runtime` redeployed from this HEAD; new mutations resolve.
+- Purge policy: `tournaments:deletePermanent` refuses every non-test event; `rooms:deleteRoomWithCascade` refuses non-test rooms, test rooms not in Trash, and rooms that still have a tournament. Test events (`createEvent testEvent`, wizard "Event uji (dummy)", `rooms.isTestEvent`) are hidden from `/jadwal`, `/t`, active-room pickers, community/landing stats and public content; reachable by direct link; Trash shows "Hapus permanen" only for them (tournament then room).
+- Squad unit now also in `/jadwal`, admin RoomStatusCard, workspace Overview and readiness rail (`listRoomsWithCounts` carries squad counts).
+- Team Splitter: `tournaments:updateTeamDetails` (rename 2–40 unique, captain from roster; only while rosterStatus=review). "Setujui & kunci roster" renamed "Publikasikan team" (it was already the publication + notification step). Uneven counts show the exact shortfall/excess and the fix. Member team card shows "Kapten".
+- NOT DONE: free move of a single player / unassigned pool (server requires full role-valid teams), team logo upload, Event Hub/Player Card/Squad Card redesign, single URL redirects, new formats/presets/notifications, Pencil page groups, authenticated browser E2E, PROD.
+
 ## Release C — checkpoint 2026-11-30 (C2: Trash, squad capacity, Team Splitter board) — PROD RUNTIME DEPLOY BLOCKED
 
 - Commits on `production/plp-canonical`: `94509fc`+`ab4efc1` Trash, `2f45a04` squad capacity, `a7a2ad5` Team Splitter board. Gates: vitest 480 files / 4804+ PASS (one known load flake `TournamentSubstitutionPanel.lifecycle` passes alone), typecheck + Convex contract PASS, build PASS, route smoke 52/52 (offline fixture).
