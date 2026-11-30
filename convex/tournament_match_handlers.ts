@@ -1,3 +1,4 @@
+import { notifyEventCompleted } from "./tournament_lifecycle_notifications";
 import {
   grandFinalCorrectionPlan,
   applyGrandFinalCorrection,
@@ -260,6 +261,7 @@ export async function finishTournamentWhenSettled(
     championParticipantId,
     updatedAt: now,
   });
+  await notifyEventCompleted(ctx, tournament, championParticipantId);
   return true;
 }
 
