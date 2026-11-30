@@ -39,7 +39,8 @@ const indexes: Indexes = Object.fromEntries(
     table.indexes,
   ]),
 );
-const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 4 });
+// Idle isolates must release Postgres slots (2026-11-30 PROD hit 53300 after redeploys under live traffic).
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 4, idle_timeout: 20 });
 const issuer = Deno.env.get("PLP_CLERK_JWT_ISSUER")!;
 const production = Deno.env.get("SUPABASE_URL") === "https://suvtgnqkjbafvaqcnpes.supabase.co";
 const media = {
