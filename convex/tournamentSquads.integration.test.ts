@@ -117,6 +117,24 @@ describe("squad registration (squad_v1)", () => {
     });
   });
 
+  it("refuses logo upload URLs to signed-out and unverified users", async () => {
+    const ctx = await setup();
+    await expect(ctx.t.mutation(api.tournamentSquads.generateLogoUploadUrl, {})).rejects.toThrow();
+    await seedMember(ctx.t, "unverified-upload", { memberStatus: "pending_review" });
+    await expect(
+      as(ctx.t, "unverified-upload").mutation(api.tournamentSquads.generateLogoUploadUrl, {}),
+    ).rejects.toThrow();
+  });
+
+  it("accepts logos up to exactly 2 MB (2,097,152 bytes)", async () => {
+    for (const size of [512 * 1024, 1_500_000, 2_097_152]) {
+      const ctx = await setup();
+      await expect(
+        register(ctx, 0, { logoStorageId: await logo(ctx.t, "image/webp", size) }),
+      ).resolves.toBeTruthy();
+    }
+  });
+
   it("validates submissions server-side", async () => {
     const ctx = await setup();
     await register(ctx, 0);
@@ -132,8 +150,8 @@ describe("squad registration (squad_v1)", () => {
       register(ctx, 1, { logoStorageId: await logo(ctx.t, "image/svg+xml") }),
     ).rejects.toThrow(/Logo/);
     await expect(
-      register(ctx, 1, { logoStorageId: await logo(ctx.t, "image/png", 2 * 1024 * 1024) }),
-    ).rejects.toThrow(/1 MB/);
+      register(ctx, 1, { logoStorageId: await logo(ctx.t, "image/png", 2_097_152 + 1) }),
+    ).rejects.toThrow(/2 MB/);
     await expect(register(ctx, 1, { name: "<b>x</b>" })).rejects.toThrow(/Nama squad/);
     const outsider = await seedMember(ctx.t, "unverified", { memberStatus: "pending_review" });
     await expect(

@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { LOGO_MAX_BYTES, LOGO_TYPES } from "./logo_rules";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requireAdminCapability } from "./admin_auth";
@@ -15,8 +16,6 @@ import {
   type SquadStatus,
 } from "./tournament_squad_rules";
 
-const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
-const LOGO_MAX_BYTES = 1024 * 1024;
 const LIVE: SquadStatus[] = ["pending", "approved"];
 const REVIEWABLE_TOURNAMENT_STATES = ["registration_open", "registration_closed"];
 
@@ -62,7 +61,7 @@ async function assertValidLogo(ctx: Ctx, storageId: Id<"_storage">) {
     metadata.size <= 0 ||
     metadata.size > LOGO_MAX_BYTES
   ) {
-    throw new ConvexError("Logo squad harus PNG, JPG atau WebP, maksimal 1 MB.");
+    throw new ConvexError("Logo squad harus PNG, JPG atau WebP, maksimal 2 MB.");
   }
 }
 
@@ -392,11 +391,12 @@ export async function reviewSquadHandler(
     body: approved
       ? `Squad ${squad.name} disetujui untuk ${tournament.name}.`
       : `Squad ${squad.name} ditolak untuk ${tournament.name}. Alasan: ${args.reason!.trim().slice(0, 300)}`,
-    ...(room ? { actionType: "open_room", actionReference: room.roomCode } : { actionType: "open_inbox" }),
+    ...(room
+      ? { actionType: "open_room", actionReference: room.roomCode }
+      : { actionType: "open_inbox" }),
     sourceType: "tournament_squad",
     sourceReference: String(squad._id),
     dedupeKey: `squad-review:${squad._id}:${approved ? "approved" : "rejected"}:${now}`,
   });
   return { ok: true };
 }
-

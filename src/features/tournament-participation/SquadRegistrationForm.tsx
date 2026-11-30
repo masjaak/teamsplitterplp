@@ -8,8 +8,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { uploadCommunityImage } from "@/lib/community-image-upload";
 import type { MemberPickerOption } from "./types";
 
-const LOGO_MAX_BYTES = 1024 * 1024;
-const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
+import { LOGO_MAX_BYTES, LOGO_RULE_TEXT, LOGO_TYPES } from "../../../convex/logo_rules";
 
 type RosterMember = { _id: string; ingameNickname: string; avatar?: string | null };
 export type MySquad =
@@ -35,6 +34,17 @@ export type MySquad =
         isCaptain: boolean;
       };
     };
+
+/** A file with an image MIME type can still be corrupt; only a successful decode proves it. */
+export async function isDecodableImage(file: Blob): Promise<boolean> {
+  if (typeof createImageBitmap !== "function") return true; // shortcut: old browsers skip this check; the server still checks type and size
+  try {
+    (await createImageBitmap(file)).close();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function SquadLogo({ url, name }: { url: string | null; name: string }) {
   const [broken, setBroken] = useState(false);
@@ -111,8 +121,12 @@ export function SquadForm({
 
   async function pickLogo(file: File | undefined) {
     if (!file) return;
-    if (!LOGO_TYPES.includes(file.type)) return toast.error("Logo harus PNG, JPG atau WebP.");
-    if (file.size > LOGO_MAX_BYTES) return toast.error("Ukuran logo maksimal 1 MB.");
+    if (!LOGO_TYPES.includes(file.type))
+      return toast.error("Format logo harus PNG, JPG, atau WebP.");
+    if (file.size > LOGO_MAX_BYTES)
+      return toast.error("Ukuran logo maksimal 2 MB. Kompres atau pilih file lain.");
+    if (!(await isDecodableImage(file)))
+      return toast.error("File logo rusak atau bukan gambar. Pilih file lain.");
     setUploading("Menyiapkan upload...");
     try {
       const storageId = await uploadCommunityImage(
@@ -202,9 +216,7 @@ export function SquadForm({
         placeholder="Contoh: Kopi Susu Esports"
       />
 
-      <p className="plp-m-field-label">
-        Logo squad (persegi, PNG transparan disarankan, maks 1 MB)
-      </p>
+      <p className="plp-m-field-label">Logo squad (persegi, PNG transparan disarankan)</p>
       <div className="plp-m-squad-head">
         {logo && <SquadLogo url={logo.previewUrl} name={name || "Squad"} />}
         <label className="plp-m-btn plp-m-btn--secondary">
@@ -226,6 +238,7 @@ export function SquadForm({
           </span>
         )}
       </div>
+      <p className="plp-m-slide-meta">{LOGO_RULE_TEXT}</p>
 
       <p className="plp-m-field-label">
         Pemain utama {players.length}/{activePlayers} · Cadangan {substitutes.length}/
