@@ -1,3 +1,4 @@
+import { teamLogoPatch } from "./tournament_team_details";
 import { ConvexError, v, type ObjectType } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -14,6 +15,7 @@ const draftTeam = v.object({
   teamIndex: v.number(),
   name: v.optional(v.string()),
   captainPlayerId: v.optional(v.id("players")),
+  logoStorageId: v.optional(v.id("_storage")),
   playerIds: v.array(v.id("players")),
 });
 export const saveTeamDraftArgs = {
@@ -99,6 +101,7 @@ export async function publishTeamDraftHandler(
     await ctx.db.patch(row._id, {
       captainPlayerId: team.captainPlayerId,
       ...(name ? { displayName: name, nameSource: "admin" } : {}),
+      ...(team.logoStorageId ? await teamLogoPatch(ctx, row, team.logoStorageId) : {}),
     });
   }
   const fresh = await getTournament(ctx, tournament._id);

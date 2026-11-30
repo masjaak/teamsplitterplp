@@ -511,6 +511,7 @@ describe("repository architecture contract", () => {
       "saveTeamDraft",
       "publishTeamDraft",
       "updateTeamDetails",
+      "generateTeamLogoUploadUrl",
       "previewEventPurge",
       "purgeEvent",
       "markLegacyTestEvent",

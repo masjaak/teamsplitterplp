@@ -1,4 +1,5 @@
 // Captain-led squad registration for squad_v1 tournaments (see tournament_squad_rules.ts).
+import { listMyPendingInvitationsHandler } from "./tournament_squad_home";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import {
@@ -63,6 +64,11 @@ export const disputeRoster = mutation({
 export const getMine = query({
   args: { tournamentId: v.id("tournaments") },
   handler: getMySquadHandler,
+});
+
+export const listMyPendingInvitations = query({
+  args: {},
+  handler: listMyPendingInvitationsHandler,
 });
 
 export const listAdmin = query({

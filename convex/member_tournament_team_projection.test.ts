@@ -646,6 +646,26 @@ describe("team details before publication", () => {
     });
   });
 
+  it("stores an uploaded team logo on the team identity and rejects invalid files", async () => {
+    const { t, fixture, teams } = await reviewTeams();
+    const upload = (type: string, bytes: number) =>
+      t.run(async (ctx) => {
+        const id = await ctx.storage.store(new Blob([new Uint8Array(bytes)], { type }));
+        await ctx.db.patch(id, { contentType: type } as never);
+        return id;
+      });
+    const base = { adminToken: ADMIN_TOKEN, tournamentId: fixture.tournamentId, participantId: teams[0]._id };
+    const good = await upload("image/webp", 64);
+    await t.mutation(anyApi.tournaments.updateTeamDetails, { ...base, logoStorageId: good });
+    const team = await t.run((ctx) => ctx.db.get(teams[0]._id));
+    const url = await t.run((ctx) => ctx.storage.getUrl(good));
+    expect(team?.logoStorageId).toBe(good);
+    expect(team?.catalogIdentity?.logoSrc).toBe(url);
+    await expect(
+      t.mutation(anyApi.tournaments.updateTeamDetails, { ...base, logoStorageId: await upload("image/gif", 64) }),
+    ).rejects.toThrow(/2 MB/);
+  });
+
   it("rejects a captain outside the roster, a too-short name, and edits after lock", async () => {
     const { t, fixture, teams } = await reviewTeams();
     const base = { adminToken: ADMIN_TOKEN, tournamentId: fixture.tournamentId, participantId: teams[0]._id };
@@ -720,10 +740,16 @@ describe("team draft save and publish", () => {
 
   it("publishes a complete draft as the official locked teams with names and captains", async () => {
     const { t, fixture, balanced } = await closedV2();
+    const logo = await t.run(async (ctx) => {
+      const id = await ctx.storage.store(new Blob([new Uint8Array(32)], { type: "image/png" }));
+      await ctx.db.patch(id, { contentType: "image/png" } as never);
+      return id;
+    });
     const teams = balanced.map((team: any, i: number) => ({
       ...team,
       name: `Team Draft ${i + 1}`,
       captainPlayerId: team.playerIds[0],
+      ...(i === 0 ? { logoStorageId: logo } : {}),
     }));
     await t.mutation(anyApi.tournaments.saveTeamDraft, {
       adminToken: ADMIN_TOKEN,
@@ -744,5 +770,8 @@ describe("team draft save and publish", () => {
     expect(state.tournament?.teamDraft).toBeUndefined();
     expect(state.teams.map((p) => p.displayName).sort()).toEqual(["Team Draft 1", "Team Draft 2"]);
     for (const p of state.teams) expect(p.rosterPlayerIds).toContain(p.captainPlayerId);
+    const withLogo = state.teams.find((p) => p.displayName === "Team Draft 1");
+    expect(withLogo?.logoStorageId).toBe(logo);
+    expect(withLogo?.catalogIdentity?.logoSrc).toBe(await t.run((ctx) => ctx.storage.getUrl(logo)));
   });
 });

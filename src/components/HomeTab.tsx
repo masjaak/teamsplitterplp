@@ -9,6 +9,7 @@ import { useUser } from "@clerk/tanstack-react-start";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { HomeChampionSection, HomeSocialLinks } from "./home/HomeSupportingSections";
+import { HomeSquadInvitations } from "./home/HomeSquadInvitations";
 import { HomeUpcomingEventCard } from "./home/HomeUpcomingEventCard";
 import type { HomeUpcomingEventSlide } from "./home/homeTypes";
 import { HomepageAutoCarousel } from "./home/HomepageAutoCarousel";
@@ -38,6 +39,10 @@ export function HomeTab() {
       <InstallAppPrompt />
       <HomeSectionBoundary title="Home member belum berhasil dimuat.">
         <HomeCoreGreeting />
+      </HomeSectionBoundary>
+
+      <HomeSectionBoundary title="Undangan squad belum berhasil dimuat.">
+        <HomeSquadInvitations />
       </HomeSectionBoundary>
 
       <div className="plp-m-home-carousels">

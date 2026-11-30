@@ -220,7 +220,13 @@ export async function promoteTournamentWaitlistEntry(input: {
 
 export async function saveTeamDraft(
   tournamentId: string,
-  teams: Array<{ teamIndex: number; name?: string; captainPlayerId?: string; playerIds: string[] }>,
+  teams: Array<{
+    teamIndex: number;
+    name?: string;
+    captainPlayerId?: string;
+    logoStorageId?: string;
+    playerIds: string[];
+  }>,
 ) {
   return await adminMutation(anyApi.tournaments.saveTeamDraft, {
     tournamentId: tournamentId as Id<"tournaments">,
@@ -228,9 +234,14 @@ export async function saveTeamDraft(
       teamIndex: team.teamIndex,
       ...(team.name?.trim() ? { name: team.name.trim() } : {}),
       ...(team.captainPlayerId ? { captainPlayerId: team.captainPlayerId as Id<"players"> } : {}),
+      ...(team.logoStorageId ? { logoStorageId: team.logoStorageId as Id<"_storage"> } : {}),
       playerIds: team.playerIds as Id<"players">[],
     })),
   });
+}
+
+export async function generateTeamLogoUploadUrl() {
+  return (await adminMutation(anyApi.tournaments.generateTeamLogoUploadUrl, {})) as string;
 }
 
 export async function publishTeamDraft(tournamentId: string) {

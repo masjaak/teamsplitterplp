@@ -30,6 +30,7 @@ export const tournamentTables = {
             teamIndex: v.number(),
             name: v.optional(v.string()),
             captainPlayerId: v.optional(v.id("players")),
+            logoStorageId: v.optional(v.id("_storage")),
             playerIds: v.array(v.id("players")),
           }),
         ),
@@ -148,6 +149,8 @@ export const tournamentTables = {
     // readable, but new tournament generation does not depend on them.
     // Team captain picked by the admin before publication (one of rosterPlayerIds).
     captainPlayerId: v.optional(v.id("players")),
+    // Admin-uploaded team logo (Team Splitter); its URL is mirrored into catalogIdentity.logoSrc.
+    logoStorageId: v.optional(v.id("_storage")),
     rosterPlayerIds: v.optional(v.array(v.id("players"))),
     // Optional, tournament-scoped role output from the canonical team generator.
     // Older production team rows remain valid and project a null role.

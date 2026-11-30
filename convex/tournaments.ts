@@ -20,6 +20,7 @@ import {
   previewMatchCorrectionHandler,
 } from "./tournament_correction_preview";
 import { v } from "convex/values";
+import { requireAdminCapability } from "./admin_auth";
 import { startStageArgs, transitionArgs } from "./tournament_lifecycle_args";
 import { startStageHandler, transitionHandler } from "./tournament_lifecycle_handlers";
 
@@ -185,6 +186,14 @@ export const publishTeamDraft = mutation({
 export const updateTeamDetails = mutation({
   args: updateTeamDetailsArgs,
   handler: updateTeamDetailsHandler,
+});
+
+export const generateTeamLogoUploadUrl = mutation({
+  args: { adminToken: v.string() },
+  handler: async (ctx, { adminToken }) => {
+    await requireAdminCapability(ctx, adminToken, "tournament_management");
+    return await ctx.storage.generateUploadUrl();
+  },
 });
 
 export const previewEventPurge = query({

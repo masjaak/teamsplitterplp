@@ -3,6 +3,7 @@ export type DraftTeam = {
   teamIndex: number;
   name?: string;
   captainPlayerId?: string;
+  logoStorageId?: string;
   playerIds: string[];
 };
 

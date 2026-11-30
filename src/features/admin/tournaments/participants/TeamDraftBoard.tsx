@@ -1,4 +1,9 @@
 import { useState } from "react";
+import { toast } from "sonner";
+import { optimizeLogoImage } from "@/lib/compress-image";
+import { uploadCommunityImage } from "@/lib/community-image-upload";
+import { extractErrorMessage } from "@/lib/errors";
+import { generateTeamLogoUploadUrl } from "@/lib/tournaments";
 import { Crown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +43,27 @@ export function TeamDraftBoard({
 }) {
   const [teams, setTeams] = useState<DraftTeam[]>(initialTeams ?? emptyDraft(preview.teamCount));
   const [selected, setSelected] = useState("");
+  // shortcut: previews exist only for logos uploaded in this session; saved ones show a label until publish.
+  const [logoPreview, setLogoPreview] = useState<Record<number, string>>({});
+  const [uploadingTeam, setUploadingTeam] = useState<number | null>(null);
+
+  async function pickLogo(teamIndex: number, picked: File | undefined) {
+    if (!picked) return;
+    setUploadingTeam(teamIndex);
+    try {
+      const file = await optimizeLogoImage(picked);
+      const storageId = await uploadCommunityImage(file, generateTeamLogoUploadUrl);
+      setTeams((current) =>
+        current.map((t) => (t.teamIndex === teamIndex ? { ...t, logoStorageId: storageId } : t)),
+      );
+      setLogoPreview((current) => ({ ...current, [teamIndex]: URL.createObjectURL(file) }));
+    } catch (error) {
+      // The previous logo stays on the team, so a failed retry loses nothing.
+      toast.error(extractErrorMessage(error, "Upload logo team gagal. Coba lagi."));
+    } finally {
+      setUploadingTeam(null);
+    }
+  }
 
   const players = new Map<string, PlayerInfo>(
     preview.teams.flatMap((team) => team.players.map((p) => [p.playerId, p] as const)),
@@ -169,9 +195,36 @@ export function TeamDraftBoard({
               }
               className="soft-input"
             />
-            <p className="mt-1 px-1 text-xs text-[var(--ink-muted)]">
-              {team.playerIds.length}/{teamSize} pemain
-            </p>
+            <div className="mt-1 flex items-center justify-between gap-2 px-1">
+              <p className="text-xs text-[var(--ink-muted)]">
+                {team.playerIds.length}/{teamSize} pemain
+              </p>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)]">
+                {logoPreview[team.teamIndex] && (
+                  <img
+                    src={logoPreview[team.teamIndex]}
+                    alt=""
+                    className="size-6 rounded object-cover"
+                  />
+                )}
+                {uploadingTeam === team.teamIndex
+                  ? "Mengunggah…"
+                  : team.logoStorageId
+                    ? "Ganti logo"
+                    : "Upload logo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  aria-label={`Logo Team ${team.teamIndex}`}
+                  disabled={uploadingTeam !== null}
+                  onChange={(e) => {
+                    void pickLogo(team.teamIndex, e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
             <ul className="mt-1 space-y-1">
               {team.playerIds.map((id) => (
                 <li key={id} className="flex items-center gap-1">

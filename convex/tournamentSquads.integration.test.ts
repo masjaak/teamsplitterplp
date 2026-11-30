@@ -681,6 +681,19 @@ describe("squad invitations", () => {
         .then((rows) => rows.filter((row) => row.recipientClerkUserId === clerkId)),
     );
 
+  it("lists a member's pending invitations across events for Member Home", async () => {
+    const ctx = await setup();
+    const sub = ctx.members[9][0];
+    await submitDraft(ctx, 0, { substituteProfileIds: [sub] });
+    const mine = await as(ctx.t, "s9p0").query(api.tournamentSquads.listMyPendingInvitations, {});
+    expect(mine).toEqual([
+      expect.objectContaining({ squadName: "Squad 0", role: "substitute", eventName: "Squad Clash Warm Up S4" }),
+    ]);
+    expect(mine[0].roomCode).toBeTruthy();
+    expect(await as(ctx.t, "s5p0").query(api.tournamentSquads.listMyPendingInvitations, {})).toEqual([]);
+    expect(await ctx.t.query(api.tournamentSquads.listMyPendingInvitations, {})).toEqual([]);
+  });
+
   it("creates a draft, auto-confirms the playing PIC and invites everyone else", async () => {
     const ctx = await setup();
     const sub = ctx.members[9][0];
