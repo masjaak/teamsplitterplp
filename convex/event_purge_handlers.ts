@@ -12,8 +12,6 @@ export const markLegacyTestEventArgs = eventPurgePreviewArgs;
 
 type Ctx = QueryCtx | MutationCtx;
 
-// Owner-authorized 2026-11-30: PROD p5ju44 "SQUAD CLASH" solo room, wrong registration mode; its rows are not kept.
-export const OWNER_AUTHORIZED_TEST_ROOMS = new Set<string>(["jd7czc053w802jh8263tmdnhbtnrqvsr"]);
 type RoomId = Id<"rooms">;
 
 const byTournament = (ctx: Ctx, table: any, tournamentId: Id<"tournaments">) =>
@@ -140,8 +138,7 @@ export async function markLegacyTestEventHandler(
     rows.matches.length +
     rows.responses.length +
     rows.brackets.length;
-  const ownerAuthorized = OWNER_AUTHORIZED_TEST_ROOMS.has(String(room._id));
-  if (memberData > 0 && !ownerAuthorized)
+  if (memberData > 0)
     throw new ConvexError(
       "Event ini punya pendaftar atau hasil, jadi tidak bisa ditandai sebagai event uji.",
     );
@@ -152,7 +149,7 @@ export async function markLegacyTestEventHandler(
     actorLabel: await adminLabel(ctx, session),
     targetType: "room",
     targetId: String(room._id),
-    before: ownerAuthorized ? `community (owner-authorized, ${memberData} rows)` : "community",
+    before: "community",
     after: "test",
     createdAt: Date.now(),
   });

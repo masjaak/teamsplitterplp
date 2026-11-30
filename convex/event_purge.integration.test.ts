@@ -275,15 +275,4 @@ describe("legacy test-room reclassification", () => {
       t.mutation(api.tournaments.markLegacyTestEvent, { adminToken: ADMIN, roomId }),
     ).rejects.toThrow(/pendaftar/);
   });
-
-  it("allows the one owner-authorized room despite registrations, nothing else", async () => {
-    const t = convexTest(schema, convexModules);
-    await t.run((ctx) => createTestSuperadmin(ctx, ADMIN));
-    const roomId = await legacyRoom(t, true);
-    const { OWNER_AUTHORIZED_TEST_ROOMS } = await import("./event_purge_handlers");
-    OWNER_AUTHORIZED_TEST_ROOMS.add(String(roomId));
-    await t.mutation(api.tournaments.markLegacyTestEvent, { adminToken: ADMIN, roomId });
-    expect((await t.run((ctx) => ctx.db.get(roomId)))!.isTestEvent).toBe(true);
-    OWNER_AUTHORIZED_TEST_ROOMS.delete(String(roomId));
-  });
 });
