@@ -1,5 +1,24 @@
 # HANDOFF_CURRENT.md
 
+## Release C squad-submit P0 — RUNTIME DEPLOYED, MEMBER RETRY PENDING (2026-11-30, Claude Code)
+- Root cause (PROD edge log, correlation 0cd303ba-b408-4c60-8108-f6f97d7e3d39, 03:38:55Z):
+  `tournamentSquads:submit` -> "Unknown table tournamentSquads". The table had no entry in
+  `supabase/runtime/tables.ts`, so `newId()` threw before insert: no partial writes, every
+  squad submit failed on every room (existing and new). Not a logo/roster/room-config issue.
+- Fix b82e4f5 (`tables.ts`): `tournamentSquads: 10072` (next unused). Guard test
+  `scripts/runtime/tables.test.ts` fails for any schema table without a number; red reproduced
+  the exact PROD message, green after. Insert/readback through runtime DB tested.
+- Recovered Codex worktree `codex/release-c-auth-seen` as 255278e (seen-write loop fix) and
+  747513c (Pengumuman). Its serial suite 4865/4865, typecheck, build were green.
+- Gates at 32493e6: release:check 10/10 PASS (ADMIN_FEATURE_FIX, 4869 tests, smoke 52/52).
+  Pushed: origin/production/plp-canonical = 32493e6.
+- Deployed plp-runtime DEV v28, PROD v16 (05:39Z). Frontend NOT redeployed (backend-only).
+- Rollback PROD: redeploy `/private/tmp/plp-logo-hotfix-32559f4/supabase/functions/plp-runtime`
+  (v15 source) with `--project-ref suvtgnqkjbafvaqcnpes --no-verify-jwt --use-api --yes`.
+- NOT VERIFIED: authenticated squad submit end-to-end (DEV lacks a verified DaddyMissWar profile
+  and 4 eligible roster profiles); admin review; DEV profile-loader fix in browser (frontend not
+  deployed). Next: owner retries registration on PROD, then image pipeline, team logos, Admin pages.
+
 ## Release C P0 live statistics — VERIFIED IN PRODUCTION (2026-11-30, Codex)
 - Canonical 25012ac is pushed. All ten official release:check gates PASS (4856 tests,
   typecheck/contracts, production build, artifact, public visuals, Hermes isolation,

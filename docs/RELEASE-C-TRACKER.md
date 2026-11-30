@@ -149,3 +149,10 @@ their presence alone does not authorize invented backend behavior.
   timeouts and was stopped; both suites then PASS 16/16 in isolation. Full serial
   rerun is IN PROGRESS. This worktree is uncommitted/unintegrated and has no Vercel
   project linkage. Loader resolution in an actual new Preview remains NOT VERIFIED.
+
+## Squad submit P0 — 2026-11-30 (Claude Code)
+- Root cause: runtime table-number registry missing `tournamentSquads` ("Unknown table").
+- Fixed + guard test; release:check 10/10 at 32493e6; PROD plp-runtime v16, DEV v28.
+- Codex auth-seen + Pengumuman batches integrated (255278e, 747513c); frontend not yet deployed.
+- Open: authenticated E2E registration, image pipeline, team logos, remaining Admin pages,
+  Event Hub/cards, formats, notifications, acceptance runs A/B.
