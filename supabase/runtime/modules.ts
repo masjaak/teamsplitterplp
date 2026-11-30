@@ -189,27 +189,28 @@ import * as m186 from "../../convex/tournament_schedule_handlers.ts";
 import * as m187 from "../../convex/tournament_schedule_planner.ts";
 import * as m188 from "../../convex/tournament_schema.ts";
 import * as m189 from "../../convex/tournament_squad_handlers.ts";
-import * as m190 from "../../convex/tournament_squad_rules.ts";
-import * as m191 from "../../convex/tournament_stage_args.ts";
-import * as m192 from "../../convex/tournament_stage_handlers.ts";
-import * as m193 from "../../convex/tournament_stage_management_args.ts";
-import * as m194 from "../../convex/tournament_stage_management_handlers.ts";
-import * as m195 from "../../convex/tournament_stage_recovery_args.ts";
-import * as m196 from "../../convex/tournament_stage_recovery_handlers.ts";
-import * as m197 from "../../convex/tournament_substitution.ts";
-import * as m198 from "../../convex/tournament_substitution_args.ts";
-import * as m199 from "../../convex/tournament_substitution_handlers.ts";
-import * as m200 from "../../convex/tournament_team_balance.ts";
-import * as m201 from "../../convex/tournament_team_details.ts";
-import * as m202 from "../../convex/tournament_team_draft.ts";
-import * as m203 from "../../convex/tournament_team_generation_args.ts";
-import * as m204 from "../../convex/tournament_team_generation_handler.ts";
-import * as m205 from "../../convex/tournament_team_generation_manual.ts";
-import * as m206 from "../../convex/tournament_team_generation_plan.ts";
-import * as m207 from "../../convex/tournament_team_helpers.ts";
-import * as m208 from "../../convex/tournament_waitlist_args.ts";
-import * as m209 from "../../convex/tournament_waitlist_handlers.ts";
-import * as m210 from "../../convex/tournaments.ts";
+import * as m190 from "../../convex/tournament_squad_invitations.ts";
+import * as m191 from "../../convex/tournament_squad_rules.ts";
+import * as m192 from "../../convex/tournament_stage_args.ts";
+import * as m193 from "../../convex/tournament_stage_handlers.ts";
+import * as m194 from "../../convex/tournament_stage_management_args.ts";
+import * as m195 from "../../convex/tournament_stage_management_handlers.ts";
+import * as m196 from "../../convex/tournament_stage_recovery_args.ts";
+import * as m197 from "../../convex/tournament_stage_recovery_handlers.ts";
+import * as m198 from "../../convex/tournament_substitution.ts";
+import * as m199 from "../../convex/tournament_substitution_args.ts";
+import * as m200 from "../../convex/tournament_substitution_handlers.ts";
+import * as m201 from "../../convex/tournament_team_balance.ts";
+import * as m202 from "../../convex/tournament_team_details.ts";
+import * as m203 from "../../convex/tournament_team_draft.ts";
+import * as m204 from "../../convex/tournament_team_generation_args.ts";
+import * as m205 from "../../convex/tournament_team_generation_handler.ts";
+import * as m206 from "../../convex/tournament_team_generation_manual.ts";
+import * as m207 from "../../convex/tournament_team_generation_plan.ts";
+import * as m208 from "../../convex/tournament_team_helpers.ts";
+import * as m209 from "../../convex/tournament_waitlist_args.ts";
+import * as m210 from "../../convex/tournament_waitlist_handlers.ts";
+import * as m211 from "../../convex/tournaments.ts";
 export const MODULES: Record<string, Record<string, unknown>> = {
   "active_team_guard": m0,
   "admin_auth": m1,
@@ -401,25 +402,26 @@ export const MODULES: Record<string, Record<string, unknown>> = {
   "tournament_schedule_planner": m187,
   "tournament_schema": m188,
   "tournament_squad_handlers": m189,
-  "tournament_squad_rules": m190,
-  "tournament_stage_args": m191,
-  "tournament_stage_handlers": m192,
-  "tournament_stage_management_args": m193,
-  "tournament_stage_management_handlers": m194,
-  "tournament_stage_recovery_args": m195,
-  "tournament_stage_recovery_handlers": m196,
-  "tournament_substitution": m197,
-  "tournament_substitution_args": m198,
-  "tournament_substitution_handlers": m199,
-  "tournament_team_balance": m200,
-  "tournament_team_details": m201,
-  "tournament_team_draft": m202,
-  "tournament_team_generation_args": m203,
-  "tournament_team_generation_handler": m204,
-  "tournament_team_generation_manual": m205,
-  "tournament_team_generation_plan": m206,
-  "tournament_team_helpers": m207,
-  "tournament_waitlist_args": m208,
-  "tournament_waitlist_handlers": m209,
-  "tournaments": m210,
+  "tournament_squad_invitations": m190,
+  "tournament_squad_rules": m191,
+  "tournament_stage_args": m192,
+  "tournament_stage_handlers": m193,
+  "tournament_stage_management_args": m194,
+  "tournament_stage_management_handlers": m195,
+  "tournament_stage_recovery_args": m196,
+  "tournament_stage_recovery_handlers": m197,
+  "tournament_substitution": m198,
+  "tournament_substitution_args": m199,
+  "tournament_substitution_handlers": m200,
+  "tournament_team_balance": m201,
+  "tournament_team_details": m202,
+  "tournament_team_draft": m203,
+  "tournament_team_generation_args": m204,
+  "tournament_team_generation_handler": m205,
+  "tournament_team_generation_manual": m206,
+  "tournament_team_generation_plan": m207,
+  "tournament_team_helpers": m208,
+  "tournament_waitlist_args": m209,
+  "tournament_waitlist_handlers": m210,
+  "tournaments": m211,
 };
