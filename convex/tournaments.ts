@@ -1,3 +1,4 @@
+import { updateTeamDetailsArgs, updateTeamDetailsHandler } from "./tournament_team_details";
 import { applySubstitutionArgs, substitutionArgs } from "./tournament_substitution_args";
 import {
   applyTournamentSubstitutionHandler,
@@ -158,6 +159,11 @@ export const getRuntimeCapabilities = query({
 export const previewPermanentDelete = query({
   args: previewPermanentDeleteArgs,
   handler: previewPermanentDeleteHandler,
+});
+
+export const updateTeamDetails = mutation({
+  args: updateTeamDetailsArgs,
+  handler: updateTeamDetailsHandler,
 });
 
 export const trashEvent = mutation({ args: eventTrashArgs, handler: trashEventHandler });

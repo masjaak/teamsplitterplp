@@ -601,3 +601,66 @@ describe("member tournament team projection", () => {
     expect(teams.reduce((count, team) => count + (team.rosterPlayerIds?.length ?? 0), 0)).toBe(10);
   });
 });
+
+/*
+ * Team details (rename + captain), state machine on tournament.rosterStatus:
+ *   review --updateTeamDetails--> review (name/captain saved, nameSource "admin")
+ *   locked --updateTeamDetails--> rejected (published teams are frozen)
+ * Guards: participant is a team of this tournament; captain is on that roster; name 2-40 chars, unique.
+ */
+describe("team details before publication", () => {
+  async function reviewTeams() {
+    const t = createTest();
+    const fixture = await seedFixture(t);
+    await t.mutation(anyApi.tournaments.generateTeams, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+    await t.run((ctx) =>
+      ctx.db.patch(fixture.tournamentId, { registrationPolicy: "solo_v2", rosterStatus: "review" }),
+    );
+    const teams = await t.run((ctx) =>
+      ctx.db
+        .query("tournamentParticipants")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", fixture.tournamentId))
+        .collect(),
+    );
+    return { t, fixture, teams: teams.filter((row) => row.sourceType === "team") };
+  }
+
+  it("renames a team and sets a captain from its roster", async () => {
+    const { t, fixture, teams } = await reviewTeams();
+    const team = teams[0];
+    const captain = team.rosterPlayerIds![2];
+    await t.mutation(anyApi.tournaments.updateTeamDetails, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      participantId: team._id,
+      displayName: "  Bapak Gacor  ",
+      captainPlayerId: captain,
+    });
+    expect(await t.run((ctx) => ctx.db.get(team._id))).toMatchObject({
+      displayName: "Bapak Gacor",
+      nameSource: "admin",
+      captainPlayerId: captain,
+    });
+  });
+
+  it("rejects a captain outside the roster, a too-short name, and edits after lock", async () => {
+    const { t, fixture, teams } = await reviewTeams();
+    const base = { adminToken: ADMIN_TOKEN, tournamentId: fixture.tournamentId, participantId: teams[0]._id };
+    const outsider = fixture.playerIds.find((id: string) => !teams[0].rosterPlayerIds!.includes(id as never));
+    if (outsider) {
+      await expect(
+        t.mutation(anyApi.tournaments.updateTeamDetails, { ...base, captainPlayerId: outsider }),
+      ).rejects.toThrow(/Kapten/);
+    }
+    await expect(
+      t.mutation(anyApi.tournaments.updateTeamDetails, { ...base, displayName: "X" }),
+    ).rejects.toThrow(/Nama team/);
+    await t.run((ctx) => ctx.db.patch(fixture.tournamentId, { rosterStatus: "locked" }));
+    await expect(
+      t.mutation(anyApi.tournaments.updateTeamDetails, { ...base, displayName: "Valid Name" }),
+    ).rejects.toThrow(/dipublikasikan/);
+  });
+});

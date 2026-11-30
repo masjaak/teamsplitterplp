@@ -116,6 +116,8 @@ export const tournamentTables = {
     ),
     // Tournament-scoped roster snapshot. Legacy room player assignments stay
     // readable, but new tournament generation does not depend on them.
+    // Team captain picked by the admin before publication (one of rosterPlayerIds).
+    captainPlayerId: v.optional(v.id("players")),
     rosterPlayerIds: v.optional(v.array(v.id("players"))),
     // Optional, tournament-scoped role output from the canonical team generator.
     // Older production team rows remain valid and project a null role.

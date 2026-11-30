@@ -4,6 +4,7 @@ export type Participant = {
   sourcePlayerId?: string;
   sourceTeamName?: string;
   rosterPlayerIds?: string[];
+  captainPlayerId?: string;
   displayName: string;
   status: "selected" | "reserve" | "invalid";
   seed?: number;

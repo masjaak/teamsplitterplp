@@ -508,6 +508,7 @@ describe("repository architecture contract", () => {
       "getAdmin",
       "getRuntimeCapabilities",
       "previewPermanentDelete",
+      "updateTeamDetails",
       "trashEvent",
       "restoreEventFromTrash",
       "deletePermanent",

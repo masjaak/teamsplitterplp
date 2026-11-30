@@ -218,6 +218,20 @@ export async function promoteTournamentWaitlistEntry(input: {
   });
 }
 
+export async function updateTeamDetails(input: {
+  tournamentId: string;
+  participantId: string;
+  displayName?: string;
+  captainPlayerId?: string;
+}) {
+  return await adminMutation(anyApi.tournaments.updateTeamDetails, {
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    participantId: input.participantId as Id<"tournamentParticipants">,
+    displayName: input.displayName,
+    captainPlayerId: input.captainPlayerId as Id<"players"> | undefined,
+  });
+}
+
 export async function trashEvent(roomId: string) {
   return await adminMutation(anyApi.tournaments.trashEvent, { roomId: roomId as Id<"rooms"> });
 }

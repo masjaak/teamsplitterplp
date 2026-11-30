@@ -1,4 +1,5 @@
 import { TournamentGenerationPreview } from "./TournamentGenerationPreview";
+import { TeamDetailsEditor } from "./TeamDetailsEditor";
 import type { TeamGenerationPreview } from "./team-generation-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -144,6 +145,10 @@ export function TournamentTeamReviewSection({
             />
           )}
 
+          {!generationPreview && hasGeneratedTeams && isV2 && rosterStatus === "review" && (
+            <TeamDetailsEditor data={data} />
+          )}
+
           {!generationPreview && hasGeneratedTeams && (
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <Button
@@ -161,7 +166,7 @@ export function TournamentTeamReviewSection({
                   onClick={() => void onLockRoster()}
                   disabled={saving || !data.teamReadiness?.canGenerateBracket}
                 >
-                  {saving ? "Memproses…" : "Setujui & kunci roster"}
+                  {saving ? "Memproses…" : "Publikasikan team"}
                 </Button>
               )}
               {canRegenerateTeams && (
