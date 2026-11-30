@@ -16,7 +16,9 @@ function fakeSql(seed: Array<[string, Doc]>) {
       return Promise.resolve([]);
     }
     let rows = docs.filter(([t]) => t === table).map(([, d]) => d);
-    if (text.includes("convex_id =")) rows = rows.filter((d) => d._id === values[1]);
+    if (text.includes("convex_id = any"))
+      rows = rows.filter((d) => (values[1] as string[]).includes(d._id));
+    else if (text.includes("convex_id =")) rows = rows.filter((d) => d._id === values[1]);
     if (text.includes("payload @>")) {
       const contains = (values[1] as { json: Record<string, unknown> }).json;
       rows = rows.filter((d) => Object.entries(contains).every(([k, v]) => d[k] === v));
@@ -63,6 +65,22 @@ describe("PostgresStore read strategy (2026-11-30 PROD connection exhaustion)", 
     const store = new PostgresStore(sql);
     for (let i = 0; i < 20; i++) expect((await store.get("profiles", `p${i}`))?._id).toBe(`p${i}`);
     expect(queries.length).toBeLessThan(12);
+  });
+
+  it("batches concurrent point gets into one query instead of loading the table", async () => {
+    const { sql, queries } = fakeSql(profiles);
+    const store = new PostgresStore(sql);
+    const ids = ["p1", "p2", "p2", "missing", ...Array.from({ length: 12 }, (_, i) => `p${i + 3}`)];
+    const rows = await Promise.all(
+      ids.map(async (id, i) => {
+        for (let tick = 0; tick < i % 3; tick++) await Promise.resolve();
+        return store.get("profiles", id);
+      }),
+    );
+    expect(rows.map((d) => d?._id)).toEqual(ids.map((id) => (id === "missing" ? undefined : id)));
+    expect(rows[1]).not.toBe(rows[2]);
+    expect(queries).toHaveLength(1);
+    expect(store.stats.loadedRows).toBe(0);
   });
 
   it("sees its own writes whichever read path is active", async () => {
