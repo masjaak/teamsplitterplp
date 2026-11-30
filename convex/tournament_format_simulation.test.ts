@@ -438,6 +438,66 @@ describe("canonical tournament format simulations", () => {
     });
   });
 
+  it("plays Round Robin into a Double Elimination playoff to a champion", async () => {
+    const t = createTest();
+    const fixture = await seedTournament(t, {
+      preset: "round_robin_to_double",
+      participantCount: 6,
+      groupCount: 2,
+      topN: 2,
+    });
+    const preview = await applyPublishAndStartFirstStage(t, fixture);
+    expect(preview.groups).toHaveLength(2);
+    const roundRobin = await simulateStage(t, fixture, fixture.stageIds[0]);
+    expect(roundRobin.tournament?.status).toBe("ongoing");
+
+    const current = await t.run((ctx) => ctx.db.get(fixture.tournamentId));
+    const advancement = await t.query(anyApi.tournaments.previewAdvancement, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: fixture.stageIds[0],
+      expectedRevision: current!.revision,
+    });
+    expect(advancement.canAdvance).toBe(true);
+    expect(advancement.qualifierIds).toHaveLength(4);
+    const confirmed = await t.mutation(anyApi.tournaments.confirmAdvancement, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: fixture.stageIds[0],
+      expectedRevision: current!.revision,
+    });
+    const playoffId = fixture.stageIds[1];
+    const playoffPreview = await t.query(anyApi.tournaments.previewStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: playoffId,
+      expectedRevision: confirmed.revision,
+    });
+    await t.mutation(anyApi.tournaments.applyStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: playoffId,
+      expectedRevision: confirmed.revision,
+      previewToken: playoffPreview.previewToken,
+    });
+    await t.mutation(anyApi.tournaments.publishStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: playoffId,
+      expectedRevision: confirmed.revision,
+    });
+    await t.mutation(anyApi.tournaments.startStage, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+      stageId: playoffId,
+    });
+    const playoff = await simulateStage(t, fixture, playoffId);
+
+    expect(confirmed.qualifierIds).toHaveLength(4);
+    expect(playoff.tournament?.status).toBe("completed");
+    expect(confirmed.qualifierIds.map(String)).toContain(String(playoff.tournament?.championParticipantId));
+  });
+
   it("plays Squad Clash: 2x4 BO1 groups, crossover BO3 semifinals, BO5 grand final", async () => {
     const t = createTest();
     const fixture = await seedTournament(t, {
