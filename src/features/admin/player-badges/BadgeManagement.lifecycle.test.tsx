@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,6 +47,32 @@ function fillManual() {
 }
 
 describe("Player Badges independent form lifetimes", () => {
+  it("follows V01.1 PcFN5: heading, Cari/Filter over real rows, Player/Badge/Tier columns, award sections", () => {
+    harness.rows = [
+      { _id: "a", nicknameNorm: "alpha", label: "Juara S3", tier: "champion" },
+      { _id: "b", nicknameNorm: "beta", label: "MVP S3", tier: "mvp" },
+    ];
+    render(<BadgeManagement />);
+    expect(screen.getByRole("heading", { level: 2, name: "Player Badges" })).not.toBeNull();
+    const table = screen.getByRole("table", { name: "Badge terdaftar" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Player",
+      "Badge",
+      "Tier",
+      "Aksi",
+    ]);
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    fireEvent.change(screen.getByRole("textbox", { name: "Cari" }), { target: { value: "bet" } });
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByText("beta")).not.toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Cari" }), { target: { value: "" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter" }), { target: { value: "champion" } });
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByText("alpha")).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 3, name: "Pemberian badge" })).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 3, name: "Auto-award champion" })).not.toBeNull();
+  });
+
   it("preserves both drafts on reactive row readback and resets only successful manual fields", async () => {
     const view = render(<BadgeManagement />);
     fillManual();
