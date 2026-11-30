@@ -428,6 +428,12 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `players.assignedRole?: string` — final role chosen by the splitter
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
+## Release C — P0 live-data audit (2026-11-30, Claude Code) — DEV applied, PROD PENDING
+- Commit `841f405`: migration `20261130120000_plp_public_landing_summary_live.sql` + `scripts/public-landing-summary-live.test.ts`.
+- Confirmed stale (PROD counts, snapshot vs live): signedUsers 995/1000, profiles 873/879, rooms 8/12, reviews 75/76. `plp_public_landing_summary_v1` (Landing + /about) read `plp_domain.*` and counted lowercase `'open'` rooms → activeRoomCount was always 0. Now reads `plp_runtime.documents`, Open/Closed listed rooms like `convex/landingStats.ts`, hides test/trashed events. Same output shape.
+- Applied on DEV (verified: no `sourceSnapshotDate`, active 2). PROD apply was denied by the agent permission classifier. Owner: `npx supabase db query --remote=suvtgnqkjbafvaqcnpes --yes -f supabase/migrations/20261130120000_plp_public_landing_summary_live.sql`. Rollback: re-run `20261127064200_plp_public_review_avatar_projection.sql`. The function body was already run read-only on PROD: active 5, members 1000, reviews 20, seasons 10. No frontend deploy needed.
+- Not stale: `/turnamen` (fixed in C4); `plp_admin_dashboard_summary_v1` still reads the snapshot but has no production caller (dashboard uses plp-runtime). Announcements, Team catalog and Mabar settings use plp-admin on `plp_app.*_settings`, the same tables the runtime uses. Member Home, /jadwal, rooms, brackets, Team Management and cards read plp-runtime (live documents).
+
 ## Release C — checkpoint 2026-11-30 (C4) — DEPLOYED TO PRODUCTION (owner approved)
 
 - HEAD `94c67e6`. Gates: vitest 4835/4835, typecheck + contract, build, route smoke 52/52.
