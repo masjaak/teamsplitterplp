@@ -9,7 +9,7 @@ import {
   type CompetitionType,
   type EventFormat,
 } from "./event-wizard-model";
-import { StepHeading, Field, ReviewRow } from "./TournamentWizardFields";
+import { StepHeading, Field, ReviewRow, WizardCheck } from "./TournamentWizardFields";
 import { useEventFormat } from "./useEventFormat";
 import { BestOfFields, GroupPlayoffNote, SquadClashPresetCard } from "./FormatPresetNotes";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -62,6 +62,7 @@ function TournamentNewContent() {
   );
   const [matchLocal, setMatchLocal] = useState(() => defaultLocalDate(14, 20));
   const [openRegistration, setOpenRegistration] = useState(false);
+  const [testEvent, setTestEvent] = useState(false);
   const [customRoomCode, setCustomRoomCode] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,6 +152,7 @@ function TournamentNewContent() {
       hasPlayoffStage ? playoffBestOf : null,
       finalBestOf,
       openRegistration,
+      testEvent,
       squadMode && competitionType === "5v5" && format.maxSubstitutes,
       customRoomCode.trim(),
     ]);
@@ -170,6 +172,7 @@ function TournamentNewContent() {
         matchAt: localInputToIso(matchLocal, timezoneLabel),
         timezoneLabel,
         openRegistration,
+        ...(testEvent ? { testEvent: true } : {}),
         ...squadRegistrationArgs(squadMode && competitionType === "5v5", format.maxSubstitutes),
         bestOf: Number(bestOf),
         playoffBestOf: hasPlayoffStage ? Number(playoffBestOf) : undefined,
@@ -382,22 +385,18 @@ function TournamentNewContent() {
                     placeholder="Dibuat otomatis jika kosong"
                   />
                 </Field>
-                <label className="flex items-start gap-3 rounded-xl border border-[var(--line)] p-4">
-                  <input
-                    type="checkbox"
-                    checked={openRegistration}
-                    onChange={(event) => setOpenRegistration(event.target.checked)}
-                    className="mt-0.5 size-4 accent-[var(--action)]"
-                  />
-                  <span>
-                    <span className="block text-sm font-semibold">
-                      Buka pendaftaran setelah dibuat
-                    </span>
-                    <span className="mt-1 block text-xs text-[var(--ink-muted)]">
-                      Jika tanggal buka masih akan datang, event disimpan sebagai draft.
-                    </span>
-                  </span>
-                </label>
+                <WizardCheck
+                  checked={openRegistration}
+                  onChange={setOpenRegistration}
+                  title="Buka pendaftaran setelah dibuat"
+                  hint="Jika tanggal buka masih akan datang, event disimpan sebagai draft."
+                />
+                <WizardCheck
+                  checked={testEvent}
+                  onChange={setTestEvent}
+                  title="Event uji (dummy)"
+                  hint="Tidak tampil di jadwal member dan statistik komunitas; hanya bisa dibuka lewat link langsung. Bisa dihapus permanen dari Trash."
+                />
               </div>
             )}
 

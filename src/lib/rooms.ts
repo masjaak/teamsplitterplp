@@ -31,6 +31,10 @@ export type Room = {
   archivedAt?: number;
   /** Set while the room sits in admin Trash. */
   deletedAt?: number;
+  isTestEvent?: boolean;
+  /** Present when the room hosts a squad event (capacity counted in squads). */
+  squadCapacity?: number;
+  approvedSquads?: number;
   // New tz-aware fields (populated for new rooms; absent on legacy rooms).
   matchAt?: string;
   registrationDeadlineAt?: string;
@@ -62,6 +66,9 @@ export type ConvexRoomRow = {
   updatedAt: number;
   archivedAt?: number;
   deletedAt?: number;
+  isTestEvent?: boolean;
+  squadCapacity?: number;
+  approvedSquads?: number;
   matchAt?: string;
   registrationDeadlineAt?: string;
   timezoneLabel?: string;
@@ -90,6 +97,9 @@ export function rowToRoom(r: ConvexRoomRow): Room {
     updatedAt: r.updatedAt,
     archivedAt: r.archivedAt,
     deletedAt: r.deletedAt,
+    isTestEvent: r.isTestEvent,
+    squadCapacity: r.squadCapacity,
+    approvedSquads: r.approvedSquads,
     matchAt: r.matchAt,
     registrationDeadlineAt: r.registrationDeadlineAt,
     timezoneLabel: r.timezoneLabel,

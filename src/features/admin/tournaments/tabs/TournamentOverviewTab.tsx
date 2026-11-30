@@ -27,9 +27,11 @@ export function TournamentOverviewTab({ data }: { data: TournamentData }) {
     ],
     [
       data.tournament.participantMode === "team" ? "Selected teams" : "Selected participants",
-      data.tournament.participantMode === "team"
-        ? `${selected} team`
-        : `${selected} / ${data.room.maxPlayers}`,
+      data.tournament.registrationPolicy === "squad_v1"
+        ? `${selected} / ${data.tournament.squadCapacity ?? "?"} squad`
+        : data.tournament.participantMode === "team"
+          ? `${selected} team`
+          : `${selected} / ${data.room.maxPlayers}`,
     ],
     [
       "Deadline",

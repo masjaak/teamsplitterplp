@@ -1,7 +1,9 @@
+import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { requireVerifiedMemberWhenAuthenticated } from "./authz";
 import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
-import { pickLatestActiveRoom, sortRoomsByCreatedAtDesc } from "./roomShared";
+import { squadCounts } from "./tournament_list_counts";
+import { isListedRoom, pickLatestActiveRoom, sortRoomsByCreatedAtDesc } from "./roomShared";
 
 export { pickLatestActiveRoom, sortRoomsByCreatedAtDesc } from "./roomShared";
 
@@ -43,6 +45,7 @@ export const listRoomsWithCountsHandler = async (ctx: QueryCtx) => {
       ...row,
       teamJoinEnabledEffective: effectiveTeamJoinEnabled(row),
       validPlayerCount: countsByRoomId.get(row._id) ?? countsByRoomCode.get(row.roomCode) ?? 0,
+      ...(await roomSquadCounts(ctx, row._id)),
       ogImageUrl: row.ogImageStorageId ? await ctx.storage.getUrl(row.ogImageStorageId) : null,
     })),
   );
@@ -54,7 +57,7 @@ export const getActiveRoomsHandler = async (ctx: QueryCtx) => {
     .withIndex("by_status", (q) => q.eq("status", "Open"))
     .collect();
 
-  const sorted = sortRoomsByCreatedAtDesc(rows);
+  const sorted = sortRoomsByCreatedAtDesc(rows.filter(isListedRoom));
   return await Promise.all(
     sorted.map(async (row) => ({
       ...row,
@@ -97,3 +100,11 @@ export const getRoomByCodeHandler = async (ctx: QueryCtx, { roomCode }: { roomCo
     winnerPhotoPortraitUrl,
   };
 };
+
+async function roomSquadCounts(ctx: QueryCtx, roomId: Id<"rooms">) {
+  const tournament = await ctx.db
+    .query("tournaments")
+    .withIndex("by_roomId", (q) => q.eq("roomId", roomId))
+    .first();
+  return tournament ? squadCounts(ctx, tournament) : {};
+}

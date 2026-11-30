@@ -1,3 +1,4 @@
+import { isListedRoom } from "./roomShared";
 // Phase 5 — public-safe content queries for the marketing layer.
 //
 // PUBLIC (no auth). Returns ONLY public-safe fields: tournament/room
@@ -15,6 +16,8 @@ type RoomDoc = {
   status: string;
   matchTime?: string;
   timezoneLabel?: string;
+  isTestEvent?: boolean;
+  deletedAt?: number;
 };
 type BracketDoc = { championTeamName?: string; status?: string };
 
@@ -26,9 +29,10 @@ export const publicTournamentList = query({
       .withIndex("by_createdAt")
       .order("desc")
       .take(12)) as RoomDoc[];
+    // shortcut: filters after take(12), so a burst of test events can shorten this list; fine at PLP volume.
 
     const out = [];
-    for (const room of rooms) {
+    for (const room of rooms.filter(isListedRoom)) {
       const bracket = (await ctx.db
         .query("brackets")
         .withIndex("by_roomCode", (q) => q.eq("roomCode", room.roomCode))

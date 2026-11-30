@@ -28,6 +28,7 @@ export type TournamentListRow = {
     matchTime?: string;
     registrationDeadlineAt?: string;
     timezoneLabel?: "WIB" | "WITA" | "WIT";
+    isTestEvent?: boolean;
   } | null;
   registration: { state: "open" | "closed"; reason?: string; autoCloseAt?: string } | null;
   currentStage?: { name: string; status: string };

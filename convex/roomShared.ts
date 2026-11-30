@@ -60,10 +60,14 @@ export function sortRoomsByCreatedAtDesc<T extends CreatedAtRow>(rows: T[]): T[]
 }
 
 /** Pick the most recent active (Open or Closed) room, or null. */
-export function pickLatestActiveRoom<T extends CreatedAtRow & { status: string }>(
-  rows: T[],
-): T | null {
-  const live = rows.filter((room) => isActiveRoomStatus(room.status));
+/** Shown to members and counted in community stats: not a test event, not in Trash. */
+export const isListedRoom = (room: { isTestEvent?: boolean; deletedAt?: number }) =>
+  !room.isTestEvent && !room.deletedAt;
+
+export function pickLatestActiveRoom<
+  T extends CreatedAtRow & { status: string; isTestEvent?: boolean; deletedAt?: number },
+>(rows: T[]): T | null {
+  const live = rows.filter((room) => isActiveRoomStatus(room.status) && isListedRoom(room));
   if (live.length === 0) return null;
   return sortRoomsByCreatedAtDesc(live)[0];
 }

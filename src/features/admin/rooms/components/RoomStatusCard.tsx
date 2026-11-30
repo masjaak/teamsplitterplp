@@ -1,5 +1,6 @@
 import { formatRoomSchedule, type EffectiveStatus } from "@/lib/roomTime";
 import type { Room } from "@/lib/rooms";
+import { roomCapacityLabel } from "@/lib/room-capacity";
 
 export function RoomStatusCard({
   room,
@@ -40,7 +41,7 @@ export function RoomStatusCard({
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-        <StatusItem label="Kuota" value={`${validCount} / ${room.maxPlayers} player`} />
+        <StatusItem label="Kuota" value={roomCapacityLabel(room, validCount)} />
         <StatusItem
           label="Deadline"
           value={

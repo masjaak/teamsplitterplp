@@ -78,14 +78,10 @@ async function permanentDeletePlan(ctx: DbCtx, tournament: any) {
     0,
   );
   const resultCount = matches.filter(hasCompetitiveResult).length;
-  const hasResult =
-    tournament.status === "completed" ||
-    room.status === "Finished" ||
-    resultCount > 0 ||
-    stages.some((stage: any) => stage.status === "completed");
-  const blockers = hasResult
-    ? ["Tournament memiliki hasil kompetitif dan tidak dapat dihapus melalui normal flow."]
-    : [];
+  // Real community events are never purged (Trash/Archive instead); test events may be, even with results.
+  const blockers = room.isTestEvent
+    ? []
+    : ["Hapus permanen hanya untuk event uji. Gunakan Trash atau Arsip untuk event komunitas."];
   const counts = {
     tournaments: 1,
     preservedRegistrations: players.length,

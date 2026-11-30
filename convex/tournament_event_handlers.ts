@@ -151,6 +151,7 @@ export async function createEventHandler(ctx: MutationCtx, args: CreateEventArgs
   await ctx.db.patch(room.id, {
     maxPlayers: targetPlayers,
     teamJoinEnabled: false,
+    ...(args.testEvent ? { isTestEvent: true } : {}),
     updatedAt: now,
     ...(openRegistration
       ? {}

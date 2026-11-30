@@ -52,6 +52,7 @@ export async function listAdminTournamentsHandler(ctx: QueryCtx, args: AdminQuer
               matchAt: room.matchAt,
               matchTime: room.matchTime,
               registrationDeadlineAt: room.registrationDeadlineAt,
+              isTestEvent: room.isTestEvent,
               registration: registrationProjection(room),
             }
           : null,

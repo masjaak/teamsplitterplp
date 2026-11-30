@@ -4,6 +4,7 @@ import { useQuery as useConvexQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { useQuery as useTanstackQuery, useQueryClient } from "@tanstack/react-query";
 import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
+import { roomCapacityLabel } from "@/lib/room-capacity";
 import { rowToRoom, type ConvexRoomWithCountRow, type Room } from "@/lib/rooms";
 import { formatRoomSchedule, getRoomEffectiveStatus, type EffectiveStatus } from "@/lib/roomTime";
 import { deriveCardStatus, type RoomCardStatus } from "@/lib/room-card-status";
@@ -116,17 +117,20 @@ function RoomListContent({
 
   const sorted = useMemo(() => {
     if (!rows) return null;
-    const cards: RoomCardData[] = rows.map((row) => {
-      const room = rowToRoom(row);
-      const count = row.validPlayerCount ?? 0;
-      const effective = getRoomEffectiveStatus(room, count, now);
-      return {
-        room,
-        count,
-        effective,
-        status: deriveCardStatus(effective, room.status === "Archived"),
-      };
-    });
+    // Test events stay reachable by direct link but never show in the member schedule.
+    const cards: RoomCardData[] = rows
+      .filter((row) => !row.isTestEvent && !row.deletedAt)
+      .map((row) => {
+        const room = rowToRoom(row);
+        const count = row.validPlayerCount ?? 0;
+        const effective = getRoomEffectiveStatus(room, count, now);
+        return {
+          room,
+          count,
+          effective,
+          status: deriveCardStatus(effective, room.status === "Archived"),
+        };
+      });
     return cards.sort((a, b) => {
       const band = SORT_BAND[a.status.kind] - SORT_BAND[b.status.kind];
       if (band !== 0) return band;
@@ -249,9 +253,7 @@ function FeaturedRoom({ card }: { card: RoomCardData }) {
       </div>
       <hr className="plp-m-rule" />
       <div className="plp-m-room-docket-action">
-        <p className="plp-m-body-secondary">
-          {count} dari {room.maxPlayers} slot terisi
-        </p>
+        <p className="plp-m-body-secondary">{roomCapacityLabel(room, count)}</p>
         <div className="plp-m-room-actions">
           <RoomCalendar room={room} />
           <Link to="/room/$roomCode" params={{ roomCode: room.roomCode }} className="plp-m-btn">
@@ -272,7 +274,7 @@ function RoomRow({ card }: { card: RoomCardData }) {
       <h2 className="plp-m-section-title">{room.title}</h2>
       <p className="plp-m-room-schedule">Match {room.matchTime} WIB</p>
       <p className="plp-m-body-secondary">
-        Form tutup {room.registrationDeadline} WIB · {count}/{room.maxPlayers} terdaftar
+        Form tutup {room.registrationDeadline} WIB · {roomCapacityLabel(room, count)}
       </p>
       <div className="plp-m-room-actions">
         <Link

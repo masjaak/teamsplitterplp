@@ -11,7 +11,7 @@ function createTest() {
   return convexTest(schema, convexModules);
 }
 
-async function seedRoom(t: ReturnType<typeof createTest>, withResult = false) {
+async function seedRoom(t: ReturnType<typeof createTest>, withResult = false, isTestEvent = true) {
   return await t.run(async (ctx) => {
     const now = Date.now();
     await createTestSuperadmin(ctx, ADMIN_TOKEN, { label: "Room Delete QA" });
@@ -27,6 +27,7 @@ async function seedRoom(t: ReturnType<typeof createTest>, withResult = false) {
       closedMessage: "Closed",
       createdAt: now,
       updatedAt: now,
+      isTestEvent,
     });
     const tournamentId = await ctx.db.insert("tournaments", {
       roomId,
@@ -157,9 +158,38 @@ describe("safe tournament room deletion", () => {
     expect(preview.previewToken).toEqual(expect.any(String));
   }, 30_000);
 
-  it("blocks permanent deletion after a competitive result", async () => {
+  // Purge policy: only test events can be permanently deleted (even after test matches);
+  // real community events can only go to Trash or Archive.
+  it("blocks permanent deletion of a real event, even a draft", async () => {
+    const t = createTest();
+    const fixture = await seedRoom(t, false, false);
+    const preview = await t.query(anyApi.tournaments.previewPermanentDelete, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+    expect(preview.canDelete).toBe(false);
+    await expect(
+      t.mutation(anyApi.tournaments.deletePermanent, {
+        adminToken: ADMIN_TOKEN,
+        tournamentId: fixture.tournamentId,
+        previewToken: preview.previewToken,
+      }),
+    ).rejects.toThrow(/event uji/);
+  }, 30_000);
+
+  it("allows purging a test event that already has results", async () => {
     const t = createTest();
     const fixture = await seedRoom(t, true);
+    const preview = await t.query(anyApi.tournaments.previewPermanentDelete, {
+      adminToken: ADMIN_TOKEN,
+      tournamentId: fixture.tournamentId,
+    });
+    expect(preview.canDelete).toBe(true);
+  }, 30_000);
+
+  it("blocks permanent deletion of a real event with a competitive result", async () => {
+    const t = createTest();
+    const fixture = await seedRoom(t, true, false);
 
     await expect(
       t.query(anyApi.tournaments.previewPermanentDelete, {
@@ -168,7 +198,7 @@ describe("safe tournament room deletion", () => {
       }),
     ).resolves.toMatchObject({
       canDelete: false,
-      blockers: expect.arrayContaining([expect.stringContaining("hasil")]),
+      blockers: expect.arrayContaining([expect.stringContaining("event uji")]),
     });
   }, 30_000);
 

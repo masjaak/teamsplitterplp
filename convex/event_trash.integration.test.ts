@@ -122,3 +122,52 @@ describe("event trash and restore", () => {
     expect(room).toMatchObject({ status: "Archived", deletedFromStatus: "Open" });
   });
 });
+
+// Room cascade purge: only a test event that is already in Trash.
+describe("room cascade purge policy", () => {
+  it("refuses a real room and a test room that is not in Trash, then purges a trashed test room", async () => {
+    const { t, roomId, tournamentId } = await setup(false);
+    await t.run((ctx) => ctx.db.patch(roomId, { isTestEvent: true, deletedAt: 1 }));
+    await expect(
+      t.mutation(anyApi.rooms.deleteRoomWithCascade, { adminToken: ADMIN, id: roomId }),
+    ).rejects.toThrow(/yatim/);
+    await t.run(async (ctx) => {
+      await ctx.db.delete(tournamentId);
+      await ctx.db.patch(roomId, { isTestEvent: undefined, deletedAt: undefined });
+    });
+    await expect(
+      t.mutation(anyApi.rooms.deleteRoomWithCascade, { adminToken: ADMIN, id: roomId }),
+    ).rejects.toThrow(/event uji/);
+    await t.run((ctx) => ctx.db.patch(roomId, { isTestEvent: true }));
+    await expect(
+      t.mutation(anyApi.rooms.deleteRoomWithCascade, { adminToken: ADMIN, id: roomId }),
+    ).rejects.toThrow(/Trash/);
+    await t.mutation(anyApi.tournaments.trashEvent, { adminToken: ADMIN, roomId });
+    await t.mutation(anyApi.rooms.deleteRoomWithCascade, { adminToken: ADMIN, id: roomId });
+    expect(await t.run((ctx) => ctx.db.get(roomId))).toBeNull();
+  });
+});
+
+describe("test events", () => {
+  it("createEvent marks the room as a test event", async () => {
+    const t = convexTest(schema, convexModules);
+    await t.run((ctx) => createTestSuperadmin(ctx, ADMIN));
+    const now = Date.now();
+    const created = await t.mutation(anyApi.tournaments.createEvent, {
+      adminToken: ADMIN,
+      idempotencyKey: "qa-event",
+      name: "QA",
+      competitionType: "5v5",
+      capacity: 4,
+      formatPreset: "single_elimination",
+      openRegistration: false,
+      testEvent: true,
+      registrationStartsAt: new Date(now).toISOString(),
+      registrationDeadlineAt: new Date(now + 86_400_000).toISOString(),
+      matchAt: new Date(now + 2 * 86_400_000).toISOString(),
+      timezoneLabel: "WIB",
+    });
+    expect(await t.run((ctx) => ctx.db.get(created.roomId))).toMatchObject({ isTestEvent: true });
+    expect(await t.query(anyApi.rooms.getLatestActiveRoom, {})).toBeNull();
+  });
+});

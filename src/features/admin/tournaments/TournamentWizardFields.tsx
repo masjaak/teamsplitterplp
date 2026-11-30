@@ -51,3 +51,30 @@ export function ReviewRow({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+export function WizardCheck({
+  checked,
+  onChange,
+  title,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <label className="flex items-start gap-3 rounded-xl border border-[var(--line)] p-4">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="mt-0.5 size-4 accent-[var(--action)]"
+      />
+      <span>
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="mt-1 block text-xs text-[var(--ink-muted)]">{hint}</span>
+      </span>
+    </label>
+  );
+}

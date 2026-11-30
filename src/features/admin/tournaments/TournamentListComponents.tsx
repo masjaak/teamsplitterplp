@@ -5,7 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowRight, RotateCcw, Trash2, X } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
-import { restoreEventFromTrash, trashEvent } from "@/lib/tournaments";
+import { purgeTestEvent, restoreEventFromTrash, trashEvent } from "@/lib/tournaments";
 import {
   eventActionHref,
   formatEventTime,
@@ -73,18 +73,45 @@ export function TrashToggle({ row }: { row: TournamentListRow }) {
     }
   }
 
-  return (
-    <Button
-      type="button"
-      size="sm"
-      variant="ghost"
-      onClick={() => void run()}
-      disabled={busy}
-      aria-label={trashed ? `Pulihkan ${row.name}` : `Hapus ${row.name}`}
-    >
-      {trashed ? <RotateCcw aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
-      {trashed ? "Pulihkan" : "Hapus"}
+  async function purge() {
+    if (
+      !window.confirm(
+        `Hapus permanen event uji "${row.name}"? Semua data event ini hilang dan tidak bisa dipulihkan.`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      await purgeTestEvent(row._id, roomId);
+      toast.success("Event uji dihapus permanen.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menghapus event uji."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const purgeButton = trashed && row.room.isTestEvent && (
+    <Button type="button" size="sm" variant="ghost" onClick={() => void purge()} disabled={busy}>
+      Hapus permanen
     </Button>
+  );
+
+  return (
+    <>
+      {purgeButton}
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        onClick={() => void run()}
+        disabled={busy}
+        aria-label={trashed ? `Pulihkan ${row.name}` : `Hapus ${row.name}`}
+      >
+        {trashed ? <RotateCcw aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+        {trashed ? "Pulihkan" : "Hapus"}
+      </Button>
+    </>
   );
 }
 
@@ -120,7 +147,9 @@ export function TournamentTableRow({ row }: { row: TournamentListRow }) {
   return (
     <tr className="border-b border-[var(--line)] last:border-0">
       <td className="max-w-[250px] px-3 py-4">
-        <p className="break-words font-semibold">{row.name}</p>
+        <p className="break-words font-semibold">
+          {row.name} {row.room?.isTestEvent && <Badge variant="outline">Event uji</Badge>}
+        </p>
         <p className="mt-1 text-xs text-[var(--ink-muted)]">
           {row.room?.title ?? "Room belum tersedia"} · {row.room?.roomCode ?? "—"}
         </p>
@@ -160,7 +189,9 @@ export function TournamentEventCard({ row }: { row: TournamentListRow }) {
     <article className="flex min-w-0 flex-col rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="break-words font-semibold">{row.name}</h3>
+          <h3 className="break-words font-semibold">
+            {row.name} {row.room?.isTestEvent && <Badge variant="outline">Event uji</Badge>}
+          </h3>
           <p className="mt-1 break-words text-xs text-[var(--ink-muted)]">
             {row.room?.title ?? "Room belum tersedia"} · {row.room?.roomCode ?? "—"}
           </p>

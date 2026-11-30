@@ -95,6 +95,7 @@ export type TournamentData = {
     activeStageId?: string;
     revision: number;
     registrationPolicy?: "solo_v2" | "squad_v1";
+    squadCapacity?: number;
     rosterStatus?: "pending" | "review" | "locked";
     rosterLockedAt?: number;
     archivedFromStatus?: string;

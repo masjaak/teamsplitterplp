@@ -1,3 +1,4 @@
+import { isListedRoom } from "./roomShared";
 import { query } from "./_generated/server";
 import { isActiveRoomStatus } from "./roomStatus";
 
@@ -17,7 +18,9 @@ export const getLandingStats = query({
       .first();
 
     const rooms = await ctx.db.query("rooms").withIndex("by_createdAt").order("desc").take(100);
-    const activeRooms = rooms.filter((room) => isActiveRoomStatus(room.status));
+    const activeRooms = rooms.filter(
+      (room) => isActiveRoomStatus(room.status) && isListedRoom(room),
+    );
 
     return {
       signedInMembersCount: signedUsers.length,

@@ -62,6 +62,7 @@ export async function createTournamentEvent(input: {
   registrationDeadlineAt: string;
   timezoneLabel: "WIB" | "WITA" | "WIT";
   openRegistration: boolean;
+  testEvent?: boolean;
   registrationMode?: "squad";
   squadMaxSubstitutes?: number;
   bestOf: number;
@@ -219,6 +220,20 @@ export async function promoteTournamentWaitlistEntry(input: {
 
 export async function trashEvent(roomId: string) {
   return await adminMutation(anyApi.tournaments.trashEvent, { roomId: roomId as Id<"rooms"> });
+}
+
+/** Permanently removes a trashed test event: tournament first, then the room (server enforces both rules). */
+export async function purgeTestEvent(tournamentId: string, roomId: string) {
+  const { client, adminToken } = queryContext();
+  const preview = (await client.query(anyApi.tournaments.previewPermanentDelete, {
+    adminToken,
+    tournamentId: tournamentId as Id<"tournaments">,
+  })) as { previewToken: string };
+  await adminMutation(anyApi.tournaments.deletePermanent, {
+    tournamentId: tournamentId as Id<"tournaments">,
+    previewToken: preview.previewToken,
+  });
+  await adminMutation(anyApi.rooms.deleteRoomWithCascade, { id: roomId as Id<"rooms"> });
 }
 
 export async function restoreEventFromTrash(roomId: string) {

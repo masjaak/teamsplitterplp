@@ -41,6 +41,19 @@ export const deleteRoomWithCascadeHandler = async (
   await requireAdminCapability(ctx, adminToken, "tournament_management");
   const room = await ctx.db.get(id);
   if (!room) throw new ConvexError("Room tidak ditemukan.");
+  if (!room.isTestEvent) {
+    throw new ConvexError(
+      "Hapus permanen hanya untuk event uji. Gunakan Trash untuk room komunitas.",
+    );
+  }
+  if (!room.deletedAt)
+    throw new ConvexError("Pindahkan event uji ke Trash sebelum dihapus permanen.");
+  const linked = await ctx.db
+    .query("tournaments")
+    .withIndex("by_roomId", (q) => q.eq("roomId", id))
+    .first();
+  if (linked)
+    throw new ConvexError("Hapus tournament event uji ini dulu agar tidak ada data yatim.");
 
   let auditLogsDeleted = 0;
   let bracketMatchesDeleted = 0;

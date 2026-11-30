@@ -17,9 +17,14 @@ export function TournamentReadinessRail({ data }: { data: TournamentData }) {
   const target = data.room.maxPlayers;
   const rosterStatus = data.tournament.rosterStatus;
   const stageStatus = stageState(data);
-  const quotaText = isV2
-    ? `${eligible} / ${target} ${data.tournament.participantMode === "team" ? "eligible players" : "eligible entrants"}`
-    : `${data.participants.filter((participant) => participant.status === "selected").length} selected entrants`;
+  const selectedCount = data.participants.filter((p) => p.status === "selected").length;
+  // Approved squads each own one selected participant, so the squad unit needs no extra query.
+  const quotaText =
+    data.tournament.registrationPolicy === "squad_v1"
+      ? `${selectedCount} / ${data.tournament.squadCapacity ?? "?"} squad disetujui`
+      : isV2
+        ? `${eligible} / ${target} ${data.tournament.participantMode === "team" ? "eligible players" : "eligible entrants"}`
+        : `${data.participants.filter((participant) => participant.status === "selected").length} selected entrants`;
   const waitlistText = `${data.waitlistCandidates.length} ${
     data.waitlistCandidates.length === 1 ? "waiting-list applicant" : "waiting-list applicants"
   }`;

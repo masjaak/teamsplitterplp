@@ -29,7 +29,11 @@ function TournamentPortal() {
   const roomRows = useQuery(anyApi.rooms.listRooms, {}) as ConvexRoomRow[] | null | undefined;
   const bracketRows = useQuery(anyApi.brackets.listBrackets, {}) as BracketRow[] | null | undefined;
 
-  const rooms: Room[] = useMemo(() => (roomRows ? roomRows.map(rowToRoom) : []), [roomRows]);
+  const rooms: Room[] = useMemo(
+    () =>
+      roomRows ? roomRows.filter((row) => !row.isTestEvent && !row.deletedAt).map(rowToRoom) : [],
+    [roomRows],
+  );
   const bracketByRoom = useMemo(() => {
     const m = new Map<string, BracketRow>();
     for (const b of bracketRows ?? []) m.set(b.roomCode, b);

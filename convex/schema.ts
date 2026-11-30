@@ -24,6 +24,8 @@ export default defineSchema({
     // Trash (soft delete): set while the event sits in admin Trash; restore clears it.
     deletedAt: v.optional(v.number()),
     deletedFromStatus: v.optional(v.string()),
+    // Isolated QA event: hidden from member listings, no community notifications, purgeable.
+    isTestEvent: v.optional(v.boolean()),
     // New tz-aware datetime fields. Optional for backward compat with rooms
     // created before this change; new rooms always populate them.
     matchAt: v.optional(v.string()),

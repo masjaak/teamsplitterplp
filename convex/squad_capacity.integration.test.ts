@@ -81,3 +81,27 @@ describe("squad capacity unit", () => {
     expect(summary).toMatchObject(expected);
   });
 });
+
+describe("room list squad counts", () => {
+  it("listRoomsWithCounts carries squad counts for squad rooms only", async () => {
+    const t = convexTest(schema, convexModules);
+    await t.run((ctx) => createTestSuperadmin(ctx, ADMIN));
+    const now = Date.now();
+    await t.mutation(anyApi.tournaments.createEvent, {
+      adminToken: ADMIN,
+      idempotencyKey: "squad-room-list",
+      name: "Squad Room",
+      competitionType: "5v5",
+      capacity: 8,
+      formatPreset: "group_to_single",
+      openRegistration: true,
+      registrationMode: "squad",
+      registrationStartsAt: new Date(now - 60_000).toISOString(),
+      registrationDeadlineAt: new Date(now + 86_400_000).toISOString(),
+      matchAt: new Date(now + 2 * 86_400_000).toISOString(),
+      timezoneLabel: "WIB",
+    });
+    const rows = await t.query(anyApi.rooms.listRoomsWithCounts, {});
+    expect(rows[0]).toMatchObject({ squadCapacity: 8, approvedSquads: 0, pendingSquads: 0 });
+  });
+});
