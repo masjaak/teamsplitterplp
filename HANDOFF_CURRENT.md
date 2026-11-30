@@ -1,5 +1,18 @@
 # HANDOFF_CURRENT.md
 
+## DEPLOYED Release C batches 2-3 (2026-11-30 ~23:30 WIB, Claude Code) — CURRENT PRODUCTION
+| Component | Current | Previous (rollback) |
+|---|---|---|
+| Source | 4f1b0ac | 73e0308 / 6b74ac5 |
+| Supabase PROD `plp-runtime` | v28 (from 73e0308, bundle e8005471…) | v27: `~/Developer/plp-rollback/prod-runtime-v27-20261130/` |
+| Vercel production | `dpl_BTaHuFmXd2toyQbM9NG1TDCjoHjF` | `dpl_2RSPrCzhLmgKCF2tHRVMivp5wZcB` (`vercel promote`) |
+- Gates: 73e0308 10/10 (5130 tests); 4f1b0ac 10/10 (5133 tests, route smoke 52 offline). 24 live page loads at 1440/390: no page errors, 5xx or overflow (signed out).
+- Shipped: format matrix + acceptance A/B fixtures, waitlist/published-team-name fixes, Member Event Hub (with `held`), all 17 Admin page groups redesigned (fixture QA at six widths for pages added here), batched runtime point reads, Hermes read scoping/campaign cache, realtime fallback.
+- P0 PROVEN IN PRODUCTION (read-only 23:15 WIB): Admin approved 7 + rejected 2 Squad Clash squads 22:17-22:19; 8/8 approved all linked to selected participants, no member in two approved squads, audit rows present. PLP VIP still draft 6/7 (capacity full).
+- Not done: authenticated E2E (`CLERK_SECRET_KEY` empty); tournament workspace dialog/drawer design coverage; `/private/tmp/plp-version-noop*.sql` NOT applied (no demonstrated no-op writes); performance gain from batching NOT yet measured under load (4 squad queries on v28, none slow).
+- External Hermes agent calls `hermesOnboarding:lookupMemberByTag` and `hermesOps:recordReportOutcome`, which this repo has never had; owner decision on semantics.
+- `docs/RELEASE.md` step 5 is stale: `check:route-smoke` refuses `PLP_SMOKE_BASE_URL`.
+
 ## DEPLOYED P0 squad approval (2026-11-30 22:10 WIB, Claude Code)
 - Source 6b74ac5; `release:check` 10/10 (4985 tests, route smoke 52).
 - PROD plp-runtime **v27** (bundle sha256 8ad17014…, 15:09Z; DEV same bundle first). Rollback source (downloaded live v26): `~/Developer/plp-rollback/prod-runtime-v26-20261130/`, copy into `supabase/functions/plp-runtime/` and deploy.

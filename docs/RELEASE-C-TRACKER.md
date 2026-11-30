@@ -3,10 +3,12 @@
 Checkpoint: 2026-11-30, Codex takeover. This file supersedes historical deployment
 labels in older handoff entries. Release C is **IN PROGRESS**.
 
-## Squad approval P0 — DEPLOYED (2026-11-30, Claude Code owns Release C)
+## CURRENT (2026-11-30 ~23:30 WIB) — deployed; read this before the older tables below
 
-- Runtime v27 + `dpl_Bka7EeFben1b7NUgQAaDeG3wTh1f` from 6b74ac5. Details and rollback: top of `HANDOFF_CURRENT.md`.
-- Authenticated Admin click-through NOT VERIFIED (needs owner login). Real squads untouched.
+Runtime v28 + `dpl_BTaHuFmXd2toyQbM9NG1TDCjoHjF` (4f1b0ac). Squad approval P0 proven by the owner's own
+production decisions. All 17 Admin page groups, Member Event Hub/cards, format matrix and acceptance
+fixtures are deployed; the workstream and page tables below are historical. Open: authenticated E2E,
+workspace dialog design coverage, measured performance under load. Details: top of `HANDOFF_CURRENT.md`.
 
 ## Recovered baseline
 
