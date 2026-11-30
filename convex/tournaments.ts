@@ -67,6 +67,14 @@ import {
   restoreEventFromTrashHandler,
   trashEventHandler,
 } from "./event_trash_handlers";
+import {
+  eventPurgeArgs,
+  eventPurgePreviewArgs,
+  markLegacyTestEventArgs,
+  markLegacyTestEventHandler,
+  previewEventPurgeHandler,
+  purgeEventHandler,
+} from "./event_purge_handlers";
 import { deletePermanentArgs, previewPermanentDeleteArgs } from "./tournament_delete_args";
 import {
   deletePermanentHandler,
@@ -177,6 +185,18 @@ export const publishTeamDraft = mutation({
 export const updateTeamDetails = mutation({
   args: updateTeamDetailsArgs,
   handler: updateTeamDetailsHandler,
+});
+
+export const previewEventPurge = query({
+  args: eventPurgePreviewArgs,
+  handler: previewEventPurgeHandler,
+});
+
+export const purgeEvent = mutation({ args: eventPurgeArgs, handler: purgeEventHandler });
+
+export const markLegacyTestEvent = mutation({
+  args: markLegacyTestEventArgs,
+  handler: markLegacyTestEventHandler,
 });
 
 export const trashEvent = mutation({ args: eventTrashArgs, handler: trashEventHandler });

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowRight, RotateCcw, Trash2, X } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
-import { purgeTestEvent, restoreEventFromTrash, trashEvent } from "@/lib/tournaments";
+import { restoreEventFromTrash, trashEvent } from "@/lib/tournaments";
+import { EventPurgeDialog } from "./EventPurgeDialog";
 import {
   eventActionHref,
   formatEventTime,
@@ -45,7 +46,10 @@ export function FilterChip({ label, onRemove }: { label: string; onRemove: () =>
 /** Trash / restore for one event; the backend refuses events that already ran or have results. */
 export function TrashToggle({ row }: { row: TournamentListRow }) {
   const [busy, setBusy] = useState(false);
-  if (!row.room || ["ongoing", "completed"].includes(row.status)) return null;
+  const [purging, setPurging] = useState(false);
+  // Test events may be trashed at any stage; real events with results are archived instead.
+  if (!row.room || (!row.room.isTestEvent && ["ongoing", "completed"].includes(row.status)))
+    return null;
   const roomId = row.roomId;
   const trashed = Boolean(row.deletedAt);
 
@@ -73,32 +77,21 @@ export function TrashToggle({ row }: { row: TournamentListRow }) {
     }
   }
 
-  async function purge() {
-    if (
-      !window.confirm(
-        `Hapus permanen event uji "${row.name}"? Semua data event ini hilang dan tidak bisa dipulihkan.`,
-      )
-    )
-      return;
-    setBusy(true);
-    try {
-      await purgeTestEvent(row._id, roomId);
-      toast.success("Event uji dihapus permanen.");
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Gagal menghapus event uji."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const purgeButton = trashed && row.room.isTestEvent && (
-    <Button type="button" size="sm" variant="ghost" onClick={() => void purge()} disabled={busy}>
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      onClick={() => setPurging(true)}
+      disabled={busy}
+    >
       Hapus permanen
     </Button>
   );
 
   return (
     <>
+      {purging && <EventPurgeDialog roomId={roomId} onClose={() => setPurging(false)} />}
       {purgeButton}
       <Button
         type="button"

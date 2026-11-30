@@ -70,12 +70,15 @@ export async function trashEventHandler(ctx: MutationCtx, args: EventTrashArgs) 
         .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournament._id))
         .collect()
     : [];
-  const blocker = trashBlocker({
-    roomStatus: room.status,
-    tournamentStatus: tournament?.status,
-    archivedFromStatus: tournament?.archivedFromStatus,
-    hasResults: matches.some(hasCompetitiveResult),
-  });
+  // Test events may be trashed at any stage; their results never count as community history.
+  const blocker = room.isTestEvent
+    ? null
+    : trashBlocker({
+        roomStatus: room.status,
+        tournamentStatus: tournament?.status,
+        archivedFromStatus: tournament?.archivedFromStatus,
+        hasResults: matches.some(hasCompetitiveResult),
+      });
   if (blocker) throw new ConvexError(blocker);
 
   const now = Date.now();

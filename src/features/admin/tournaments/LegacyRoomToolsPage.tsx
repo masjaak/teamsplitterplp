@@ -1,3 +1,4 @@
+import { nextSelectedRoomId } from "@/lib/roomSelection";
 import { Link } from "@tanstack/react-router";
 import { RegisteredTeamsPanel } from "@/components/room/RegisteredTeamsPanel";
 import { DuplicateReviewPanel } from "@/components/room/DuplicateReviewPanel";
@@ -131,6 +132,8 @@ function LegacyRoomToolsPage({
     }
   }, [currentAdmin, adminLabel]);
   const isMountedRef = useRef(true);
+  // A just-created room is not in the reactive list yet; never fall back to another room meanwhile.
+  const pendingRoomIdRef = useRef<string | null>(null);
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -372,16 +375,15 @@ function LegacyRoomToolsPage({
   // first loads, or when the previously-selected room disappears.
   useEffect(() => {
     if (!rooms.length) return;
-    const requested = initialRoom
-      ? rooms.find((room) => room.roomCode === initialRoom || room.id === initialRoom)
-      : null;
-    if (requested) {
-      if (requested.id !== selectedRoomId) setSelectedRoomId(requested.id);
-      return;
-    }
-    if (selectedRoomId && rooms.some((r) => r.id === selectedRoomId)) return;
-    const fallback = rooms.find((r) => r.status !== "Archived") ?? rooms[0] ?? null;
-    setSelectedRoomId(fallback?.id ?? null);
+    if (pendingRoomIdRef.current && rooms.some((r) => r.id === pendingRoomIdRef.current))
+      pendingRoomIdRef.current = null;
+    const next = nextSelectedRoomId({
+      rooms,
+      selectedRoomId,
+      requested: initialRoom,
+      pendingRoomId: pendingRoomIdRef.current,
+    });
+    if (next !== selectedRoomId) setSelectedRoomId(next);
   }, [initialRoom, rooms, selectedRoomId]);
 
   // Wall-clock tick (1-min) for time-based UI like effective room
@@ -467,6 +469,7 @@ function LegacyRoomToolsPage({
               targetType: "room",
               targetId: id,
             });
+            pendingRoomIdRef.current = id;
             setSelectedRoomId(id);
             reload(false);
           }}

@@ -243,18 +243,34 @@ export async function trashEvent(roomId: string) {
   return await adminMutation(anyApi.tournaments.trashEvent, { roomId: roomId as Id<"rooms"> });
 }
 
-/** Permanently removes a trashed test event: tournament first, then the room (server enforces both rules). */
-export async function purgeTestEvent(tournamentId: string, roomId: string) {
+export type EventPurgePreview = {
+  canPurge: boolean;
+  blocker: string | null;
+  room: { id: string; title: string; roomCode: string };
+  counts: Record<string, number>;
+  previewToken: string;
+};
+
+export async function previewEventPurge(roomId: string) {
   const { client, adminToken } = queryContext();
-  const preview = (await client.query(anyApi.tournaments.previewPermanentDelete, {
+  return (await client.query(anyApi.tournaments.previewEventPurge, {
     adminToken,
-    tournamentId: tournamentId as Id<"tournaments">,
-  })) as { previewToken: string };
-  await adminMutation(anyApi.tournaments.deletePermanent, {
-    tournamentId: tournamentId as Id<"tournaments">,
-    previewToken: preview.previewToken,
+    roomId: roomId as Id<"rooms">,
+  })) as EventPurgePreview;
+}
+
+/** Permanently removes a trashed test event and everything it owns in one server transaction. */
+export async function purgeEvent(roomId: string, previewToken: string) {
+  return await adminMutation(anyApi.tournaments.purgeEvent, {
+    roomId: roomId as Id<"rooms">,
+    previewToken,
   });
-  await adminMutation(anyApi.rooms.deleteRoomWithCascade, { id: roomId as Id<"rooms"> });
+}
+
+export async function markLegacyTestEvent(roomId: string) {
+  return await adminMutation(anyApi.tournaments.markLegacyTestEvent, {
+    roomId: roomId as Id<"rooms">,
+  });
 }
 
 export async function restoreEventFromTrash(roomId: string) {

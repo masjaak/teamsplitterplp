@@ -14,7 +14,8 @@ import {
   openRoom,
 } from "@/lib/rooms";
 import type { Room } from "@/lib/rooms";
-import { trashEvent } from "@/lib/tournaments";
+import { markLegacyTestEvent, restoreEventFromTrash, trashEvent } from "@/lib/tournaments";
+import { EventPurgeDialog } from "@/features/admin/tournaments/EventPurgeDialog";
 import { formatRoomSchedule } from "@/lib/roomTime";
 import type { RoomSectionProps } from "./types";
 import { RoomCreateForm } from "./components/RoomCreateForm";
@@ -43,8 +44,10 @@ export function RoomSection({
 
   const liveRooms = rooms.filter((r) => r.status !== "Archived" && r.status !== "Finished");
   const finishedRooms = rooms.filter((r) => r.status === "Finished");
-  // Trashed rooms are managed from the Event Management Trash filter.
   const archivedRooms = rooms.filter((r) => r.status === "Archived" && !r.deletedAt);
+  // Plain rooms have no tournament row, so their Trash lives here, not in Event Management.
+  const trashedRooms = rooms.filter((r) => r.deletedAt);
+  const [purgeFor, setPurgeFor] = useState<string | null>(null);
 
   async function copy(text: string, successMsg: string) {
     try {
@@ -52,6 +55,19 @@ export function RoomSection({
       toast.success(successMsg);
     } catch {
       toast.error("Gagal copy ke clipboard.");
+    }
+  }
+
+  async function runRoomAction(action: () => Promise<unknown>, success: string) {
+    setBusy(true);
+    try {
+      await action();
+      toast.success(success);
+      onChanged();
+    } catch (e) {
+      toast.error(extractErrorMessage(e, "Aksi room gagal."));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -165,6 +181,11 @@ export function RoomSection({
                 {r.title} · {r.roomCode} · Archived · {joinModeStatusLabel(r)}
               </SoftSelectItem>
             ))}
+            {trashedRooms.map((r) => (
+              <SoftSelectItem key={r.id} value={r.id}>
+                {r.title} · {r.roomCode} · Trash{r.isTestEvent ? " · Event uji" : ""}
+              </SoftSelectItem>
+            ))}
           </SoftSelect>
         </div>
       )}
@@ -234,63 +255,120 @@ export function RoomSection({
             </button>
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
-            {selectedRoom.status === "Archived" ? (
+          {selectedRoom.deletedAt ? (
+            <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => handleStatus("open")}
                 disabled={busy}
                 className={ROOM_ACTION_BUTTON_CLASS}
+                onClick={() =>
+                  void runRoomAction(
+                    () => restoreEventFromTrash(selectedRoom.id),
+                    "Room dipulihkan ke Arsip.",
+                  )
+                }
               >
-                Unarchive
+                Pulihkan dari Trash
               </button>
-            ) : (
+              {selectedRoom.isTestEvent && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={ROOM_ACTION_DESTRUCTIVE_BUTTON_CLASS}
+                  onClick={() => setPurgeFor(selectedRoom.id)}
+                >
+                  Hapus permanen
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {selectedRoom.status === "Archived" ? (
+                <button
+                  type="button"
+                  onClick={() => handleStatus("open")}
+                  disabled={busy}
+                  className={ROOM_ACTION_BUTTON_CLASS}
+                >
+                  Unarchive
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleStatus("open")}
+                  disabled={busy || selectedRoom.status === "Open"}
+                  className={ROOM_ACTION_BUTTON_CLASS}
+                >
+                  Open Registration
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => handleStatus("open")}
-                disabled={busy || selectedRoom.status === "Open"}
+                onClick={() => handleStatus("close")}
+                disabled={busy || selectedRoom.status !== "Open"}
                 className={ROOM_ACTION_BUTTON_CLASS}
               >
-                Open Registration
+                Close Registration
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => handleStatus("close")}
-              disabled={busy || selectedRoom.status !== "Open"}
-              className={ROOM_ACTION_BUTTON_CLASS}
-            >
-              Close Registration
-            </button>
-            <button
-              type="button"
-              onClick={() => handleStatus("finish")}
-              disabled={
-                busy || selectedRoom.status === "Archived" || selectedRoom.status === "Finished"
-              }
-              className={ROOM_ACTION_BUTTON_CLASS}
-            >
-              Tandai Selesai
-            </button>
-            <button
-              type="button"
-              onClick={() => handleStatus("archive")}
-              disabled={busy || selectedRoom.status === "Archived"}
-              className={ROOM_ACTION_BUTTON_CLASS}
-            >
-              Archive Room
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeleteConfirmFor(selectedRoom)}
-              disabled={busy}
-              className={ROOM_ACTION_DESTRUCTIVE_BUTTON_CLASS}
-              title="Pindahkan room ke Trash. Data tetap tersimpan dan bisa dipulihkan."
-            >
-              Hapus Room
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => handleStatus("finish")}
+                disabled={
+                  busy || selectedRoom.status === "Archived" || selectedRoom.status === "Finished"
+                }
+                className={ROOM_ACTION_BUTTON_CLASS}
+              >
+                Tandai Selesai
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStatus("archive")}
+                disabled={busy || selectedRoom.status === "Archived"}
+                className={ROOM_ACTION_BUTTON_CLASS}
+              >
+                Archive Room
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmFor(selectedRoom)}
+                disabled={busy}
+                className={ROOM_ACTION_DESTRUCTIVE_BUTTON_CLASS}
+                title="Pindahkan room ke Trash. Data tetap tersimpan dan bisa dipulihkan."
+              >
+                Hapus Room
+              </button>
+              {!selectedRoom.isTestEvent && selectedRoom.status !== "Finished" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={ROOM_ACTION_BUTTON_CLASS}
+                  title="Hanya untuk room uji lama tanpa pendaftar atau hasil."
+                  onClick={() => {
+                    if (
+                      !confirm(
+                        `Tandai "${selectedRoom.title}" sebagai event uji? Event uji disembunyikan dari member dan bisa dihapus permanen dari Trash. Server menolak jika room punya pendaftar atau hasil.`,
+                      )
+                    )
+                      return;
+                    void runRoomAction(
+                      () => markLegacyTestEvent(selectedRoom.id),
+                      "Room ditandai sebagai event uji.",
+                    );
+                  }}
+                >
+                  Tandai event uji
+                </button>
+              )}
+            </div>
+          )}
         </div>
+      )}
+      {purgeFor && (
+        <EventPurgeDialog
+          roomId={purgeFor}
+          onClose={() => setPurgeFor(null)}
+          onPurged={onChanged}
+        />
       )}
       {deleteConfirmFor && (
         <RoomDeleteConfirmDialog
