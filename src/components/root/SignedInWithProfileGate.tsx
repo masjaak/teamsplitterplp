@@ -46,17 +46,33 @@ export function SignedInWithProfileGate() {
   // visit /admin without first filling out a member profile.
   // See `isAdminPath` in `lib/auth-view.ts` for the strict prefix.
   const onAdminPath = isAdminPath(pathname);
+  const userId = user?.id;
+  const displayName = user?.fullName ?? user?.firstName ?? user?.username ?? undefined;
+  const username = user?.username ?? undefined;
+  const email = user?.primaryEmailAddress?.emailAddress ?? undefined;
+  const imageUrl = user?.imageUrl ?? undefined;
 
   useEffect(() => {
-    if (!userLoaded || !user || onAuthCallbackPath || onAdminPath) return;
+    if (!userLoaded || !userId || onAuthCallbackPath || onAdminPath) return;
     void upsertSignedUserSeen({
-      displayName: user.fullName ?? user.firstName ?? user.username ?? undefined,
-      username: user.username ?? undefined,
-      email: user.primaryEmailAddress?.emailAddress ?? undefined,
-      imageUrl: user.imageUrl ?? undefined,
+      displayName,
+      username,
+      email,
+      imageUrl,
       path: pathname,
     }).catch(() => {});
-  }, [onAdminPath, onAuthCallbackPath, pathname, upsertSignedUserSeen, user, userLoaded]);
+  }, [
+    onAdminPath,
+    onAuthCallbackPath,
+    pathname,
+    upsertSignedUserSeen,
+    userId,
+    userLoaded,
+    displayName,
+    username,
+    email,
+    imageUrl,
+  ]);
 
   // Convex query — pass clerkUserId, returns null if no profile yet.
   const profile = useQuery(
