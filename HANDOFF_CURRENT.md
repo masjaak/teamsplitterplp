@@ -428,6 +428,13 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `players.assignedRole?: string` — final role chosen by the splitter
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
+## Release C — P0 squad logo upload fix (2026-11-30, Claude Code) — DEPLOYED
+- Root cause, reproduced in Chrome on production: CSP `connect-src` lacked `https://plp-media-prod.palevvi-bfg.workers.dev`, so the browser blocked every signed R2 upload POST ("Upload gambar gagal"). PROD had 0 new `_storage` rows in the last 12 h. Reads worked (`img-src https:`). This affected every browser upload to R2, not only squad logos. Fixed in `vercel.json` (prod + dev hosts); regression `src/lib/media-upload-csp.test.ts`. After the deploy, the live probe reaches the Worker.
+- Logo limit 2,097,152 B in `convex/logo_rules.ts`. Form and backend (`assertValidLogo`) share it; the Team Splitter logo upload must reuse it. Corrupted images are rejected via `createImageBitmap` before upload. Helper text "Upload logo squad dalam format PNG, JPG, atau WebP. Maksimal 2 MB." Preview, replace, loading state and retry already existed.
+- Tests: backend accepts 512 KB / 1.5 MB / exactly 2 MB and rejects 2 MB+1, SVG, unauthorized and unverified upload URLs; form covers the same sizes, wrong format, corrupt file, failed upload then retry. Full suite 4848/4848, typecheck PASS.
+- Deploy: runtime DEV → PROD (from `d9dbcfd`; smoke: unauthenticated upload URL → Unauthorized, public query OK). Rollback = build from `e83e500` and redeploy. Vercel `dpl_8N9sfmLGuSBD8DgFNWwtP4F95fqf` → `dpl_GngTp7HKBT4R59jyDnnPHECasBSP` (rollback `npx vercel promote dpl_8N9sfmLGuSBD8DgFNWwtP4F95fqf`). Owner's Squad Clash room `jd73j49c…` / tournament `s573zhkv…` were not touched.
+- NOT VERIFIED: real signed-in member upload → submit → reload (no member session available to the agent). Owner: retry the squad registration on the same page.
+
 ## Release C — P0 live-data audit (2026-11-30, Claude Code) — DEV applied, PROD PENDING
 - Commit `841f405`: migration `20261130120000_plp_public_landing_summary_live.sql` + `scripts/public-landing-summary-live.test.ts`.
 - Confirmed stale (PROD counts, snapshot vs live): signedUsers 995/1000, profiles 873/879, rooms 8/12, reviews 75/76. `plp_public_landing_summary_v1` (Landing + /about) read `plp_domain.*` and counted lowercase `'open'` rooms → activeRoomCount was always 0. Now reads `plp_runtime.documents`, Open/Closed listed rooms like `convex/landingStats.ts`, hides test/trashed events. Same output shape.
