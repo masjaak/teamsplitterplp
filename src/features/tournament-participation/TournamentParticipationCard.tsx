@@ -263,6 +263,7 @@ export function TournamentParticipationCard({
                   <li key={`${member.displayName}-${member.isCurrentMember ? "me" : "member"}`}>
                     {member.displayName}
                     {member.assignedRole ? ` · ${member.assignedRole}` : " · Role belum tersedia"}
+                    {member.isCaptain && " · Kapten"}
                     {member.isCurrentMember && (
                       <span className="plp-m-status plp-m-status--success">Kamu</span>
                     )}

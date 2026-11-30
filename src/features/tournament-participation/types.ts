@@ -62,6 +62,7 @@ export type TournamentTeamAssignmentView = {
   roster: Array<{
     displayName: string;
     isCurrentMember: boolean;
+    isCaptain?: boolean;
     assignedRole?: string | null;
     fallbackUsed?: boolean;
   }>;

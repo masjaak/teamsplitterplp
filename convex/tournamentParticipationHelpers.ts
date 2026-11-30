@@ -224,6 +224,7 @@ export async function projectMyTournamentTeam(ctx: any, room: any, tournament: a
             assignedRole: snapshot.assignedRole,
             fallbackUsed: snapshot.fallbackUsed,
             isCurrentMember: String(rosterPlayer._id) === String(player._id),
+            isCaptain: String(rosterPlayer._id) === String(team.captainPlayerId),
           };
         }
         return {
@@ -233,6 +234,7 @@ export async function projectMyTournamentTeam(ctx: any, room: any, tournament: a
             legacyDisplayName: rosterPlayer.name,
           }),
           isCurrentMember: String(rosterPlayer._id) === String(player._id),
+          isCaptain: String(rosterPlayer._id) === String(team.captainPlayerId),
           assignedRole: roleAssignment?.assignedRole ?? null,
           ...(roleAssignment ? { fallbackUsed: roleAssignment.fallbackUsed ?? false } : {}),
         };
