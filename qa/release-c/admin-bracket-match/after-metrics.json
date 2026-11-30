@@ -1,0 +1,86 @@
+[
+  {
+    "width": 1440,
+    "state": "verified",
+    "cssWidth": 1440,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "state": "verified",
+    "cssWidth": 1024,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "state": "verified",
+    "cssWidth": 768,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "state": "verified",
+    "cssWidth": 390,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ],
+    "errors": []
+  },
+  {
+    "width": 360,
+    "state": "verified",
+    "cssWidth": 360,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ],
+    "errors": []
+  },
+  {
+    "width": 320,
+    "state": "verified",
+    "cssWidth": 320,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ],
+    "errors": []
+  }
+]
