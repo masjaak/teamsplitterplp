@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MemoryStore } from "../../supabase/runtime/database";
+import { createDatabase, MemoryStore } from "../../supabase/runtime/database";
 import { createStorage, registerUpload, sign } from "../../supabase/runtime/storage";
 import { sign as workerSign } from "../../cloudflare/workers/plp-media/worker.mjs";
 
@@ -7,6 +7,14 @@ const config = { mediaUrl: "https://media.test", signingKey: "k" };
 const ID = "kg201qvpgkjay8z44h0h3ttk518abs7s";
 
 describe("runtime storage", () => {
+  it("reads uploaded metadata through both Convex system.get signatures", async () => {
+    const store = new MemoryStore();
+    store.load("_storage", { _id: ID, _creationTime: 1, size: 123, contentType: "image/png" });
+    const db = createDatabase(store, {});
+    expect(await db.system.get("_storage", ID)).toMatchObject({ size: 123, contentType: "image/png" });
+    expect(await db.system.get(ID)).toMatchObject({ size: 123 });
+    expect(await db.system.get("_storage", "missing")).toBeNull();
+  });
   it("signs exactly like the media worker", async () => {
     expect(await sign("k", "get|x")).toBe(await workerSign("k", "get|x"));
   });
@@ -53,6 +61,10 @@ describe("runtime storage", () => {
       contentType: "image/png",
     });
     expect(await store.get("_storage", id)).toMatchObject({ size: 1, contentType: "image/png" });
+    expect(await createDatabase(store, {}).system.get("_storage", id)).toMatchObject({
+      size: 1,
+      contentType: "image/png",
+    });
     await expect(
       registerUpload(store, config, {
         storageId: ID,

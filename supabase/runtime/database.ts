@@ -403,7 +403,14 @@ export function createDatabase(store: Store, indexes: Indexes, now: () => number
       await store.delete(table, id);
     },
   };
-  return { ...db, system: { get: db.get, query: (t: string) => db.query(t) } };
+  return {
+    ...db,
+    system: {
+      get: (tableOrId: string, id?: string) =>
+        id === undefined ? db.get(tableOrId) : store.get(tableOrId, id),
+      query: (t: string) => db.query(t),
+    },
+  };
 }
 
 export class MemoryStore implements Store {

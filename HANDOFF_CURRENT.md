@@ -1,5 +1,14 @@
 # HANDOFF_CURRENT.md
 
+## Release C P0 universal image upload (2026-11-30, Codex) — DEV v27, production pending
+- Reproduced the misleading squad logo error at the runtime compatibility boundary: `assertValidLogo` calls `ctx.db.system.get("_storage", storageId)` but the runtime aliased this to the one-argument `db.get`. It looked up `_storage` as an ID and returned null even for registered valid uploads. This is a proven local failure, not authenticated production reproduction.
+- Minimal adapter correction in `supabase/runtime/database.ts` supports both system.get signatures. Regression added first in `scripts/runtime/storage.test.ts`: red before correction, green after. Targeted storage/database suites: 12/12 PASS. Runtime bundle regenerated locally (gitignored).
+- Initial full suite PASS 4850/4850, typecheck/contracts PASS, local build PASS, route smoke PASS 52/52, public artifact PASS 211 files, stable routes PASS 29, diff check PASS. Latest storage/database rerun PASS 12/12 including registerUpload → system.get metadata readback. Concurrent Admin edits introduced a temporary Review Approval test failure in release:check; fresh focused run now PASS 22/22. Full suite rerun pending. Production build fails for missing VITE_SUPABASE_URL even with .vercel/.env.production.local loaded; release guard also fails for dirty concurrent Admin worktree. Do not bypass these gates.
+- DEV runtime deployed and confirmed ACTIVE v27 (2026-11-30T03:19:26Z), anonymous community query returned success. PROD inspected ACTIVE v14 and is not changed. Rollback source is canonical 130162b (rebuild runtime and deploy the previous source). Frontend deployment unnecessary for this adapter-only correction. No production registrations modified.
+- Universal optimization is NOT IMPLEMENTED: frontend still rejects source logos above 2 MB/by MIME; shared public optimizer is best effort and not used by SquadForm. Worker trusts declared MIME; safe content decoding/dimension validation, upload ownership/rate limits, optional logo and replacement propagation still need implementation and tests. Do not declare this P0 resolved.
+- Owner explicitly elected to perform authenticated member acceptance themselves (2026-11-30); do not request login access again. Browser showed unauthenticated registration screen; no registration submitted. Actual registration, admin logo readback, HEIC/HEIF conversion and actual mobile behavior NOT VERIFIED.
+- Remaining Release C scope stays in `docs/RELEASE-C-TRACKER.md`; this checkpoint does not replace or close those workstreams.
+
 ## Admin Overview, media sync, notifications (2026-11-29 night, Claude Code): uncommitted, local only
 - **Admin:** breadcrumb (`AdminBreadcrumb`) and V01.1 Overview on `/admin`, titled "Ringkasan" (header and nav):
   - "Perlu perhatian" table on desktop, blocks on mobile.
