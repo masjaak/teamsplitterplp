@@ -428,7 +428,11 @@ Public-form mabar (Mobile Legends 5v5) team splitter + match-bracket tracker.
 - `players.assignedRole?: string` — final role chosen by the splitter
 - `bracketMatches.teamAName / teamBName / winnerTeamName / etc.` — written when bracket is generated, cleared by Reset Teams via `resetBracket`
 
-## Release C — checkpoint 2026-11-30 (C3) — DEV deployed, PROD awaiting permission
+## Release C — checkpoint 2026-11-30 (C3) — DEPLOYED TO PRODUCTION (owner approved)
+
+- PROD `plp-runtime` v11 → **v12** from `925c19b` sources; smoke: `trashEvent`/`updateTeamDetails` resolve, public queries OK. Rollback: check out `e97a329`, `node scripts/runtime/build.mjs`, redeploy to `suvtgnqkjbafvaqcnpes`.
+- Vercel production `dpl_E9ytmGa3w5rLL7A94z3khFGVdaej` → **`dpl_JeHMLhWCGdNzXTqBf6qK6UWdpqqk`** (`vercel deploy --prod` from this checkout, aliased pakloginpak.web.id). Rollback: `npx vercel promote dpl_E9ytmGa3w5rLL7A94z3khFGVdaej`. `/`, `/jadwal`, `/admin/tournaments`, `/room/fqv662` return 200.
+- Ego-Lite (MasJak, read-only): event list loads (10 events), status filter includes "Trash", completed event has no Hapus; wizard Squad Clash preset → "Jumlah squad / 8 squad / 8 × 5 = 40 pemain inti, maks 2 cadangan" (not submitted). NOT VERIFIED: /jadwal capacity text (no capacity lines rendered in that session), trash/restore/purge clicks, team rename in a real review roster, member captain label.
 
 - Commits after `fea7a9a`: `1ff91e9` test events + locked-down purge, `2e758b4` team rename/captain, uneven-count guidance, member captain label. Gates: vitest 4823/4823, typecheck + contract, build, route smoke 52/52. DEV `plp-runtime` redeployed from this HEAD; new mutations resolve.
 - Purge policy: `tournaments:deletePermanent` refuses every non-test event; `rooms:deleteRoomWithCascade` refuses non-test rooms, test rooms not in Trash, and rooms that still have a tournament. Test events (`createEvent testEvent`, wizard "Event uji (dummy)", `rooms.isTestEvent`) are hidden from `/jadwal`, `/t`, active-room pickers, community/landing stats and public content; reachable by direct link; Trash shows "Hapus permanen" only for them (tournament then room).
