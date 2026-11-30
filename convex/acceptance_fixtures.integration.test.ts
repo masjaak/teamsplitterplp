@@ -362,13 +362,13 @@ describe("Acceptance Run A — Season 3-style solo event (FIXTURE)", () => {
     return { t, event };
   }
 
-  // DEFECTS found by Run A, NOT fixed here (lead fixes). it.fails keeps the suite green and
+  // Regressions for defects found by Run A (fixed 2026-11-30); previously it.fails and
   // turns red once fixed: flip each to it() with the fix.
   //
   // DEFECT 1: member "my team" projections prefer the catalog identity name over the
   // admin-set team name, so the member sees e.g. "Lembur Legends" while the public bracket
   // shows "Season Team 1".
-  it.fails("DEFECT 1: member team projections show the admin-published team name", async () => {
+  it("DEFECT 1 (fixed): member team projections show the admin-published team name", async () => {
     const { t, event } = await publishedTwoTeamEvent("defect-name");
     const member = as(t, "defect-name-0");
     const mine = await member.query(api.tournamentParticipation.getMyTournamentParticipation, { roomId: event.roomId });
@@ -382,7 +382,7 @@ describe("Acceptance Run A — Season 3-style solo event (FIXTURE)", () => {
   // DEFECT 2: a waitlisted solo_v2 registrant (status "Waitlist", isValid true) is counted
   // as an eligible room player by team readiness, so applyStage refuses the bracket with
   // "1 peserta eligible belum memiliki team." even though the roster is locked.
-  it.fails("DEFECT 2: a waitlisted registrant does not block the bracket after teams are published", async () => {
+  it("DEFECT 2 (fixed): a waitlisted registrant does not block the bracket after teams are published", async () => {
     const { t, event } = await publishedTwoTeamEvent("defect-waitlist", 1);
     await expect(
       as(t, "defect-waitlist-10").query(api.tournamentParticipation.getMyTournamentParticipation, { roomId: event.roomId }),

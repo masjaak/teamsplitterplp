@@ -231,7 +231,9 @@ export function resolveTournamentTeamReadiness(input: {
   const fingerprintRows = input.roomPlayers.map((player) => {
     const identity = player.identityKey?.trim() || player.id;
     const team = activeTeamKey(player);
-    const eligible = player.isValid && !["Batal", "No-show", "Cadangan"].includes(player.status);
+    // Waitlisted registrants are not playing (like Cadangan) and must not block team readiness.
+    const eligible =
+      player.isValid && !["Batal", "No-show", "Cadangan", "Waitlist"].includes(player.status);
     if (eligible) {
       eligibleIds.add(identity);
       eligibleRowsByIdentity.set(identity, (eligibleRowsByIdentity.get(identity) ?? 0) + 1);

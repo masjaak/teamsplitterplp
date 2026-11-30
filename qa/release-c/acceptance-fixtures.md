@@ -30,7 +30,7 @@ Run: `npx vitest run convex/acceptance_fixtures.integration.test.ts`.
 6. Member reads: the bracket for a member matches the admin records (15 matches), the 8 squad names are visible, the summary shows `completed` / `squad_v1`, and the member's `getMine` shows their approved squad.
 7. Cleanup: `trashEvent`, then `previewEventPurge` (9 squads, 15 matches), then `purgeEvent`. A scan of every schema table finds zero rows that reference the room, the tournament or any squad id. By design (`event_purge_handlers.ts`), the purge keeps audit logs, member profiles and storage objects. The test asserts that the audit trail and member profiles survive.
 
-## Defects found (failing tests kept as `it.fails`, not fixed)
+## Defects found (failing tests fixed, regression tests now plain `it`, not fixed)
 
 1. **Member team name ignores the admin-published name.**
    - Where: `convex/tournamentParticipationHelpers.ts` (team projection, `teamName: catalogIdentity?.name ?? team.displayName`) and `convex/tournamentParticipation.ts` `listMyActiveTournamentParticipations` (`identity?.name ?? team.displayName`).
