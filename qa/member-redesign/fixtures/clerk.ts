@@ -18,3 +18,12 @@ export const useUser = () => ({
   },
 });
 export const useAuth = () => ({ isLoaded: true, isSignedIn: true, userId: "user_fixture" });
+// Auth-page components/hooks referenced elsewhere in the app graph; never rendered by Admin fixtures.
+const Unused = () => null;
+export const SignIn = Unused;
+export const SignUp = Unused;
+export const TaskChooseOrganization = Unused;
+export const TaskResetPassword = Unused;
+export const TaskSetupMFA = Unused;
+export const useSession = () => ({ isLoaded: true, isSignedIn: true, session: null });
+export const useSignIn = () => ({ isLoaded: true, signIn: null, setActive: async () => {} });

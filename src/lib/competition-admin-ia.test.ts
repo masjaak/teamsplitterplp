@@ -116,7 +116,8 @@ describe("competition admin IA consolidation", () => {
     expect(landing).not.toContain('aria-label="Breadcrumb"');
     expect(landing).toContain('aria-label="Cari dan filter event"');
     expect(landing).toContain('aria-label="Event"');
-    expect(landing).toContain("min-[1400px]:hidden");
+    // V01.1: one record list renders the md+ table and labeled mobile records.
+    expect(landing).toContain("<AdminRecordTable");
     expect(workspaces).toContain('aria-label="Navigasi workspace event"');
     expect(rooms).toContain('aria-labelledby="room-list-title"');
     expect(rooms).toContain('role="alert"');

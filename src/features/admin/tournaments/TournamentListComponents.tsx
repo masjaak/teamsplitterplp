@@ -119,128 +119,52 @@ export function ActionLink({ row, className }: { row: TournamentListRow; classNa
   );
 }
 
-export function QuotaSummary({ row }: { row: TournamentListRow }) {
+function scheduleLabel(row: TournamentListRow) {
+  const timezone = row.room?.timezoneLabel ?? "WIB";
+  if (row.room?.matchAt) return formatEventTime(row.room.matchAt, timezone);
+  return row.room?.matchTime ? `${row.room.matchTime} ${timezone}` : "Belum ditentukan";
+}
+
+/** Event column: identity first, then the room, type, format and schedule it runs on. */
+export function EventCell({ row }: { row: TournamentListRow }) {
+  return (
+    <>
+      <p className="break-words">
+        {row.name} {row.room?.isTestEvent && <Badge variant="outline">Event uji</Badge>}
+      </p>
+      <p className="mt-1 break-words text-xs font-normal text-[var(--ink-secondary)]">
+        {row.room?.title ?? "Room belum tersedia"} · {row.room?.roomCode ?? "—"}
+      </p>
+      <p className="mt-1 break-words text-xs font-normal text-[var(--ink-secondary)]">
+        {typeLabel(row)} · {formatLabel(row.formatPreset)} · {scheduleLabel(row)} · Diperbarui{" "}
+        {updatedAtLabel(row.updatedAt)}
+      </p>
+    </>
+  );
+}
+
+/** Lifecycle column: status, then the quota and waiting list that drive the next step. */
+export function LifecycleCell({ row }: { row: TournamentListRow }) {
   const quota = quotaSummary(row);
   return (
-    <div>
-      <p className="font-semibold tabular-nums">{quota.title}</p>
-      <p className="mt-1 text-xs text-[var(--ink-muted)]">{quota.detail}</p>
-    </div>
+    <>
+      <span className="text-[var(--ink)]">{statusLabel(row.status)}</span>
+      <span className="mt-1 block text-xs tabular-nums">
+        {quota.title} · {quota.detail}
+      </span>
+      <span className="mt-1 block text-xs tabular-nums">
+        Pendaftaran {row.registration?.state === "open" ? "dibuka" : "ditutup"} · Waiting list{" "}
+        {waitingListLabel(row)}
+      </span>
+    </>
   );
 }
 
-export function TournamentTableRow({ row }: { row: TournamentListRow }) {
-  const timezone = row.room?.timezoneLabel ?? "WIB";
-  const schedule = row.room?.matchAt
-    ? formatEventTime(row.room.matchAt, timezone)
-    : row.room?.matchTime
-      ? `${row.room.matchTime} ${timezone}`
-      : "Belum ditentukan";
-
+export function NextStepCell({ row }: { row: TournamentListRow }) {
   return (
-    <tr className="border-b border-[var(--line)] last:border-0">
-      <td className="max-w-[250px] px-3 py-4">
-        <p className="break-words font-semibold">
-          {row.name} {row.room?.isTestEvent && <Badge variant="outline">Event uji</Badge>}
-        </p>
-        <p className="mt-1 text-xs text-[var(--ink-muted)]">
-          {row.room?.title ?? "Room belum tersedia"} · {row.room?.roomCode ?? "—"}
-        </p>
-      </td>
-      <td className="px-3 py-4">
-        <Badge variant="outline">{typeLabel(row)}</Badge>
-      </td>
-      <td className="px-3 py-4">
-        <Badge variant="outline">{statusLabel(row.status)}</Badge>
-      </td>
-      <td className="px-3 py-4">
-        <QuotaSummary row={row} />
-      </td>
-      <td className="px-3 py-4 tabular-nums">{waitingListLabel(row)}</td>
-      <td className="px-3 py-4">{formatLabel(row.formatPreset)}</td>
-      <td className="px-3 py-4 text-xs">{schedule}</td>
-      <td className="px-3 py-4 text-xs text-[var(--ink-muted)]">{updatedAtLabel(row.updatedAt)}</td>
-      <td className="px-3 py-4">
-        <div className="flex items-center gap-1">
-          <ActionLink row={row} />
-          <TrashToggle row={row} />
-        </div>
-      </td>
-    </tr>
-  );
-}
-
-export function TournamentEventCard({ row }: { row: TournamentListRow }) {
-  const timezone = row.room?.timezoneLabel ?? "WIB";
-  const schedule = row.room?.matchAt
-    ? formatEventTime(row.room.matchAt, timezone)
-    : row.room?.matchTime
-      ? `${row.room.matchTime} ${timezone}`
-      : "Belum ditentukan";
-
-  return (
-    <article className="flex min-w-0 flex-col rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="break-words font-semibold">
-            {row.name} {row.room?.isTestEvent && <Badge variant="outline">Event uji</Badge>}
-          </h3>
-          <p className="mt-1 break-words text-xs text-[var(--ink-muted)]">
-            {row.room?.title ?? "Room belum tersedia"} · {row.room?.roomCode ?? "—"}
-          </p>
-        </div>
-        <Badge variant="outline">{statusLabel(row.status)}</Badge>
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 text-sm">
-        <div>
-          <dt className="text-xs text-[var(--ink-muted)]">Tipe</dt>
-          <dd className="mt-1 font-medium">{typeLabel(row)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-[var(--ink-muted)]">Pendaftaran</dt>
-          <dd className="mt-1 font-medium">
-            {row.registration?.state === "open" ? "Dibuka" : "Ditutup"}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-[var(--ink-muted)]">Kuota utama</dt>
-          <dd className="mt-1">
-            <QuotaSummary row={row} />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-[var(--ink-muted)]">Waiting list</dt>
-          <dd className="mt-1 font-medium tabular-nums">{waitingListLabel(row)}</dd>
-        </div>
-        <div className="col-span-2">
-          <dt className="text-xs text-[var(--ink-muted)]">Format · Jadwal</dt>
-          <dd className="mt-1 break-words">
-            {formatLabel(row.formatPreset)} · {schedule}
-          </dd>
-        </div>
-      </dl>
-      <div className="mt-auto flex items-center gap-2 pt-4">
-        <ActionLink row={row} className="flex-1" />
-        <TrashToggle row={row} />
-      </div>
-    </article>
-  );
-}
-
-export function LoadingTableRow() {
-  return (
-    <tr aria-label="Memuat event">
-      <td colSpan={9} className="px-4 py-8 text-center text-sm text-[var(--ink-muted)]">
-        Memuat event…
-      </td>
-    </tr>
-  );
-}
-
-export function LoadingEventCards() {
-  return (
-    <div className="col-span-full rounded-xl border border-dashed border-[var(--line)] p-6 text-center text-sm text-[var(--ink-muted)]">
-      Memuat event…
-    </div>
+    <>
+      <ActionLink row={row} className="max-md:w-full" />
+      <TrashToggle row={row} />
+    </>
   );
 }
