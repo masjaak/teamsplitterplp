@@ -1,3 +1,4 @@
+import { isListedRoom } from "./roomShared";
 import { ConvexError } from "convex/values";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -147,13 +148,7 @@ export function followsCursor(candidate: HistoryCandidate, cursor: HistoryCursor
 }
 
 type CanonicalLifecycle =
-  | "registered"
-  | "upcoming"
-  | "ready"
-  | "ongoing"
-  | "completed"
-  | "cancelled"
-  | "archived";
+  "registered" | "upcoming" | "ready" | "ongoing" | "completed" | "cancelled" | "archived";
 
 export function canonicalTournamentLifecycle(status: string): CanonicalLifecycle {
   if (status === "archived") return "archived";
@@ -257,7 +252,7 @@ export async function canonicalHistoryCandidates(ctx: QueryCtx, profile: Doc<"pr
     const tournament = await ctx.db.get(participant.tournamentId);
     if (!tournament) continue;
     const room = await ctx.db.get(tournament.roomId);
-    if (!room) continue;
+    if (!room || !isListedRoom(room)) continue;
     const [allParticipants, stages, matches] = await Promise.all([
       ctx.db
         .query("tournamentParticipants")
@@ -376,7 +371,7 @@ export async function canonicalHistoryCandidates(ctx: QueryCtx, profile: Doc<"pr
         String(left._id).localeCompare(String(right._id)),
     )[0];
     const room = await ctx.db.get(roomId as Id<"rooms">);
-    if (!room) continue;
+    if (!room || !isListedRoom(room)) continue;
     const eventAt = isoTimestamp(room.matchAt) ?? player.createdAt ?? room.createdAt;
     const key = `room:${room._id}:profile:${profile._id}`;
     const lifecycle: CanonicalLifecycle =

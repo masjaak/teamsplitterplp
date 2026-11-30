@@ -112,6 +112,10 @@ export function TournamentMemberBracketSection({ data }: { data: MemberTournamen
           </div>
         )}
       </div>
+      <StageStandings
+        stageName={stage.name}
+        rows={(data.standings ?? []).filter((row) => row.stageId === stage._id)}
+      />
       {matches.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">Bracket tidak tersedia.</p>
       ) : elimination ? (
@@ -163,5 +167,49 @@ export function TournamentMemberBracketSection({ data }: { data: MemberTournamen
         }}
       />
     </section>
+  );
+}
+
+function StageStandings({
+  stageName,
+  rows,
+}: {
+  stageName: string;
+  rows: NonNullable<MemberTournamentBracket["standings"]>;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <div
+      className="mt-4 overflow-x-auto"
+      tabIndex={0}
+      role="region"
+      aria-label={`Klasemen ${stageName}`}
+    >
+      <table className="w-full min-w-[480px] text-left text-sm">
+        <thead className="text-xs text-[var(--ink-muted)]">
+          <tr>
+            {["#", "Peserta", "Group", "Main", "M", "K", "Poin", "Selisih"].map((heading) => (
+              <th key={heading} scope="col" className="px-2 py-2 font-semibold">
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`${row.group}-${row.participantId}`} className="border-t border-[var(--line)]">
+              <td className="px-2 py-2 tabular-nums">{row.rank}</td>
+              <td className="px-2 py-2 font-medium">{row.displayName}</td>
+              <td className="px-2 py-2">{row.group ?? "—"}</td>
+              <td className="px-2 py-2 tabular-nums">{row.played}</td>
+              <td className="px-2 py-2 tabular-nums">{row.wins}</td>
+              <td className="px-2 py-2 tabular-nums">{row.losses}</td>
+              <td className="px-2 py-2 tabular-nums">{row.points}</td>
+              <td className="px-2 py-2 tabular-nums">{row.scoreDiff}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

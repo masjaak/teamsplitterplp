@@ -143,12 +143,7 @@ export function TournamentLifecycleHeader({ data }: { data: TournamentData }) {
               <DropdownMenuItem
                 onClick={() => void copyTournamentLink(`/room/${data.room.roomCode}`)}
               >
-                Salin link registration
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => void copyTournamentLink(`/tournament/${data.tournament._id}`)}
-              >
-                Salin link tournament
+                Salin link event
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>

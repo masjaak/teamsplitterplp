@@ -139,13 +139,7 @@ export function TournamentSettingsTab({
             variant="outline"
             onClick={() => void copyTournamentLink(`/room/${data.room.roomCode}`)}
           >
-            <Clipboard /> Salin Registration Link
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => void copyTournamentLink(`/tournament/${data.tournament._id}`)}
-          >
-            <Clipboard /> Salin Tournament Link
+            <Clipboard /> Salin link event
           </Button>
         </div>
       </section>

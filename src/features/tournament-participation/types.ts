@@ -97,6 +97,18 @@ export type MemberTournamentBracket = {
   }>;
   participants: TournamentParticipantProjection[];
   matches: TournamentMatchProjection[];
+  standings?: Array<{
+    stageId: string;
+    participantId: string;
+    displayName: string;
+    group?: string | null;
+    rank: number;
+    played: number;
+    wins: number;
+    losses: number;
+    points: number;
+    scoreDiff: number;
+  }>;
 };
 
 export const guestTournamentParticipation: TournamentParticipationView = {

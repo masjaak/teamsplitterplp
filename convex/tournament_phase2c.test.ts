@@ -20,34 +20,29 @@ describe("Phase 2C — public and player realtime bracket experience", () => {
     });
   });
 
+  // The public tournament URL forwards to the room Event Hub, which owns stages, standings and bracket.
   describe("public route enhancements", () => {
     const route = read("src/routes/tournament.$tournamentId.tsx");
-    it("imports BracketBoardView", () => {
-      expect(route).toContain("BracketBoardView");
+    const hub = read("src/features/tournament-participation/TournamentMemberBracketSection.tsx");
+    it("forwards the legacy tournament URL to the room Event Hub", () => {
+      expect(route).toContain('to="/room/$roomCode"');
     });
-    it("imports tournament bridge", () => {
-      expect(route).toContain("tournament-bridge");
+    it("hub imports BracketBoardView and the tournament bridge", () => {
+      expect(hub).toContain("BracketBoardView");
+      expect(hub).toContain("tournament-bridge");
     });
-    it("has activeStageId state", () => {
-      expect(route).toContain("activeStageId");
+    it("hub has a stage selector", () => {
+      expect(hub).toContain("selectedStageId");
     });
-    it("has stage selector buttons", () => {
-      expect(route).toContain("stageSelector");
-    });
-    it("shows bracket board for elimination stages", () => {
-      expect(route).toContain("BracketBoardView");
-    });
-    it("shows round robin table for rr stages", () => {
-      expect(route).toContain("round-robin");
+    it("hub shows standings in a scrollable region", () => {
+      expect(hub).toContain("StageStandings");
+      expect(hub).toContain("overflow-x-auto");
     });
     it("handles loading state", () => {
       expect(route).toContain("Memuat");
     });
     it("handles not-found state", () => {
       expect(route).toContain("belum tersedia");
-    });
-    it("has responsive layout", () => {
-      expect(route).toContain("overflow-x-auto");
     });
   });
 
