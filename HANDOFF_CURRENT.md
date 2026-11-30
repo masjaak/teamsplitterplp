@@ -1,5 +1,45 @@
 # HANDOFF_CURRENT.md
 
+## Release C squad invitations + logo optimizer — PRODUCTION (2026-11-30, Claude Code)
+- Owner screenshot root cause (read-only PROD SQL + runtime): event `p5ju44` "SQUAD CLASH"
+  (room jd7czc053w802jh8263tmdnhbtnrqvsr, created 2026-11-29 16:31Z) is a plain room with NO
+  tournament record; `roomTournamentSummary:getForRoom` returns null, so the member page
+  correctly renders the solo card. Its 8 records are real solo `players` rows (status Ready).
+  Every squad_v1 tournament on PROD is archived/trashed. Frontend logic was correct; no code
+  hides Solo. NOT converted: owner decision required (see options below).
+- Invitation system (170554a, e38e7fe): squad status `draft` (awaiting member confirmation) ->
+  `finalize` -> `pending` (admin) -> approved/rejected. Invitations embedded on the squad doc
+  (pending/accepted/rejected/revoked + derived expired, 48h capped by registration deadline).
+  Playing PIC auto-accepted; non-playing PIC allowed. Only the invitee responds; idempotent;
+  accepting declines the member's other open invitations; one committed squad per member per
+  event; role change = renewed consent; roster change after finalize/approve -> draft; admin
+  cannot approve unready rosters; resend rate-limited 10 min. Legacy squads (no invitations)
+  stay `captain_confirmed`, never marked accepted. Notifications: invite (Pemain Utama/Cadangan
+  copy), accepted, rejected, auto-rejected, revoked, ready-to-finalize, approve/reject.
+  No new table (no runtime table number). Schema change additive (consentConfirmedAt optional).
+- Logo: `optimizeLogoImage` (src/lib/compress-image.ts): decode with EXIF orientation, <=20 MB
+  source, <=50 MP decode, fit 1024, WebP<=2 MB (PNG/JPEG fallback), metadata dropped. Squad form
+  accepts image/*; server 2 MB/type validation unchanged. HEIC only where the browser decodes it.
+- Gates: release:check 10/10 PASS at e38e7fe (4905 tests, visual 0.000%, artifact 212, smoke 52/52).
+- Deployed: DEV runtime (post-v28), PROD plp-runtime v17 ACTIVE; Vercel prod
+  `dpl_5htu9in7KeDfKngCABq7hXguFe7A` (includes 255278e profile-loader fix and 747513c Pengumuman).
+  Live room chunk contains the invitation UI; /, /home, /room/p5ju44, /admin = 200.
+- Rollback: frontend `vercel promote dpl_GngTp7HKBT4R59jyDnnPHECasBSP`; runtime v16 source
+  `/private/tmp/claude-501/rollback-v16/supabase/functions/plp-runtime/index.ts`
+  (sha256 78d1cd59...) -> `supabase functions deploy plp-runtime --project-ref suvtgnqkjbafvaqcnpes --no-verify-jwt --use-api --yes` from that dir.
+- NOT VERIFIED: authenticated multi-member E2E. `scripts/runtime-squad-invitation-e2e.mjs`
+  (8 Clerk test identities, temp DEV admin, test event, cleanup) is blocked at Clerk sign-up:
+  "Authentication unsuccessful due to failed security validations" (DEV bot protection).
+  Owner action: disable bot sign-up protection on the DEV Clerk instance
+  (renewing-colt-76) or provide a DEV Clerk secret key, then run the script.
+- Owner decision for p5ju44: (A) leave as solo mabar; (B) create a new event with the Squad
+  Clash preset (new URL), set p5ju44 closedMessage to point there, tell the 8 registrants;
+  (C) attach a squad_v1 tournament to p5ju44 (keeps URL; 8 solo rows ignored by squad flow,
+  needs a reviewed one-off migration). B is safest.
+- Still open (unchanged scope): Member Home invitation surface, Admin Pencil pages/dialogs,
+  Event Hub cards, Team Splitter logo reuse of optimizeLogoImage, format matrix, notifications
+  for event lifecycle, acceptance runs A/B, dummy lifecycle run.
+
 ## Release C squad-submit P0 — RUNTIME DEPLOYED, MEMBER RETRY PENDING (2026-11-30, Claude Code)
 - Root cause (PROD edge log, correlation 0cd303ba-b408-4c60-8108-f6f97d7e3d39, 03:38:55Z):
   `tournamentSquads:submit` -> "Unknown table tournamentSquads". The table had no entry in

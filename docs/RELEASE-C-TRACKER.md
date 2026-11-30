@@ -39,6 +39,12 @@ data, active Squad Clash and permissions must remain compatible.
 
 | Workstream | Implementation | Automated QA | Browser QA | DEV | Production | Evidence |
 |---|---|---|---|---|---|---|
+| Registration mode correction (p5ju44) | ROOT CAUSE: plain room, no tournament; code correct | n/a | runtime summary null verified | n/a | NOT CHANGED — owner decision (HANDOFF options A/B/C) | handoff 2026-11-30 |
+| Squad invitation system (main + substitute) | IMPLEMENTED | TESTED (rules 48, integration 19, UI 17) | NOT VERIFIED (authenticated multi-member) | DEPLOYED runtime | DEPLOYED runtime v17 + `dpl_5htu9in7` | `170554a`, `e38e7fe` |
+| PIC management / finalize / admin review gate | IMPLEMENTED (finalize, replace, resend, readiness, admin counts) | TESTED | NOT VERIFIED | DEPLOYED | DEPLOYED | same |
+| Automatic logo optimization (squad) | IMPLEMENTED | TESTED (guards, UI) | NOT VERIFIED on phone | — | DEPLOYED | `src/lib/compress-image.ts` |
+| Actual squad registration E2E | SCRIPT READY | — | BLOCKED: DEV Clerk bot protection | BLOCKED | NOT VERIFIED | `scripts/runtime-squad-invitation-e2e.mjs` |
+| Pending frontend batch (profile loader, Pengumuman) | IMPLEMENTED | 10/10 gates at e38e7fe | NOT VERIFIED in browser | — | DEPLOYED `dpl_5htu9in7` | handoff |
 | Live statistics P0 | IMPLEMENTED | TESTED (4856 + all ten release gates) | VERIFIED RPC/About/Landing consumer | VERIFIED definition | VERIFIED | `qa/release-c/p0-production/verification.json` |
 | Existing squad logo fix | IMPLEMENTED | NOT STARTED (fresh run) | NOT STARTED (member readback) | DEPLOYED (handoff) | DEPLOYED, frontend confirmed | `d9dbcfd`, handoff |
 | Admin design pages/dialogs | IN PROGRESS | TESTED (Tim/review and palette) | TESTED (two component fixtures) | NOT STARTED | overview/shell deployed | matrix below |
