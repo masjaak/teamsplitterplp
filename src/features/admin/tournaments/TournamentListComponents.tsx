@@ -168,3 +168,28 @@ export function NextStepCell({ row }: { row: TournamentListRow }) {
     </>
   );
 }
+
+const SECTIONS = [
+  ["/admin/tournaments", "Daftar event"],
+  ["/admin/tournaments/rooms", "Room pendaftaran"],
+  ["/admin/tournaments/legacy-tools", "Legacy tools"],
+] as const;
+
+/** Turnamen V01.1 section links (WUBX0): list, registration rooms, legacy tools. */
+export function TournamentSectionNav({ current }: { current: (typeof SECTIONS)[number][0] }) {
+  return (
+    <nav
+      aria-label="Bagian turnamen"
+      data-ui-role="tournament-section-nav"
+      className="flex flex-wrap gap-2"
+    >
+      {SECTIONS.map(([to, label]) => (
+        <Button key={to} asChild variant={to === current ? "default" : "outline"}>
+          <Link to={to} aria-current={to === current ? "page" : undefined}>
+            {label}
+          </Link>
+        </Button>
+      ))}
+    </nav>
+  );
+}

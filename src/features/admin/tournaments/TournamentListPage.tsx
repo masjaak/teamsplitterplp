@@ -28,6 +28,7 @@ import {
   EventCell,
   LifecycleCell,
   NextStepCell,
+  TournamentSectionNav,
 } from "./TournamentListComponents";
 import {
   AdminNote,
@@ -160,15 +161,7 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
           </Button>
         </section>
 
-        <nav aria-label="Bagian turnamen" className="flex flex-wrap gap-2">
-          {SECTIONS.map(([to, label]) => (
-            <Button key={to} asChild variant={to === "/admin/tournaments" ? "default" : "outline"}>
-              <Link to={to} aria-current={to === "/admin/tournaments" ? "page" : undefined}>
-                {label}
-              </Link>
-            </Button>
-          ))}
-        </nav>
+        <TournamentSectionNav current="/admin/tournaments" />
 
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto text-xs text-[var(--ink-secondary)]">
@@ -186,7 +179,10 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
                 />
               )}
               {mode !== ALL && (
-                <FilterChip label={mode === "team" ? "5v5" : "1vs1"} onRemove={() => setMode(ALL)} />
+                <FilterChip
+                  label={mode === "team" ? "5v5" : "1vs1"}
+                  onRemove={() => setMode(ALL)}
+                />
               )}
               {format !== ALL && (
                 <FilterChip label={formatLabel(format)} onRemove={() => setFormat(ALL)} />
@@ -223,19 +219,13 @@ function TournamentListContent({ adminToken }: { adminToken: string }) {
           </p>
         </section>
         <AdminNote title="Readiness sebelum mulai">
-          Periksa peserta, kesiapan format, dan roster sebelum memulai. Pendaftaran mengikuti
-          status turnamen.
+          Periksa peserta, kesiapan format, dan roster sebelum memulai. Pendaftaran mengikuti status
+          turnamen.
         </AdminNote>
       </div>
     </AdminShell>
   );
 }
-
-const SECTIONS = [
-  ["/admin/tournaments", "Daftar event"],
-  ["/admin/tournaments/rooms", "Room pendaftaran"],
-  ["/admin/tournaments/legacy-tools", "Legacy tools"],
-] as const;
 
 const EVENT_COLUMNS: AdminRecordColumn<TournamentListRow>[] = [
   { header: "Event", kind: "title", cell: (row) => <EventCell row={row} /> },

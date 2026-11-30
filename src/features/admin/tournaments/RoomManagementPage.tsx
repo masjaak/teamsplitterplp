@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { roomNeedsAttention } from "./TournamentListModel";
+import { TournamentSectionNav } from "./TournamentListComponents";
+import { AdminPageHeader } from "@/features/admin/shared/AdminPage";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
@@ -115,26 +117,12 @@ function RoomManagementContent({
       title="Room Pendaftaran"
       subtitle="Kelola pendaftaran per room tanpa mengubah lifecycle tournament."
     >
-      <div className="space-y-5">
-        <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
-          <Link to="/admin/tournaments" className="hover:text-[var(--ink)]">
-            Tournament Management
-          </Link>{" "}
-          / Room Pendaftaran{selectedRoom ? ` / ${selectedRoom.roomCode}` : ""}
-        </nav>
-
-        <nav
-          aria-label="Tournament Management sections"
-          data-ui-role="tournament-section-nav"
-          className="flex flex-wrap gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-2"
-        >
-          <Button asChild variant="ghost">
-            <Link to="/admin/tournaments">Turnamen</Link>
-          </Button>
-          <Button asChild variant="default" data-ui-state="active" aria-current="page">
-            <Link to="/admin/tournaments/rooms">Room Pendaftaran</Link>
-          </Button>
-        </nav>
+      <div className="space-y-5 font-['PLP_Member_Interface']">
+        <AdminPageHeader
+          title="Room pendaftaran"
+          description="Kelola pendaftaran per room tanpa mengubah lifecycle tournament."
+        />
+        <TournamentSectionNav current="/admin/tournaments/rooms" />
 
         {fromLegacy && (
           <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
