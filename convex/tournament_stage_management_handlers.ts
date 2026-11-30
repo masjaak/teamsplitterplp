@@ -1,3 +1,4 @@
+import { notifyGroupsAssigned } from "./tournament_lifecycle_notifications";
 import { ConvexError, type ObjectType } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requireAdminAnyCapability, requireAdminCapability } from "./admin_auth";
@@ -435,6 +436,7 @@ export async function applyStageHandler(ctx: MutationCtx, args: ApplyStageArgs) 
     });
   }
   await propagateResolvedMatches(ctx, stage._id);
+  if (stage.type === "round_robin") await notifyGroupsAssigned(ctx, tournament, preview.groups);
   await ctx.db.patch(stage._id, {
     status: "ready",
     participantIds: (await stageParticipantRows(ctx, tournament._id, stage)).map(

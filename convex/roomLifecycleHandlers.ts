@@ -14,6 +14,7 @@ import {
 import type { AdminRoomArgs, CreateRoomArgs, UpdateRoomArgs } from "./roomHandlerTypes";
 import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
 import { isAutomationExecutionEnabled } from "./lib/runtimeEnvironment";
+import { notifyRoomLifecycle } from "./tournament_lifecycle_notifications";
 
 export const createRoomHandler = async (ctx: MutationCtx, args: CreateRoomArgs) => {
   await requireAdminCapability(ctx, args.adminToken, "tournament_management");
@@ -172,6 +173,7 @@ export const updateRoomHandler = async (
   // Existing rooms without this field still resolve to ON; persist only explicit toggles.
   if (patch.teamJoinEnabled !== undefined) next.teamJoinEnabled = patch.teamJoinEnabled;
   await ctx.db.patch(id, next);
+  await notifyRoomLifecycle(ctx, existing, (await ctx.db.get(id))!);
 
   // Best-effort audit after the room patch; audit failure never rolls back the room update.
   if (patch.teamJoinEnabled !== undefined) {
@@ -320,6 +322,7 @@ export const archiveRoomHandler = async (ctx: MutationCtx, { adminToken, id }: A
   if (!room) throw new ConvexError("Room tidak ditemukan.");
   const now = Date.now();
   await ctx.db.patch(id, { status: "Archived", archivedAt: now, updatedAt: now });
+  await notifyRoomLifecycle(ctx, room, (await ctx.db.get(id))!);
   return null;
 };
 

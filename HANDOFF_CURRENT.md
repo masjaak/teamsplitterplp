@@ -1,5 +1,17 @@
 # HANDOFF_CURRENT.md
 
+## Lifecycle notifications + checkpoint (2026-11-30 ~10:00Z, Claude Code)
+- Checkpoint 36e8595 = origin. PROD stable after the pooler fix: 0 slot errors since 09:32Z, ~0.6 errors/min
+  (CPU-limit kills, push serialization swallowed inside `push:subscribePush`, external Hermes agent calling the
+  removed `hermesOnboarding:lookupMemberByTag`). None in the registration path.
+- `.env.e2e.local` exists but CLERK_SECRET_KEY is still empty: authenticated E2E NOT RUN.
+- New (committed, NOT deployed; needs the next runtime window): group-assignment notice at stage apply (round
+  robin, per squad/team member), schedule-change notice when a live room's matchAt/matchTime changes (deduped
+  per new time), cancellation notice when a live (Open/Closed) room is archived; archiving a Finished room is
+  silent. Audience: valid room players + selected participants + non-rejected/withdrawn squads.
+  Transition table: `convex/room_lifecycle_notices.test.ts`. Notification references reject "+" and ":" in
+  ways that fail silently (notifyMemberProfile swallows) — dedupe keys are sanitized.
+
 ## P0 registration outage — PRODUCTION FIXED (2026-11-30 09:31Z, Claude Code)
 - Actual incident: PROD runtime failed continuously 08:34Z–09:31Z (peak 1,121 errors/min; v23 did NOT
   fix it; the earlier "30 s per deploy" estimate was wrong). Errors: 53300 "remaining connection slots",

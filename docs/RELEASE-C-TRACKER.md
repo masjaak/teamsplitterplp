@@ -60,7 +60,7 @@ data, active Squad Clash and permissions must remain compatible.
 | Bracket integration | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | existing engine deployed | canonical stage/match records |
 | Format compatibility | IMPLEMENTED | all six formats full playthrough (RR->DE added) | NOT STARTED | NOT STARTED | six formats exposed | expand 6 × registration/mode |
 | Additional justified presets | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | Squad Clash exists | optional only if justified |
-| Notifications | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | existing notifications deployed | `NOTIFICATION-FLOW.md` |
+| Notifications (completion, group, schedule, cancellation) | IMPLEMENTED (lifecycle batch) | TESTED (transition table 11 + integration 5) | n/a | NOT DEPLOYED | completion deployed v23; group/schedule/cancel pending runtime window | `convex/room_lifecycle_notices.test.ts` |
 | Legacy cleanup / event purge | IMPLEMENTED | TESTED (event_purge 7, roomSelection 4, gates 10/10) | VERIFIED (PROD admin UI) | DEPLOYED | DEPLOYED runtime v19 + `dpl_61inLJpD`; 11 events purged, c4g5jm archived | handoff 2026-11-30 |
 | Dummy isolation | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | C3/C4 deployed | direct-link policy still needs audit |
 | Acceptance A | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | isolated DEV only |
