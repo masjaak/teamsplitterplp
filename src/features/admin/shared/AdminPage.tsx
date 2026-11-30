@@ -5,6 +5,9 @@ export const ADMIN_TAB_LIST = "h-auto flex-wrap justify-start gap-3 bg-transpare
 export const ADMIN_TAB =
   "min-h-11 rounded-2xl border border-[var(--line)] bg-[var(--surface-subtle)] px-4 text-sm font-semibold text-[var(--ink)] data-[state=active]:bg-[var(--surface)]";
 
+/** Pair with forceMount: panels stay mounted, so unsaved editor state survives a tab switch. */
+export const ADMIN_TAB_PANEL = "mt-0 data-[state=inactive]:hidden";
+
 /** V01.1 page title block: the shell owns breadcrumb/h1, the page owns its h2. */
 export function AdminPageHeader({
   title,

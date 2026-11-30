@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import { groupLandingAssets, visibleLandingAssets } from "./model";
+import { AdminPageHeader } from "../shared/AdminPage";
 import { LandingAssetsPanel } from "./components/LandingAssetsPanel";
 
 export function LandingAssetsPage() {
@@ -23,7 +24,9 @@ export function LandingAssetsPage() {
     api.landingAssets.getUpcomingEventInitializationStatus,
     adminToken ? { adminToken } : "skip",
   );
-  const initializeUpcomingEventSlides = useMutation(api.landingAssets.initializeUpcomingEventSlides);
+  const initializeUpcomingEventSlides = useMutation(
+    api.landingAssets.initializeUpcomingEventSlides,
+  );
   const initializationRequestedRef = useRef(false);
 
   const groupedAssets = useMemo(() => groupLandingAssets(assets), [assets]);
@@ -44,16 +47,11 @@ export function LandingAssetsPage() {
   }, [adminToken, initializeUpcomingEventSlides, upcomingEventInitialization]);
 
   return (
-    <section className="soft-card mb-6 p-5 sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="eyebrow">Settings</p>
-          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Landing Assets</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Kelola visual dan copy pendek untuk public landing page.
-          </p>
-        </div>
-      </div>
+    <section className="mb-6 space-y-6">
+      <AdminPageHeader
+        title="Landing Assets"
+        description="Kelola visual dan copy pendek untuk public landing page."
+      />
 
       <LandingAssetsPanel
         adminToken={adminToken}
