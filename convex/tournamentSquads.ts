@@ -1,3 +1,4 @@
+import { reviewSquadHandler } from "./tournament_squad_review";
 // Captain-led squad registration for squad_v1 tournaments (see tournament_squad_rules.ts).
 import { listMyPendingInvitationsHandler } from "./tournament_squad_home";
 import { v } from "convex/values";
@@ -7,7 +8,6 @@ import {
   generateSquadLogoUploadUrlHandler,
   getMySquadHandler,
   listSquadsAdminHandler,
-  reviewSquadHandler,
   submitSquadHandler,
   withdrawSquadHandler,
 } from "./tournament_squad_handlers";

@@ -1,5 +1,11 @@
 # HANDOFF_CURRENT.md
 
+## P0 release-gate correction (2026-11-30 21:18 WIB)
+- e0d29bc committed/pushed. Existing smoke completed PASS 52/52. Additional eight-current-accepted plus revoked-history regression PASS (56 rule tests).
+- Official gate STOPPED: squad handler 712 lines exceeded 700; reset-teams elapsed-time assertion also failed at95ms boundary. No deployment performed.
+- Minimal correction: review handler moved unchanged to `convex/tournament_squad_review.ts`, facade imports updated, runtime registry regenerated. Architecture/reset/squad focused tests PASS84/84; reset timing passed unchanged. No threshold weakened.
+- Correction typecheck/full suite/build running session99327, logs `/private/tmp/plp-p0-final-tests.log` and `/private/tmp/plp-p0-final-build.log`. Changes uncommitted pending checks. Then commit/push correction and rerun official gate before backend/frontend deployment. PROD runtime26 preserved.
+
 ## Codex Release C squad P0 candidate (2026-11-30)
 - Stable candidate verification: full suite PASS 503 files / 4978 tests; production build PASS. Route smoke running (`/private/tmp/plp-p0-smoke.log`); commit/release:check/deployment still pending. Six exact fixture widths PASS overflow 0, evidence `qa/release-c/squad-review/evidence/`. Production remains runtime v26; no real squad mutations.
 - Recovery artifacts preserved: `/private/tmp/plp-hub-adapt.patch` (82 tests isolated), `/private/tmp/plp-performance.patch`, `/private/tmp/plp-campaign-cache.patch`, `/private/tmp/plp-admin-remaining-tests.patch` + `/private/tmp/plp-admin-remaining.patch` (8 tests isolated), `/private/tmp/plp-version-noop*.sql`. Apply recovered branch commits first where documented. Later Community/Landing/Analytics/Admins artifact was interrupted by agent usage limits and is not complete.
