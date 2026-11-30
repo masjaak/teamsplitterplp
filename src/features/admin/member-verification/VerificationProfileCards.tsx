@@ -1,5 +1,10 @@
 import { getDiscoverySourceLabel, getMaritalStatusLabel } from "@/lib/onboarding-eligibility";
-import type { SectionId, VerificationProfile, VerificationProfileUpdateRequest, VerificationStatus } from "./memberVerificationState";
+import type {
+  SectionId,
+  VerificationProfile,
+  VerificationProfileUpdateRequest,
+  VerificationStatus,
+} from "./memberVerificationState";
 
 export function ProfileUpdateRequestCard({
   request,
@@ -95,7 +100,7 @@ export function VerificationProfileCard({
 }) {
   const actions = getActionsForSection(section, row);
   return (
-    <article className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-4">
+    <article className="border-b border-[var(--line)] bg-[var(--surface)] p-4 last:border-b-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -131,74 +136,81 @@ export function VerificationProfileCard({
               key={action.action}
               label={action.label}
               disabled={busy || (action.action === "approve" && !row.canApprove)}
-              disabledReason={action.action === "approve" && !row.canApprove ? describeNextAction(row) : undefined}
+              disabledReason={
+                action.action === "approve" && !row.canApprove ? describeNextAction(row) : undefined
+              }
               onClick={() => onAction(row.profileId, action.action)}
             />
           ))}
         </div>
       </div>
 
-      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-        <DetailRow label="Bucket" value={formatBucketLabel(row.bucket)} />
-        <DetailRow label="Approvable" value={row.canApprove ? "Ya" : "Tidak"} />
-        <DetailRow label="Kenapa di bucket ini" value={describeBucketReason(row)} />
-        <DetailRow label="Tindakan berikutnya" value={describeNextAction(row)} />
-        <DetailRow label="Nomor WhatsApp Grup" value={row.whatsappDisplayName ?? "-"} />
-        <DetailRow label="Display name" value={row.displayName ?? "-"} />
-        <DetailRow label="Discord" value={row.discordUsername ?? "-"} />
-        <DetailRow label="MLBB nickname" value={row.mlbbNickname ?? "-"} />
-        <DetailRow label="MLBB ID" value={row.mlbbIdMasked} />
-        <DetailRow label="Server ID" value={row.mlbbServerId ?? "-"} />
-        <DetailRow
-          label="Role / Rank"
-          value={`${row.mainRole ?? "-"} / ${row.currentRank ?? "-"}`}
-        />
-        <DetailRow
-          label="Domisili"
-          value={`${row.cityOrRegency ?? "-"}, ${row.province ?? "-"}${
-            row.district ? ` / ${row.district}` : ""
-          }`}
-        />
-        <DetailRow label="Jam main" value={row.usualPlayTime ?? "-"} />
-        <DetailRow label="Source" value={describeProfileSource(row)} />
-        <DetailRow
-          label="Status pernikahan"
-          value={getMaritalStatusLabel(row.maritalStatus ?? undefined)}
-        />
-        <DetailRow
-          label="Self-attestation"
-          value={
-            row.eligibilityAttestedAt
-              ? formatVerificationTs(row.eligibilityAttestedAt)
-              : "Belum ada"
-          }
-        />
-        <DetailRow
-          label="Anak"
-          value={
-            row.hasChildren === null ? "Belum diisi" : row.hasChildren ? "Ya" : "Belum / Tidak"
-          }
-        />
-        <DetailRow
-          label="Tahu dari"
-          value={getDiscoverySourceLabel(row.discoverySource ?? undefined)}
-        />
-        <DetailRow label="Sudah join grup" value={row.alreadyJoinedCommunityGroup ?? "-"} />
-        <DetailRow label="Referral" value={row.referralName ?? "-"} />
-        <DetailRow label="Consent kultur" value={row.cultureConsent ? "Ya" : "Belum"} />
-        <DetailRow
-          label="Consent notifikasi"
-          value={
-            row.notificationConsentAt ? formatVerificationTs(row.notificationConsentAt) : "Belum"
-          }
-        />
-        <DetailRow label="Submitted" value={formatVerificationTs(row.submittedAt)} />
-        <DetailRow label="Updated" value={formatVerificationTs(row.updatedAt)} />
-        <DetailRow label="Member status" value={formatCurrentMemberStatus(row)} />
-        <DetailRow label="Approved" value={formatVerificationTs(row.approvedAt)} />
-        <DetailRow label="Rejected" value={formatVerificationTs(row.rejectedAt)} />
-        <DetailRow label="Banned" value={formatVerificationTs(row.bannedAt)} />
-      </div>
+      <details className="mt-3">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-[var(--ink)] underline">
+          Lihat detail
+        </summary>
+        <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+          <DetailRow label="Bucket" value={formatBucketLabel(row.bucket)} />
+          <DetailRow label="Approvable" value={row.canApprove ? "Ya" : "Tidak"} />
+          <DetailRow label="Kenapa di bucket ini" value={describeBucketReason(row)} />
+          <DetailRow label="Tindakan berikutnya" value={describeNextAction(row)} />
+          <DetailRow label="Nomor WhatsApp Grup" value={row.whatsappDisplayName ?? "-"} />
+          <DetailRow label="Display name" value={row.displayName ?? "-"} />
+          <DetailRow label="Discord" value={row.discordUsername ?? "-"} />
+          <DetailRow label="MLBB nickname" value={row.mlbbNickname ?? "-"} />
+          <DetailRow label="MLBB ID" value={row.mlbbIdMasked} />
+          <DetailRow label="Server ID" value={row.mlbbServerId ?? "-"} />
+          <DetailRow
+            label="Role / Rank"
+            value={`${row.mainRole ?? "-"} / ${row.currentRank ?? "-"}`}
+          />
+          <DetailRow
+            label="Domisili"
+            value={`${row.cityOrRegency ?? "-"}, ${row.province ?? "-"}${
+              row.district ? ` / ${row.district}` : ""
+            }`}
+          />
+          <DetailRow label="Jam main" value={row.usualPlayTime ?? "-"} />
+          <DetailRow label="Source" value={describeProfileSource(row)} />
+          <DetailRow
+            label="Status pernikahan"
+            value={getMaritalStatusLabel(row.maritalStatus ?? undefined)}
+          />
+          <DetailRow
+            label="Self-attestation"
+            value={
+              row.eligibilityAttestedAt
+                ? formatVerificationTs(row.eligibilityAttestedAt)
+                : "Belum ada"
+            }
+          />
+          <DetailRow
+            label="Anak"
+            value={
+              row.hasChildren === null ? "Belum diisi" : row.hasChildren ? "Ya" : "Belum / Tidak"
+            }
+          />
+          <DetailRow
+            label="Tahu dari"
+            value={getDiscoverySourceLabel(row.discoverySource ?? undefined)}
+          />
+          <DetailRow label="Sudah join grup" value={row.alreadyJoinedCommunityGroup ?? "-"} />
+          <DetailRow label="Referral" value={row.referralName ?? "-"} />
+          <DetailRow label="Consent kultur" value={row.cultureConsent ? "Ya" : "Belum"} />
+          <DetailRow
+            label="Consent notifikasi"
+            value={
+              row.notificationConsentAt ? formatVerificationTs(row.notificationConsentAt) : "Belum"
+            }
+          />
+          <DetailRow label="Submitted" value={formatVerificationTs(row.submittedAt)} />
+          <DetailRow label="Updated" value={formatVerificationTs(row.updatedAt)} />
+          <DetailRow label="Member status" value={formatCurrentMemberStatus(row)} />
+          <DetailRow label="Approved" value={formatVerificationTs(row.approvedAt)} />
+          <DetailRow label="Rejected" value={formatVerificationTs(row.rejectedAt)} />
+          <DetailRow label="Banned" value={formatVerificationTs(row.bannedAt)} />
+        </div>
+      </details>
       <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
         <Note
           label="Missing required fields"

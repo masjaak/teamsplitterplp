@@ -194,6 +194,13 @@ export const ConvexProvider = ({ children }: { children: unknown }) => children;
 export const useConvexAuth = () => ({ isLoading: scenario === "loading", isAuthenticated: true });
 export const useConvexConnectionState = () => ({ isWebSocketConnected: true, hasInflightRequests: false });
 export const useConvexQuery = useQuery;
+// Object-form query hook (member verification); same fixture lookup, status-wrapped.
+export function useQuery_experimental({ query, args }: { query: unknown; args: unknown }) {
+  if (scenario === "loading" || args === "skip") return { status: "pending", data: undefined };
+  const name = getFunctionName(query as never);
+  if (scenario === "error") return { status: "error", error: new Error(`fixture query failed: ${name}`) };
+  return { status: "success", data: fixtures[name] };
+}
 export function usePaginatedQuery(ref: unknown, args: unknown) {
   const page = useQuery(ref, args) as { items?: unknown[]; page?: unknown[] } | unknown[] | undefined;
   const results = Array.isArray(page) ? page : (page?.page ?? page?.items ?? []);
