@@ -17,6 +17,7 @@ import { TournamentActivityTab } from "./tabs/TournamentActivityTab";
 import { TournamentLifecycleHeader } from "./components/TournamentLifecycleHeader";
 import { TournamentFormatTab } from "./tabs/TournamentFormatTab";
 import { TournamentReadinessRail } from "./TournamentReadinessRail";
+import { TournamentWorkspaceHeader } from "./TournamentWorkspaceHeader";
 import { TournamentWorkspaceNavigation, type TournamentTab } from "./TournamentWorkspaceNavigation";
 import type { TournamentData } from "./model/types";
 
@@ -99,13 +100,14 @@ function TournamentDetailContent({
       title={data.tournament.name}
       subtitle={`Room ${data.room.roomCode} · ${data.room.title}`}
     >
-      <div className="space-y-5">
-        <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
-          <Link to="/admin/tournaments" className="hover:text-[var(--ink)]">
-            Tournament Management
-          </Link>{" "}
-          / {data.tournament.name}
-        </nav>
+      <div className="space-y-5 font-['PLP_Member_Interface']">
+        <TournamentWorkspaceHeader
+          name={data.tournament.name}
+          roomCode={data.room.roomCode}
+          roomTitle={data.room.title}
+          participantMode={data.tournament.participantMode}
+          formatPreset={data.tournament.formatPreset}
+        />
         <TournamentLifecycleHeader data={data} />
         <TournamentReadinessRail data={data} />
         <TournamentWorkspaceNavigation tournamentId={tournamentId} currentTab={tab} />

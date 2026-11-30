@@ -41,6 +41,14 @@ function setup(initial?: never) {
 // Draft board: starts with everyone unassigned; move by tapping a player then a team; publish
 // stays disabled while blockers remain.
 describe("TeamDraftBoard", () => {
+  it("follows the V01.1 Team Balancer chrome (FEWF6): Pembagian tim heading and unpublished note", () => {
+    setup();
+    expect(screen.getByRole("heading", { level: 3, name: "Pembagian tim" })).toBeTruthy();
+    const note = screen.getByRole("note");
+    expect(note.textContent).toContain("Preview belum dipublikasikan");
+    expect(note.textContent).toContain("Menyimpan draft tidak mengunci atau menerbitkan tim.");
+  });
+
   it("starts with an unassigned pool and moves a player into a team", () => {
     const { onSave } = setup();
     expect(screen.getByText("4 pemain eligible belum masuk team.")).toBeTruthy();

@@ -14,23 +14,24 @@ const TAB_LABELS: { id: AdminTab; label: string }[] = [
 
 export function TabBar({ tab, onChange }: { tab: AdminTab; onChange: (t: AdminTab) => void }) {
   return (
-    <div className="flex flex-wrap gap-1.5 border-b border-[var(--line)] pb-1">
+    <nav aria-label="Bagian database member" className="flex flex-wrap gap-2">
       {TAB_LABELS.map((t) => (
         <button
           key={t.id}
           type="button"
           onClick={() => onChange(t.id)}
+          aria-pressed={tab === t.id}
           className={
-            "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors " +
+            "inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold transition-colors " +
             (tab === t.id
-              ? "bg-[var(--ink)] text-[var(--surface)]"
-              : "text-[var(--ink-muted)] hover:bg-[var(--surface-frame)] hover:text-[var(--ink)]")
+              ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+              : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-subtle)]")
           }
         >
           {t.label}
         </button>
       ))}
-    </div>
+    </nav>
   );
 }
 

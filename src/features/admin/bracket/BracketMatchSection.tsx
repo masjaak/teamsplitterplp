@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { getAdminToken } from "@/lib/admin-auth";
 import { TournamentPanel } from "./TournamentBracketPanel";
+import { AdminNote, AdminPageHeader } from "@/features/admin/shared/AdminPage";
 
 type SourceMode = "tournament" | "legacy";
 
@@ -51,24 +52,20 @@ export function BracketMatchContent() {
 
   return (
     <AdminShell currentPath="/admin/bracket-match">
-      <div className="mx-auto max-w-6xl space-y-5">
-        <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
-          <Link to="/admin">Dashboard</Link> / Bracket Match
-        </nav>
-        <section className="soft-card p-4 sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-semibold">Sumber Bracket</h2>
-              <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                Tournament Aktif memakai stage tournament. Bracket Legacy membuka bracket
-                room-scoped lama tanpa mengubah engine-nya.
-              </p>
-            </div>
-            <SoftSelect value={source} onValueChange={handleSourceChange} className="min-w-[200px]">
-              <SoftSelectItem value="tournament">Tournament Aktif</SoftSelectItem>
-              <SoftSelectItem value="legacy">Bracket Legacy</SoftSelectItem>
-            </SoftSelect>
-          </div>
+      <div className="space-y-6 font-['PLP_Member_Interface']">
+        <AdminPageHeader title="Bracket Match" />
+        <section className="grid gap-1.5">
+          <label htmlFor="bracket-source" className="text-sm font-semibold text-[var(--ink)]">
+            Sumber bracket
+          </label>
+          <SoftSelect id="bracket-source" value={source} onValueChange={handleSourceChange}>
+            <SoftSelectItem value="tournament">Tournament Aktif</SoftSelectItem>
+            <SoftSelectItem value="legacy">Bracket Legacy</SoftSelectItem>
+          </SoftSelect>
+          <p className="text-sm text-[var(--ink-secondary)]">
+            Tournament Aktif memakai stage tournament. Bracket Legacy membuka bracket room-scoped
+            lama tanpa mengubah engine-nya.
+          </p>
         </section>
 
         {source === "tournament" && (
@@ -90,6 +87,9 @@ export function BracketMatchContent() {
             onSelectRoom={setLegacyRoomCode}
           />
         )}
+        <AdminNote title="Hasil dan jadwal terpisah">
+          Hasil dan jadwal disimpan terpisah. Tinjau match yang dipilih sebelum mengubahnya.
+        </AdminNote>
       </div>
     </AdminShell>
   );
