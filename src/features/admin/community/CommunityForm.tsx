@@ -2,14 +2,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useConvex, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { toast } from "sonner";
-import { Crown, Image as ImgIcon, Plus, Trash2, Upload } from "lucide-react";
+import { Crown, Plus } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ADMIN_TAB,
+  ADMIN_TAB_LIST,
+  ADMIN_TAB_PANEL,
+  AdminNote,
+  AdminPageHeader,
+} from "../shared/AdminPage";
 import { getAdminToken } from "@/lib/admin-auth";
 import { logCommunityImageUploadStep, uploadCommunityImage } from "@/lib/community-image-upload";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { ChampionShowcaseSlideEditor } from "./components/ChampionShowcaseSlideEditor";
 import { CommunitySettingsFields } from "./components/CommunitySettingsFields";
+import { HeroBannerSection } from "./components/HeroBannerSection";
 import { EmptySliderState } from "./components/SlidePreview";
 import {
   isSeason3Showcase,
@@ -342,14 +351,22 @@ export function CommunityForm({
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <header>
-        <p className="eyebrow">Admin Panel</p>
-        <h1 className="hero-display-md mt-1">Community Settings</h1>
-        <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-          Kelola konten homepage user: hero, intro, sosial, dan champion showcase slider.
-        </p>
-      </header>
+    <Tabs defaultValue="identity" className="mx-auto max-w-3xl space-y-6">
+      <AdminPageHeader
+        title="Community Settings"
+        description="Kelola konten homepage user: hero, intro, sosial, dan champion showcase slider."
+      />
+      <TabsList className={ADMIN_TAB_LIST} aria-label="Bagian Community Settings">
+        <TabsTrigger value="identity" className={ADMIN_TAB}>
+          Identitas &amp; sosial
+        </TabsTrigger>
+        <TabsTrigger value="hero" className={ADMIN_TAB}>
+          Hero banner
+        </TabsTrigger>
+        <TabsTrigger value="champion" className={ADMIN_TAB}>
+          Champion showcase
+        </TabsTrigger>
+      </TabsList>
 
       {settings === undefined && slowLoading && (
         <div className="soft-card p-5 text-sm text-[var(--ink-secondary)]">
@@ -357,308 +374,285 @@ export function CommunityForm({
         </div>
       )}
 
-      <section className="soft-card p-5 sm:p-6">
-        <h2 className="text-base font-bold text-[var(--ink)]">Hero Banner</h2>
-        <p className="mt-1 text-xs text-[var(--ink-muted)]">
-          Banner paling atas di homepage user. Ratio 16:9, max 5MB.
-        </p>
-        {settings?.heroImageUrl ? (
-          <div className="relative mt-3 aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--line)]">
-            <img
-              src={settings.heroImageUrl}
-              alt="Hero banner"
-              className="h-full w-full object-cover"
-            />
-            <button
-              type="button"
-              onClick={async () => {
-                if (!confirm("Hapus hero banner?")) return;
-                try {
-                  await clearHeroImage({});
-                  toast.success("Hero banner dihapus.");
-                } catch (error) {
-                  toast.error(extractErrorMessage(error, "Gagal hapus hero banner."));
-                }
-              }}
-              className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-red-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Hapus
-            </button>
-          </div>
-        ) : (
-          <div className="mt-3 flex aspect-[16/9] w-full items-center justify-center rounded-xl border-2 border-dashed border-[var(--line)] bg-[var(--surface-frame)] text-[var(--ink-muted)]">
-            <ImgIcon className="h-8 w-8" />
-          </div>
-        )}
-        <label className="soft-button-secondary mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2">
-          <Upload className="h-4 w-4" />
-          <span>Upload Hero Banner</span>
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            disabled={busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void handleHeroUpload(file);
-              event.target.value = "";
-            }}
-          />
-        </label>
-      </section>
+      <TabsContent value="hero" forceMount className={ADMIN_TAB_PANEL}>
+        <HeroBannerSection
+          imageUrl={settings?.heroImageUrl}
+          busy={busy}
+          onClear={async () => {
+            await clearHeroImage({});
+          }}
+          onUpload={handleHeroUpload}
+        />
+      </TabsContent>
 
-      <CommunitySettingsFields
-        introText={introText}
-        onIntroTextChange={setIntroText}
-        sosmed={sosmed}
-        onSosmedChange={handleSosmedChange}
-        whatsapp={whatsapp}
-        onWhatsappChange={setWhatsapp}
-      />
+      <TabsContent value="identity" forceMount className={`space-y-6 ${ADMIN_TAB_PANEL}`}>
+        <CommunitySettingsFields
+          introText={introText}
+          onIntroTextChange={setIntroText}
+          sosmed={sosmed}
+          onSosmedChange={handleSosmedChange}
+          whatsapp={whatsapp}
+          onWhatsappChange={setWhatsapp}
+        />
 
-      <section className="soft-card p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-[var(--ink)]">Champion Showcase Slider</h2>
-            <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              Menggantikan card champion statis di bawah homepage. Hanya showcase aktif + punya
-              image yang tampil.
-            </p>
-          </div>
+        <div className="sticky bottom-20 sm:bottom-4">
           <button
             type="button"
-            onClick={() => void handleCreateChampionSlide()}
-            className="soft-button-secondary inline-flex items-center gap-2"
+            onClick={() => void handleSave()}
+            disabled={busy}
+            className="soft-button-primary w-full disabled:opacity-50"
           >
-            <Plus className="h-4 w-4" />
-            Tambah Showcase
+            {busy ? "Nyimpen..." : "Simpan Intro dan Sosmed"}
           </button>
         </div>
+      </TabsContent>
 
-        {diagnosticsEnabled && (
-          <div
-            className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs"
-            aria-live="polite"
-          >
-            <h3 className="font-bold text-[var(--ink)]">Season 3 Banner upload diagnostic</h3>
-            <p className="mt-1">Stage: {diagnostic.stage}</p>
-            <p>
-              Stable ID: {diagnostic.showcaseId ?? season3Showcase?.id ?? season3CreatedId ?? "—"}
-            </p>
-            {settings === undefined ? (
-              <p className="mt-1">Waiting for authenticated Season 3 admin readback.</p>
-            ) : !season3Showcase ? (
-              <p className="mt-1 font-semibold" role="status">
-                SEASON_3_RECORD_MISSING
+      <TabsContent value="champion" forceMount className={`space-y-4 ${ADMIN_TAB_PANEL}`}>
+        <section className="soft-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-[var(--ink)]">Champion Showcase Slider</h2>
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                Menggantikan card champion statis di bawah homepage. Hanya showcase aktif + punya
+                image yang tampil.
               </p>
-            ) : (
-              <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
-                <p>Season: {season3Showcase.seasonLabel}</p>
-                <p>Active: {season3Showcase.isActive ? "YES" : "NO"}</p>
-                <p>Desktop image exists: {season3Showcase.imageUrl ? "YES" : "NO"}</p>
-                <p>Mobile image exists: {season3Showcase.mobileImageUrl ? "YES" : "NO"}</p>
-              </div>
-            )}
-            <p>imageStorageId exists: {diagnostic.imageStorageIdExists ? "YES" : "NO"}</p>
-            {(diagnostic.errorMessage ?? season3CreateError) && (
-              <p className="mt-2 text-red-700" role="alert">
-                {diagnostic.errorMessage ?? season3CreateError}
-              </p>
-            )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCreateChampionSlide()}
+              className="soft-button-secondary inline-flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              Tambah Showcase
+            </button>
           </div>
-        )}
 
-        {settings && settings.championShowcases.length > 0 ? (
-          <div className="mt-4 space-y-4">
-            {settings.championShowcases.map((slide, index) => (
-              <ChampionShowcaseSlideEditor
-                key={slide.id}
-                slide={slide}
-                isFirst={index === 0}
-                isLast={index === settings.championShowcases.length - 1}
-                onSave={async (patch) => {
-                  await updateChampionShowcaseSlide({ id: slide.id, ...patch });
-                }}
-                onDelete={async () => {
-                  await deleteChampionShowcaseSlide({ id: slide.id });
-                }}
-                onUpload={async (file, target, baselineUpdatedAt) => {
-                  const trackedBanner =
-                    diagnosticsEnabled && season3Showcase?.id === slide.id && target === "desktop";
-                  const storageId = trackedBanner
-                    ? await uploadCommunityImage(
-                        file,
-                        () => generateUploadUrl({}),
-                        undefined,
-                        (stage, error) => {
-                          reportSeason3Stage(
-                            stage,
-                            error
-                              ? safeDiagnosticError(
-                                  error,
-                                  stage === "UPLOAD_URL_FAILED"
-                                    ? "Upload URL request failed."
-                                    : "Storage upload failed.",
-                                  adminRole,
-                                  canCommunitySettings,
-                                )
-                              : stage.endsWith("FAILED")
+          {diagnosticsEnabled && (
+            <div
+              className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs"
+              aria-live="polite"
+            >
+              <h3 className="font-bold text-[var(--ink)]">Season 3 Banner upload diagnostic</h3>
+              <p className="mt-1">Stage: {diagnostic.stage}</p>
+              <p>
+                Stable ID: {diagnostic.showcaseId ?? season3Showcase?.id ?? season3CreatedId ?? "—"}
+              </p>
+              {settings === undefined ? (
+                <p className="mt-1">Waiting for authenticated Season 3 admin readback.</p>
+              ) : !season3Showcase ? (
+                <p className="mt-1 font-semibold" role="status">
+                  SEASON_3_RECORD_MISSING
+                </p>
+              ) : (
+                <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
+                  <p>Season: {season3Showcase.seasonLabel}</p>
+                  <p>Active: {season3Showcase.isActive ? "YES" : "NO"}</p>
+                  <p>Desktop image exists: {season3Showcase.imageUrl ? "YES" : "NO"}</p>
+                  <p>Mobile image exists: {season3Showcase.mobileImageUrl ? "YES" : "NO"}</p>
+                </div>
+              )}
+              <p>imageStorageId exists: {diagnostic.imageStorageIdExists ? "YES" : "NO"}</p>
+              {(diagnostic.errorMessage ?? season3CreateError) && (
+                <p className="mt-2 text-red-700" role="alert">
+                  {diagnostic.errorMessage ?? season3CreateError}
+                </p>
+              )}
+            </div>
+          )}
+
+          {settings && settings.championShowcases.length > 0 ? (
+            <div className="mt-4 space-y-4">
+              {settings.championShowcases.map((slide, index) => (
+                <ChampionShowcaseSlideEditor
+                  key={slide.id}
+                  slide={slide}
+                  isFirst={index === 0}
+                  isLast={index === settings.championShowcases.length - 1}
+                  onSave={async (patch) => {
+                    await updateChampionShowcaseSlide({ id: slide.id, ...patch });
+                  }}
+                  onDelete={async () => {
+                    await deleteChampionShowcaseSlide({ id: slide.id });
+                  }}
+                  onUpload={async (file, target, baselineUpdatedAt) => {
+                    const trackedBanner =
+                      diagnosticsEnabled &&
+                      season3Showcase?.id === slide.id &&
+                      target === "desktop";
+                    const storageId = trackedBanner
+                      ? await uploadCommunityImage(
+                          file,
+                          () => generateUploadUrl({}),
+                          undefined,
+                          (stage, error) => {
+                            reportSeason3Stage(
+                              stage,
+                              error
                                 ? safeDiagnosticError(
-                                    new Error(
-                                      stage === "UPLOAD_URL_FAILED"
-                                        ? "Upload URL was not received."
-                                        : "Storage did not return a valid storage ID.",
-                                    ),
-                                    "Upload failed.",
+                                    error,
+                                    stage === "UPLOAD_URL_FAILED"
+                                      ? "Upload URL request failed."
+                                      : "Storage upload failed.",
                                     adminRole,
                                     canCommunitySettings,
                                   )
-                                : null,
-                            { showcaseId: slide.id },
-                          );
-                        },
-                      )
-                    : await uploadImage(file);
-                  try {
-                    if (trackedBanner) {
-                      reportSeason3Stage("UPDATE_MUTATION_STARTED", null, { showcaseId: slide.id });
-                    }
-                    await updateChampionShowcaseSlide({
-                      id: slide.id,
-                      ...(target === "desktop"
-                        ? { imageStorageId: storageId }
-                        : { mobileImageStorageId: storageId }),
-                    });
-                    logCommunityImageUploadStep(
-                      "update-mutation",
-                      "PASS",
-                      "CHAMPION_SHOWCASE_UPDATE_SUCCEEDED",
-                    );
-                    if (trackedBanner) {
-                      reportSeason3Stage("UPDATE_MUTATION_SUCCESS", null, { showcaseId: slide.id });
-                    }
-                  } catch (error) {
-                    if (trackedBanner) {
-                      reportSeason3Stage(
-                        "UPDATE_MUTATION_FAILED",
-                        safeDiagnosticError(
-                          error,
-                          "Penyimpanan data gambar gagal.",
-                          adminRole,
-                          canCommunitySettings,
-                        ),
-                        { showcaseId: slide.id },
-                      );
-                    }
-                    logCommunityImageUploadStep(
-                      "update-mutation",
-                      "FAIL",
-                      "CHAMPION_SHOWCASE_UPDATE_FAILED",
-                      extractErrorMessage(error, "Penyimpanan data gambar gagal."),
-                    );
-                    throw error;
-                  }
-                  if (trackedBanner) {
-                    let readbackStorageIdExists: boolean | undefined;
+                                : stage.endsWith("FAILED")
+                                  ? safeDiagnosticError(
+                                      new Error(
+                                        stage === "UPLOAD_URL_FAILED"
+                                          ? "Upload URL was not received."
+                                          : "Storage did not return a valid storage ID.",
+                                      ),
+                                      "Upload failed.",
+                                      adminRole,
+                                      canCommunitySettings,
+                                    )
+                                  : null,
+                              { showcaseId: slide.id },
+                            );
+                          },
+                        )
+                      : await uploadImage(file);
                     try {
-                      const token = getAdminToken();
-                      if (!token) throw new Error("Admin session expired before readback.");
-                      const readback = await convex.query(api.community.getAdminCommunitySettings, {
-                        adminToken: token,
+                      if (trackedBanner) {
+                        reportSeason3Stage("UPDATE_MUTATION_STARTED", null, {
+                          showcaseId: slide.id,
+                        });
+                      }
+                      await updateChampionShowcaseSlide({
+                        id: slide.id,
+                        ...(target === "desktop"
+                          ? { imageStorageId: storageId }
+                          : { mobileImageStorageId: storageId }),
                       });
-                      const persisted = readback.championShowcases.find(
-                        (item) => item.id === slide.id,
+                      logCommunityImageUploadStep(
+                        "update-mutation",
+                        "PASS",
+                        "CHAMPION_SHOWCASE_UPDATE_SUCCEEDED",
                       );
-                      readbackStorageIdExists = persisted?.hasImageStorageId === true;
-                      if (!persisted?.hasImageStorageId || !persisted.imageUrl) {
-                        throw new Error(
-                          "Persistence/normalization: Season 3 imageStorageId is missing from admin readback.",
+                      if (trackedBanner) {
+                        reportSeason3Stage("UPDATE_MUTATION_SUCCESS", null, {
+                          showcaseId: slide.id,
+                        });
+                      }
+                    } catch (error) {
+                      if (trackedBanner) {
+                        reportSeason3Stage(
+                          "UPDATE_MUTATION_FAILED",
+                          safeDiagnosticError(
+                            error,
+                            "Penyimpanan data gambar gagal.",
+                            adminRole,
+                            canCommunitySettings,
+                          ),
+                          { showcaseId: slide.id },
                         );
                       }
-                      reportSeason3Stage("ADMIN_READBACK_SUCCESS", null, {
-                        showcaseId: slide.id,
-                        imageStorageIdExists: true,
-                        baselineUpdatedAt,
-                      });
-                    } catch (error) {
-                      reportSeason3Stage(
-                        "ADMIN_READBACK_FAILED",
-                        safeDiagnosticError(
-                          error,
-                          "Authenticated admin readback failed.",
-                          adminRole,
-                          canCommunitySettings,
-                        ),
-                        {
-                          showcaseId: slide.id,
-                          ...(readbackStorageIdExists !== undefined
-                            ? { imageStorageIdExists: readbackStorageIdExists }
-                            : {}),
-                          baselineUpdatedAt,
-                        },
+                      logCommunityImageUploadStep(
+                        "update-mutation",
+                        "FAIL",
+                        "CHAMPION_SHOWCASE_UPDATE_FAILED",
+                        extractErrorMessage(error, "Penyimpanan data gambar gagal."),
                       );
                       throw error;
                     }
-                  }
-                  return storageId;
-                }}
-                onFileSelected={
-                  diagnosticsEnabled && season3Showcase?.id === slide.id
-                    ? (file, showcaseId, imageStorageIdExists, baselineUpdatedAt) => {
-                        reportSeason3Stage("FILE_SELECTED", null, {
-                          showcaseId,
-                          imageStorageIdExists,
+                    if (trackedBanner) {
+                      let readbackStorageIdExists: boolean | undefined;
+                      try {
+                        const token = getAdminToken();
+                        if (!token) throw new Error("Admin session expired before readback.");
+                        const readback = await convex.query(
+                          api.community.getAdminCommunitySettings,
+                          {
+                            adminToken: token,
+                          },
+                        );
+                        const persisted = readback.championShowcases.find(
+                          (item) => item.id === slide.id,
+                        );
+                        readbackStorageIdExists = persisted?.hasImageStorageId === true;
+                        if (!persisted?.hasImageStorageId || !persisted.imageUrl) {
+                          throw new Error(
+                            "Persistence/normalization: Season 3 imageStorageId is missing from admin readback.",
+                          );
+                        }
+                        reportSeason3Stage("ADMIN_READBACK_SUCCESS", null, {
+                          showcaseId: slide.id,
+                          imageStorageIdExists: true,
                           baselineUpdatedAt,
                         });
-                        if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
-                          setDiagnostic((current) => ({
-                            ...current,
-                            errorMessage: "File harus berupa gambar berukuran maksimal 5MB.",
-                          }));
-                        }
+                      } catch (error) {
+                        reportSeason3Stage(
+                          "ADMIN_READBACK_FAILED",
+                          safeDiagnosticError(
+                            error,
+                            "Authenticated admin readback failed.",
+                            adminRole,
+                            canCommunitySettings,
+                          ),
+                          {
+                            showcaseId: slide.id,
+                            ...(readbackStorageIdExists !== undefined
+                              ? { imageStorageIdExists: readbackStorageIdExists }
+                              : {}),
+                            baselineUpdatedAt,
+                          },
+                        );
+                        throw error;
                       }
-                    : undefined
-                }
-                onBannerImageRendered={
-                  diagnosticsEnabled && season3Showcase?.id === slide.id
-                    ? handleSeason3BannerRendered
-                    : undefined
-                }
-                onBannerImageFailed={
-                  diagnosticsEnabled && season3Showcase?.id === slide.id
-                    ? handleSeason3BannerFailed
-                    : undefined
-                }
-                onToggle={async (isActive) => {
-                  await toggleChampionShowcaseSlide({ id: slide.id, isActive });
-                }}
-                onMove={async (direction) => {
-                  const ids = moveIds(settings.championShowcases, slide.id, direction);
-                  if (!ids) return;
-                  await reorderChampionShowcaseSlides({ ids });
-                }}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptySliderState
-            icon={<Crown className="h-5 w-5" />}
-            title="Belum ada champion showcase slide."
-            body="Tambah season juara dulu, lalu upload image dan aktifkan kalau sudah siap tampil."
-          />
-        )}
-      </section>
-
-      <div className="sticky bottom-20 sm:bottom-4">
-        <button
-          type="button"
-          onClick={() => void handleSave()}
-          disabled={busy}
-          className="soft-button-primary w-full disabled:opacity-50"
-        >
-          {busy ? "Nyimpen..." : "Simpan Intro dan Sosmed"}
-        </button>
-      </div>
-    </div>
+                    }
+                    return storageId;
+                  }}
+                  onFileSelected={
+                    diagnosticsEnabled && season3Showcase?.id === slide.id
+                      ? (file, showcaseId, imageStorageIdExists, baselineUpdatedAt) => {
+                          reportSeason3Stage("FILE_SELECTED", null, {
+                            showcaseId,
+                            imageStorageIdExists,
+                            baselineUpdatedAt,
+                          });
+                          if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+                            setDiagnostic((current) => ({
+                              ...current,
+                              errorMessage: "File harus berupa gambar berukuran maksimal 5MB.",
+                            }));
+                          }
+                        }
+                      : undefined
+                  }
+                  onBannerImageRendered={
+                    diagnosticsEnabled && season3Showcase?.id === slide.id
+                      ? handleSeason3BannerRendered
+                      : undefined
+                  }
+                  onBannerImageFailed={
+                    diagnosticsEnabled && season3Showcase?.id === slide.id
+                      ? handleSeason3BannerFailed
+                      : undefined
+                  }
+                  onToggle={async (isActive) => {
+                    await toggleChampionShowcaseSlide({ id: slide.id, isActive });
+                  }}
+                  onMove={async (direction) => {
+                    const ids = moveIds(settings.championShowcases, slide.id, direction);
+                    if (!ids) return;
+                    await reorderChampionShowcaseSlides({ ids });
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptySliderState
+              icon={<Crown className="h-5 w-5" />}
+              title="Belum ada champion showcase slide."
+              body="Tambah season juara dulu, lalu upload image dan aktifkan kalau sudah siap tampil."
+            />
+          )}
+        </section>
+        <AdminNote title="Bukti upload">
+          Periksa preview setelah gambar selesai diunggah dan disimpan.
+        </AdminNote>
+      </TabsContent>
+    </Tabs>
   );
 }

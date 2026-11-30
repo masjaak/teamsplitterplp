@@ -1,5 +1,13 @@
 import type { CSSProperties, ReactNode } from "react";
 
+/** V01.1 section tabs: wrapping pill buttons, for use with the house Tabs. */
+export const ADMIN_TAB_LIST = "h-auto flex-wrap justify-start gap-3 bg-transparent p-0";
+export const ADMIN_TAB =
+  "min-h-11 rounded-2xl border border-[var(--line)] bg-[var(--surface-subtle)] px-4 text-sm font-semibold text-[var(--ink)] data-[state=active]:bg-[var(--surface)]";
+
+/** Pair with forceMount: panels stay mounted, so unsaved editor state survives a tab switch. */
+export const ADMIN_TAB_PANEL = "mt-0 data-[state=inactive]:hidden";
+
 /** V01.1 page title block: the shell owns breadcrumb/h1, the page owns its h2. */
 export function AdminPageHeader({
   title,
@@ -28,7 +36,10 @@ export function AdminPageHeader({
 /** Subtle guidance block used under V01.1 tables ("Readiness", "Identitas tetap", …). */
 export function AdminNote({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <aside role="note" className="rounded-md bg-[var(--surface-subtle)] p-4 text-sm text-[var(--ink)]">
+    <aside
+      role="note"
+      className="rounded-md bg-[var(--surface-subtle)] p-4 text-sm text-[var(--ink)]"
+    >
       <p className="font-semibold">{title}</p>
       <div className="mt-1">{children}</div>
     </aside>
