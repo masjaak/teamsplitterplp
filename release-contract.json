@@ -30,7 +30,7 @@
     "requiredMarkers": [
       "data-landing-v3-structure=\"true\"",
       "<HallPortal",
-      "<CommunityEditorial />",
+      "<CommunityEditorial",
       "<LandingActivityCards",
       "<LandingPhotoStories",
       "<CommunityMap",

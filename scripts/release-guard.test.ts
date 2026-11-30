@@ -211,13 +211,16 @@ describe("PLP release guard", () => {
     ).toThrow("canonical PublicLanding");
   });
 
-  it("checks public markers across the composed landing owners", () => {
+  it.each([
+    "<CommunityEditorial />",
+    "<CommunityEditorial image={communityImage} />",
+    "<CommunityEditorial\n image={image}\n/>",
+  ])("checks public markers with component props: %s", (editorial) => {
     expect(() =>
       assertPublicSourceContract({
         routeSource:
           'import { PublicLanding } from "@/components/PublicLanding"; return <PublicLanding />',
-        componentSource:
-          'data-landing-v3-structure="true" <HallPortal heroContent={<LandingHeroIntro />} navigation={nav} /> <CommunityEditorial /> <LandingActivityCards collection={activity} /> <LandingPhotoStories collection={photos} /> <CommunityMap preview={map} />',
+        componentSource: `data-landing-v3-structure="true" <HallPortal heroContent={<LandingHeroIntro />} navigation={nav} /> ${editorial} <LandingActivityCards collection={activity} /> <LandingPhotoStories collection={photos} /> <CommunityMap preview={map} />`,
         componentSources: [
           "<LandingChampions slides={slides} /> <MerchandiseEditorial products={products} /> <EditorialReviews reviews={reviews} /> <FinalCta /> <PublicFooter /> Selesai urusan. BESOK SIBUK LAGI.",
         ],
@@ -226,6 +229,22 @@ describe("PLP release guard", () => {
       }),
     ).not.toThrow();
   });
+
+  it.each(["", "<CommunityEditorialOther />"])(
+    "rejects absent or lookalike editorial components: %s",
+    (editorial) => {
+      expect(() =>
+        assertPublicSourceContract({
+          routeSource:
+            'import { PublicLanding } from "@/components/PublicLanding"; return <PublicLanding />',
+          componentSource: `data-landing-v3-structure="true" <HallPortal /> ${editorial}`,
+          componentSources: [],
+          stylesheet: "",
+          legacyPaths: [],
+        }),
+      ).toThrow("missing public marker <CommunityEditorial");
+    },
+  );
 
   it("accepts a complete frontend, backend, schema, and generated API feature chain", () => {
     const files = {

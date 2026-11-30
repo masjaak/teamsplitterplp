@@ -1,5 +1,30 @@
 # HANDOFF_CURRENT.md
 
+## Release C release gate / DEV access follow-up (2026-11-30, Codex) — IN PROGRESS
+- Admin checkpoint `6731af1` committed and pushed to canonical. First complete gate
+  attempt passed steps 1–9 (4852 tests, production build, artifact, public visual,
+  Hermes isolation, 29 routes, 52-route smoke, diff) but FAILED the final guard.
+- Proven guard defect: it required literal `<CommunityEditorial />`; the existing
+  media implementation renders `<CommunityEditorial image={communityImage} />`.
+  Regression failed first for props/multiline props. Minimal guard correction accepts
+  tag attributes and requires a JSX name boundary; absent/lookalike names still fail.
+  Guard/runner tests 31/31 PASS; real source/dependency projection passes. Full suite
+  4856/4856 PASS. Final clean release:check must still pass before P0 deployment.
+- Repaired canonical **Preview only** Vercel bindings: nine public DEV values from
+  the approved Member preview plus the existing runtime-enable flag, validated by
+  the environment guard (DEV Supabase and Clerk test). No production env changed.
+  Preview `dpl_6yPaDTp99DSmGfchRnztdkdJGL1b` from 6731af1 is READY:
+  `https://teamsplitterplp-dzybd2r7m-masjaaks-projects.vercel.app`.
+- Owner authorized test identity DaddyMissWar. Supplied screenshot confirms login
+  on PRODUCTION `/home` in the other "PLP Release C squad upload" browser space,
+  not the DEV preview in space 9. Correct DEV login requested; no production test
+  mutation, auth bypass or session extraction. Preserve the other browser space.
+- P0 database migration remains unapplied by this workstream. Latest production
+  definition still reads the snapshot; anonymous RPC verified 995 signed members,
+  active rooms 0, seasons 12 at inspection. Live SELECT output was 1000/5/10 earlier;
+  compare fresh data after deployment rather than treating these as fixed expectations.
+  Exact pre-change function rollback saved locally in `/private/tmp/plp-summary-prod-rollback.sql`.
+
 ## Release C Admin continuation (2026-11-30, Codex) — IMPLEMENTED LOCALLY, NOT DEPLOYED
 - Initial canonical worktree was clean and local/remote HEAD both `130162b`; the
   squad logo fix was preserved. Concurrent storage follow-up commits `32559f4` and

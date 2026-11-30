@@ -96,6 +96,19 @@ their presence alone does not authorize invented backend behavior.
 
 ## Admin batch evidence
 
+- Checkpoint committed/pushed: `6731af1`. Canonical Preview now READY as
+  `dpl_6yPaDTp99DSmGfchRnztdkdJGL1b`, with nine validated public DEV bindings scoped
+  only to the canonical Preview branch. No production environment values changed.
+- First final release:check passed steps 1–9 and FAILED the last guard: the exact
+  `<CommunityEditorial />` marker rejected the already-existing `image` prop. Fix
+  has red/green props, multiline, absent and lookalike regression cases. Guard/runner
+  tests 31/31 and full suite 4856/4856 PASS; final clean gate pending. This was a harness failure,
+  not a change to public UI or a waived guard.
+- Test identity is DaddyMissWar. Owner screenshot confirms PRODUCTION `/home` in
+  "PLP Release C squad upload", while the controlled acceptance space reaches
+  Vercel SSO for the DEV preview. Correct DEV-space login is pending. No DEV member
+  journey is claimed authenticated from the production screenshot.
+
 - TDD RED: new Tim heading/column contract failed on old UI; new review search
   failed on old UI; browser and Vitest palette assertions failed on old tokens.
 - GREEN: focused Admin tests 28/28; token/architecture/IA guard set 78/78.

@@ -107,7 +107,7 @@ export function assertPublicSourceContract({
   for (const marker of [
     'data-landing-v3-structure="true"',
     "<HallPortal",
-    "<CommunityEditorial />",
+    "<CommunityEditorial",
     "<LandingActivityCards",
     "<LandingPhotoStories",
     "<CommunityMap",
@@ -119,7 +119,10 @@ export function assertPublicSourceContract({
     "Selesai urusan.",
     "BESOK SIBUK LAGI.",
   ]) {
-    if (!composedComponentSource.includes(marker)) {
+    const present = marker.startsWith("<")
+      ? new RegExp(`${marker}(?=[\\s/>])`).test(composedComponentSource)
+      : composedComponentSource.includes(marker);
+    if (!present) {
       fail(`FAIL CLOSED: missing public marker ${marker}`);
     }
   }
