@@ -1,4 +1,5 @@
 import { TournamentGenerationPreview } from "./TournamentGenerationPreview";
+import { teamCountGuidance } from "./team-count-guidance";
 import { TeamDetailsEditor } from "./TeamDetailsEditor";
 import type { TeamGenerationPreview } from "./team-generation-types";
 import { Badge } from "@/components/ui/badge";
@@ -188,6 +189,19 @@ export function TournamentTeamReviewSection({
                   Generate Team akan menyimpan assignment tournament secara canonical.
                 </p>
               )}
+              {isV2 &&
+                (() => {
+                  const guidance = teamCountGuidance(
+                    data.teamReadiness?.eligibleParticipantCount ?? 0,
+                    data.room.maxPlayers,
+                    data.tournament.teamSize,
+                  );
+                  return guidance ? (
+                    <p role="status" className="mt-4 text-sm text-amber-800">
+                      {guidance}
+                    </p>
+                  ) : null;
+                })()}
               <Button
                 className="mt-4"
                 onClick={() => void generateTeams()}
