@@ -43,7 +43,9 @@ data, active Squad Clash and permissions must remain compatible.
 | Squad invitation system (main + substitute) | IMPLEMENTED | TESTED (rules 48, integration 19, UI 17) | NOT VERIFIED (authenticated multi-member) | DEPLOYED runtime | DEPLOYED runtime v17 + `dpl_5htu9in7` | `170554a`, `e38e7fe` |
 | PIC management / finalize / admin review gate | IMPLEMENTED (finalize, replace, resend, readiness, admin counts) | TESTED | NOT VERIFIED | DEPLOYED | DEPLOYED | same |
 | Automatic logo optimization (squad) | IMPLEMENTED | TESTED (guards, UI) | NOT VERIFIED on phone | — | DEPLOYED | `src/lib/compress-image.ts` |
-| Actual squad registration E2E | SCRIPT READY | — | BLOCKED: DEV Clerk bot protection | BLOCKED | NOT VERIFIED | `scripts/runtime-squad-invitation-e2e.mjs` |
+| P0 DB connection management (pooler + point reads) | IMPLEMENTED 1112f3d | TESTED (4927, gates 10/10) | n/a | DEPLOYED + overlap test 2400/2400 | DEPLOYED runtime v25, 0 slot errors after 09:32Z | handoff 2026-11-30 P0 |
+| Registration resilience (stale-while-error, draft, ID messages, debounce) | IMPLEMENTED ea27a3f+ | TESTED (focused) | NOT VERIFIED | runtime DEPLOYED | NOT DEPLOYED (next low-traffic window) | handoff 2026-11-30 P0 |
+| Actual squad registration E2E | SCRIPT READY (+ Clerk Testing Token, 97b5938) | — | BLOCKED: owner fills DEV CLERK_SECRET_KEY in `.env.e2e.local` | BLOCKED | NOT VERIFIED | `scripts/runtime-squad-invitation-e2e.mjs` |
 | Pending frontend batch (profile loader, Pengumuman) | IMPLEMENTED | 10/10 gates at e38e7fe | NOT VERIFIED in browser | — | DEPLOYED `dpl_5htu9in7` | handoff |
 | Live statistics P0 | IMPLEMENTED | TESTED (4856 + all ten release gates) | VERIFIED RPC/About/Landing consumer | VERIFIED definition | VERIFIED | `qa/release-c/p0-production/verification.json` |
 | Existing squad logo fix | IMPLEMENTED | NOT STARTED (fresh run) | NOT STARTED (member readback) | DEPLOYED (handoff) | DEPLOYED, frontend confirmed | `d9dbcfd`, handoff |

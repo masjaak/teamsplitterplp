@@ -1,5 +1,35 @@
 # HANDOFF_CURRENT.md
 
+## P0 registration outage — PRODUCTION FIXED (2026-11-30 09:31Z, Claude Code)
+- Actual incident: PROD runtime failed continuously 08:34Z–09:31Z (peak 1,121 errors/min; v23 did NOT
+  fix it; the earlier "30 s per deploy" estimate was wrong). Errors: 53300 "remaining connection slots",
+  "too many clients", CPU Time exceeded, serialization failures. Registration, profile, event reads all failed.
+- Root cause (postgres + function logs): `PostgresStore` loaded WHOLE collections on every request
+  (getMyProfile read all 904 profiles; scheduler read 5,380 jobs) inside serializable transactions. Under
+  Squad Clash traffic reads took 10–14 s, isolates hit CPU limits, up to ~490 isolates x 4 direct
+  connections exhausted max_connections=60 (Micro compute).
+- Fix 1112f3d (release:check 10/10, 4927 tests): point gets by primary key, index lookups via the GIN
+  containment query, full load only for unfiltered scans or after 8 lookups per request; optional Supavisor
+  transaction pooler via secret `PLP_DB_POOLER_HOST` (PROD aws-1-ap-southeast-1, DEV aws-0-ap-southeast-1;
+  port 6543, prepare:false already). Deployed PROD plp-runtime v25 (v24 = secret-set restart) 09:31Z.
+- Verified PROD: 0 slot errors after 09:32Z; public probes 72/72, p50 ~150 ms (was 10 s+); DB backends
+  16 Supavisor + platform, no direct runtime connections. Live `squadclash` (room jd75k5zd..., Open,
+  1 tournament, 2 draft squads, last 08:46Z) untouched.
+- DEV: pooler + fix deployed; deployment-overlap test 2,400/2,400 OK at 40 concurrent during a redeploy,
+  backends capped at 16.
+- Rollback: `supabase secrets unset PLP_DB_POOLER_HOST --remote=suvtgnqkjbafvaqcnpes` (direct connections)
+  and/or redeploy v23 bundle built from 919421f (scratch worktree rollback-v23, sha256 2341d21d...).
+- Remaining PROD noise: a few "CPU Time exceeded"/min from handlers that legitimately scan whole tables
+  (e.g. listMemberPickerOptions over all profiles). Path is not logged; not yet attributed.
+- Canonical after the fix (DEV only, NOT on PROD): ea27a3f runtime client keeps last good query value on
+  transient failure (form no longer wiped by the error boundary) + per-event sessionStorage squad draft +
+  Indonesian "Server sedang sibuk ... (Kode: xxxx)" for transient DB errors; 97b5938 E2E Clerk Testing
+  Token; squad picker search debounced (300 ms, shared `src/hooks/useDebouncedValue.ts`).
+- E2E owner step (once): fill `CLERK_SECRET_KEY=` (DEV sk_test_ from Clerk instance renewing-colt-76) in the
+  gitignored `.env.e2e.local` (already created, chmod 600), then run
+  `node --env-file-if-exists=.env.e2e.local scripts/runtime-squad-invitation-e2e.mjs` with the documented
+  env. The script refuses non-sk_test_ keys.
+
 ## Release C continuation — PRODUCTION (2026-11-30 late, Claude Code)
 - Live: PROD plp-runtime v23 (HEAD of production/plp-canonical), Vercel `dpl_HCtYFa4vydYagNYYZX1uEQmrbKy1`.
   The owner has since created the official event `squadclash` (Open); agents must not modify it.

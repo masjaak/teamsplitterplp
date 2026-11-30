@@ -20,15 +20,7 @@ import { type MemberRowDto } from "./../types";
 import { downloadCsv } from "./../model";
 import { StatusBadge } from "./MemberDatabasePresentation";
 import { DetailDrawer, RowEditDrawer } from "./MemberDrawers";
-
-function useDebouncedValue(value: string, delayMs = 300) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(value), delayMs);
-    return () => window.clearTimeout(timer);
-  }, [delayMs, value]);
-  return debounced;
-}
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 const STATUS_FILTERS: { value: "" | MemberStatus; label: string }[] = [
   { value: "", label: "Semua status" },

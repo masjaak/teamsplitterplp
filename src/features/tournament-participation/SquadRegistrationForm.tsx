@@ -5,6 +5,7 @@ import { useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
 import { CheckSquare, Square } from "@phosphor-icons/react/ssr";
 import { extractErrorMessage } from "@/lib/errors";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { uploadCommunityImage } from "@/lib/community-image-upload";
 import type { MemberPickerOption } from "./types";
 
@@ -146,12 +147,14 @@ export function SquadForm({
     return known;
   });
   const [search, setSearch] = useState("");
+  // Each search loads every profile server-side; one request per pause, not per keystroke.
+  const debouncedSearch = useDebouncedValue(search);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const { user } = useUser();
   const options = useQuery(
     anyApi.tournamentParticipation.listMemberPickerOptions,
-    user ? { clerkUserId: user.id, roomId: roomId as never, search } : "skip",
+    user ? { clerkUserId: user.id, roomId: roomId as never, search: debouncedSearch } : "skip",
   ) as MemberPickerOption[] | undefined;
 
   useEffect(() => {
