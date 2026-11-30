@@ -1,6 +1,7 @@
 // Member Event Hub sections on the room page: My Squad / My Team, own matches,
 // champion and published rosters. Standings and the bracket board stay in
 // TournamentMemberBracketSection, which the page renders right after this.
+import "@/styles/member/event-hub.css";
 import type { MySquad } from "@/features/tournament-participation/SquadRegistrationForm";
 import type {
   MemberTournamentBracket,
@@ -21,7 +22,8 @@ import {
 
 const SQUAD_APPROVAL = {
   draft: "Menunggu konfirmasi pemain",
-  pending: "Menunggu review admin",
+  pending: "Menunggu persetujuan Admin",
+  held: "Ditahan",
   approved: "Disetujui",
   rejected: "Ditolak",
 } as const;
@@ -139,6 +141,8 @@ function MyEntry({
         ? "Selesai"
         : null;
   const mySquad = squad?.eligible ? squad.squad : null;
+  const adminConfirmed =
+    mySquad?.invitations.filter((row) => row.confirmationSource === "admin").length ?? 0;
 
   if (mySquad) {
     return (
@@ -152,7 +156,7 @@ function MyEntry({
           substitutes={mySquad.substitutes.map((row) => row.ingameNickname)}
           invitationStatus={
             mySquad.consentModel === "invitation"
-              ? `${mySquad.readiness.accepted} dari ${mySquad.readiness.total} menerima`
+              ? `${mySquad.readiness.accepted} dari ${mySquad.readiness.total} terkonfirmasi${adminConfirmed ? ` · ${adminConfirmed} dikonfirmasi Admin` : ""}`
               : null
           }
           participation={

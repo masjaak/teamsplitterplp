@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MemberTournamentBracket } from "@/features/tournament-participation/types";
 import {
   capacityLabel,
+  HUB_STATUS_LABEL,
   matchStatusLabel,
   participantProgress,
   registrationModeLabel,
@@ -148,5 +149,13 @@ describe("labels", () => {
     expect(matchStatusLabel("bye")).toBe("Bye");
     expect(matchStatusLabel("scheduled")).toBe("Akan datang");
     expect(matchStatusLabel("mystery")).toBe("mystery");
+  });
+});
+
+describe("global squad review labels", () => {
+  it("shows held and pending review without asking PIC to finalize", () => {
+    expect(HUB_STATUS_LABEL.squad_held).toBe("Squad ditahan Admin.");
+    expect(HUB_STATUS_LABEL.pending_admin_review).toBe("Menunggu persetujuan Admin.");
+    expect(Object.values(HUB_STATUS_LABEL).join(" ")).not.toMatch(/finalisasi PIC/);
   });
 });

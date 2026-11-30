@@ -194,7 +194,7 @@ const STATE_FIXTURE: Row[] = [
     action: "manage_squad",
   },
   {
-    name: "invited main player who accepted, squad not finalized",
+    name: "accepted main player while other invitations remain pending",
     input: {
       signedIn: true,
       summary: summary(),
@@ -205,7 +205,7 @@ const STATE_FIXTURE: Row[] = [
     action: "view_squad",
   },
   {
-    name: "invited substitute who accepted, squad not finalized",
+    name: "accepted substitute while other invitations remain pending",
     input: {
       signedIn: true,
       summary: summary(),
@@ -444,6 +444,17 @@ const STATE_FIXTURE: Row[] = [
     state: "invalid",
     action: null,
   },
+  {
+    name: "held squad preserves role while awaiting admin review",
+    input: {
+      signedIn: true,
+      summary: summary(),
+      squad: squad({ squad: squadRow({ status: "held" as never }) }),
+      hub: unpublished,
+    },
+    state: "squad_held",
+    action: "view_squad",
+  },
 ];
 
 describe("deriveEventHubContext state fixture", () => {
@@ -474,6 +485,7 @@ describe("deriveEventHubContext state fixture", () => {
       "pending_invitation",
       "pending_admin_review",
       "squad_rejected",
+      "squad_held",
       "approved_participant",
       "assigned_team",
       "ongoing",
@@ -524,14 +536,41 @@ describe("deriveEventHubContext details", () => {
 // ---------------------------------------------------------------------------
 const ALLOWED: Record<string, EventHubState[]> = {
   unregistered: ["squad_pic", "pending_invitation", "individual_applicant", "non_participant"],
-  pending_invitation: ["invited_main_player", "invited_substitute", "unregistered"],
-  squad_pic: ["pending_admin_review", "unregistered"],
-  invited_main_player: ["pending_admin_review", "unregistered"],
-  invited_substitute: ["pending_admin_review", "unregistered"],
-  pending_admin_review: ["approved_participant", "squad_rejected", "squad_pic"],
+  pending_invitation: [
+    "invited_main_player",
+    "invited_substitute",
+    "pending_admin_review",
+    "approved_participant",
+    "squad_held",
+    "squad_rejected",
+    "unregistered",
+  ],
+  squad_pic: [
+    "pending_admin_review",
+    "approved_participant",
+    "squad_held",
+    "squad_rejected",
+    "unregistered",
+  ],
+  invited_main_player: [
+    "pending_admin_review",
+    "approved_participant",
+    "squad_held",
+    "squad_rejected",
+    "unregistered",
+  ],
+  invited_substitute: [
+    "pending_admin_review",
+    "approved_participant",
+    "squad_held",
+    "squad_rejected",
+    "unregistered",
+  ],
+  pending_admin_review: ["approved_participant", "squad_rejected", "squad_pic", "squad_held"],
+  squad_held: ["pending_admin_review", "squad_pic", "approved_participant", "squad_rejected"],
   squad_rejected: ["squad_pic", "unregistered"],
   individual_applicant: ["pending_admin_review", "approved_participant", "assigned_team"],
-  approved_participant: ["ongoing"],
+  approved_participant: ["ongoing", "squad_held", "squad_rejected"],
   assigned_team: ["ongoing"],
   ongoing: ["completed"],
   completed: [],
@@ -654,5 +693,102 @@ describe("event hub lifecycle transitions", () => {
   it("rejects an illegal jump in the table", () => {
     expect(ALLOWED.completed).not.toContain("ongoing");
     expect(ALLOWED.unregistered).not.toContain("approved_participant");
+  });
+});
+
+describe("squad invitation dimensions", () => {
+  it.each([
+    ["player", "main_player"],
+    ["substitute", "substitute"],
+  ] as const)("pending %s invitation retains participation type %s", (role, participationType) => {
+    const result = deriveEventHubContext({
+      signedIn: true,
+      summary: summary(),
+      hub: unpublished,
+      squad: squad({ invitations: [invitation(role)] }),
+    });
+    expect(result).toMatchObject({
+      state: "pending_invitation",
+      participationType,
+      invitationStatus: "pending",
+    });
+  });
+
+  it.each(["member", "admin"] as const)(
+    "preserves %s confirmation independently from approval",
+    (confirmationSource) => {
+      const result = deriveEventHubContext({
+        signedIn: true,
+        summary: summary(),
+        hub: unpublished,
+        squad: squad({
+          myProfileId: "a",
+          squad: squadRow({
+            isCaptain: false,
+            status: "pending",
+            invitations: [
+              {
+                profileId: "a",
+                role: "player",
+                status: "accepted",
+                confirmationSource,
+                expiresAt: 1000,
+                displayName: "A",
+              } as never,
+            ],
+          }),
+        }),
+      });
+      expect(result).toMatchObject({
+        state: "pending_admin_review",
+        participationType: "main_player",
+        invitationStatus: "accepted",
+        confirmationSource,
+      });
+    },
+  );
+
+  it("does not invent confirmation for legacy rows without invitations", () => {
+    const result = deriveEventHubContext({
+      signedIn: true,
+      summary: summary(),
+      hub: unpublished,
+      squad: squad({ squad: squadRow({ status: "approved", consentModel: "captain_confirmed" }) }),
+    });
+    expect(result.confirmationSource).toBeUndefined();
+    expect(result.invitationStatus).toBeUndefined();
+  });
+
+  it("held squads cannot acquire competition state", () => {
+    const result = deriveEventHubContext({
+      signedIn: true,
+      summary: summary({ tournamentStatus: "ongoing" }),
+      hub: record({ myParticipantId: null }),
+      squad: squad({ squad: squadRow({ status: "held" as never }) }),
+    });
+    expect(result.state).toBe("squad_held");
+    expect(result.myParticipantId).toBeNull();
+  });
+
+  it("supports hold, resume, approve and reject journeys", () => {
+    const step = (status: string): EventHubInput => ({
+      signedIn: true,
+      summary: summary(),
+      hub: unpublished,
+      squad: squad({ squad: squadRow({ status: status as never }) }),
+    });
+    const states = replay(
+      ["pending", "held", "pending", "approved", "held", "rejected", "draft"].map(step),
+    );
+    expect(states).toEqual([
+      "pending_admin_review",
+      "squad_held",
+      "pending_admin_review",
+      "approved_participant",
+      "squad_held",
+      "squad_rejected",
+      "squad_pic",
+    ]);
+    expectAllowed(states);
   });
 });

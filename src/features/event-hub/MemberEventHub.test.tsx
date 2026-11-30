@@ -155,7 +155,7 @@ describe("MemberEventHub", () => {
     expect(within(card).getByText("Tim Kamu")).toBeTruthy();
     expect(within(card).getByText("Pemain Utama", { selector: "dd" })).toBeTruthy();
     expect(within(card).getByText("Disetujui")).toBeTruthy();
-    expect(within(card).getByText("3 dari 3 menerima")).toBeTruthy();
+    expect(within(card).getByText("3 dari 3 terkonfirmasi")).toBeTruthy();
     expect(within(card).getByText("Peringkat 1 · 3 poin")).toBeTruthy();
     expect(within(card).getByText("Lolos ke babak berikutnya")).toBeTruthy();
     expect(within(card).getByText(/^vs Teh Manis · Sabtu, 6 Jun · 21.00 WIB$/)).toBeTruthy();
@@ -269,5 +269,38 @@ describe("MemberEventHub", () => {
     expect(within(card).getByText("Kopi Susu")).toBeTruthy();
     expect(within(card).getByText("Gold")).toBeTruthy();
     expect(within(card).getByText("1 main · 1 menang · 0 kalah")).toBeTruthy();
+  });
+});
+
+describe("MemberEventHub confirmation provenance", () => {
+  it("labels Admin confirmation without claiming member acceptance", () => {
+    if (!mySquad.eligible || !mySquad.squad) throw new Error("fixture requires squad");
+    const squad = {
+      ...mySquad,
+      squad: {
+        ...mySquad.squad,
+        invitations: [
+          {
+            profileId: "A",
+            role: "player" as const,
+            status: "accepted" as const,
+            confirmationSource: "admin" as const,
+            expiresAt: 1000,
+            displayName: "Nick A",
+          },
+        ],
+      },
+    };
+    render(
+      <MemberEventHub
+        context={context({ confirmationSource: "admin", invitationStatus: "accepted" })}
+        hub={record()}
+        bracket={bracket()}
+        squad={squad}
+      />,
+    );
+    const mine = screen.getByRole("region", { name: "Squad Kamu" });
+    expect(within(mine).getByText("3 dari 3 terkonfirmasi · 1 dikonfirmasi Admin")).toBeTruthy();
+    expect(within(mine).queryByText(/3 dari 3 menerima/)).toBeNull();
   });
 });

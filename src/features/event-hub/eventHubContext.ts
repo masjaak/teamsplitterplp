@@ -1,6 +1,9 @@
 // Member Event Hub context: one pure derivation from authoritative reads.
 // The state fixture and transition table live in eventHubContext.test.ts.
-import type { MySquad } from "@/features/tournament-participation/SquadRegistrationForm";
+import type {
+  InviteStatus,
+  MySquad,
+} from "@/features/tournament-participation/SquadRegistrationForm";
 import type {
   RoomTournamentSummary,
   TournamentParticipationView,
@@ -36,6 +39,7 @@ export type EventHubState =
   | "pending_invitation"
   | "pending_admin_review"
   | "squad_rejected"
+  | "squad_held"
   | "approved_participant"
   | "assigned_team"
   | "ongoing"
@@ -76,6 +80,8 @@ export type EventHubContext = {
   myParticipantId: string | null;
   invitationRole?: "player" | "substitute";
   invitationCount?: number;
+  invitationStatus?: InviteStatus;
+  confirmationSource?: "member" | "admin" | null;
   action: HubAction | null;
   showRegistrationPanel: boolean;
   reason?: string;
@@ -116,7 +122,7 @@ const ACTIONS: Record<HubActionKind, HubAction> = {
 
 const REGISTRATION_PHASE = ["registration_open", "registration_closed", "ready"];
 const KNOWN_TOURNAMENT_STATUS = [...REGISTRATION_PHASE, "ongoing", "completed"];
-const SQUAD_STATUS = ["draft", "pending", "approved", "rejected"];
+const SQUAD_STATUS = ["draft", "pending", "held", "approved", "rejected"];
 const SOLO_STATUS = [
   "guest",
   "missing_profile",
@@ -236,7 +242,16 @@ function fromSquad(
           ? "substitute"
           : null;
     if (!type) return invalid("Member tidak tercatat sebagai PIC atau pemain squad ini.");
-    const extra = { participationType: type };
+    const role = type === "main_player" ? "player" : type === "substitute" ? "substitute" : null;
+    const invite = [...squad.invitations]
+      .reverse()
+      .find((row) => row.profileId === mine.myProfileId && (!role || row.role === role));
+    const extra = {
+      participationType: type,
+      invitationStatus: invite?.status,
+      confirmationSource: invite?.confirmationSource,
+    };
+    if (squad.status === "held") return make("squad_held", "view_squad", extra);
     if (squad.status === "pending") return make("pending_admin_review", "view_squad", extra);
     if (squad.status === "rejected") return make("squad_rejected", "view_squad", extra);
     if (squad.status === "approved") return make("approved_participant", "view_squad", extra);
@@ -252,6 +267,8 @@ function fromSquad(
     .sort((a, b) => a.expiresAt - b.expiresAt);
   if (pending.length > 0) {
     return make("pending_invitation", "respond_invitation", {
+      participationType: pending[0].role === "player" ? "main_player" : "substitute",
+      invitationStatus: pending[0].status,
       invitationRole: pending[0].role,
       invitationCount: pending.length,
     });

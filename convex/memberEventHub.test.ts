@@ -220,6 +220,21 @@ describe("memberEventHub.getForRoom", () => {
     expect(outsider.myParticipantId).toBeNull();
   });
 
+  it("excludes held squads and their personal participant even if a stale selected record exists", async () => {
+    const { t, roomId, tournamentId } = await squadWorld();
+    await t.run(async (ctx) => {
+      const squads = await ctx.db
+        .query("tournamentSquads")
+        .withIndex("by_tournamentId", (q) => q.eq("tournamentId", tournamentId))
+        .collect();
+      const approved = squads.find((row) => row.status === "approved")!;
+      await ctx.db.patch(approved._id, { status: "held" });
+    });
+    const hub = await as(t, "p1").query(api.memberEventHub.getForRoom, { roomId });
+    expect(hub.myParticipantId).toBeNull();
+    expect(hub.squadRosters).toEqual([]);
+  });
+
   it("exposes the champion only once the tournament is completed", async () => {
     const ongoing = await squadWorld();
     await ongoing.t.run((ctx) =>
