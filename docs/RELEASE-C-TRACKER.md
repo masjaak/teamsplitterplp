@@ -55,11 +55,11 @@ data, active Squad Clash and permissions must remain compatible.
 | Live statistics P0 | IMPLEMENTED | TESTED (4856 + all ten release gates) | VERIFIED RPC/About/Landing consumer | VERIFIED definition | VERIFIED | `qa/release-c/p0-production/verification.json` |
 | Existing squad logo fix | IMPLEMENTED | NOT STARTED (fresh run) | NOT STARTED (member readback) | DEPLOYED (handoff) | DEPLOYED, frontend confirmed | `d9dbcfd`, handoff |
 | Admin design pages/dialogs | IN PROGRESS | TESTED (Tim/review and palette) | TESTED (two component fixtures) | NOT STARTED | overview/shell deployed | matrix below |
-| Member Event Hub | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing C4 deployed | `94c67e6`, room route |
-| Player Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing cards deployed | participant projection |
-| Squad Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing registration card deployed | squad registration feature |
-| Match Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing board deployed | canonical matches |
-| Event Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing list deployed | existing event URL |
+| Member Event Hub | IMPLEMENTED (`src/features/event-hub`, `/room/$roomCode`) | TESTED (context fixture 17 states + journeys; hub 6; convex `memberEventHub` 10) | TESTED fixtures 1440/390/360/320, overflow 0; authenticated NOT RUN | NOT DEPLOYED (new module `memberEventHub`) | NOT DEPLOYED | `qa/release-c/member-event-hub/` |
+| Player Cards | IMPLEMENTED | TESTED (`cards.test.tsx`) | TESTED (hub fixtures) | NOT DEPLOYED | NOT DEPLOYED | `src/features/event-hub/cards` |
+| Squad Cards | IMPLEMENTED | TESTED (`cards.test.tsx`) | TESTED (hub fixtures) | NOT DEPLOYED | NOT DEPLOYED | `src/features/event-hub/cards` |
+| Match Cards | IMPLEMENTED | TESTED (`cards.test.tsx`) | TESTED (hub fixtures) | NOT DEPLOYED | NOT DEPLOYED | `src/features/event-hub/cards` |
+| Event Cards | IMPLEMENTED (room header) | TESTED (`cards.test.tsx`) | TESTED (hub fixtures) | NOT DEPLOYED | NOT DEPLOYED | `src/features/event-hub/cards` |
 | Team logo upload | IMPLEMENTED | TESTED (publish + updateTeamDetails) | NOT STARTED | DEPLOYED | DEPLOYED runtime v23 + `dpl_HCtYFa4v` | draft logoStorageId -> catalogIdentity.logoSrc |
 | Team Splitter regression | IMPLEMENTED (existing draft) | NOT STARTED (fresh run) | NOT STARTED | DEPLOYED (handoff) | DEPLOYED (handoff) | `a33e9ba`, `team_draft_rules.ts` |
 | Bracket integration | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | existing engine deployed | canonical stage/match records |

@@ -286,7 +286,7 @@ export const listMyActiveTournamentParticipations = query({
           teamProjection = {
             teamId: String(team._id),
             teamName:
-              identity?.name ?? team.displayName?.trim() ?? team.sourceTeamName?.trim() ?? "Team",
+              team.displayName?.trim() || identity?.name || team.sourceTeamName?.trim() || "Team",
             logoSrc: identity?.logoSrc ?? null,
             catalogIdentity: identity,
             assignedRole: assignedTournamentRole(team, player._id),

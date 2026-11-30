@@ -41,4 +41,4 @@ function Squads() {
   );
 }
 
-export const screens: Screen[] = [{ path: "/admin-squads", component: Squads, bare: true }];
+export const screens: Screen[] = [{ path: "/admin-squad-review", component: Squads, bare: true }];

@@ -1,4 +1,4 @@
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { evaluateCommunityInviteRecipient } from "./communityInvites";
 import {
@@ -19,14 +19,23 @@ function normalizeOpsPhone(value: unknown): string | null {
   return /^62\d{8,13}$/.test(digits) ? digits : null;
 }
 
-async function hasActiveWebInvite(ctx: QueryCtx, profileId: Id<"profiles">) {
+async function hasActiveWebInvite(
+  ctx: QueryCtx,
+  profileId: Id<"profiles">,
+  campaignCache: Map<Id<"notificationCampaigns">, Promise<Doc<"notificationCampaigns"> | null>>,
+) {
   const recipients = await ctx.db
     .query("notificationCampaignRecipients")
     .withIndex("by_profile_createdAt", (q) => q.eq("profileId", profileId))
     .order("desc")
     .take(25);
   const campaigns = await Promise.all(
-    recipients.map((recipient) => ctx.db.get(recipient.campaignId)),
+    recipients.map((recipient) => {
+      if (!campaignCache.has(recipient.campaignId)) {
+        campaignCache.set(recipient.campaignId, ctx.db.get(recipient.campaignId));
+      }
+      return campaignCache.get(recipient.campaignId)!;
+    }),
   );
   return campaigns.some(
     (campaign) =>
@@ -78,13 +87,14 @@ async function readWebSystem(ctx: QueryCtx, now: number) {
     const phone = normalizeOpsPhone(profile.whatsappName);
     if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) ?? 0) + 1);
   }
+  const campaignCache = new Map<Id<"notificationCampaigns">, Promise<Doc<"notificationCampaigns"> | null>>();
   let eligibleForWebInvitation = 0;
   for (const profile of needsReview) {
     if (privilegedIds.has(profile.clerkUserId)) continue;
     const phone = normalizeOpsPhone(profile.whatsappName);
     if (phone && (phoneCounts.get(phone) ?? 0) > 1) continue;
     if (evaluateCommunityInviteRecipient(profile).status !== "eligible") continue;
-    if (!(await hasActiveWebInvite(ctx, profile._id))) eligibleForWebInvitation += 1;
+    if (!(await hasActiveWebInvite(ctx, profile._id, campaignCache))) eligibleForWebInvitation += 1;
   }
   let invitedToday = 0;
   for (const campaign of todayCampaigns) {
@@ -124,7 +134,11 @@ async function readWebSystem(ctx: QueryCtx, now: number) {
   };
 }
 
-export async function readOpsDashboard(ctx: QueryCtx, requestedAgentId?: string) {
+export async function readOpsDashboard(
+  ctx: QueryCtx,
+  requestedAgentId?: string,
+  summaryOnly = false,
+) {
   const agentId = requestedAgentId?.trim() || HERMES_AGENT_ID;
   const now = Date.now();
   const agents = await ctx.db
@@ -136,12 +150,12 @@ export async function readOpsDashboard(ctx: QueryCtx, requestedAgentId?: string)
     .query("hermesFeatureFlags")
     .withIndex("by_agentId", (q) => q.eq("agentId", agentId))
     .collect();
-  const events = await ctx.db
+  const events = summaryOnly ? [] : await ctx.db
     .query("hermesEventLog")
     .withIndex("by_agentId_createdAt", (q) => q.eq("agentId", agentId))
     .order("desc")
     .take(20);
-  const observability = await readOpsAnalytics(ctx, agentId, now);
+  const observability = summaryOnly ? undefined : await readOpsAnalytics(ctx, agentId, now);
   const lastHeartbeatAt = agent?.lastHeartbeatAt;
 
   return {
@@ -185,13 +199,13 @@ export async function readOpsDashboard(ctx: QueryCtx, requestedAgentId?: string)
       errorCode: event.errorCode ?? null,
       errorSummary: event.errorSummary ?? null,
     })),
-    observability: {
+    observability: observability ? {
       periods: observability.periods,
       topIntents: observability.topIntents,
       needsAttention: observability.needsAttention,
       learningSuggestions: observability.learningSuggestions,
       responseQuality: observability.responseQuality,
-    },
-    webSystem: await readWebSystem(ctx, now),
+    } : undefined,
+    webSystem: summaryOnly ? undefined : await readWebSystem(ctx, now),
   };
 }

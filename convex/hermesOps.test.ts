@@ -157,10 +157,27 @@ describe("Hermes Ops Convex contract", () => {
     });
   });
 
+  it("returns a compact overview without analytics while retaining authorization", async () => {
+    const t = createTest();
+    await seedAdmin(t);
+    const snapshot = await t.query(anyApi.hermesOps.getOps, {
+      adminToken: ADMIN_TOKEN,
+      summaryOnly: true,
+    });
+    expect(snapshot.agent).toBeNull();
+    expect(snapshot.features).toHaveLength(HERMES_FEATURE_REGISTRY.length);
+    expect(snapshot.events).toEqual([]);
+    expect(snapshot.observability).toBeUndefined();
+    expect(snapshot.webSystem).toBeUndefined();
+  });
+
   it("rejects unauthorized reads and feature mutations", async () => {
     const t = createTest();
     await expect(
       t.query(anyApi.hermesOps.getOps, { adminToken: "not-an-admin", refreshKey: 0 }),
+    ).rejects.toThrow();
+    await expect(
+      t.query(anyApi.hermesOps.getOps, { adminToken: "not-an-admin", summaryOnly: true }),
     ).rejects.toThrow();
     await expect(
       t.mutation(anyApi.hermesOps.setFeatureEnabled, {

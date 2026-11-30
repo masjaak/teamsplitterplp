@@ -17,6 +17,8 @@ export default defineConfig({
       { find: "convex/react", replacement: fx("convex-react.ts") },
       { find: "@clerk/tanstack-react-start", replacement: fx("clerk.ts") },
       { find: "@/lib/admin-auth", replacement: fx("admin-auth.ts") },
+      // src/lib modules import the admin session relatively (session lifecycle, mutations).
+      { find: /^\.\/admin-auth$/, replacement: fx("admin-auth.ts") },
       { find: "@", replacement: src },
     ],
   },

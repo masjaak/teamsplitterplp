@@ -26,7 +26,7 @@
     },
     "getOps": {
       "kind": "query",
-      "args": "{\n    adminToken: v.string(),\n    agentId: v.optional(v.string()),\n    refreshKey: v.optional(v.number()),\n}"
+      "args": "{\n    adminToken: v.string(),\n    agentId: v.optional(v.string()),\n    refreshKey: v.optional(v.number()),\n    summaryOnly: v.optional(v.boolean()),\n}"
     },
     "_recordInteraction": {
       "kind": "internalMutation",

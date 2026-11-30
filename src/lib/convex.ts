@@ -23,10 +23,11 @@ export function getRuntimeClient(): PlpRuntimeClient | null {
   if (!url || !key || !SUPABASE_PROJECTS.has(url)) return (_runtime = null);
   const client = new PlpRuntimeClient(`${url}/functions/v1/plp-runtime`, key);
   if (typeof window !== "undefined") {
+    let realtimeConnected = false;
     window.addEventListener("focus", () => client.invalidate());
     // Fallback when the realtime channel is unavailable.
     window.setInterval(() => {
-      if (document.visibilityState === "visible") client.invalidate();
+      if (!realtimeConnected && document.visibilityState === "visible") client.invalidate();
     }, 30_000);
     void import("@supabase/supabase-js").then(({ createClient }) => {
       createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -40,7 +41,11 @@ export function getRuntimeClient(): PlpRuntimeClient | null {
             else client.invalidate();
           },
         )
-        .subscribe();
+        .subscribe((status) => {
+          const connected = status === "SUBSCRIBED";
+          if (connected && !realtimeConnected) client.invalidate();
+          realtimeConnected = connected;
+        });
     });
   }
   return (_runtime = client);

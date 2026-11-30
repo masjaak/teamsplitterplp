@@ -1,15 +1,3 @@
-// Phase 11A — Backup Center (admin-only CSV snapshot export).
-//
-// Admin exports safe CSV snapshots of key PLP data from Convex for
-// archive/audit. Read-only: Convex stays the source of truth. No
-// two-way sync, no import-back, no Google Sheets (yet), no file storage
-// — the CSV is generated + downloaded client-side and each export is
-// logged to `backupExports` for history.
-//
-// All data comes from admin-gated queries in convex/backups.ts that
-// return SAFE shaped rows only (no rawRow, push secrets, or audit
-// before/after). The column whitelist lives in src/lib/backup-export.ts.
-
 import { Component, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useConvex, useAction } from "convex/react";
@@ -21,11 +9,17 @@ import { useAdminMutation } from "@/lib/use-admin-mutation";
 import { isAdminSessionError } from "@/lib/admin-session-error";
 import { toCsv } from "@/lib/member-admin";
 import {
+  AdminPageHeader,
+  AdminRecordTable,
+  type AdminRecordColumn,
+} from "@/features/admin/shared/AdminPage";
+import {
   BACKUP_DATASETS,
   buildBackupFilename,
   buildConsolidationBackupFilename,
   isConsolidationBackupType,
   type BackupType,
+  type BackupDataset,
 } from "@/lib/backup-export";
 
 export function BackupCenterPage() {
@@ -51,7 +45,10 @@ const EXPORT_FN: Record<BackupType, string> = {
 };
 
 // Domain grouping for the export cards (Phase 11B).
-const BACKUP_SECTIONS: Array<{ title: string; datasetIds: readonly BackupType[] }> = [
+const BACKUP_SECTIONS: Array<{
+  title: string;
+  datasetIds: readonly BackupType[];
+}> = [
   {
     title: "Members & Accounts",
     datasetIds: [
@@ -154,8 +151,7 @@ function BackupPanel() {
   const [sheetsBusyType, setSheetsBusyType] = useState<BackupType | null>(null);
 
   const counts = useQuery(anyApi.backups.getBackupCounts, adminToken ? { adminToken } : "skip") as
-    | (Record<BackupType, number> & { verifiedProfileCount?: number })
-    | undefined;
+    (Record<BackupType, number> & { verifiedProfileCount?: number }) | undefined;
 
   const sheetsStatus = useQuery(
     anyApi.sheetsBackup.getGoogleSheetsBackupStatus,
@@ -204,7 +200,11 @@ function BackupPanel() {
     try {
       const data = (await convex.query(anyApi.backups[EXPORT_FN[type]], {
         adminToken,
-      })) as { rows: Array<Record<string, unknown>>; total: number; capped: boolean };
+      })) as {
+        rows: Array<Record<string, unknown>>;
+        total: number;
+        capped: boolean;
+      };
 
       if (!data || data.total === 0) {
         toast.message(`Belum ada data untuk ${dataset.label}, pak.`);
@@ -241,8 +241,76 @@ function BackupPanel() {
     }
   }
 
+  const columns: AdminRecordColumn<BackupDataset>[] = [
+    {
+      header: "Dataset",
+      kind: "title",
+      cell: (dataset) => (
+        <div>
+          <p>{dataset.label}</p>
+          <p className="mt-1 text-sm font-normal text-[var(--ink-secondary)]">
+            {dataset.description}
+          </p>
+        </div>
+      ),
+    },
+    {
+      header: "Format",
+      cell: () => (sheetsStatus?.configured ? "CSV / Google Sheets" : "CSV"),
+    },
+    {
+      header: "Sumber",
+      cell: (dataset) => (
+        <div>
+          <p>Database PLP</p>
+          <p className="mt-1 text-xs">
+            {counts === undefined
+              ? "Menghitung…"
+              : `${counts[dataset.id] ?? 0} ${dataset.id === "push_summary" || dataset.id === "signed_users" ? "user" : "baris"}`}
+          </p>
+        </div>
+      ),
+    },
+    {
+      header: "Aksi",
+      kind: "actions",
+      cell: (dataset) => (
+        <>
+          <button
+            type="button"
+            disabled={busyType !== null}
+            onClick={() => handleExport(dataset.id)}
+            className="soft-button-primary min-h-11 disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            {busyType === dataset.id
+              ? "Menyiapkan…"
+              : dataset.id === "signed_users"
+                ? "Export Signed Users CSV"
+                : "CSV"}
+          </button>
+          {sheetsStatus?.configured && (
+            <button
+              type="button"
+              disabled={sheetsBusyType !== null}
+              onClick={() => handleSheetsExport(dataset.id)}
+              className="soft-button-secondary min-h-11 disabled:opacity-50"
+            >
+              <Sheet className="h-4 w-4" aria-hidden />
+              {sheetsBusyType === dataset.id ? "Mengirim…" : "Sheets"}
+            </button>
+          )}
+        </>
+      ),
+    },
+  ];
+
   return (
-    <div className="mx-auto w-full max-w-[1100px]">
+    <div className="space-y-6 font-['PLP_Member_Interface']">
+      <AdminPageHeader
+        title="Backup Center"
+        description="Export snapshot dengan kolom yang dibatasi untuk arsip dan audit."
+      />
       {/* Warning */}
       <div className="flex items-start gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--surface-frame)] p-3 text-sm text-[var(--ink-secondary)]">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink)]" />
@@ -305,61 +373,20 @@ function BackupPanel() {
         </button>
       </section>
 
-      {/* Domain-grouped export cards */}
       {BACKUP_SECTIONS.map((section) => (
-        <section key={section.title} className="mt-6">
-          <h2 className="text-sm font-semibold text-[var(--ink)]">{section.title}</h2>
-          <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {section.datasetIds.map((datasetId) => {
-              const dataset = BACKUP_DATASETS.find((d) => d.id === datasetId);
-              if (!dataset) return null;
-              const count = counts?.[datasetId];
-              const isBusy = busyType === datasetId;
-              const isSheetsBusy = sheetsBusyType === datasetId;
-              const sheetsConfigured = sheetsStatus?.configured === true;
-              return (
-                <section key={dataset.id} className="soft-card flex flex-col p-4">
-                  <h3 className="text-sm font-semibold text-[var(--ink)]">{dataset.label}</h3>
-                  <p className="mt-1 flex-1 text-xs text-[var(--ink-secondary)]">
-                    {dataset.description}
-                  </p>
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="text-xs text-[var(--ink-secondary)]">
-                      {counts === undefined
-                        ? "Menghitung…"
-                        : `${count ?? 0} ${datasetId === "push_summary" || datasetId === "signed_users" ? "user" : "baris"}`}
-                    </span>
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isBusy || !!busyType}
-                        onClick={() => handleExport(dataset.id)}
-                        className="soft-button-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        {isBusy
-                          ? "Menyiapkan…"
-                          : dataset.id === "signed_users"
-                            ? "Export Signed Users CSV"
-                            : "CSV"}
-                      </button>
-                      {sheetsConfigured && (
-                        <button
-                          type="button"
-                          disabled={isSheetsBusy || !!sheetsBusyType}
-                          onClick={() => handleSheetsExport(dataset.id)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] px-3 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--surface-frame)] disabled:opacity-50"
-                        >
-                          <Sheet className="h-3.5 w-3.5" />
-                          {isSheetsBusy ? "Mengirim…" : "Sheets"}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </section>
-              );
-            })}
-          </div>
+        <section key={section.title} className="mt-6 space-y-3">
+          <h3 className="text-xl font-semibold text-[var(--ink)]">{section.title}</h3>
+          <AdminRecordTable
+            label={`Dataset ${section.title}`}
+            columns={columns}
+            rows={section.datasetIds.flatMap((id) =>
+              BACKUP_DATASETS.filter((dataset) => dataset.id === id),
+            )}
+            rowKey={(dataset) => dataset.id}
+            template="minmax(0,1.4fr) minmax(0,.6fr) minmax(0,.8fr) minmax(0,1fr)"
+            loadingText="Memuat dataset…"
+            emptyText="Belum ada dataset."
+          />
         </section>
       ))}
 
@@ -371,7 +398,7 @@ function BackupPanel() {
 
       {/* History */}
       <h2 className="mt-7 text-sm font-semibold text-[var(--ink)]">Riwayat Backup</h2>
-      <div className="mt-2 overflow-x-auto rounded-xl border border-[var(--hairline)]">
+      <div className="relative mt-2 overflow-x-auto rounded-xl border border-[var(--hairline)]">
         <table className="w-full min-w-[640px] text-left text-xs">
           <thead className="bg-[var(--surface-frame)] text-[var(--ink-secondary)]">
             <tr>

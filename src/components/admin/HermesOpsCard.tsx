@@ -30,7 +30,7 @@ export function HermesOpsCard() {
 
   const snapshot = useQuery(
     anyApi.hermesOps.getOps,
-    adminToken ? { adminToken, refreshKey } : "skip",
+    adminToken ? { adminToken, refreshKey, summaryOnly: true } : "skip",
   ) as HermesOpsSnapshot | undefined;
 
   if (!adminToken) return null;

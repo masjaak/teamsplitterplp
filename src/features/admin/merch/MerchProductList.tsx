@@ -1,13 +1,13 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { Eye, EyeOff, Plus, Star, StarOff, Archive, RotateCcw, Loader2, ImageIcon } from "lucide-react";
+import { Eye, EyeOff, Plus, Star, StarOff, Archive, RotateCcw, ImageIcon } from "lucide-react";
 import { getAdminToken } from "@/lib/admin-auth";
 import { extractErrorMessage } from "@/lib/errors";
 import { type ProductSummary, type Summary } from "./types";
 import { STATUS_LABEL, STATUS_OPTIONS } from "./constants";
+import { AdminRecordTable, type AdminRecordColumn } from "@/features/admin/shared/AdminPage";
 
 // ---------------------------------------------------------------------------
 // Product List
@@ -25,7 +25,6 @@ export function MerchProductList({
   onEdit: (id: Id<"merchProducts">) => void;
   onCreate: () => void;
 }) {
-  const navigate = useNavigate();
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterVisibility, setFilterVisibility] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -68,6 +67,105 @@ export function MerchProductList({
     filtered = filtered.filter((p) => p.archivedAt);
   }
 
+  const columns: AdminRecordColumn<ProductSummary>[] = [
+    {
+      header: "Produk",
+      kind: "title",
+      cell: (p) => (
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md bg-[var(--surface-frame)]">
+            {p.coverUrl ? (
+              <img
+                src={p.coverUrl}
+                alt=""
+                width={40}
+                height={40}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <ImageIcon aria-hidden className="m-3 h-4 w-4" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p>{p.name}</p>
+            <p className="break-all text-xs font-normal text-[var(--ink-secondary)]">/{p.slug}</p>
+            <p className="mt-1 text-xs font-normal text-[var(--ink-secondary)]">
+              {p.category} · Urutan {p.sortOrder}
+              {p.isFeatured ? " · Featured" : ""}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    { header: "Status", cell: (p) => STATUS_LABEL[p.status] ?? p.status },
+    {
+      header: "Visibilitas",
+      cell: (p) => (p.archivedAt ? "Diarsipkan" : p.isVisible ? "Tampil" : "Tersembunyi"),
+    },
+    {
+      header: "Aksi",
+      kind: "actions",
+      cell: (p) => (
+        <>
+          <ActionButton
+            label="Edit"
+            onClick={() => onEdit(p._id)}
+            disabled={busy[`edit-${p._id}`]}
+          />
+          {!p.archivedAt ? (
+            <>
+              <ActionButton
+                label={p.isVisible ? "Sembunyikan" : "Tampilkan"}
+                onClick={() =>
+                  doAction(`vis-${p._id}`, () =>
+                    setVisibility({
+                      adminToken,
+                      id: p._id,
+                      isVisible: !p.isVisible,
+                    }),
+                  )
+                }
+                disabled={busy[`vis-${p._id}`]}
+                icon={p.isVisible ? EyeOff : Eye}
+              />
+              <ActionButton
+                label={p.isFeatured ? "Unfeature" : "Featured"}
+                onClick={() =>
+                  doAction(`feat-${p._id}`, () =>
+                    setFeatured({
+                      adminToken,
+                      id: p._id,
+                      isFeatured: !p.isFeatured,
+                    }),
+                  )
+                }
+                disabled={busy[`feat-${p._id}`]}
+                icon={p.isFeatured ? StarOff : Star}
+              />
+              <ActionButton
+                label="Archive"
+                onClick={() =>
+                  doAction(`arch-${p._id}`, () => archiveProduct({ adminToken, id: p._id }))
+                }
+                disabled={busy[`arch-${p._id}`]}
+                icon={Archive}
+              />
+            </>
+          ) : (
+            <ActionButton
+              label="Restore"
+              onClick={() =>
+                doAction(`rest-${p._id}`, () => restoreProduct({ adminToken, id: p._id }))
+              }
+              disabled={busy[`rest-${p._id}`]}
+              icon={RotateCcw}
+            />
+          )}
+        </>
+      ),
+    },
+  ];
+
   return (
     <div>
       {toastMsg && (
@@ -103,159 +201,60 @@ export function MerchProductList({
       )}
 
       {/* Filters */}
-      <div className="mb-4 flex flex-wrap gap-3">
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Cari produk..."
-          className="h-10 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-2 focus:outline-[var(--ring)]"
-        />
-        <select
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-          className="h-10 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
-        >
-          <option value="all">Semua Status</option>
-          {STATUS_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-        <select
-          value={filterVisibility}
-          onChange={(e) => setFilterVisibility(e.target.value)}
-          className="h-10 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
-        >
-          <option value="all">Semua Visibilitas</option>
-          <option value="visible">Tampil</option>
-          <option value="hidden">Tersembunyi</option>
-          <option value="archived">Diarsipkan</option>
-        </select>
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
+          <span>Cari produk</span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari produk..."
+            className="min-w-0 h-11 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-2 focus:outline-[var(--ring)]"
+          />
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
+          <span>Status</span>
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="min-w-0 h-11 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+          >
+            <option value="all">Semua Status</option>
+            {STATUS_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
+          <span>Visibilitas</span>
+          <select
+            value={filterVisibility}
+            onChange={(e) => setFilterVisibility(e.target.value)}
+            className="min-w-0 h-11 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+          >
+            <option value="all">Semua Visibilitas</option>
+            <option value="visible">Tampil</option>
+            <option value="hidden">Tersembunyi</option>
+            <option value="archived">Diarsipkan</option>
+          </select>
+        </label>
       </div>
 
-      {/* Table */}
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--line-strong)] p-12 text-center">
-          <p className="text-lg font-bold text-[var(--ink)]">
-            {products?.length === 0 ? "Belum Ada Produk" : "Tidak Ada Hasil"}
-          </p>
-          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-            {products?.length === 0
-              ? "Tambahkan produk pertama untuk memulai."
-              : "Coba ubah filter atau kata kunci."}
-          </p>
-          {products?.length === 0 && (
-            <button
-              type="button"
-              onClick={onCreate}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[var(--action)] px-4 py-2 text-sm font-bold text-white"
-            >
-              <Plus className="h-4 w-4" /> Tambah Produk
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-[var(--line)] text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                <th className="px-3 py-3">Produk</th>
-                <th className="px-3 py-3">Kategori</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3">Tampil</th>
-                <th className="px-3 py-3">Featured</th>
-                <th className="px-3 py-3">Urutan</th>
-                <th className="px-3 py-3">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((p) => (
-                <tr
-                  key={String(p._id)}
-                  className="border-b border-[var(--line)] transition-colors hover:bg-[var(--surface-frame)]"
-                >
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-[var(--surface-frame)]">
-                        {p.coverUrl ? (
-                          <img src={p.coverUrl} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="flex h-full items-center justify-center">
-                            <ImageIcon className="h-4 w-4 text-[var(--ink-muted)]" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-bold text-[var(--ink)] truncate">{p.name}</p>
-                        <p className="text-[11px] text-[var(--ink-muted)]">/{p.slug}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-[var(--ink-secondary)] capitalize">{p.category}</td>
-                  <td className="px-3 py-3">
-                    <span className="rounded-full bg-[var(--surface-frame)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ink-secondary)]">
-                      {STATUS_LABEL[p.status] ?? p.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3">
-                    {p.archivedAt ? (
-                      <span className="text-[var(--ink-muted)]">Archived</span>
-                    ) : p.isVisible ? (
-                      <span className="text-emerald-600">Ya</span>
-                    ) : (
-                      <span className="text-[var(--ink-muted)]">Tidak</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3">{p.isFeatured ? <Star className="h-4 w-4 text-amber-500" /> : null}</td>
-                  <td className="px-3 py-3 text-[var(--ink-muted)]">{p.sortOrder}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex flex-wrap gap-1">
-                      <ActionButton
-                        label="Edit"
-                        onClick={() => onEdit(p._id)}
-                        disabled={busy[`edit-${p._id}`]}
-                      />
-                      {!p.archivedAt ? (
-                        <>
-                          <ActionButton
-                            label={p.isVisible ? "Sembunyikan" : "Tampilkan"}
-                            onClick={() => doAction(`vis-${p._id}`, () => setVisibility({ adminToken, id: p._id, isVisible: !p.isVisible }))}
-                            disabled={busy[`vis-${p._id}`]}
-                            icon={p.isVisible ? EyeOff : Eye}
-                          />
-                          <ActionButton
-                            label={p.isFeatured ? "Unfeature" : "Featured"}
-                            onClick={() => doAction(`feat-${p._id}`, () => setFeatured({ adminToken, id: p._id, isFeatured: !p.isFeatured }))}
-                            disabled={busy[`feat-${p._id}`]}
-                            icon={p.isFeatured ? StarOff : Star}
-                          />
-                          <ActionButton
-                            label="Archive"
-                            onClick={() => doAction(`arch-${p._id}`, () => archiveProduct({ adminToken, id: p._id }))}
-                            disabled={busy[`arch-${p._id}`]}
-                            icon={Archive}
-                          />
-                        </>
-                      ) : (
-                        <ActionButton
-                          label="Restore"
-                          onClick={() => doAction(`rest-${p._id}`, () => restoreProduct({ adminToken, id: p._id }))}
-                          disabled={busy[`rest-${p._id}`]}
-                          icon={RotateCcw}
-                        />
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <AdminRecordTable
+        label="Produk merch"
+        columns={columns}
+        rows={loading ? undefined : filtered}
+        rowKey={(p) => String(p._id)}
+        template="minmax(0,1.5fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,1.2fr)"
+        loadingText="Memuat produk…"
+        emptyText={
+          products?.length === 0
+            ? "Belum Ada Produk. Tambahkan produk pertama untuk memulai."
+            : "Tidak Ada Hasil. Coba ubah filter atau kata kunci."
+        }
+      />
     </div>
   );
 }
@@ -263,7 +262,9 @@ export function MerchProductList({
 function SummaryCard({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-      <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+        {label}
+      </p>
       <p className="mt-1 text-2xl font-black text-[var(--ink)]">{value}</p>
     </div>
   );
@@ -285,7 +286,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)] hover:text-[var(--ink)] disabled:opacity-50"
+      className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-frame)] hover:text-[var(--ink)] disabled:opacity-50"
     >
       {Icon && <Icon className="h-3 w-3" />}
       {label}

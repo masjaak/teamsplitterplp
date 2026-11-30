@@ -163,9 +163,35 @@ export class PostgresStore implements Store {
     return docs.flat();
   }
 
+  private batches = new Map<string, { ids: Set<string>; docs: Promise<Map<string, Doc>> }>();
+
+  // Gets issued together (Promise.all) share one query. A macrotask boundary lets gets that are a
+  // few awaits apart join the same batch.
+  private async batchedGet(table: string, id: string): Promise<Doc | null> {
+    let batch = this.batches.get(table);
+    if (!batch) {
+      const ids = new Set<string>();
+      const docs = new Promise((resolve) => setTimeout(resolve, 0)).then(async () => {
+        this.batches.delete(table);
+        const rows: Array<{ payload: Doc }> = await this.sql`
+          select payload from plp_runtime.documents
+          where collection_name = ${table} and convex_id = any(${[...ids]})`;
+        return new Map(rows.map((row) => [row.payload._id, row.payload]));
+      });
+      batch = { ids, docs };
+      this.batches.set(table, batch);
+    }
+    batch.ids.add(id);
+    return structuredClone((await batch.docs).get(id) ?? null);
+  }
+
   async getRaw(table: string | null, id: string): Promise<Doc | null> {
-    if (this.cacheable(table) && this.useLoadedTable(table))
-      return structuredClone((await this.table(table)).get(id) ?? null);
+    if (this.cacheable(table)) {
+      // The N+1 guard counts round trips, so joining a pending batch is free.
+      if (!this.batches.has(table) && this.useLoadedTable(table))
+        return structuredClone((await this.table(table)).get(id) ?? null);
+      return this.batchedGet(table, id);
+    }
     if (table && PAYLOAD_TABLES[table]) {
       const rows = await this
         .sql`select payload from plp_app.${this.sql(PAYLOAD_TABLES[table])} where id = ${id}`;

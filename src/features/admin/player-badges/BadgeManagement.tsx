@@ -7,6 +7,11 @@ import { BADGE_STYLE, type BadgeTier } from "@/lib/player-badges";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { extractErrorMessage } from "@/lib/errors";
 import { useAdminMutation } from "@/lib/use-admin-mutation";
+import {
+  AdminPageHeader,
+  AdminRecordTable,
+  type AdminRecordColumn,
+} from "@/features/admin/shared/AdminPage";
 
 const TIERS: BadgeTier[] = ["legendary", "champion", "mvp"];
 
@@ -31,6 +36,14 @@ export function BadgeManagement() {
   const [season, setSeason] = useState("");
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [query, setQuery] = useState("");
+  const [tierFilter, setTierFilter] = useState("");
+  // Client-side over the loaded list; listPlayerBadges has no search arguments.
+  const visible = rows?.filter((row) => {
+    const needle = query.trim().toLowerCase();
+    const haystack = `${row.nicknameNorm} ${row.displayName ?? ""} ${row.label}`.toLowerCase();
+    return (!needle || haystack.includes(needle)) && (!tierFilter || row.tier === tierFilter);
+  });
 
   useEffect(() => {
     if (rows !== undefined) {
@@ -78,22 +91,104 @@ export function BadgeManagement() {
     }
   };
 
+  const columns: AdminRecordColumn<BadgeRow>[] = [
+    {
+      header: "Player",
+      kind: "title",
+      cell: (r) => `${r.displayName ? `${r.displayName} · ` : ""}${r.nicknameNorm}`,
+    },
+    {
+      header: "Badge",
+      cell: (r) => (
+        <span
+          className={
+            "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase " +
+            (BADGE_STYLE[r.tier as BadgeTier] ?? BADGE_STYLE.mvp).chip
+          }
+        >
+          <Crown className="h-2.5 w-2.5" aria-hidden="true" />
+          {r.label}
+        </span>
+      ),
+    },
+    {
+      header: "Tier",
+      cell: (r) =>
+        `${(BADGE_STYLE[r.tier as BadgeTier] ?? BADGE_STYLE.mvp).label}${r.season ? ` · Season ${r.season}` : ""}`,
+    },
+    {
+      header: "Aksi",
+      kind: "actions",
+      cell: (r) => (
+        <button
+          onClick={() => remove(r)}
+          className="soft-button-secondary inline-flex min-h-11 items-center gap-1.5 text-xs text-destructive"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Hapus
+        </button>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-6">
-      <header>
-        <p className="eyebrow">Player Badges</p>
-        <h1 className="hero-display-md">Hall of Fame</h1>
-        <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-          Badge mengikuti <strong>nickname in-game</strong> player, jadi tampil di semua room/season
-          tempat dia daftar. Cocok buat MVP final, juara, dll.
+    <div className="space-y-6 font-['PLP_Member_Interface']">
+      <AdminPageHeader
+        title="Player Badges"
+        description="Badge mengikuti nickname in-game player, jadi tampil di semua room/season tempat dia daftar."
+      />
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="grid gap-1.5">
+          <span className="text-sm font-semibold text-[var(--ink)]">Cari</span>
+          <input
+            className="soft-input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Nickname, nama, atau label badge"
+          />
+        </label>
+        <label className="grid gap-1.5">
+          <span className="text-sm font-semibold text-[var(--ink)]">Filter</span>
+          <select
+            className="soft-input"
+            value={tierFilter}
+            onChange={(e) => setTierFilter(e.target.value)}
+          >
+            <option value="">Semua tier</option>
+            {TIERS.map((t) => (
+              <option key={t} value={t}>
+                {BADGE_STYLE[t].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <section className="space-y-2">
+        <p className="text-xs font-semibold text-[var(--ink-secondary)]">
+          Badge Terdaftar ({rows?.length ?? 0})
         </p>
-      </header>
+        <AdminRecordTable
+          label="Badge terdaftar"
+          columns={columns}
+          rows={visible}
+          rowKey={(r) => r._id}
+          template="minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 8rem"
+          loadingText={
+            slow
+              ? "Data badge belum kebaca dari staging. Form tambah badge tetap bisa dicoba."
+              : "Memuat…"
+          }
+          emptyText={
+            rows?.length ? "Tidak ada badge yang cocok dengan filter." : "Belum ada badge."
+          }
+        />
+      </section>
 
-      <AutoAwardSection />
-
-      <form onSubmit={submit} className="soft-card grid gap-3 p-4 sm:grid-cols-2">
+      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+        <h3 className="text-xl font-semibold sm:col-span-2">Pemberian badge</h3>
         <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+          <span className="mb-1 block text-sm font-semibold text-[var(--ink)]">
             Nickname in-game *
           </span>
           <input
@@ -104,7 +199,7 @@ export function BadgeManagement() {
           />
         </label>
         <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+          <span className="mb-1 block text-sm font-semibold text-[var(--ink)]">
             Nama (opsional)
           </span>
           <input
@@ -115,9 +210,7 @@ export function BadgeManagement() {
           />
         </label>
         <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Label badge *
-          </span>
+          <span className="mb-1 block text-sm font-semibold text-[var(--ink)]">Label badge *</span>
           <input
             className="soft-input"
             value={label}
@@ -127,9 +220,7 @@ export function BadgeManagement() {
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm">
-            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Tier
-            </span>
+            <span className="mb-1 block text-sm font-semibold text-[var(--ink)]">Tier</span>
             <SoftSelect value={tier} onValueChange={(v) => setTier(v as BadgeTier)}>
               {TIERS.map((t) => (
                 <SoftSelectItem key={t} value={t}>
@@ -139,9 +230,7 @@ export function BadgeManagement() {
             </SoftSelect>
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-              Season
-            </span>
+            <span className="mb-1 block text-sm font-semibold text-[var(--ink)]">Season</span>
             <input
               className="soft-input"
               type="number"
@@ -153,62 +242,17 @@ export function BadgeManagement() {
           </label>
         </div>
         <div className="sm:col-span-2">
-          <button type="submit" disabled={busy} className="soft-button-primary">
+          <button
+            type="submit"
+            disabled={busy}
+            className="soft-button-primary min-h-12 w-full sm:w-auto"
+          >
             {busy ? "Menambah…" : "Tambah Badge"}
           </button>
         </div>
       </form>
 
-      <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-        <div className="border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-          Badge Terdaftar ({rows?.length ?? 0})
-        </div>
-        {rows === undefined ? (
-          <div className="p-4 text-sm text-[var(--ink-muted)]">
-            {slow
-              ? "Data badge belum kebaca dari staging. Form tambah badge tetap bisa dicoba."
-              : "Memuat…"}
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="p-4 text-sm text-[var(--ink-muted)]">Belum ada badge.</div>
-        ) : (
-          rows.map((r) => {
-            const style = BADGE_STYLE[r.tier as BadgeTier] ?? BADGE_STYLE.mvp;
-            return (
-              <div
-                key={r._id}
-                className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-0"
-              >
-                <span
-                  className={
-                    "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase " +
-                    style.chip
-                  }
-                >
-                  <Crown className="h-2.5 w-2.5" />
-                  {r.label}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[var(--ink)]">
-                    {r.displayName ? `${r.displayName} · ` : ""}
-                    {r.nicknameNorm}
-                  </p>
-                  <p className="text-xs text-[var(--ink-muted)]">
-                    {style.label}
-                    {r.season ? ` · Season ${r.season}` : ""}
-                  </p>
-                </div>
-                <button
-                  onClick={() => remove(r)}
-                  className="soft-button-secondary inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs text-destructive"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Hapus
-                </button>
-              </div>
-            );
-          })
-        )}
-      </div>
+      <AutoAwardSection />
     </div>
   );
 }
@@ -255,21 +299,16 @@ function AutoAwardSection() {
   };
 
   return (
-    <section className="soft-card border-amber-500/30 bg-amber-50/40 p-4">
-      <div className="flex items-center gap-2">
-        <Crown className="h-5 w-5 text-amber-700" aria-hidden />
-        <h2 className="text-base font-bold text-[var(--ink)]">Auto-Award Champion (Phase 9)</h2>
-      </div>
-      <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+    <section>
+      <h3 className="text-xl font-semibold text-[var(--ink)]">Auto-award champion</h3>
+      <p className="mt-1 text-sm text-[var(--ink-secondary)]">
         Setelah bracket selesai (status Finished), tap tombol ini biar semua player di tim juara
         dapet badge champion otomatis. Tidak akan duplikat — kalau badge udah pernah di-set untuk
         kombinasi nickname/season yang sama, akan di-skip.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Room Code *
-          </span>
+          <span className="mb-1 block text-sm font-semibold text-[var(--ink)]">Kode room *</span>
           <input
             className="soft-input"
             value={roomCode}
@@ -278,8 +317,8 @@ function AutoAwardSection() {
           />
         </label>
         <label className="text-sm">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Season Number (opsional)
+          <span className="mb-1 block text-sm font-semibold text-[var(--ink)]">
+            Season (opsional)
           </span>
           <input
             className="soft-input"
@@ -306,7 +345,7 @@ function AutoAwardSection() {
         type="button"
         onClick={handleAward}
         disabled={busy}
-        className="soft-button-primary mt-3 inline-flex items-center gap-2 disabled:opacity-50"
+        className="soft-button-primary mt-3 inline-flex min-h-12 w-full items-center gap-2 disabled:opacity-50 sm:w-auto"
       >
         <Crown className="h-4 w-4" />
         {busy ? "Lagi proses…" : "Auto-Award Sekarang"}

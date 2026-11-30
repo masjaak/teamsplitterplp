@@ -104,6 +104,7 @@ describe("MemberVerificationAdminSection", () => {
   it("discards stale pages and never silently returns a blank section", () => {
     expect(rowsSrc).toContain("currentQueryKeyRef.current !== requestQueryKey");
     expect(src).toContain("rowsAreRenderable");
-    expect(src).toContain('return (\n    <section className="soft-card');
+    // V01.1 page root (was soft-card): the section always renders its frame.
+    expect(src).toContain('return (\n    <section className="space-y-6');
   });
 });

@@ -1,0 +1,119 @@
+/* Member Event Hub + reusable cards (Member App V01.3 / Member Bracket V01 "eth4i"). */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-section,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-event {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-section {
+  gap: 16px;
+  scroll-margin-top: 88px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+/* Pen eth4i match card: raised surface, control border, 12 radius, 20 padding. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--m-border-default);
+  border-radius: var(--m-radius-surface);
+  padding: 20px;
+  background: var(--m-surface-raised);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-card-head {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-card-head > .plp-m-subheading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Pen d5OIO5 "Tim Kamu": accent surface with text, never colour alone. */
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-mine {
+  border-radius: 4px;
+  padding: 2px 10px;
+  background: var(--m-accent-primary);
+  color: var(--m-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px 16px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-side {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-side-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-score {
+  font-variant-numeric: tabular-nums;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-logo-sm .plp-m-squad-logo,
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-logo-gap {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-match-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 14px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-champion {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-radius: var(--m-radius-surface);
+  padding: 20px;
+  background: var(--m-surface-subtle);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  border-radius: var(--m-radius-surface);
+  padding: 20px;
+  background: var(--m-surface-subtle);
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-status > .plp-m-btn {
+  max-width: 100%;
+}
+@media (min-width: 768px) {
+  body :is(.plp-app-shell, .plp-m-scope) .plp-m-hub-event > .plp-m-hub-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

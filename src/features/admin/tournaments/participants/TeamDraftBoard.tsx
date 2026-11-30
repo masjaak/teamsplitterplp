@@ -8,6 +8,7 @@ import { Crown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminNote } from "@/features/admin/shared/AdminPage";
 import { draftPublishBlockers } from "../../../../../convex/team_draft_rules";
 import type { TeamGenerationPreview } from "./team-generation-types";
 import {
@@ -116,17 +117,24 @@ export function TeamDraftBoard({
   return (
     <section
       aria-label="Draft pembagian team"
-      className="mt-5 rounded-2xl border border-[var(--line)] bg-[var(--surface-frame)] p-4 sm:p-5"
+      className="mt-5 border-y border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold">Draft pembagian team</h3>
+          <h3 className="font-['PLP_Member_Display'] text-xl font-bold">Pembagian tim</h3>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
             {preview.teamCount} team × {teamSize} · {assigned.size} dari {allIds.length} pemain
             sudah masuk team
           </p>
         </div>
         <Badge variant="outline">Draft · belum terlihat member</Badge>
+      </div>
+
+      <div className="mt-4">
+        <AdminNote title="Preview belum dipublikasikan">
+          Setiap pemain wajib masuk tepat satu team. Menyimpan draft tidak mengunci atau
+          menerbitkan tim.
+        </AdminNote>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">

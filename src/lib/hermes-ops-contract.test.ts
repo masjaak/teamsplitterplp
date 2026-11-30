@@ -25,6 +25,7 @@ describe("Hermes Ops UI contract", () => {
     expect(cardSource).toContain("Hermes Ops");
     expect(cardSource).toContain('to="/admin/hermes"');
     expect(cardSource).toContain("anyApi.hermesOps.getOps");
+    expect(cardSource).toContain("summaryOnly: true");
     expect(dashboardWidgetsSource).toContain("<HermesOpsCard />");
     expect(dashboardPageSource).toContain("<AdminDashboardWidgets />");
   });

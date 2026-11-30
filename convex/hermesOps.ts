@@ -386,10 +386,11 @@ export const getOps = query({
     adminToken: v.string(),
     agentId: v.optional(v.string()),
     refreshKey: v.optional(v.number()),
+    summaryOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     await requireAdminCapability(ctx, args.adminToken, "hermes_ops");
-    return await readOpsDashboard(ctx, args.agentId);
+    return await readOpsDashboard(ctx, args.agentId, args.summaryOnly);
   },
 });
 

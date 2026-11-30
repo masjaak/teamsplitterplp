@@ -22,6 +22,7 @@ import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { type AdminTab } from "./types";
 import { parseMemberFile, sourceFromFileName } from "./model";
 import { UploadCard, SummaryBar, PreviewTable, TabBar } from "./components/ImportControls";
+import { AdminPageHeader } from "@/features/admin/shared/AdminPage";
 import { Stat, TopStats } from "./components/MemberDatabasePresentation";
 import { AdminAwareBoundary } from "./MemberDatabaseBoundary";
 import { MemberDatabaseTable } from "./components/MemberDatabaseTable";
@@ -382,7 +383,8 @@ export function DatabaseMemberPanel() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6 font-['PLP_Member_Interface']">
+      <AdminPageHeader title="Database member" />
       <AdminAwareBoundary label="Top Stats">
         <TopStats />
       </AdminAwareBoundary>

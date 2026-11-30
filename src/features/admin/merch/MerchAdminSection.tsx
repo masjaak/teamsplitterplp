@@ -8,6 +8,7 @@ import { MerchEditor } from "./MerchEditor";
 import { HomepageShowcaseSection } from "./HomepageShowcaseSection";
 import { OrderingActivationSection } from "./OrderingActivationSection";
 import { MerchProductList } from "./MerchProductList";
+import { AdminPageHeader } from "@/features/admin/shared/AdminPage";
 
 // ---------------------------------------------------------------------------
 // Error Boundary
@@ -15,7 +16,9 @@ import { MerchProductList } from "./MerchProductList";
 
 export class MerchBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
   state = { hasError: false };
-  static getDerivedStateFromError() { return { hasError: true }; }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
   render() {
     if (this.state.hasError) {
       return (
@@ -79,7 +82,8 @@ export function MerchContent() {
   }
 
   return (
-    <div>
+    <div className="space-y-6 font-['PLP_Member_Interface']">
+      <AdminPageHeader title="Merch" description="Kelola produk, media, dan publikasi katalog." />
       {/* Homepage Showcase */}
       <div className="mb-6">
         <HomepageShowcaseSection

@@ -164,6 +164,35 @@ describe("MemberVerificationAdminSection rendered action lifecycle", () => {
     harness.errorKind = "unexpected";
   });
 
+  it("follows the V01.1 qo5IH hierarchy: heading, Cari, Status member, records and section links", () => {
+    render(<MemberVerificationAdminSection initialSection="pending" />);
+    expect(screen.getByRole("heading", { level: 2, name: "Verifikasi member" })).not.toBeNull();
+    expect(screen.getByRole("textbox", { name: "Cari" })).not.toBeNull();
+    const status = screen.getByRole("combobox", { name: "Status member" }) as HTMLSelectElement;
+    expect(status.value).toBe("pending");
+    expect([...status.options].map((option) => option.value)).toEqual([
+      "update",
+      "pending",
+      "updates",
+      "needs",
+      "verified",
+      "rejected",
+      "banned",
+      "diagnostics",
+    ]);
+    const records = screen.getByRole("region", { name: "Daftar member" });
+    expect(within(records).getByRole("heading", { name: "Member 1" })).not.toBeNull();
+    // Full profile detail stays one disclosure away per record (V01.1 "Lihat detail").
+    expect(within(records).getAllByText("Lihat detail")).toHaveLength(2);
+    fireEvent.change(status, { target: { value: "verified" } });
+    expect(status.value).toBe("verified");
+    fireEvent.click(screen.getByRole("button", { name: "Legacy diagnostics" }));
+    expect(status.value).toBe("diagnostics");
+    fireEvent.click(screen.getByRole("button", { name: "Undangan & klaim" }));
+    expect(status.value).toBe("needs");
+    expect(within(screen.getByRole("note")).getByText("Keputusan admin")).not.toBeNull();
+  });
+
   it.each([
     ["Approve", "verified_member"],
     ["Needs Review", "needs_review"],
