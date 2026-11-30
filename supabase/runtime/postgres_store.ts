@@ -24,8 +24,11 @@ const ADMIN_AUTH = new Set(["adminSessions", "adminAccess", "admins"]);
 /** plp_runtime.documents. Index-prefix equalities use the GIN containment index; exact matching stays in database.ts. */
 export const storeStats = { calls: 0, rows: 0, ms: 0 };
 
-// Large append-only collections are always queried in SQL; everything else is loaded once per
-// request (one store instance = one request or transaction attempt) and served from memory.
+// Point reads and index lookups go to SQL; a table is loaded whole (once per store instance = one
+// request or transaction attempt) only for unfiltered scans or after LOAD_AFTER_READS lookups.
+// Loading whole tables on every request exhausted PROD CPU and connections on 2026-11-30.
+const LOAD_AFTER_READS = 8;
+// Large append-only collections are always queried in SQL.
 const LARGE_TABLES = new Set([
   "hermesEventLog",
   "analyticsEvents",
@@ -40,6 +43,15 @@ export class PostgresStore implements Store {
 
   private cacheable(table: string | null): table is string {
     return !!table && !LARGE_TABLES.has(table) && !PAYLOAD_TABLES[table] && !ADMIN_AUTH.has(table);
+  }
+
+  private lookups = new Map<string, number>();
+
+  private useLoadedTable(table: string): boolean {
+    if (this.loading.has(table)) return true;
+    const count = (this.lookups.get(table) ?? 0) + 1;
+    this.lookups.set(table, count);
+    return count > LOAD_AFTER_READS;
   }
 
   private table(table: string): Promise<Map<string, Doc>> {
@@ -142,7 +154,8 @@ export class PostgresStore implements Store {
   }
 
   async getRaw(table: string | null, id: string): Promise<Doc | null> {
-    if (this.cacheable(table)) return structuredClone((await this.table(table)).get(id) ?? null);
+    if (this.cacheable(table) && this.useLoadedTable(table))
+      return structuredClone((await this.table(table)).get(id) ?? null);
     if (table && PAYLOAD_TABLES[table]) {
       const rows = await this
         .sql`select payload from plp_app.${this.sql(PAYLOAD_TABLES[table])} where id = ${id}`;
@@ -164,8 +177,10 @@ export class PostgresStore implements Store {
   }
 
   async scanRaw(table: string, eq: Array<[string, Value]>): Promise<Doc[]> {
-    // Exact index-prefix matching happens in database.ts, so cached tables return every document.
-    if (this.cacheable(table)) return structuredClone([...(await this.table(table)).values()]);
+    // Exact index-prefix matching happens in database.ts, so a loaded table returns every document
+    // and the containment query below may return a superset.
+    if (this.cacheable(table) && (eq.length === 0 || this.useLoadedTable(table)))
+      return structuredClone([...(await this.table(table)).values()]);
     if (PAYLOAD_TABLES[table]) {
       const rows = await this.sql`select payload from plp_app.${this.sql(PAYLOAD_TABLES[table])}`;
       return rows.map((row: { payload: Doc }) => row.payload);

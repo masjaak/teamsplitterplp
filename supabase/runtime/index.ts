@@ -6,6 +6,7 @@ import { MODULES } from "./modules.ts";
 import { buildRegistry, invoke, type Kind } from "./invoke.ts";
 import { PostgresStore, storeStats } from "./postgres_store.ts";
 import { verifyIdentity } from "./auth.ts";
+import { runtimeDatabaseUrl } from "./db_url.ts";
 import { createStorage, registerUpload } from "./storage.ts";
 import { runTick, type CronSpec } from "./scheduler.ts";
 import { parseRuntimeRequest } from "./http_api.ts";
@@ -39,8 +40,16 @@ const indexes: Indexes = Object.fromEntries(
     table.indexes,
   ]),
 );
-// Idle isolates must release Postgres slots (2026-11-30 PROD hit 53300 after redeploys under live traffic).
-const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 4, idle_timeout: 20 });
+// 2026-11-30 PROD hit 53300 (slots exhausted): go through the transaction pooler when configured,
+// release idle connections, and fail fast instead of queueing behind a saturated database.
+const sql = postgres(
+  runtimeDatabaseUrl(
+    Deno.env.get("SUPABASE_DB_URL")!,
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("PLP_DB_POOLER_HOST"),
+  ),
+  { prepare: false, max: 4, idle_timeout: 20, connect_timeout: 10 },
+);
 const issuer = Deno.env.get("PLP_CLERK_JWT_ISSUER")!;
 const production = Deno.env.get("SUPABASE_URL") === "https://suvtgnqkjbafvaqcnpes.supabase.co";
 const media = {
