@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ArrowRight, RotateCcw, Trash2, X } from "lucide-react";
 import { extractErrorMessage } from "@/lib/errors";
 import { restoreEventFromTrash, trashEvent } from "@/lib/tournaments";
-import { EventPurgeDialog } from "./EventPurgeDialog";
+import { EventPurgeDialog } from "@/components/admin/EventPurgeDialog";
 import {
   eventActionHref,
   formatEventTime,

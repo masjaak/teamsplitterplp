@@ -15,7 +15,7 @@ import {
 } from "@/lib/rooms";
 import type { Room } from "@/lib/rooms";
 import { markLegacyTestEvent, restoreEventFromTrash, trashEvent } from "@/lib/tournaments";
-import { EventPurgeDialog } from "@/features/admin/tournaments/EventPurgeDialog";
+import { EventPurgeDialog } from "@/components/admin/EventPurgeDialog";
 import { formatRoomSchedule } from "@/lib/roomTime";
 import type { RoomSectionProps } from "./types";
 import { RoomCreateForm } from "./components/RoomCreateForm";

@@ -132,8 +132,7 @@ function LegacyRoomToolsPage({
     }
   }, [currentAdmin, adminLabel]);
   const isMountedRef = useRef(true);
-  // A just-created room is not in the reactive list yet; never fall back to another room meanwhile.
-  const pendingRoomIdRef = useRef<string | null>(null);
+  const pendingRoomIdRef = useRef<string | null>(null); // just-created room not yet listed
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -375,8 +374,7 @@ function LegacyRoomToolsPage({
   // first loads, or when the previously-selected room disappears.
   useEffect(() => {
     if (!rooms.length) return;
-    if (pendingRoomIdRef.current && rooms.some((r) => r.id === pendingRoomIdRef.current))
-      pendingRoomIdRef.current = null;
+    if (rooms.some((r) => r.id === pendingRoomIdRef.current)) pendingRoomIdRef.current = null;
     const next = nextSelectedRoomId({
       rooms,
       selectedRoomId,
