@@ -7,14 +7,12 @@ export function ReviewApprovalPage() {
   const reviewState = useReviewApproval(adminToken, true);
 
   return (
-    <section className="soft-card mb-6 p-5 sm:p-6">
+    <section className="space-y-6 font-['PLP_Member_Interface']">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow">Komunikasi</p>
-          <h2 className="mt-1 text-lg font-bold text-[var(--ink)]">Review Approval</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Approve, reject, dan atur review mana yang tampil di landing page.
-          </p>
+          <h2 className="font-['PLP_Member_Display'] text-[26px] font-bold text-[var(--ink)] sm:text-[32px]">
+            Moderasi review
+          </h2>
         </div>
       </div>
 

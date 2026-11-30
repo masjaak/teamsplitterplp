@@ -1,0 +1,68 @@
+[
+  {
+    "width": 1920,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ]
+  },
+  {
+    "width": 1440,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ]
+  },
+  {
+    "width": 1024,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ]
+  },
+  {
+    "width": 768,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ]
+  },
+  {
+    "width": 390,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ]
+  },
+  {
+    "width": 320,
+    "overflow": 0,
+    "colors": [
+      "#f5f4f0",
+      "#fdfcf9",
+      "#171815",
+      "#55564f",
+      "#c6c6ba"
+    ]
+  }
+]

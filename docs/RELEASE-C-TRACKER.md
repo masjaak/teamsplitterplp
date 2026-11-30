@@ -1,0 +1,116 @@
+# Release C — current execution tracker
+
+Checkpoint: 2026-11-30, Codex takeover. This file supersedes historical deployment
+labels in older handoff entries. Release C is **IN PROGRESS**.
+
+## Recovered baseline
+
+- Canonical checkout/branch: `teamsplitterplp-hermes-release`, `production/plp-canonical`.
+- Initial local and remote canonical HEAD: `130162b3a4a3eaa32cc36e09ada5a7cd5cecae6a`.
+- Initial worktree/index: clean; no untracked files or unpushed canonical commits.
+- Remote default HEAD: `45319871e0a7046623ac2a795d5cf9174ae51b46`; do not overwrite main.
+- Four existing stashes and other worktrees preserved. No reset, checkout or cleanup.
+- Vercel inspected live: `dpl_GngTp7HKBT4R59jyDnnPHECasBSP`, Ready, production aliases correct.
+- Squad logo fix preserved: `d9dbcfd` + generated runtime map `637c36c`; shared limit
+  `convex/logo_rules.ts`, 2,097,152 bytes, PNG/JPEG/WebP. Authenticated member readback NOT RUN.
+- Live database inspection: DEV summary reads `plp_runtime.documents`; PROD still reads
+  the snapshot. CLI read-only role cannot execute the public RPC, but can inspect its definition.
+- Production Admin saved login works (Superadmin). DEV member authentication NOT VERIFIED.
+- Codebase Memory index is dated 2026-10-09, with gaps; current source is authoritative.
+- Pencil MCP plan quota exhausted. Local V01.1 JSON and native PNG exports are available;
+  original design documents are read-only.
+- Concurrent session committed/pushed `32559f4` and `a0af323` after takeover, preserving
+  runtime storage metadata compatibility (DEV v27, production pending). These changes
+  were not authored by the Admin batch and were not reverted.
+- Actual native inventory is **194** root frames, including **17 × 6 = 102** main
+  page variants; `qa/release-c/design-inventory.json` records every root ID/name/width.
+- Production binding placeholders could not be pulled from Vercel Secret variables.
+  The public build bindings were instead read from the currently served public asset,
+  validated against the production host/runtime/Clerk environment, and kept outside Git.
+  No private server secret was extracted. The temporary Vercel environment download
+  was removed; no credentials are recorded here.
+
+## Acceptance and evidence
+
+Each batch requires failing behavior tests before production edits, valid/invalid
+state transitions where relevant, canonical persistence/readback, and appropriate
+browser checks. Fixture evidence is never authenticated E2E. Public and historical
+data, active Squad Clash and permissions must remain compatible.
+
+| Workstream | Implementation | Automated QA | Browser QA | DEV | Production | Evidence |
+|---|---|---|---|---|---|---|
+| Live statistics P0 | IMPLEMENTED | TESTED (3 migration contract tests, takeover) | NOT STARTED | VERIFIED definition | IN PROGRESS | `841f405`, migration `20261130120000` |
+| Existing squad logo fix | IMPLEMENTED | NOT STARTED (fresh run) | NOT STARTED (member readback) | DEPLOYED (handoff) | DEPLOYED, frontend confirmed | `d9dbcfd`, handoff |
+| Admin design pages/dialogs | IN PROGRESS | TESTED (Tim/review and palette) | TESTED (two component fixtures) | NOT STARTED | overview/shell deployed | matrix below |
+| Member Event Hub | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing C4 deployed | `94c67e6`, room route |
+| Player Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing cards deployed | participant projection |
+| Squad Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing registration card deployed | squad registration feature |
+| Match Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing board deployed | canonical matches |
+| Event Cards | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | existing list deployed | existing event URL |
+| Team logo upload | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | reuse shared logo/media rules |
+| Team Splitter regression | IMPLEMENTED (existing draft) | NOT STARTED (fresh run) | NOT STARTED | DEPLOYED (handoff) | DEPLOYED (handoff) | `a33e9ba`, `team_draft_rules.ts` |
+| Bracket integration | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | existing engine deployed | canonical stage/match records |
+| Format compatibility | IN PROGRESS | existing four-format matrix | NOT STARTED | NOT STARTED | six formats exposed | expand 6 × registration/mode |
+| Additional justified presets | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | Squad Clash exists | optional only if justified |
+| Notifications | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | existing notifications deployed | `NOTIFICATION-FLOW.md` |
+| Legacy cleanup | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | prove consumers before removal |
+| Dummy isolation | IN PROGRESS | NOT STARTED (fresh run) | NOT STARTED | NOT STARTED | C3/C4 deployed | direct-link policy still needs audit |
+| Acceptance A | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | isolated DEV only |
+| Acceptance B | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | NOT STARTED | isolated DEV only |
+| Final production release | IN PROGRESS | IN PROGRESS | NOT STARTED | NOT STARTED | NOT STARTED | mandatory release gates |
+
+## Admin design-to-route mapping
+
+Source: `~/Documents/PAKLOGINPAK/plp-admin-dashboard-design-v01/PLP-Admin-Dashboard-V01.1.pen`.
+17 main page groups; native variants are 1440, 1024, 768, 390, 360, 320. 1920 is
+an additional runtime requirement. Tournament detail frames add workspace states,
+not fake routes. All rows require page content implementation, not just shell tokens.
+
+| Page group | Route | Pencil frame (1440) | Required changes | Implementation | Visual verification | Functional verification |
+|---|---|---|---|---|---|---|
+| Ringkasan | `/admin` | m0NmRR | existing overview; fresh comparison | IMPLEMENTED | NOT STARTED | Admin production read VERIFIED |
+| Verifikasi member | `/admin/member-verification` | qo5IH | records/review workflows | NOT STARTED | NOT STARTED | NOT STARTED |
+| Database member | `/admin/database-member` | mJSa0 | records/import | NOT STARTED | NOT STARTED | NOT STARTED |
+| Player Badges | `/admin/player-badges` | PcFN5 | awards/editor | NOT STARTED | NOT STARTED | NOT STARTED |
+| Turnamen/Event | `/admin/tournaments` | WUBX0 | compact event workflow | IN PROGRESS (existing) | NOT STARTED | NOT STARTED |
+| Tim | `/admin/team-management`, `/admin/teams` | erBLG | catalog table/mobile records | IMPLEMENTED | TESTED (six measured fixture widths) | TESTED (mounted command/readback tests); authenticated writes NOT RUN |
+| Bracket Match | `/admin/bracket-match` | gU0Df | shared tournament/board integration | NOT STARTED | NOT STARTED | NOT STARTED |
+| Pengumuman | `/admin/announcements` | Y53W53 | composer/history/confirmation | NOT STARTED | NOT STARTED | NOT STARTED |
+| Moderasi review | `/admin/review-approval` | HCVc6 | search/status, full text, role/actions | IMPLEMENTED | TESTED (six measured fixture widths) | TESTED (reactive states, search, action parity); authenticated writes NOT RUN |
+| Inbox admin | `/admin/inbox` | qIJJa | inbox/detail | NOT STARTED | NOT STARTED | NOT STARTED |
+| Community Settings | `/admin/community-settings` | m5ycuS | sectioned editors | NOT STARTED | NOT STARTED | NOT STARTED |
+| Landing Assets | `/admin/landing-assets` | F9BJdH | publication editors | NOT STARTED | NOT STARTED | NOT STARTED |
+| Merch | `/admin/merch` | QAK4M | catalog/media/variants | NOT STARTED | NOT STARTED | NOT STARTED |
+| Hermes Ops | `/admin/hermes` | E55hGD | operational controls | NOT STARTED | NOT STARTED | NOT STARTED |
+| Analytics | `/admin/analytics` | DUfiZ | census/publication | NOT STARTED | NOT STARTED | NOT STARTED |
+| Backup Center | `/admin/backup` | QHDZN | backup/export/history | NOT STARTED | NOT STARTED | NOT STARTED |
+| Kelola admin | `/admin/admins` | p8etf | access/capability editor | NOT STARTED | NOT STARTED | NOT STARTED |
+| Tournament workspace | `/admin/tournaments/$tournamentId` | mvgRE, xp5Nd, FEWF6, fIxmk, n5AePV, iI8qv, ZL0oN | overview/participants/draft/format/matches/settings | IN PROGRESS (existing) | NOT STARTED | NOT STARTED |
+
+Dialog coverage: NOT STARTED. Inventory includes manual approval, invitation review,
+import validation, match result, champion editor, merch media/variants, broadcast,
+admin capabilities, Hermes flags, event creation, move/swap, roster publication,
+schedule, match detail, bracket publication/slot assignment, finalize/correction.
+Proposed rank verification/model frames require product/implementation evaluation;
+their presence alone does not authorize invented backend behavior.
+
+## Admin batch evidence
+
+- TDD RED: new Tim heading/column contract failed on old UI; new review search
+  failed on old UI; browser and Vitest palette assertions failed on old tokens.
+- GREEN: focused Admin tests 28/28; token/architecture/IA guard set 78/78.
+- Full suite at the pre-token checkpoint: 4,851/4,851 PASS; stable batch 4,852/4,852 PASS.
+- Typecheck + API contracts, local and production-bound builds PASS. Public artifact
+  211 files PASS; public visual gate PASS (desktop 0.000%, mobile 0.146%). Final clean
+  release gate pending; no frontend/runtime deployment performed by this batch.
+- Offline route smoke 52/52, hydrated 52/52, runtime errors 0; this is not backend E2E.
+- `qa/release-c/admin-teams/` and `admin-reviews/`: measured six widths (1920,1440,
+  1024,768,390,320), zero overflow, exact V01.1 palette assertions. Tim production
+  before captures at 1440/390 are read-only; after captures use synthetic component
+  fixtures. Full-shell matching and authenticated writes remain NOT RUN.
+- Review browser: text search excludes unmatched records; Approved (0) renders
+  filtered-empty feedback; status dropdown opens, Escape closes. Role/approve/reject/
+  block/visibility mutation behavior is covered by mounted tests, not production clicks.
+- Intentional deviations: per-row catalog availability actions preserve the existing
+  workflow; real logos/counts remain; review default is Semua; avatars/security/reasons/
+  visibility controls remain. No fake bulk operation or static sample data is shipped.

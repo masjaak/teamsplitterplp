@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "convex/react";
@@ -118,17 +117,11 @@ function TeamManagementView({
   const inactiveCount = catalog.length - activeCount;
 
   return (
-    <div className="space-y-6">
-      <nav aria-label="Breadcrumb" className="text-sm text-[var(--ink-muted)]">
-        <Link to="/admin">Dashboard</Link> / Team Management
-      </nav>
+    <div className="space-y-6 font-['PLP_Member_Interface']">
       <header>
-        <p className="eyebrow">Team Management</p>
-        <h1 className="hero-display-md">Katalog Identitas Tim</h1>
-        <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-          {catalog.length} identitas tim permanen. Nonaktifkan identitas untuk menyembunyikannya
-          dari picker registrasi (data & logo tetap aman). Kepemilikan identitas dikelola per-room
-          di panel tim masing-masing.
+        <h2 className="font-['PLP_Member_Display'] text-[26px] font-bold sm:text-[32px]">Tim</h2>
+        <p className="mt-6 text-base text-[var(--ink-secondary)]">
+          Katalog identitas tim untuk pendaftaran dan roster.
         </p>
         <p className="mt-1 text-xs text-[var(--ink-muted)]">
           {activeCount} aktif · {inactiveCount} nonaktif
@@ -136,60 +129,70 @@ function TeamManagementView({
         </p>
       </header>
 
-      <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
-        <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 border-b border-[var(--line)] bg-[var(--surface-frame)] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-          <span>Logo</span>
-          <span>Tim</span>
-          <span>Status</span>
-          <span className="text-right">Aksi</span>
+      <div
+        role="table"
+        aria-label="Katalog identitas tim"
+        className="border-y border-[var(--line)] bg-[var(--surface)]"
+      >
+        <div
+          role="row"
+          className="hidden grid-cols-[minmax(0,2fr)_1fr_1fr_140px] items-center gap-4 border-b border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-3 text-xs font-semibold text-[var(--ink-secondary)] md:grid"
+        >
+          <span role="columnheader">Tim</span>
+          <span role="columnheader">Kode katalog</span>
+          <span role="columnheader">Ketersediaan</span>
+          <span role="columnheader" className="text-right">
+            Aksi
+          </span>
         </div>
+        {settings === undefined && (
+          <p role="status" className="p-4 text-sm">
+            Memuat katalog…
+          </p>
+        )}
+        {settings !== undefined && catalog.length === 0 && (
+          <p className="p-4 text-sm">Belum ada identitas tim.</p>
+        )}
         {catalog.map((t) => {
           const isOff = !t.active;
           return (
             <div
               key={t.slug}
-              className={
-                "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-0 " +
-                (isOff ? "opacity-55" : "")
-              }
+              role="row"
+              className="grid grid-cols-1 items-center gap-3 border-b border-[var(--line)] px-4 py-4 last:border-0 md:grid-cols-[minmax(0,2fr)_1fr_1fr_140px] md:gap-4"
             >
-              <TeamLogo team={t} size="md" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[var(--ink)]">{t.name}</p>
-                <span
-                  className="mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white"
-                  style={{ backgroundColor: t.accent }}
-                >
-                  {t.code}
-                </span>
+              <div role="cell" className="flex min-w-0 items-center gap-3">
+                <TeamLogo team={t} size="md" />
+                <p className="break-words text-sm font-semibold text-[var(--ink)]">{t.name}</p>
               </div>
-              <span
-                className={
-                  "rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase " +
-                  (isOff
-                    ? "bg-[var(--surface-frame)] text-[var(--ink-muted)]"
-                    : "bg-emerald-50 text-emerald-700")
-                }
-              >
+              <span role="cell" className="text-sm text-[var(--ink-secondary)]">
+                <span className="md:hidden">Kode katalog · </span>
+                {t.code}
+              </span>
+              <span role="cell" className="text-sm text-[var(--ink-secondary)]">
+                <span className="md:hidden">Ketersediaan · </span>
                 {isOff ? "Nonaktif" : "Aktif"}
               </span>
-              <button
-                onClick={() => toggle(t.code, !isOff)}
-                disabled={busy === t.code || (settings === undefined && !slow)}
-                className="soft-button-secondary justify-self-end !px-3 !py-1.5 text-xs"
-              >
-                {busy === t.code ? "…" : isOff ? "Aktifkan" : "Nonaktifkan"}
-              </button>
+              <div role="cell">
+                <button
+                  onClick={() => toggle(t.code, !isOff)}
+                  disabled={busy === t.code || (settings === undefined && !slow)}
+                  className="soft-button-secondary min-h-12 w-full !px-3 text-sm"
+                >
+                  {busy === t.code ? "…" : isOff ? "Aktifkan" : "Nonaktifkan"}
+                </button>
+              </div>
             </div>
           );
         })}
       </div>
 
-      <p className="rounded-xl border border-[var(--line)] bg-[var(--surface-frame)] p-3 text-xs text-[var(--ink-muted)]">
-        Tambah / edit nama, warna, atau upload logo tim baru belum tersedia di UI — katalog dikurasi
-        di kode (<code>src/lib/branded-teams.ts</code>) biar rendering logo di seluruh app tetap
-        stabil.
-      </p>
+      <aside className="rounded-md bg-[var(--surface-subtle)] p-4 text-sm text-[var(--ink)]">
+        <p className="font-semibold">Identitas turnamen tetap</p>
+        <p className="mt-1">
+          Ketersediaan katalog tidak mengubah tim pada turnamen yang sudah dibuat.
+        </p>
+      </aside>
     </div>
   );
 }

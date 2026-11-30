@@ -1,0 +1,19 @@
+/* V01.1 native variables; body specificity overrides the legacy root stylesheet. */
+body .plp-admin {
+  --surface-frame: #f5f4f0;
+  --surface-body: #f5f4f0;
+  --surface: #fdfcf9;
+  --surface-elevated: #fdfcf9;
+  --surface-subtle: #ecebe6;
+  --ink: #171815;
+  --ink-secondary: #55564f;
+  --ink-muted: #55564f;
+  --line: #c6c6ba;
+  --line-strong: #73756a;
+  --action: #171815;
+  --admin-selected: #ffde50;
+  font-family: "PLP Member Interface", sans-serif;
+}
+body .plp-admin :is(h1, h2, h3) {
+  font-family: "PLP Member Display", sans-serif;
+}

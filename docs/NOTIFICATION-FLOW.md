@@ -1,5 +1,12 @@
 # Admin → member notification flow
 
+## Release C takeover — 2026-11-30
+
+This Admin layout batch changes no notification trigger, recipient, deduplication,
+cron or VAPID setting and sends no test broadcast. Tim and Moderasi Review retain
+their existing server operations. Actual Inbox/device acceptance remains NOT RUN;
+new event-notification coverage remains IN PROGRESS in `RELEASE-C-TRACKER.md`.
+
 This is a code audit of `production/plp-canonical` from 2026-11-29. Every check here is local
 (convex-test in-memory). No real notification, push or WhatsApp was sent, and no DEV/PROD
 backend was called.

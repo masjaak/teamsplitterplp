@@ -1,5 +1,32 @@
 # HANDOFF_CURRENT.md
 
+## Release C Admin continuation (2026-11-30, Codex) — IMPLEMENTED LOCALLY, NOT DEPLOYED
+- Initial canonical worktree was clean and local/remote HEAD both `130162b`; the
+  squad logo fix was preserved. Concurrent storage follow-up commits `32559f4` and
+  `a0af323` are preserved too; they are a separate session's work.
+- Current requirement/design/deployment tracker: `docs/RELEASE-C-TRACKER.md`.
+  Native design inventory verified: 194 root frames, 17 main groups × six widths.
+- Tim page now follows desktop catalog/mobile records; duplicate breadcrumb removed,
+  real logos/actions and server readback preserved. Moderasi Review now has search,
+  status selector, full review context, house role selector, vertical actions and
+  filtered-empty feedback. Server statuses, RBAC and mutation handlers are unchanged.
+- Admin-only stylesheet `adminDesign.css` aligns the actual V01.1 palette and local
+  Bricolage/DM Sans pairing. Protected public stylesheet/source remains unchanged.
+- TDD red/green recorded; focused tests 28/28 and token/architecture tests 78/78 PASS.
+  Full pre-token suite 4851/4851 PASS; stable batch 4852/4852 PASS. Typecheck/contracts,
+  local/production-bound builds, offline route smoke 52/52 PASS. Six measured fixture widths per page
+  have zero overflow and exact palette assertions; screenshots in `qa/release-c/`.
+- Live read-only baseline: Vercel `dpl_GngTp7HKBT4R59jyDnnPHECasBSP`, PROD runtime v14.
+  P0 summary function is live-store on DEV and snapshot on PROD. Reviewed migration
+  SELECT runs on PROD without mutation (active rooms 5, signed members 1000, seasons
+  10 at inspection); actual migration/release gates still pending. Admin saved login
+  works. DEV Member identity requested for acceptance; no production test mutation.
+- Release C is NOT complete: 14 other main page layouts, fresh verification of the
+  prior Overview implementation, tournament workspace/dialogs,
+  hub/cards/team logo/formats/notifications/isolation and acceptance A/B remain.
+- Public artifact 211 files PASS; public visual gate PASS (desktop 0.000%, mobile
+  0.146%). Final release:check from a clean committed candidate still required.
+
 ## Release C P0 metadata hotfix — PRODUCTION runtime v15 (2026-11-30)
 - Supersedes the production-pending checkpoints below. Deployed **32559f4c267ea323f4fce9480fe2fa7cc7a96f56** from clean detached worktree `/private/tmp/plp-logo-hotfix-32559f4` to project `suvtgnqkjbafvaqcnpes`, function `plp-runtime`. Management API confirms **ACTIVE v15**, updated `2026-11-30T03:30:55Z`. Frontend was not deployed; unfinished Admin work was preserved without stash/reset.
 - Owner explicitly authorized an isolated backend-only release, independent of frontend/Admin gates. Reused existing `assertCleanWorktree` and `assertReleaseScope(ADMIN_FEATURE_FIX)` guards; asserted exact commit, canonical remote, and exact changed-file allowlist (handoff, storage regression, runtime adapter). Runtime build PASS; runtime suite **27/27 PASS**. Earlier full-suite/typecheck/build/smoke evidence remains above/below; no claim that the frontend/Vercel release:check passed in the isolated worktree. No production Vercel linkage was created there.

@@ -2,6 +2,27 @@
 
 This file points to the design sources. It does not define new design.
 
+## Release C continuation (2026-11-30)
+
+- Native inventory: 194 root frames, including 17 main page groups × six widths.
+  See `qa/release-c/design-inventory.json`; the extra CMS board explains the difference
+  from the historical 193-frame report.
+- V01.1 palette/type overrides live in `features/admin/shared/shell/adminDesign.css`,
+  imported by AdminShell, above the legacy root defaults. Existing local Bricolage
+  and DM Sans faces are reused. Brand yellow stays #FFDE50.
+- **Tim** (`erBLG` / `pfE21`): desktop catalog columns, labeled mobile records,
+  full-width actions and snapshot guidance. Existing availability actions remain
+  per row instead of inventing the mockup's unspecified bulk-selection workflow.
+  Real logos/counts remain visible. The shell owns the breadcrumb.
+- **Moderasi review** (`HCVc6` / `J5VvA`): search/status fields, full review text,
+  role selector and vertical actions. Existing avatars, flags, reasons and visibility
+  actions remain. Default filter stays Semua for compatibility. Stored enums and
+  backend transitions do not change. Empty filtered results are explicit.
+- Both pages have fixture screenshots at measured 1920/1440/1024/768/390/320 with
+  zero page overflow and browser palette assertions. Evidence: `qa/release-c/`.
+  These are actual component fixtures, not authenticated write E2E or full-shell
+  pixel-perfect verification. Other page groups remain in `RELEASE-C-TRACKER.md`.
+
 ## Admin (V01.1)
 
 - Source: `PLP-Admin-Dashboard-V01.1.pen` with `ADMIN-UX-REDESIGN-V01.md` and `V01.1-HANDOFF.md`

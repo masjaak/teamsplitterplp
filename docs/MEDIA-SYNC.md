@@ -1,5 +1,15 @@
 # Media sync: rendered images vs Admin control
 
+## Release C takeover — 2026-11-30
+
+Production frontend inspected: `dpl_GngTp7HKBT4R59jyDnnPHECasBSP`; runtime ACTIVE v14.
+Historical per-row deploy labels below are not fresh media E2E evidence. This Admin
+batch made no media publication. Shared squad logo rules are PNG/JPEG/WebP,
+2,097,152 bytes. Storage metadata compatibility follow-up is `32559f4` (DEV v27,
+PROD pending per handoff). Team Splitter logo upload remains NOT STARTED; catalog
+display and squad logo validation do not constitute its implementation. Current
+tracker: `docs/RELEASE-C-TRACKER.md`.
+
 This is a code audit of `production/plp-canonical` from 2026-11-29. Nothing here was verified live.
 
 Status values:

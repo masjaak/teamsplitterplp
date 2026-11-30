@@ -1,5 +1,16 @@
 # Squad Clash / Admin redesign — progress
 
+## Current status correction — 2026-11-30
+
+The historical baseline below is superseded by `HANDOFF_CURRENT.md` and
+`RELEASE-C-TRACKER.md`. Takeover began at clean, pushed `130162b`. Production
+frontend was inspected as `dpl_GngTp7HKBT4R59jyDnnPHECasBSP`, runtime ACTIVE v14.
+Concurrent follow-up `32559f4` fixes storage metadata reads (DEV v27, PROD pending
+per handoff); it is preserved. The Admin workstream does not rebuild squad logo UI.
+Actual member registration and acceptance A/B remain NOT RUN. Tim and Moderasi
+Review layouts are implemented locally with component/fixture evidence; the other
+Admin page layouts remain incomplete.
+
 Baseline: `production/plp-canonical` @ `b232890`, prod `dpl_BgHsjsEUUrKqBPAK5NcLMjgj7zEt`, PROD runtime v9.
 Nothing in this workstream is pushed, deployed, or migrated. Local commits only.
 

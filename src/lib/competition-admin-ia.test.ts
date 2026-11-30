@@ -98,7 +98,8 @@ describe("competition admin IA consolidation", () => {
     expect(bracketDetail).toContain("Kelola Tournament");
     expect(team).not.toContain("RoomEditSection");
     expect(team).not.toContain("teamJoinEnabled");
-    expect(team).toContain('aria-label="Breadcrumb"');
+    // The shared shell owns the breadcrumb; catalog content follows the Tim frame.
+    expect(team).not.toContain('aria-label="Breadcrumb"');
   });
 
   it("makes canonical competition entities searchable without exposing a hidden URL", () => {

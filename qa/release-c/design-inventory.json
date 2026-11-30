@@ -1,0 +1,1173 @@
+{
+  "source": "/Users/masjak/Documents/PAKLOGINPAK/plp-admin-dashboard-design-v01/PLP-Admin-Dashboard-V01.1.pen",
+  "version": "2.22",
+  "rootFrameCount": 194,
+  "mainPageGroupCount": 17,
+  "mainPageVariantCount": 102,
+  "frames": [
+    {
+      "id": "HyxWc",
+      "name": "02 / Shared Admin components / Unified V01.1",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "m0NmRR",
+      "name": "04 / Overview / Ringkasan / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "e4cSc",
+      "name": "04 / Overview / Ringkasan / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "g8sm1",
+      "name": "04 / Overview / Ringkasan / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "D6n2if",
+      "name": "04 / Overview / Ringkasan / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "iTG4t",
+      "name": "04 / Overview / Ringkasan / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "t5tIo",
+      "name": "04 / Overview / Ringkasan / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "qo5IH",
+      "name": "05 / Membership / Verifikasi member / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "nJ2oH",
+      "name": "05 / Membership / Verifikasi member / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "t75wT",
+      "name": "05 / Membership / Verifikasi member / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "tvc52",
+      "name": "05 / Membership / Verifikasi member / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "qGO6d",
+      "name": "05 / Membership / Verifikasi member / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "e4BSU",
+      "name": "05 / Membership / Verifikasi member / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "mJSa0",
+      "name": "05 / Membership / Database member / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "uIBRA",
+      "name": "05 / Membership / Database member / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "NqYi3",
+      "name": "05 / Membership / Database member / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "Yu360",
+      "name": "05 / Membership / Database member / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "A9GFMB",
+      "name": "05 / Membership / Database member / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "PKIzc",
+      "name": "05 / Membership / Database member / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "PcFN5",
+      "name": "05 / Membership / Player Badges / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "Z00ep",
+      "name": "05 / Membership / Player Badges / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "pHy8V",
+      "name": "05 / Membership / Player Badges / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "yMISt",
+      "name": "05 / Membership / Player Badges / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "tqZkF",
+      "name": "05 / Membership / Player Badges / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "ZCRAf",
+      "name": "05 / Membership / Player Badges / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "WUBX0",
+      "name": "06 / Competition / Turnamen / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "uooF5",
+      "name": "06 / Competition / Turnamen / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "q6rItg",
+      "name": "06 / Competition / Turnamen / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "xWsbK",
+      "name": "06 / Competition / Turnamen / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "wJTy8",
+      "name": "06 / Competition / Turnamen / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "rns9N",
+      "name": "06 / Competition / Turnamen / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "erBLG",
+      "name": "06 / Competition / Tim / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "b6BDIs",
+      "name": "06 / Competition / Tim / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "iGkyd",
+      "name": "06 / Competition / Tim / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "pfE21",
+      "name": "06 / Competition / Tim / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "L5EEnO",
+      "name": "06 / Competition / Tim / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "Ykcn6",
+      "name": "06 / Competition / Tim / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "gU0Df",
+      "name": "06 / Competition / Bracket Match / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "V10AM",
+      "name": "06 / Competition / Bracket Match / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "OK3Ge",
+      "name": "06 / Competition / Bracket Match / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "vtlKj",
+      "name": "06 / Competition / Bracket Match / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "UDTuj",
+      "name": "06 / Competition / Bracket Match / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "nMp3t",
+      "name": "06 / Competition / Bracket Match / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "Y53W53",
+      "name": "07 / Communication / Pengumuman / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "QQGHv",
+      "name": "07 / Communication / Pengumuman / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "BYwxH",
+      "name": "07 / Communication / Pengumuman / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "HnIXo",
+      "name": "07 / Communication / Pengumuman / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "jmT94",
+      "name": "07 / Communication / Pengumuman / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "LjrPu",
+      "name": "07 / Communication / Pengumuman / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "HCVc6",
+      "name": "07 / Communication / Moderasi review / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "BXQWi",
+      "name": "07 / Communication / Moderasi review / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "X6khXR",
+      "name": "07 / Communication / Moderasi review / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "J5VvA",
+      "name": "07 / Communication / Moderasi review / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "m2Oge",
+      "name": "07 / Communication / Moderasi review / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "V9DmY",
+      "name": "07 / Communication / Moderasi review / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "qIJJa",
+      "name": "07 / Communication / Inbox admin / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "o7EVcA",
+      "name": "07 / Communication / Inbox admin / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "vWUEf",
+      "name": "07 / Communication / Inbox admin / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "iRDFq",
+      "name": "07 / Communication / Inbox admin / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "JE1ig",
+      "name": "07 / Communication / Inbox admin / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "okdIe",
+      "name": "07 / Communication / Inbox admin / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "m5ycuS",
+      "name": "08 / Content / Community Settings / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "QwUZa",
+      "name": "08 / Content / Community Settings / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "O7ur2",
+      "name": "08 / Content / Community Settings / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "n64Rh7",
+      "name": "08 / Content / Community Settings / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "J4PMDP",
+      "name": "08 / Content / Community Settings / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "Jmoo0",
+      "name": "08 / Content / Community Settings / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "F9BJdH",
+      "name": "08 / Content / Landing Assets / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "y841E",
+      "name": "08 / Content / Landing Assets / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "EyIN6",
+      "name": "08 / Content / Landing Assets / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "TAvAi",
+      "name": "08 / Content / Landing Assets / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "IDxHq",
+      "name": "08 / Content / Landing Assets / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "C44xcp",
+      "name": "08 / Content / Landing Assets / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "QAK4M",
+      "name": "08 / Commerce / Merch / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "K3rOI5",
+      "name": "08 / Commerce / Merch / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "vYRRn",
+      "name": "08 / Commerce / Merch / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "C9T3Q",
+      "name": "08 / Commerce / Merch / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "U9HA6",
+      "name": "08 / Commerce / Merch / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "FSZLW",
+      "name": "08 / Commerce / Merch / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "E55hGD",
+      "name": "09 / Operations / Hermes Ops / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "E6E8V",
+      "name": "09 / Operations / Hermes Ops / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "biyMg",
+      "name": "09 / Operations / Hermes Ops / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "uGylV",
+      "name": "09 / Operations / Hermes Ops / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "jdKAm",
+      "name": "09 / Operations / Hermes Ops / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "STkaT",
+      "name": "09 / Operations / Hermes Ops / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "DUfiZ",
+      "name": "09 / Operations / Analytics / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "cV9ni",
+      "name": "09 / Operations / Analytics / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "AciAU",
+      "name": "09 / Operations / Analytics / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "mG6pb",
+      "name": "09 / Operations / Analytics / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "LdAoC",
+      "name": "09 / Operations / Analytics / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "j6HcG",
+      "name": "09 / Operations / Analytics / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "QHDZN",
+      "name": "09 / Operations / Backup Center / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "Ah8WC",
+      "name": "09 / Operations / Backup Center / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "lmC5y",
+      "name": "09 / Operations / Backup Center / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "REYQK",
+      "name": "09 / Operations / Backup Center / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "iWYEn",
+      "name": "09 / Operations / Backup Center / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "F9qzSU",
+      "name": "09 / Operations / Backup Center / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "p8etf",
+      "name": "09 / Settings / Kelola admin / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "iq0MM",
+      "name": "09 / Settings / Kelola admin / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "d3VY2k",
+      "name": "09 / Settings / Kelola admin / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "DIffk",
+      "name": "09 / Settings / Kelola admin / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "HPNi0",
+      "name": "09 / Settings / Kelola admin / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "g6oERE",
+      "name": "09 / Settings / Kelola admin / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "pGDy1",
+      "name": "00 / Existing audit and design direction",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "dGKPT",
+      "name": "01 / Information architecture and workflows",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "L5y5Z",
+      "name": "02 / Design tokens and density",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "EaVo4",
+      "name": "10 / Workflow detail / Manual approval confirmation / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "GOOem",
+      "name": "10 / Workflow detail / Manual approval confirmation / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "e0Nde",
+      "name": "10 / Workflow detail / Member invitation review / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "BTtBk",
+      "name": "10 / Workflow detail / Member invitation review / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "BZkAN",
+      "name": "10 / Workflow detail / Import member / validation / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "r33nYY",
+      "name": "10 / Workflow detail / Import member / validation / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "r7GIF",
+      "name": "10 / Workflow detail / Match result editor / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "E3nMc",
+      "name": "10 / Workflow detail / Match result editor / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "CTNdc",
+      "name": "10 / Workflow detail / Champion slide editor / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "jBHII",
+      "name": "10 / Workflow detail / Champion slide editor / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "kQxem",
+      "name": "10 / Workflow detail / Merch media and variants / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "qatMH",
+      "name": "10 / Workflow detail / Merch media and variants / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "yEh2f",
+      "name": "10 / Workflow detail / Broadcast confirmation / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "YluMy",
+      "name": "10 / Workflow detail / Broadcast confirmation / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "fLqXC",
+      "name": "10 / Workflow detail / Admin capability editor / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "rgB2x",
+      "name": "10 / Workflow detail / Admin capability editor / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "zdBZE",
+      "name": "10 / Workflow detail / Hermes feature control / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "PX2m6",
+      "name": "10 / Workflow detail / Hermes feature control / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "J1BD2",
+      "name": "10 / Workflow detail / Tournament new event / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "ftREs",
+      "name": "10 / Workflow detail / Tournament new event / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "UmKPp",
+      "name": "11 / Operational states and interaction specifications",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "fh1EO",
+      "name": "12 / Interaction and sync contracts",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "GZATI",
+      "name": "13 / Mobile navigation / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "j4eNW",
+      "name": "13 / Mobile navigation / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "VV34R",
+      "name": "14 / Hermes feature controls / canonical flags",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "Y9K4y",
+      "name": "15 / Responsive QA / Before and after evidence",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "y8CXed",
+      "name": "00 / Current design audit / V01.1",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "Y93OKm",
+      "name": "01 / Unified design tokens / V01.1",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "nNUBo",
+      "name": "02 / Tournament shared components / V01.1",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "mvgRE",
+      "name": "04 / Tournament overview / 1440",
+      "width": 1440,
+      "height": 1158
+    },
+    {
+      "id": "xp5Nd",
+      "name": "05 / Participant management / 1440",
+      "width": 1440,
+      "height": 1158
+    },
+    {
+      "id": "bkSu1",
+      "name": "05 / Participant management / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "QS429",
+      "name": "05 / Participant management / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "VFaSb",
+      "name": "05 / Participant management / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "t8AR7",
+      "name": "05 / Participant management / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "GCxl5",
+      "name": "05 / Participant management / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "FEWF6",
+      "name": "06 / Team Balancer / 1440",
+      "width": 1440,
+      "height": 1582
+    },
+    {
+      "id": "kjj5S",
+      "name": "06 / Team Balancer / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "oiY21",
+      "name": "06 / Team Balancer / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "bauVE",
+      "name": "06 / Team Balancer / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "WXJfy",
+      "name": "06 / Team Balancer / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "i9xSjH",
+      "name": "06 / Team Balancer / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "rYxw0",
+      "name": "07 / Team Balancer states / V01.1",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "rU0hs",
+      "name": "07 / Move or swap drawer / Desktop",
+      "width": 480,
+      "height": null
+    },
+    {
+      "id": "cFoEC",
+      "name": "07 / Confirm and lock roster / Dialog",
+      "width": 540,
+      "height": null
+    },
+    {
+      "id": "Z1puL",
+      "name": "07 / Rank model configuration / Proposed",
+      "width": 1000,
+      "height": null
+    },
+    {
+      "id": "fIxmk",
+      "name": "08 / Bracket generator / 1440",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "n5AePV",
+      "name": "09 / Admin bracket board / 1440",
+      "width": 1440,
+      "height": 1379
+    },
+    {
+      "id": "Pz8Pw",
+      "name": "09 / Admin bracket board / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "VA8ha",
+      "name": "09 / Admin bracket board / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "yKdiQ",
+      "name": "09 / Admin bracket board / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "Q9rMh",
+      "name": "09 / Admin bracket board / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "k9g4w9",
+      "name": "09 / Admin bracket board / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "XWVfJ",
+      "name": "10 / Match schedule drawer / 1440",
+      "width": 1440,
+      "height": 1158
+    },
+    {
+      "id": "UzlTI",
+      "name": "10 / Match schedule drawer / 1024",
+      "width": 1024,
+      "height": 1007
+    },
+    {
+      "id": "Q2pnba",
+      "name": "10 / Match schedule drawer / 768",
+      "width": 768,
+      "height": 1007
+    },
+    {
+      "id": "BTKX2",
+      "name": "10 / Match schedule editor / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "FBN2t",
+      "name": "10 / Match schedule editor / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "aFSfM",
+      "name": "10 / Match schedule editor / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "S2YqEq",
+      "name": "10 / Scheduling validation and publication states",
+      "width": 960,
+      "height": null
+    },
+    {
+      "id": "iI8qv",
+      "name": "11 / Match result management / 1440",
+      "width": 1440,
+      "height": 1158
+    },
+    {
+      "id": "kfstW",
+      "name": "11 / Match result management / 1024",
+      "width": 1024,
+      "height": null
+    },
+    {
+      "id": "n3p5Xy",
+      "name": "11 / Match result management / 768",
+      "width": 768,
+      "height": null
+    },
+    {
+      "id": "WNOsc",
+      "name": "11 / Match result management / 390",
+      "width": 390,
+      "height": null
+    },
+    {
+      "id": "ocnMc",
+      "name": "11 / Match result management / 360",
+      "width": 360,
+      "height": null
+    },
+    {
+      "id": "ZCrj4",
+      "name": "11 / Match result management / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "I9rY5h",
+      "name": "11 / Finalize result / Confirmation",
+      "width": 540,
+      "height": null
+    },
+    {
+      "id": "IDYkw",
+      "name": "11 / Result correction / Impact review",
+      "width": 640,
+      "height": null
+    },
+    {
+      "id": "ZL0oN",
+      "name": "04 / Tournament settings / 1440",
+      "width": 1440,
+      "height": 1158
+    },
+    {
+      "id": "N0VVqW",
+      "name": "12 / Responsive Tournament Manager / Index",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "w9Jo3A",
+      "name": "13 / Sync logic and failure states",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "AkLMu",
+      "name": "14 / Before after and QA / Native snapshots",
+      "width": 3040,
+      "height": null
+    },
+    {
+      "id": "B9c7iM",
+      "name": "03 / Existing Admin screen refinement / Preserved coverage",
+      "width": 1200,
+      "height": null
+    },
+    {
+      "id": "QRkum",
+      "name": "09 / Match detail drawer / Admin",
+      "width": 480,
+      "height": null
+    },
+    {
+      "id": "KNYLK",
+      "name": "09 / Publish bracket / Confirmation",
+      "width": 540,
+      "height": null
+    },
+    {
+      "id": "tWkXn",
+      "name": "07 / Move swap editor / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "Sxeqd",
+      "name": "07 / Roster lock confirmation / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "zHOYM",
+      "name": "11 / Correction impact / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "dv0Ep",
+      "name": "09 / Publication confirmation / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "U1q6df",
+      "name": "09 / Match detail / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "baGjD",
+      "name": "08 / Bracket generator / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "nZMtd",
+      "name": "05 / Rank verification review / Proposed drawer",
+      "width": 480,
+      "height": null
+    },
+    {
+      "id": "gUypv",
+      "name": "10 / Schedule review ready to save",
+      "width": 480,
+      "height": null
+    },
+    {
+      "id": "RNkwB",
+      "name": "05 / Rank verification review / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "ueCrd",
+      "name": "11 / Match status and adjudication specimens",
+      "width": 1440,
+      "height": null
+    },
+    {
+      "id": "pqxa7",
+      "name": "09 / Draft bracket slot assignment / Desktop",
+      "width": 480,
+      "height": null
+    },
+    {
+      "id": "OnBX8",
+      "name": "09 / Draft bracket slot assignment / 320",
+      "width": 320,
+      "height": null
+    },
+    {
+      "id": "Gzdbw",
+      "name": "08 / Content / Landing CMS V01 / Activity Cards",
+      "width": 4900,
+      "height": null
+    }
+  ]
+}
