@@ -59,7 +59,7 @@ export function AdminRecordTable<T>({
   columns: AdminRecordColumn<T>[];
   rows: T[] | undefined;
   rowKey: (row: T) => string;
-  /** CSS grid-template-columns for md+; defaults to equal columns. */
+  /** CSS grid-template-columns for md+ (each row is its own grid: no `auto` tracks). */
   template?: string;
   loadingText: string;
   emptyText: ReactNode;
