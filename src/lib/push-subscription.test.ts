@@ -275,6 +275,42 @@ describe("runManagedPushSubscriptionSync", () => {
     expect(saveSubscription).toHaveBeenCalledTimes(1);
   });
 
+  it("suppresses repeat successful auto saves for five minutes but permits manual sync", async () => {
+    const saveSubscription = vi.fn(async () => {});
+    const input = {
+      vapidPublicKey,
+      coordinatorKey: "user-1:vapid-current",
+      timeoutMs: 1000,
+      saveSubscription,
+      trigger: "auto" as const,
+    };
+    await runManagedPushSubscriptionSync({ ...input, now: () => 100_000 });
+    const skipped = await runManagedPushSubscriptionSync({ ...input, now: () => 145_000 });
+    expect(skipped.skipped).toBe("cooldown");
+    expect(saveSubscription).toHaveBeenCalledTimes(1);
+    await runManagedPushSubscriptionSync({ ...input, trigger: "manual", now: () => 146_000 });
+    expect(saveSubscription).toHaveBeenCalledTimes(2);
+    await runManagedPushSubscriptionSync({ ...input, now: () => 400_001 });
+    expect(saveSubscription).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the short retry window after a failed auto save", async () => {
+    const saveSubscription = vi.fn(async () => {});
+    saveSubscription.mockRejectedValueOnce(new Error("temporary failure"));
+    const input = {
+      vapidPublicKey,
+      coordinatorKey: "user-1:vapid-current",
+      timeoutMs: 1000,
+      saveSubscription,
+      trigger: "auto" as const,
+    };
+    const failed = await runManagedPushSubscriptionSync({ ...input, now: () => 100_000 });
+    expect(failed.state).toBe("syncFailed");
+    const recovered = await runManagedPushSubscriptionSync({ ...input, now: () => 130_001 });
+    expect(recovered.state).toBe("active");
+    expect(saveSubscription).toHaveBeenCalledTimes(2);
+  });
+
   it("does not apply one user's cooldown to a different signed-in user", async () => {
     const saveSubscription = vi.fn(async () => {});
 
