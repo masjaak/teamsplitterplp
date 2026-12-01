@@ -28,3 +28,22 @@ describe("/room route contract", () => {
     );
   });
 });
+
+describe("public room presentation boundary", () => {
+  const route = readFileSync("src/routes/room.$roomCode.tsx", "utf8");
+  const page = readFileSync("src/features/room/RoomRegistrationPage.tsx", "utf8");
+
+  it("provides member CSS scope for signed-out and authenticated entry", () => {
+    expect(route).toContain('className="plp-m-scope"');
+  });
+
+  // Unknown mode waits; squad uses published hub rosters; individual retains legacy players.
+  it("admits the legacy player roster only after individual mode resolves", () => {
+    expect(page).toContain('{tournamentSummary !== undefined && !isSquadEvent && players && (');
+  });
+});
+
+it("keeps direct registration buttons at control height in column panels", () => {
+  const css = readFileSync("src/styles/member/rooms.css", "utf8");
+  expect(css).toMatch(/\.plp-m-reg-panel > \.plp-m-btn\s*\{\s*flex: 0 0 auto;/);
+});

@@ -16,5 +16,9 @@ export const Route = createFileRoute("/room/$roomCode")({
 
 function RoomRegistrationRoute() {
   const { roomCode } = Route.useParams();
-  return <RoomRegistrationPage roomCode={roomCode} />;
+  return (
+    <div className="plp-m-scope">
+      <RoomRegistrationPage roomCode={roomCode} />
+    </div>
+  );
 }

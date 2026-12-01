@@ -1,5 +1,14 @@
 # Release C — current execution tracker
 
+## P0 member room regression — 2026-12-01 (IN PROGRESS)
+- Reproduced signed-out missing CSS scope and misleading individual player empty state on squad_v1.
+- Minimal route scope + event-mode roster guard; existing publication/privacy rules and data unchanged.
+- Candidate Chrome: six required widths, correct computed member font, overflow 0, 8/8 capacity retained, no legacy empty state or page errors.
+- Typecheck and targeted tests PASS; final full gate/deployment/production verification PENDING.
+- Evidence: qa/release-c/member-room-p0/verification.md. Physical mobile/WebView NOT VERIFIED.
+- P0 remains priority; outstanding Release C acceptance resumes after production verification.
+
+
 Checkpoint: 2026-11-30, Codex takeover. This file supersedes historical deployment
 labels in older handoff entries. Release C is **IN PROGRESS**.
 

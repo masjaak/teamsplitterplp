@@ -594,7 +594,7 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
                   )}
                 </section>
               </div>
-              {players && (
+              {tournamentSummary !== undefined && !isSquadEvent && players && (
                 <section className="plp-m-room-roster" aria-label="Daftar player">
                   <PublicParticipantList
                     players={players}

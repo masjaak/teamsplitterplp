@@ -299,9 +299,11 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-actions {
   flex-wrap: wrap;
   gap: 12px;
 }
-body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-actions > .plp-m-btn,
-body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-panel > .plp-m-btn {
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-actions > .plp-m-btn {
   flex: 1 1 180px;
+}
+body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-panel > .plp-m-btn {
+  flex: 0 0 auto;
 }
 body :is(.plp-app-shell, .plp-m-scope) .plp-m-reg-options {
   display: flex;
