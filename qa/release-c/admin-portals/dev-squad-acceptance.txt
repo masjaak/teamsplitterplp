@@ -1,0 +1,14 @@
+PASS | squad event persists squad registration mode and 8-squad capacity
+PASS | PIC uploads a real PNG logo through the signed upload URL
+PASS | PIC sends invitations: draft with PIC auto-accepted, others pending
+PASS | second PIC invites overlapping members (allowed while uncommitted)
+PASS | main-player and substitute invitations reach the Inbox with the role
+PASS | PIC and outsiders cannot answer someone else's invitation
+PASS | finalize and admin approve are blocked while invitations are pending
+PASS | main players accept; substitute rejects; PIC sees the responses
+PASS | cross-squad acceptance is prevented and the other PIC is told
+PASS | PIC replaces the rejected substitute without recreating the squad
+PASS | PIC finalizes; admin sees it pending and approves; participant created
+PASS | confirmed member and substitute see the approved squad after reload
+PASS | no duplicate squad membership rows for any member
+PASS | cleanup removed E2E documents (0 left)

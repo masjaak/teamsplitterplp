@@ -1,5 +1,14 @@
 # Release C — current execution tracker
 
+## Release C continuation — schedule workspace + DEV acceptance (2026-12-01, candidate)
+- DEV authenticated API squad/Inbox journey PASS 14/14; real upload/save/readback and ownership checks; fixture cleanup PASS. Browser mutation journey and physical push remain unverified.
+- Updated outdated E2E fixture auth/profile/readback/cleanup contracts with regression coverage; key remains ignored/local.
+- Schedule editor now follows supplied focused-drawer design; same APIs/timezone/revision guards, planner replacement stays in row, failed drafts retained.
+- Mounted focused set PASS 20 tests. Actual component fixture PASS six exact widths, 26px heading/48px controls, no overflow/errors, conflict and failed-save checks.
+- Final combined clean gate/commit/deployment pending. P0 production fix remains deployed and verified.
+- Evidence qa/release-c/admin-portals/. No Hermes rule/config/API changes.
+
+
 ## Release C continuation — Admin portal scope (2026-12-01, candidate)
 - Proven live Admin drawer lost font/surface tokens outside .plp-admin.
 - Shared CSS selector fix covers dialog/alertdialog/menu/listbox portals while Admin is mounted; workflows unchanged.

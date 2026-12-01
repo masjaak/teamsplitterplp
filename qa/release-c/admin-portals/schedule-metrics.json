@@ -1,0 +1,67 @@
+{
+  "metrics": [
+    {
+      "width": 1440,
+      "dialogWidth": 440,
+      "overflow": 0,
+      "font": "\"PLP Member Interface\", sans-serif",
+      "titleFont": "\"PLP Member Display\", sans-serif",
+      "surface": "rgb(253, 252, 249)",
+      "titleSize": 26,
+      "previewHeight": 48
+    },
+    {
+      "width": 1024,
+      "dialogWidth": 440,
+      "overflow": 0,
+      "font": "\"PLP Member Interface\", sans-serif",
+      "titleFont": "\"PLP Member Display\", sans-serif",
+      "surface": "rgb(253, 252, 249)",
+      "titleSize": 26,
+      "previewHeight": 48
+    },
+    {
+      "width": 768,
+      "dialogWidth": 440,
+      "overflow": 0,
+      "font": "\"PLP Member Interface\", sans-serif",
+      "titleFont": "\"PLP Member Display\", sans-serif",
+      "surface": "rgb(253, 252, 249)",
+      "titleSize": 26,
+      "previewHeight": 48
+    },
+    {
+      "width": 390,
+      "dialogWidth": 390,
+      "overflow": 0,
+      "font": "\"PLP Member Interface\", sans-serif",
+      "titleFont": "\"PLP Member Display\", sans-serif",
+      "surface": "rgb(253, 252, 249)",
+      "titleSize": 26,
+      "previewHeight": 48
+    },
+    {
+      "width": 360,
+      "dialogWidth": 360,
+      "overflow": 0,
+      "font": "\"PLP Member Interface\", sans-serif",
+      "titleFont": "\"PLP Member Display\", sans-serif",
+      "surface": "rgb(253, 252, 249)",
+      "titleSize": 26,
+      "previewHeight": 48
+    },
+    {
+      "width": 320,
+      "dialogWidth": 320,
+      "overflow": 0,
+      "font": "\"PLP Member Interface\", sans-serif",
+      "titleFont": "\"PLP Member Display\", sans-serif",
+      "surface": "rgb(253, 252, 249)",
+      "titleSize": 26,
+      "previewHeight": 48
+    }
+  ],
+  "conflictBlocked": true,
+  "failedSaveRetainsDraft": true,
+  "errors": []
+}
