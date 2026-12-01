@@ -48,6 +48,7 @@ export class PostgresStore implements Store {
   stats = { calls: 0, rows: 0, ms: 0, loadedRows: 0 };
   /** Tables read, so clients refetch a query only when one of them changes ("*" = unknown). */
   tablesRead = new Set<string>();
+  tablesWritten = new Set<string>();
 
   private useLoadedTable(table: string): boolean {
     return this.loading.has(table);
@@ -320,6 +321,7 @@ export class PostgresStore implements Store {
 
   async insert(table: string, doc: Doc) {
     this.guard(table);
+    this.tablesWritten.add(table);
     this.loaded.get(table)?.set(doc._id, structuredClone(doc));
     if (PAYLOAD_TABLES[table]) {
       await this
@@ -333,6 +335,7 @@ export class PostgresStore implements Store {
 
   async replace(table: string, doc: Doc) {
     this.guard(table);
+    this.tablesWritten.add(table);
     this.loaded.get(table)?.set(doc._id, structuredClone(doc));
     if (PAYLOAD_TABLES[table]) {
       const rows = await this
@@ -349,6 +352,7 @@ export class PostgresStore implements Store {
 
   async delete(table: string, id: string) {
     this.guard(table);
+    this.tablesWritten.add(table);
     this.loaded.get(table)?.delete(id);
     if (PAYLOAD_TABLES[table]) {
       await this.sql`delete from plp_app.${this.sql(PAYLOAD_TABLES[table])} where id = ${id}`;

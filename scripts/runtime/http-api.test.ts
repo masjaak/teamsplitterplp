@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRuntimeRequest, publicErrorMessage, slowRequestLog, createPublicMapCache } from "../../supabase/runtime/http_api";
+import { parseRuntimeRequest, publicErrorMessage, slowRequestLog, createPublicMapCache, isDatabaseFreeQuery } from "../../supabase/runtime/http_api";
 
 describe("Convex HTTP API compatibility (Hermes bridge)", () => {
   it("maps /api/<kind> with convex_encoded_json args arrays", () => {
@@ -106,5 +106,15 @@ describe("public map cache egress guard", () => {
     await expect(cache("query", path, {}, async () => { throw new Error("DB unavailable"); })).rejects.toThrow("DB unavailable");
     await expect(cache("query", path, {}, async () => 42)).resolves.toBe(42);
     await expect(cache("query", path, {}, async () => 43)).resolves.toBe(42);
+  });
+});
+
+describe("database-free query allowlist", () => {
+  it("only bypasses read transactions for verified pure VAPID public configuration", () => {
+    expect(isDatabaseFreeQuery("query", "push:getVapidConfig")).toBe(true);
+    expect(isDatabaseFreeQuery("query", "push:getVapidPublicKey")).toBe(true);
+    expect(isDatabaseFreeQuery("query", "profiles:getMyProfile")).toBe(false);
+    expect(isDatabaseFreeQuery("query", "push:getMyPushStatus")).toBe(false);
+    expect(isDatabaseFreeQuery("mutation", "push:getVapidConfig")).toBe(false);
   });
 });

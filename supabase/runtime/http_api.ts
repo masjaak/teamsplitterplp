@@ -70,3 +70,8 @@ export function createPublicMapCache<T>(ttlMs = 60_000, now = Date.now) {
     return pending;
   };
 }
+
+/** These registered public queries read only deployment configuration. */
+export function isDatabaseFreeQuery(kind: Kind, path: string): boolean {
+  return kind === "query" && (path === "push:getVapidConfig" || path === "push:getVapidPublicKey");
+}
