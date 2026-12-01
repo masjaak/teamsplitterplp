@@ -32,6 +32,10 @@ export function PushSubscriptionLifecycle({ children }: { children: ReactNode })
     | { publicKey: string; vapidKeyVersion: string }
     | null
     | undefined;
+  // Compare semantic values, not freshly deserialized query / Clerk objects.
+  const userId = user?.id;
+  const vapidPublicKey = config?.publicKey;
+  const vapidKeyVersion = config?.vapidKeyVersion;
   const subscribePush = useMutation(anyApi.push.subscribePush);
   const [state, setState] = useState<PushLifecycleValue["state"]>("checking");
   const [currentDeviceEndpoint, setCurrentDeviceEndpoint] = useState<string | null>(null);
@@ -58,7 +62,7 @@ export function PushSubscriptionLifecycle({ children }: { children: ReactNode })
 
   const runReconciliation = useCallback(
     async (trigger: "auto" | "manual", requestPermission = false) => {
-      if (!isLoaded || !user || !config) {
+      if (!isLoaded || !userId || !vapidPublicKey || !vapidKeyVersion) {
         return {
           state: "syncFailed",
           subscription: null,
@@ -67,8 +71,8 @@ export function PushSubscriptionLifecycle({ children }: { children: ReactNode })
         } satisfies PushSubscriptionSyncResult;
       }
       const result = await runManagedPushSubscriptionSync({
-        vapidPublicKey: config.publicKey,
-        coordinatorKey: `${user.id}:${config.vapidKeyVersion}`,
+        vapidPublicKey,
+        coordinatorKey: `${userId}:${vapidKeyVersion}`,
         trigger,
         requestPermission,
         timeoutMs: trigger === "manual" ? 15_000 : 10_000,
@@ -81,22 +85,22 @@ export function PushSubscriptionLifecycle({ children }: { children: ReactNode })
       }
       return result;
     },
-    [config, isLoaded, saveSubscription, user],
+    [isLoaded, saveSubscription, userId, vapidPublicKey, vapidKeyVersion],
   );
 
   useEffect(() => {
     setPermission(getNotificationPermission());
     setCurrentDeviceEndpoint(null);
-    if (!isLoaded || !user) {
+    if (!isLoaded || !userId) {
       setState("signed_out");
       return;
     }
-    if (!config || getNotificationPermission() !== "granted") return;
+    if (!vapidPublicKey || !vapidKeyVersion || getNotificationPermission() !== "granted") return;
     void runReconciliation("auto");
-  }, [config, isLoaded, runReconciliation, user]);
+  }, [isLoaded, runReconciliation, userId, vapidPublicKey, vapidKeyVersion]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !user || !config) return;
+    if (typeof window === "undefined" || !userId || !vapidPublicKey || !vapidKeyVersion) return;
     const reconcileIfGranted = () => {
       if (getNotificationPermission() === "granted") void runReconciliation("auto");
     };
@@ -113,7 +117,7 @@ export function PushSubscriptionLifecycle({ children }: { children: ReactNode })
       document.removeEventListener("visibilitychange", onVisible);
       navigator.serviceWorker?.removeEventListener("controllerchange", reconcileIfGranted);
     };
-  }, [config, runReconciliation, user]);
+  }, [runReconciliation, userId, vapidPublicKey, vapidKeyVersion]);
 
   const value = useMemo<PushLifecycleValue>(
     () => ({
