@@ -183,7 +183,8 @@ reopening. Member registration and team generation enforce both lifecycle and ro
 ## Release and destructive actions
 
 Release only from clean canonical worktree/branch, correct Vercel project/team and
-production Convex mellow-ermine-742. Full release gate precedes deploy. Compatible backend
+Supabase PROD plp-runtime (suvtgnqkjbafvaqcnpes). Do not deploy Convex for PLP.
+Full release gate precedes deploy. Compatible backend
 functions/schema land and are verified before frontend consumers. No mid-refactor production
 deploy, blind rollback, global git add, speculative migration or deletion of UNKNOWN code.
 Deletion needs import, dynamic, route/API, script/runtime, test/release, build, fallback and

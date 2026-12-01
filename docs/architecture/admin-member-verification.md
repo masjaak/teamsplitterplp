@@ -117,6 +117,9 @@ Reactive rows/counts and member access continue to read canonical profiles.
 `profiles.approveMemberVerificationProfile`, Hermes and invitation claim approvals keep
 their existing automated proof admission. Confirmed claims still require recent canonical
 Hermes proof; claim confirmation itself enqueues reconciliation without approval.
+Claim rows, details and an open dialog still follow reactive approvalHandoff readback;
+absent/revoked proof disables confirmation and the backend remains the final guard.
+Missing canApprove still fails closed in frontend normalization.
 Hermes absence reconciliation records absence for verified profiles without demoting them;
 explicit Admin moderation and deactivation remain available. Manual provenance does not
 exempt a profile from those workflows. No schema migration or Hermes configuration change.

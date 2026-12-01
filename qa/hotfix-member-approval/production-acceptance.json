@@ -1,0 +1,87 @@
+{
+  "database": {
+    "actor_label_matches": true,
+    "approved_at": "1796109289948",
+    "audit_count": 1,
+    "audit_provenance_matches": true,
+    "has_authenticated_admin_actor": true,
+    "has_whatsapp_proof": false,
+    "member_status": "verified_member",
+    "provenance": "MANUAL_ADMIN_APPROVAL",
+    "reason_matches": true,
+    "timestamp_matches": true
+  },
+  "productionRuntime": 32,
+  "sourceCommit": "bea8b683bec0ca7cd8f43190928b1e5951d2f2a1",
+  "vercelDeployment": "dpl_59HhABR7cn7N94nm2GRajYupShr9",
+  "recordedAtUtc": "2026-12-01T07:19:30.541788+00:00",
+  "runtimeBundleSha256": "9dbf74a9619eeb1e8860d7a7fcd29185280c764ea45e2ddc26c06f98d625c109",
+  "devRuntimeVersion": 48,
+  "release": {
+    "scope": "ADMIN_FEATURE_FIX",
+    "gatesPassed": 10,
+    "testFilesPassed": 528,
+    "testsPassed": 5190,
+    "criticalRoutesHydrated": 52,
+    "runtimeErrors": 0,
+    "desktopPublicVisualDiffPercent": 0,
+    "mobilePublicVisualDiffPercent": 0
+  },
+  "cancelReadback": {
+    "actor_label_matches": null,
+    "approved_at": null,
+    "audit_count": 0,
+    "audit_provenance_matches": null,
+    "has_authenticated_admin_actor": false,
+    "has_whatsapp_proof": false,
+    "member_status": "needs_review",
+    "provenance": null,
+    "reason_matches": null,
+    "timestamp_matches": null
+  },
+  "beforeApprovalUi": {
+    "fixtureOnly": true,
+    "counts": [
+      {
+        "label": "Needs Review",
+        "value": "208"
+      },
+      {
+        "label": "Verified",
+        "value": "644"
+      }
+    ]
+  },
+  "afterReloadUi": {
+    "section": "verified",
+    "fixtureRows": 1,
+    "hasApprove": false,
+    "counts": [
+      {
+        "label": "Needs Review",
+        "value": "207"
+      },
+      {
+        "label": "Verified",
+        "value": "645"
+      }
+    ]
+  },
+  "cleanupDatabase": {
+    "remaining": 0
+  },
+  "afterCleanupUi": {
+    "fixtureRows": 0,
+    "counts": [
+      {
+        "label": "Needs Review",
+        "value": "207"
+      },
+      {
+        "label": "Verified",
+        "value": "644"
+      }
+    ]
+  },
+  "realPendingMembersChanged": false
+}

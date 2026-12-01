@@ -1,14 +1,14 @@
 # HANDOFF_CURRENT.md
 
-## P0 manual member approval — candidate / DEV accepted (2026-12-01)
-- Scope: issue #29 only. Recovered the historical manual approval contract from f3ccf8e, forward-ported onto 77a035e; no blind revert.
-- Existing Approve UI uses recovered manual endpoint with required reason, explicit review confirmation and reviewed updatedAt. Backend enforces member_review, completeness, eligibility, moderation/deactivation and valid transitions; records authenticated Admin ID/label, timestamp and MANUAL_ADMIN_APPROVAL. WhatsApp proof fields are untouched.
-- Automated approval/Hermes/invitation proof requirements and configuration remain unchanged. Existing absence reconciliation preserves verified decisions; moderation remains available.
-- TDD RED 16/16 before implementation; manual regression GREEN 30/30; focused approval/automation/capability GREEN 99; consumer/access/notification/facade/architecture GREEN 180. Typecheck/contracts PASS. Full suite 5,190 tests PASS; production build PASS. Isolated route smoke PASS 52/52. Final clean release gate pending; production deployment NOT yet performed.
-- Supabase DEV plp-runtime v48 (final candidate bundle; initial acceptance also passed v47): authenticated isolated approval acceptance PASS (canonical mutation → reload/readback → verified list → audit; invalid auth/reason and automated proof guards; duplicate attempt). Fixture cleanup PASS. DEV v46 rollback bundle: /private/tmp/plp-manual-dev-v46.ts.
-- Production baseline runtime v31. Production Superadmin browser session is available in Ego task space 21; no real pending production member approved. Production verification remains pending release.
-- Concurrent tournament/room edits are preserved in stash 5a1a738a437b810a384ec52358068252bbababf0 for restoration after this scoped release. Final release requires the mandatory ADMIN_FEATURE_FIX gate; never bypass guard or deploy Convex.
-- Evidence/harness: qa/hotfix-member-approval/; local logs /private/tmp/manual-*.log.
+## P0 manual member approval — DEPLOYED / production verified (2026-12-01)
+- Issue #29 only; canonical code commit bea8b683bec0ca7cd8f43190928b1e5951d2f2a1 pushed on production/plp-canonical. Existing manual contract forward-ported from f3ccf8e without reverting other features.
+- Supabase PROD plp-runtime **v32**, exact final bundle accepted on DEV **v48**. Runtime v31 rollback source preserved at /private/tmp/plp-manual-prod-v31-rollback/; DEV v46 at /private/tmp/plp-manual-dev-v46.ts. No Convex deployment, schema migration, Hermes configuration/API/prompt/group/schedule or R2 changes.
+- Vercel production **dpl_59HhABR7cn7N94nm2GRajYupShr9**, pakloginpak.web.id READY; canonical project/team verified by deploy:prod guard. Previous deployment dpl_8a9CJZQ4RgENzRaokgj6k92nuigv retained as release history.
+- ADMIN_FEATURE_FIX release:check **10/10 PASS**: 528 files / 5,190 tests, typecheck/contracts, production build, public artifact, desktop/mobile diff 0.000%, Hermes isolation, stable routes, isolated smoke 52/52, diff and clean canonical guard.
+- Authenticated production UI acceptance PASS using one clearly marked synthetic QA profile: no Hermes proof → required reason → explicit confirmation → approval → fresh reload → Verified Members. Counts 208/644 → 207/645. Audit recorded MANUAL_ADMIN_APPROVAL, authenticated Admin ID/label, exact reason and matching server timestamp; proof remained absent. Cancelled confirmation left status unchanged and zero audit rows.
+- Fixture and its test audit removed; database remaining 0; reactive counters returned to Needs Review 207 / Verified 644. No real pending production member was approved or changed. DEV actual Clerk/member/Admin persistence acceptance and cleanup also PASS.
+- Manual admission retains member_review, reviewed revision, completeness, eligibility, moderation/deactivation and valid transitions. Automated/Hermes/invitation proof admission unchanged; reconciliation preserves verified decisions and legitimate moderation remains available.
+- Evidence: qa/hotfix-member-approval/production-acceptance.json and evidence.md. Unrelated room/tournament work excluded from this release; preserved backup stash 5a1a738a437b810a384ec52358068252bbababf0. This hotfix is complete; do not continue Release C without a new instruction.
 
 
 ## Release C continuation — schedule workspace + DEV acceptance (2026-12-01, candidate)
