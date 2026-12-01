@@ -10,7 +10,7 @@ import { runtimeDatabaseUrl } from "./db_url.ts";
 import { runSerializable } from "./transaction.ts";
 import { createStorage, registerUpload } from "./storage.ts";
 import { runTick, type CronSpec } from "./scheduler.ts";
-import { parseRuntimeRequest, publicErrorMessage, slowRequestLog, createPublicMapCache } from "./http_api.ts";
+import { parseRuntimeRequest, publicErrorMessage, slowRequestLog, createPublicMapCache, isDatabaseFreeQuery } from "./http_api.ts";
 import crons from "../../convex/crons.ts";
 import type { Indexes, Value } from "./database.ts";
 
@@ -77,6 +77,7 @@ Deno.serve(async (request) => {
     "Content-Type": "application/json",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "300",
     Vary: "Origin",
   };
   if (!allowedOrigin(origin)) return new Response(null, { status: 403 });
@@ -137,12 +138,17 @@ Deno.serve(async (request) => {
       store,
       indexes,
       identity,
-      transaction: serializable,
+      transaction: async <T>(fn: (txStore: PostgresStore) => Promise<T>): Promise<T> => {
+        // Only expose dependencies from a successfully committed transaction attempt.
+        const committed = await serializable(async (txStore) => ({ value: await fn(txStore), tables: [...txStore.tablesWritten] }));
+        for (const table of committed.tables) store.tablesWritten.add(table);
+        return committed.value;
+      },
       storage: (store: PostgresStore) => createStorage(store, media),
     };
     const { value, tables } = await cachedPublicMap(kind, path, args, async () => {
       const value =
-        kind === "query"
+        kind === "query" && !isDatabaseFreeQuery(kind, path)
           ? // Consistent snapshot for multi-read queries.
             // deno-lint-ignore no-explicit-any
             await sql.begin("isolation level repeatable read read only", (tx: any) => {
@@ -162,6 +168,7 @@ Deno.serve(async (request) => {
       status: "success",
       value: value ?? null,
       ...(kind === "query" ? { tables } : {}),
+      ...(kind === "mutation" ? { writtenTables: [...store.tablesWritten] } : {}),
       ...(stats ? { stats } : {}),
     });
   } catch (error) {
