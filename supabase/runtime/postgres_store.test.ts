@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { PostgresStore } from "./postgres_store.ts";
+import type { Doc } from "./database.ts";
+
+type QueryRecord = { sql: string; params: unknown[] };
+
+function fixture() {
+  const docs: Doc[] = Array.from({ length: 14 }, (_, i) => ({
+    _id: `member_${i}`,
+    _creationTime: i + 1,
+    name: `Member ${i}`,
+  }));
+  const queries: QueryRecord[] = [];
+  const sql = (strings: TemplateStringsArray, ...params: unknown[]) => {
+    const statement = strings.join("?");
+    queries.push({ sql: statement, params });
+    if (statement.includes("convex_id = any(")) {
+      const ids = params.find((value): value is string[] => Array.isArray(value)) ?? [];
+      return Promise.resolve(
+        docs.filter((doc) => ids.includes(doc._id)).map((payload) => ({ payload })),
+      );
+    }
+    if (
+      statement.includes("select payload from plp_runtime.documents") &&
+      statement.includes("where collection_name = ") &&
+      !statement.includes("convex_id")
+    ) {
+      return Promise.resolve(docs.map((payload) => ({ payload })));
+    }
+    throw new Error(`Unexpected SQL in regression fixture: ${statement}`);
+  };
+  return { docs, queries, store: new PostgresStore(sql), };
+}
+
+describe("PostgresStore bounded member reads (egress regression)", () => {
+  it("keeps 14 sequential point lookups bounded instead of switching to a collection read", async () => {
+    const { docs, queries, store } = fixture();
+    for (const doc of docs) {
+      expect(await store.getRaw("memberProfiles", doc._id)).toEqual(doc);
+    }
+    expect(queries).toHaveLength(docs.length);
+    expect(queries.every((query) => query.sql.includes("convex_id = any("))).toBe(true);
+    expect(store.stats.loadedRows).toBe(0);
+  });
+
+  it("coalesces 14 concurrent point reads into one bounded SQL query", async () => {
+    const { docs, queries, store } = fixture();
+    const values = await Promise.all(docs.map((doc) => store.getRaw("memberProfiles", doc._id)));
+    expect(values).toEqual(docs);
+    expect(queries).toHaveLength(1);
+    expect(queries[0].sql).toContain("convex_id = any(");
+    expect(store.stats.loadedRows).toBe(0);
+  });
+
+  it("still supports an explicitly requested full scan and reuses that loaded table", async () => {
+    const { docs, queries, store } = fixture();
+    expect(await store.scanRaw("memberProfiles", [])).toEqual(docs);
+    expect(store.stats.loadedRows).toBe(docs.length);
+    expect(queries).toHaveLength(1);
+    expect(queries[0].sql).not.toContain("convex_id = any(");
+    expect(await store.getRaw("memberProfiles", docs[1]._id)).toEqual(docs[1]);
+    expect(queries).toHaveLength(1);
+  });
+});
