@@ -50,7 +50,7 @@ export class PlpRuntimeClient {
     kind: "query" | "mutation" | "action",
     name: string,
     args: unknown,
-    meta?: { tables?: string[] },
+    meta?: { tables?: string[]; writtenTables?: string[] },
   ): Promise<unknown> {
     const token = this.fetchToken
       ? await this.fetchToken({ forceRefreshToken: false }).catch(() => null)
@@ -84,9 +84,14 @@ export class PlpRuntimeClient {
       errorMessage?: string;
       errorData?: unknown;
       tables?: string[];
+      writtenTables?: string[];
     };
     if (body.status === "success") {
-      if (meta) meta.tables = body.tables;
+      if (meta) {
+        meta.tables = body.tables;
+        if (Array.isArray(body.writtenTables) && body.writtenTables.every((table) => typeof table === "string"))
+          meta.writtenTables = body.writtenTables;
+      }
       return body.value ?? null;
     }
     if (body.errorData !== undefined) throw new ConvexError(body.errorData as never);
@@ -135,7 +140,7 @@ export class PlpRuntimeClient {
       this.changedTables = new Set();
       this.tableTimer = null;
       for (const watch of this.watches.values()) {
-        if (!watch.tables || watch.tables.some((t) => t === "*" || changed.has(t)))
+        if (changed.has("*") || watch.inFlight || !watch.tables || watch.tables.some((t) => t === "*" || changed.has(t)))
           void this.refresh(watch);
       }
     }, this.tableDelayMs);
@@ -178,8 +183,17 @@ export class PlpRuntimeClient {
   }
 
   async mutation(mutation: unknown, args: unknown = {}) {
-    const value = await this.call("mutation", getFunctionName(mutation as never), args);
-    this.invalidate();
+    const meta: { writtenTables?: string[] } = {};
+    const value = await this.call("mutation", getFunctionName(mutation as never), args, meta);
+    if (meta.writtenTables === undefined || meta.writtenTables.includes("*")) this.invalidate();
+    else if (meta.writtenTables.length > 0) {
+      const changed = new Set(meta.writtenTables);
+      for (const watch of this.watches.values()) {
+        // In-flight reads may not yet know their dependencies. Fail open on unknown metadata.
+        if (watch.inFlight || !watch.tables || watch.tables.some((t) => t === "*" || changed.has(t)))
+          void this.refresh(watch);
+      }
+    }
     return value;
   }
 

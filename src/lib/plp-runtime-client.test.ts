@@ -207,3 +207,68 @@ describe("auth arriving while a query is in flight", () => {
     expect(watch.localQueryResult()).toEqual({ clerkUserId: "u1" });
   });
 });
+
+describe("write dependency egress guard", () => {
+  it("refreshes only affected watches after a mutation with committed table metadata", async () => {
+    const calls: string[] = [];
+    const fetcher = server((b) => {
+      calls.push(b.path);
+      if (b.kind === "mutation") return { status: "success", value: true, writtenTables: ["rooms"] };
+      return { status: "success", value: calls.length, tables: b.path === "a:rooms" ? ["rooms"] : ["profiles"] };
+    });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    client.watchQuery(anyApi.a.rooms, {}).onUpdate(() => {});
+    client.watchQuery(anyApi.a.profiles, {}).onUpdate(() => {});
+    await flush();
+    calls.length = 0;
+    await client.mutation(anyApi.a.write, {});
+    await flush();
+    expect(calls).toEqual(["a:write", "a:rooms"]);
+  });
+
+  it("does not refetch on a confirmed no-op mutation; legacy metadata and actions still refresh", async () => {
+    const calls: string[] = [];
+    let writtenTables: string[] | undefined = [];
+    const fetcher = server((b) => {
+      calls.push(b.path);
+      return b.kind === "query"
+        ? { status: "success", value: 1, tables: ["rooms"] }
+        : { status: "success", value: true, writtenTables };
+    });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    client.watchQuery(anyApi.a.rooms, {}).onUpdate(() => {});
+    await flush();
+    calls.length = 0;
+    await client.mutation(anyApi.a.write, {});
+    await flush();
+    expect(calls).toEqual(["a:write"]);
+    writtenTables = undefined;
+    await client.mutation(anyApi.a.write, {});
+    await flush();
+    expect(calls).toEqual(["a:write", "a:write", "a:rooms"]);
+    writtenTables = [];
+    await client.action(anyApi.a.act, {});
+    await flush();
+    expect(calls.at(-1)).toBe("a:rooms");
+  });
+
+  it("refreshes unknown and wildcard dependencies and respects auth invalidation", async () => {
+    const calls: string[] = [];
+    const fetcher = server((b) => {
+      calls.push(b.path);
+      if (b.kind === "mutation") return { status: "success", value: true, writtenTables: ["rooms"] };
+      return { status: "success", value: 1, tables: b.path === "a:wild" ? ["*"] : b.path === "a:known" ? ["profiles"] : undefined };
+    });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    for (const ref of [anyApi.a.unknown, anyApi.a.wild, anyApi.a.known]) client.watchQuery(ref, {}).onUpdate(() => {});
+    await flush();
+    calls.length = 0;
+    await client.mutation(anyApi.a.write, {});
+    await flush();
+    expect(calls).toEqual(["a:write", "a:unknown", "a:wild"]);
+    calls.length = 0;
+    client.clearAuth();
+    await flush();
+    expect(calls).toEqual(["a:unknown", "a:wild", "a:known"]);
+  });
+});
