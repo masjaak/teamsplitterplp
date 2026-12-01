@@ -62,3 +62,13 @@ describe("PostgresStore bounded member reads (egress regression)", () => {
     expect(queries).toHaveLength(1);
   });
 });
+
+it("records touched document collections for selective invalidation", async () => {
+  const sql = Object.assign(async () => [{ payload: { _id: "x" } }], { json: (x: unknown) => x });
+  const store = new PostgresStore(sql);
+  expect([...store.tablesWritten]).toEqual([]);
+  await store.insert("rooms", { _id: "x", _creationTime: 1 });
+  await store.replace("profiles", { _id: "x", _creationTime: 1 });
+  await store.delete("rooms", "x");
+  expect([...store.tablesWritten].sort()).toEqual(["profiles", "rooms"]);
+});
