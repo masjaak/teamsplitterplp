@@ -462,6 +462,7 @@ describe("review block flow contracts", () => {
 });
 
 it("uses the pending status index for the admin badge without bypassing moderation or capability", () => {
+  const projectRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const source = readFileSync(resolve(projectRoot, "convex/publicReviews.ts"), "utf8");
   const handler = source.slice(source.indexOf("export const pendingCount = query"), source.indexOf("export const listForAdmin = query"));
   expect(handler).toContain('.withIndex("by_status", (q) => q.eq("status", "pending"))');
