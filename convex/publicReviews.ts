@@ -106,7 +106,9 @@ export const pendingCount = query({
   args: { adminToken: v.string() },
   handler: async (ctx, { adminToken }) => {
     await requireAdminCapability(ctx, adminToken, "review_approval");
-    const rows = await ctx.db.query("publicReviews").collect();
+    const rows = await ctx.db.query("publicReviews")
+      .withIndex("by_status", (q) => q.eq("status", "pending"))
+      .collect();
     // A reviewer profile can only turn "pending" into "blocked", so only pending rows need it.
     const candidates = rows.filter((row) => getAdminReviewStatus(row) === "pending");
     const withProfiles = await Promise.all(
