@@ -28,6 +28,31 @@ zero horizontal overflow, legacy empty state absent, authoritative 8/8 capacity
 retained, zero page errors. Screenshots visually inspected at 390.
 Physical Android, iOS Safari and WhatsApp WebView not available/not tested.
 
-## Open
-Final artifact and production verification, signed-in navigation after deployment,
-existing cached-client upgrade, mandatory release gate and Git publication.
+## Production release and verification
+- Source c961683; fix 23b0c0e; pushed canonical branch, no force push.
+- Deployment dpl_DUmbVbkmbdhMWVsfAi7kA4XW8E1H READY; aliases include pakloginpak.web.id.
+- Official release gate 10/10 PASS, 525 test files / 5144 tests; isolated route smoke 52/52.
+- production-upgrade.json: existing old service-worker/cache context, normal reload,
+  all six widths correct, no CSS/JS HTTP failures or page errors; no cache cleared.
+  Its historical boolean "capacity" probes exact incident text 8/8, so false is
+  expected after the live count changed to 7/8 before this deployment.
+- production-browsers.json: Chrome desktop and Android emulation cold/warm correct.
+  Initial WebKit runs reported third-party errors around navigation; retained in
+  production-browsers-first.json and production-browsers.json. A focused run waited
+  for query completion before/after reload: production-webkit-diagnostic.json has
+  no page errors or failed requests and correct final scope/font/service worker.
+- production-authenticated.json: exact measured six widths in existing member
+  session; shell/scope preserved, font correct, no legacy empty state, overflow 0.
+  Member App /jadwal link navigation also verified. No member secrets exported.
+- production-related.json: individual, Mabar and nested squad bracket paths styled;
+  individual legacy roster retained, squad unpublished state has no legacy roster.
+- Public production screenshots captured at all six widths; 390 visually inspected.
+- No backend deployment, schema change, database or registration write in this task.
+  This verifies rendering/readback, not an immutable database snapshot during other
+  concurrent production operations.
+
+## Remaining limits
+No physical Android/iOS device, installed-PWA OS UI, or WhatsApp WebView access.
+These remain NOT VERIFIED; browser emulation is not physical-device acceptance.
+Open long-running documents need normal navigation/reload to acquire the new bundle;
+no forced cache deletion or session reset was introduced.

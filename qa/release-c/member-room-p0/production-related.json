@@ -1,0 +1,42 @@
+[
+  {
+    "path": "/room/tn6uxn",
+    "errors": [],
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "mode": "Mabar",
+    "legacy": true,
+    "unpublished": false,
+    "overflow": 0
+  },
+  {
+    "path": "/room/turney17agus",
+    "errors": [],
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "mode": "Individual",
+    "legacy": true,
+    "unpublished": false,
+    "overflow": 0
+  },
+  {
+    "path": "/room/afterbedtimemabar",
+    "errors": [],
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "mode": "Mabar",
+    "legacy": true,
+    "unpublished": false,
+    "overflow": 0
+  },
+  {
+    "path": "/room/squadclash/bracket",
+    "errors": [],
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "mode": "Squad",
+    "legacy": false,
+    "unpublished": true,
+    "overflow": 0
+  }
+]

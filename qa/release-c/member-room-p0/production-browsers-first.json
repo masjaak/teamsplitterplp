@@ -1,0 +1,52 @@
+[
+  {
+    "name": "Chrome desktop",
+    "first": {
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "overflow": 0,
+      "legacy": false,
+      "capacity": "7 dari 8 squad disetujui",
+      "buttonHeight": 48
+    },
+    "warm": {
+      "scope": true,
+      "sw": true
+    },
+    "errors": [],
+    "failed": []
+  },
+  {
+    "name": "Android Chrome emulation",
+    "first": {
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "overflow": 0,
+      "legacy": false,
+      "capacity": "7 dari 8 squad disetujui",
+      "buttonHeight": 48
+    },
+    "warm": {
+      "scope": true,
+      "sw": true
+    },
+    "errors": [],
+    "failed": []
+  },
+  {
+    "name": "iOS WebKit emulation",
+    "first": {
+      "font": "PLP Member Display, Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif",
+      "overflow": 0,
+      "legacy": false,
+      "capacity": "7 dari 8 squad disetujui",
+      "buttonHeight": 48
+    },
+    "warm": {
+      "scope": true,
+      "sw": true
+    },
+    "errors": [
+      "Loading chunk 7451 failed.\n(error: https://clerk.pakloginpak.web.id/npm/@clerk/ui@1.46.0/dist/subscriptionDetails_ui_84ab12_1.46.0.js)"
+    ],
+    "failed": []
+  }
+]

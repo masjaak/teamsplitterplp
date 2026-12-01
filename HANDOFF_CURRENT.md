@@ -1,12 +1,16 @@
 # HANDOFF_CURRENT.md
 
-## P0 member room regression — 2026-12-01 (IN PROGRESS)
-- Reproduced signed-out missing CSS scope and misleading individual player empty state on squad_v1.
-- Minimal route scope + event-mode roster guard; existing publication/privacy rules and data unchanged.
-- Candidate Chrome: six required widths, correct computed member font, overflow 0, 8/8 capacity retained, no legacy empty state or page errors.
-- Typecheck and targeted tests PASS; final full gate/deployment/production verification PENDING.
-- Evidence: qa/release-c/member-room-p0/verification.md. Physical mobile/WebView NOT VERIFIED.
-- P0 remains priority; outstanding Release C acceptance resumes after production verification.
+## P0 member room — DEPLOYED / browser verified (2026-12-01)
+- Fix 23b0c0e; integrated canonical runtime commits without force push; deployed source c961683.
+- Production dpl_DUmbVbkmbdhMWVsfAi7kA4XW8E1H, canonical project/team; pakloginpak.web.id alias READY.
+- Root cause: signed-out room lacked ancestor CSS scope; legacy individual roster ignored squad_v1 mode.
+- Fixed route scope, policy-resolved individual roster admission, and vertical registration-button flex basis.
+- Official PUBLIC_UI_CHANGE release gate 10/10 PASS: 525 files / 5144 tests, typecheck/contracts, build, public artifact/visual, Hermes isolation, routes and isolated smoke 52/52.
+- Actual production: signed-out and existing authenticated Member App navigation, six exact CSS widths, correct fonts, overflow 0; individual/Mabar legacy rosters retained; squad unpublished roster remains private.
+- Old service-worker/cache context recovered on normal reload without deleting cache or session. Chrome/Android emulation cold+warm PASS; WebKit iOS emulation final settled diagnostic PASS. Physical devices/WhatsApp WebView unavailable.
+- Live capacity was 8/8 at initial reproduction and 7/8 before deployment; final public/member/list all read 7/8. This task performed no registration/squad/backend writes. Do not interpret historical 8/8 boolean probes as missing data.
+- Evidence: qa/release-c/member-room-p0/ (production screenshots and JSON, including initial WebKit navigation errors).
+- Remaining Release C: authenticated multi-member mutation E2E, workspace dialog design coverage, actual notification delivery, measured performance, external Hermes API semantics. Resume from current code, not historical NOT STARTED table rows.
 
 
 ## DEPLOYED Release C batches 2-3 (2026-11-30 ~23:30 WIB, Claude Code) — CURRENT PRODUCTION

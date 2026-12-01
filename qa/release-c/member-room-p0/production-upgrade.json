@@ -1,0 +1,54 @@
+{
+  "widths": [
+    {
+      "width": 1440,
+      "overflow": 0,
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "legacy": false,
+      "capacity": false
+    },
+    {
+      "width": 1024,
+      "overflow": 0,
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "legacy": false,
+      "capacity": false
+    },
+    {
+      "width": 768,
+      "overflow": 0,
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "legacy": false,
+      "capacity": false
+    },
+    {
+      "width": 390,
+      "overflow": 0,
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "legacy": false,
+      "capacity": false
+    },
+    {
+      "width": 360,
+      "overflow": 0,
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "legacy": false,
+      "capacity": false
+    },
+    {
+      "width": 320,
+      "overflow": 0,
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "legacy": false,
+      "capacity": false
+    }
+  ],
+  "errors": [],
+  "failed": [],
+  "after": {
+    "controller": true,
+    "caches": [
+      "plp-v2026-11-29-plp-brand-icons"
+    ]
+  }
+}

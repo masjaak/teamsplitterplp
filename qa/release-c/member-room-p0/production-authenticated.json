@@ -1,0 +1,50 @@
+[
+  {
+    "width": 1440,
+    "overflow": 0,
+    "shell": true,
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "legacy": false
+  },
+  {
+    "width": 1024,
+    "overflow": 0,
+    "shell": true,
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "legacy": false
+  },
+  {
+    "width": 768,
+    "overflow": 0,
+    "shell": true,
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "legacy": false
+  },
+  {
+    "width": 390,
+    "overflow": 0,
+    "shell": true,
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "legacy": false
+  },
+  {
+    "width": 360,
+    "overflow": 0,
+    "shell": true,
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "legacy": false
+  },
+  {
+    "width": 320,
+    "overflow": 0,
+    "shell": true,
+    "scope": true,
+    "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+    "legacy": false
+  }
+]

@@ -1,0 +1,55 @@
+[
+  {
+    "name": "Chrome desktop",
+    "first": {
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "overflow": 0,
+      "legacy": false,
+      "capacity": "7 dari 8 squad disetujui",
+      "buttonHeight": 48
+    },
+    "warm": {
+      "scope": true,
+      "sw": true
+    },
+    "errors": [],
+    "failed": []
+  },
+  {
+    "name": "Android Chrome emulation",
+    "first": {
+      "font": "\"PLP Member Display\", \"Bricolage Grotesque\", ui-sans-serif, system-ui, sans-serif",
+      "overflow": 0,
+      "legacy": false,
+      "capacity": "7 dari 8 squad disetujui",
+      "buttonHeight": 48
+    },
+    "warm": {
+      "scope": true,
+      "sw": true
+    },
+    "errors": [],
+    "failed": []
+  },
+  {
+    "name": "iOS WebKit emulation",
+    "first": {
+      "font": "PLP Member Display, Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif",
+      "overflow": 0,
+      "legacy": false,
+      "capacity": "7 dari 8 squad disetujui",
+      "buttonHeight": 48
+    },
+    "warm": {
+      "scope": true,
+      "sw": true
+    },
+    "errors": [
+      "/suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime due to access control checks.",
+      "/clerk.pakloginpak.web.id/v1/client?__clerk_api_version=2026-11-18&_clerk_js_version=6.48.1&_clerk_retry_attempt=1 due to access control checks.",
+      "/clerk.pakloginpak.web.id/v1/environment?__clerk_api_version=2026-11-18&_clerk_js_version=6.48.1&_clerk_retry_attempt=1 due to access control checks.",
+      "Loading chunk 1545 failed.\n(error: https://clerk.pakloginpak.web.id/npm/@clerk/ui@1.46.0/dist/vendors_ui_84ab12_1.46.0.js)"
+    ],
+    "failed": []
+  }
+]

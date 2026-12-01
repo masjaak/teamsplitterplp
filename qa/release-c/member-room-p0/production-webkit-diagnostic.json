@@ -1,0 +1,10 @@
+{
+  "errors": [],
+  "failed": [],
+  "final": {
+    "scope": true,
+    "font": "PLP Member Display, Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif",
+    "legacy": false,
+    "sw": true
+  }
+}
