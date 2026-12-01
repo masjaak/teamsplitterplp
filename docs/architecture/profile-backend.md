@@ -32,7 +32,10 @@ Classification priority remains blocked/banned → rejected → verified → nee
 are distinct. Privileged active admin accounts remain outside member automation.
 WhatsApp verification requires existing Hermes group-presence proof.
 Verification projections preserve approvable as completeness and derive canApprove
-with the canonical proof predicate; direct approval controls use that admission.
+from manual Admin admission (see admin-member-verification.md). The recovered manual
+endpoint requires reason, confirmation, reviewed revision and server-derived Admin actor;
+it records MANUAL_ADMIN_APPROVAL without fabricating proof. Automated callers retain
+the canonical WhatsApp proof predicate.
 Confirmed claim projections apply the same proof blocker. This response addition
 has no profile schema/synchronization field; backend precedes frontend at release.
 

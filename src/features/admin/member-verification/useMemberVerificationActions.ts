@@ -20,8 +20,8 @@ type UpdateMutationResult = {
 
 export function useMemberVerificationActions(result: VerificationDashboard | null) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const approve = useAdminMutation<{ profileId: string }, MutationResult>(
-    api.profiles.approveMemberVerificationProfile,
+  const approve = useAdminMutation<{ profileId: string; expectedUpdatedAt: number; reason: string; confirmed: true }, MutationResult>(
+    api.profiles.manualApproveMemberVerificationProfile,
   );
   const setMemberDeactivation = useAdminMutation<
     { profileId: string; expectedUpdatedAt: number; deactivated: boolean; reason: string },
@@ -62,10 +62,25 @@ export function useMemberVerificationActions(result: VerificationDashboard | nul
     profileId: string,
     action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending",
   ) {
+    let manualApproval: { expectedUpdatedAt: number; reason: string } | undefined;
+    if (action === "approve") {
+      const row = [...(result?.pendingReview ?? []), ...(result?.needsReview ?? [])].find(row => row.profileId === profileId);
+      if (!row || typeof row.updatedAt !== "number") {
+        toast.error("Data member belum siap. Muat ulang sebelum Manual Approve.");
+        return;
+      }
+      const reason = window.prompt("Alasan Manual Approve member ini?")?.trim();
+      if (!reason) {
+        if (reason === "") toast.error("Alasan wajib diisi.");
+        return;
+      }
+      if (!window.confirm(`Manual Approve ${row.displayName || "member"}?\n\nSaya telah meninjau profil dan eligibility member. Approval ini tidak menandakan bukti keanggotaan WhatsApp dari Hermes.\n\nAlasan: ${reason}`)) return;
+      manualApproval = { expectedUpdatedAt: row.updatedAt, reason };
+    }
     recordAdminActionContext(action);
     setBusyId(profileId);
     try {
-      const config = actionConfig(action);
+      const config = actionConfig(action, manualApproval);
       const res = await config.run(profileId);
       if (res.ok === true && res.memberStatus === config.expectedStatus) {
         toast.success(config.success);
@@ -177,13 +192,13 @@ export function useMemberVerificationActions(result: VerificationDashboard | nul
     }
   }
 
-  function actionConfig(action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending") {
+  function actionConfig(action: "approve" | "needs_review" | "reject" | "ban" | "restore_pending", review?: { expectedUpdatedAt: number; reason: string }) {
     const configs = {
       approve: {
         expectedStatus: "verified_member" as const,
         success: "Member berhasil diapprove.",
         error: "Gagal approve member.",
-        run: (profileId: string) => approve({ profileId }),
+        run: (profileId: string) => approve({ profileId, expectedUpdatedAt: review!.expectedUpdatedAt, reason: review!.reason, confirmed: true }),
       },
       needs_review: {
         expectedStatus: "needs_review" as const,

@@ -229,6 +229,15 @@ export function classifyMemberVerificationRow(row: ProfileDoc): MemberVerificati
 }
 
 
+export function canManuallyApproveMemberProfile(row: ProfileDoc): boolean {
+  const classification = classifyMemberVerificationRow(row);
+  return classification.approvable
+    && !row.membershipDeactivatedAt
+    && row.moderationStatus !== "security_review"
+    && hasVerifiedEligibilityAttestation(row);
+}
+
+
 export function getExistingUserImpact(rows: ProfileDoc[]) {
   const counts = {
     pending_review: 0,

@@ -43,7 +43,7 @@ vi.mock("@/lib/admin-auth", () => ({ getAdminToken: () => "admin-token" }));
 vi.mock("../../../../convex/_generated/api", () => ({
   api: {
     profiles: {
-      approveMemberVerificationProfile: {},
+      manualApproveMemberVerificationProfile: {},
       markMemberVerificationNeedsReview: {},
       rejectMemberVerificationProfile: {},
       banMemberVerificationProfile: {},

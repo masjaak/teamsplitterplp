@@ -42,6 +42,7 @@ const harness = vi.hoisted(() => {
     successToast: vi.fn(),
     errorToast: vi.fn(),
     membershipMutation: vi.fn(),
+    approvalMutation: vi.fn(),
   };
 });
 
@@ -69,7 +70,7 @@ vi.mock("convex/react", () => ({
 vi.mock("../../../../convex/_generated/api", () => ({
   api: {
     profiles: {
-      approveMemberVerificationProfile: harness.mutationRefs.approve,
+      manualApproveMemberVerificationProfile: harness.mutationRefs.approve,
       markMemberVerificationNeedsReview: harness.mutationRefs.needsReview,
       rejectMemberVerificationProfile: harness.mutationRefs.reject,
       banMemberVerificationProfile: harness.mutationRefs.ban,
@@ -92,6 +93,7 @@ vi.mock("@/lib/use-admin-mutation", () => ({
   useAdminMutation:
     (reference: unknown) =>
     async (args: { profileId: string; deactivated?: boolean; reason?: string; expectedUpdatedAt?: number }) => {
+      if (reference === harness.mutationRefs.approve) harness.approvalMutation(args);
       if (harness.mutationError) throw harness.mutationError;
       if (reference === harness.mutationRefs.setDeactivation) {
         harness.membershipMutation(args);
@@ -138,11 +140,29 @@ function makeRows(count: number) {
     memberStatus: "pending_review",
     approvable: true,
     canApprove: true,
+    updatedAt: 1234,
     missingRequiredFields: [],
   }));
 }
 
 describe("MemberVerificationAdminSection rendered action lifecycle", () => {
+  beforeEach(() => {
+    Object.defineProperty(window, "prompt", { configurable: true, value: vi.fn(() => "Reviewed member") });
+    Object.defineProperty(window, "confirm", { configurable: true, value: vi.fn(() => true) });
+    harness.approvalMutation.mockClear();
+  });
+  it.each([null, "", "Reviewed member"])("does not mutate when reason/confirmation is cancelled: %s", reason => {
+    vi.mocked(window.prompt).mockReturnValue(reason);
+    vi.mocked(window.confirm).mockReturnValue(false);
+    render(<MemberVerificationAdminSection initialSection="pending" />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]);
+    expect(harness.approvalMutation).not.toHaveBeenCalled();
+  });
+  it("submits reviewed revision, reason and explicit confirmation", async () => {
+    render(<MemberVerificationAdminSection initialSection="pending" />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]);
+    await waitFor(() => expect(harness.approvalMutation).toHaveBeenCalledWith({ profileId: "profile-1", expectedUpdatedAt: 1234, reason: "Reviewed member", confirmed: true }));
+  });
   it("confirms the website-only impact and submits a reason for deactivation", async () => {
     harness.snapshots.rows = [{ profileId: "deactivate-member", displayName: "Test Member", bucket: "verified_member", memberStatus: "verified_member", updatedAt: 1234 }];
     const prompt = vi.fn(() => "Requested by admin");

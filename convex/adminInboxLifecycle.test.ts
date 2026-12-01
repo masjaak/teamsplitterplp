@@ -222,9 +222,16 @@ describe("Admin Inbox lifecycle", () => {
     const profileA = await submitMember(t, "member-a", "Member A");
     const profileB = await submitMember(t, "member-b", "Member B");
 
-    await t.mutation(anyApi.profiles.approveMemberVerificationProfile, {
+    const reviewed = await t.run(async ctx => {
+      await ctx.db.patch(profileA, { whatsappMembershipProofAt: undefined });
+      return ctx.db.get(profileA);
+    });
+    await t.mutation(anyApi.profiles.manualApproveMemberVerificationProfile, {
       adminToken: ADMIN_TOKEN,
       profileId: profileA,
+      expectedUpdatedAt: reviewed!.updatedAt,
+      reason: "Reviewed member without automated proof",
+      confirmed: true,
     });
 
     const active = await adminRows(t);

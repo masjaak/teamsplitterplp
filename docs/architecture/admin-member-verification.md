@@ -101,23 +101,28 @@ Hermes proof, rejection, profile update review, bulk verification and actor labe
 
 ## Approval admission projection
 
-Submission completeness (`approvable`) retains its existing classification/count
-meaning. Direct approval admission (`canApprove`) additionally requires the existing
-canonical Hermes proof predicate: VERIFIED reconciliation state, numeric proof
-timestamp and hermes_group_presence source. Both paged and compatibility diagnostic
-queries derive this boolean; it is not stored on the profile. Review cards use
-canApprove and projected nextAction, leaving unrelated review actions available.
+Submission completeness (`approvable`) retains its classification/count meaning.
+The Admin cards project `canApprove` from manual admission: complete submitted pending
+or needs-review profile, satisfied eligibility attestation, no blocked/security-review
+moderation or membership deactivation. Hermes proof is not a manual admission requirement.
+The existing Approve control requests a reason and explicit human review confirmation,
+then calls `profiles.manualApproveMemberVerificationProfile` with the reviewed updatedAt.
+The registered endpoint enforces member_review and derives the actor Admin ID from the
+session. The shared action checks the revision and policy again, then uses canonical
+profile status, audit and review-notification persistence. It records reason, actor,
+timestamp and MANUAL_ADMIN_APPROVAL provenance without writing WhatsApp proof fields.
+Repeated submissions cannot create duplicate approval effects; stale revisions reject.
+Reactive rows/counts and member access continue to read canonical profiles.
 
-Confirmed join claims are ready for explicit approval only when the same proof exists.
-Confirmation itself enqueues reconciliation and clears old proof; it does not approve
-membership. Claim rows, details and an already-open confirmation dialog follow
-reactive approvalHandoff readback. A revoked/absent admission disables confirmation;
-the backend mutation remains the final guard. No profile synchronization write.
+`profiles.approveMemberVerificationProfile`, Hermes and invitation claim approvals keep
+their existing automated proof admission. Confirmed claims still require recent canonical
+Hermes proof; claim confirmation itself enqueues reconciliation without approval.
+Hermes absence reconciliation records absence for verified profiles without demoting them;
+explicit Admin moderation and deactivation remain available. Manual provenance does not
+exempt a profile from those workflows. No schema migration or Hermes configuration change.
 
-This additive query response requires compatible Convex functions before the
-frontend release. A missing canApprove fails closed in frontend normalization.
-Schema, persisted profile fields, completeness buckets/counts, direct action guards,
-profile-update review and legacy bulk admission remain unchanged.
+The additive manual endpoint and revised canApprove projection must reach the Supabase
+plp-runtime before the frontend. Convex is not the production deployment target.
 
 ## Query caps and diagnostics — 2026-10-09
 

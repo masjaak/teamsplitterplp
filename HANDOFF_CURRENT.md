@@ -1,5 +1,16 @@
 # HANDOFF_CURRENT.md
 
+## P0 manual member approval — candidate / DEV accepted (2026-12-01)
+- Scope: issue #29 only. Recovered the historical manual approval contract from f3ccf8e, forward-ported onto 77a035e; no blind revert.
+- Existing Approve UI uses recovered manual endpoint with required reason, explicit review confirmation and reviewed updatedAt. Backend enforces member_review, completeness, eligibility, moderation/deactivation and valid transitions; records authenticated Admin ID/label, timestamp and MANUAL_ADMIN_APPROVAL. WhatsApp proof fields are untouched.
+- Automated approval/Hermes/invitation proof requirements and configuration remain unchanged. Existing absence reconciliation preserves verified decisions; moderation remains available.
+- TDD RED 16/16 before implementation; manual regression GREEN 30/30; focused approval/automation/capability GREEN 99; consumer/access/notification/facade/architecture GREEN 180. Typecheck/contracts PASS. Full suite 5,190 tests PASS; production build PASS. Isolated route smoke PASS 52/52. Final clean release gate pending; production deployment NOT yet performed.
+- Supabase DEV plp-runtime v48 (final candidate bundle; initial acceptance also passed v47): authenticated isolated approval acceptance PASS (canonical mutation → reload/readback → verified list → audit; invalid auth/reason and automated proof guards; duplicate attempt). Fixture cleanup PASS. DEV v46 rollback bundle: /private/tmp/plp-manual-dev-v46.ts.
+- Production baseline runtime v31. Production Superadmin browser session is available in Ego task space 21; no real pending production member approved. Production verification remains pending release.
+- Concurrent tournament/room edits are preserved in stash 5a1a738a437b810a384ec52358068252bbababf0 for restoration after this scoped release. Final release requires the mandatory ADMIN_FEATURE_FIX gate; never bypass guard or deploy Convex.
+- Evidence/harness: qa/hotfix-member-approval/; local logs /private/tmp/manual-*.log.
+
+
 ## Release C continuation — schedule workspace + DEV acceptance (2026-12-01, candidate)
 - DEV authenticated API squad/Inbox journey PASS 14/14; real upload/save/readback and ownership checks; fixture cleanup PASS. Browser mutation journey and physical push remain unverified.
 - Updated outdated E2E fixture auth/profile/readback/cleanup contracts with regression coverage; key remains ignored/local.

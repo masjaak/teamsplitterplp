@@ -330,6 +330,33 @@ export const approveMemberVerificationProfile = mutation({
   },
 });
 
+export const manualApproveMemberVerificationProfile = mutation({
+  args: {
+    adminToken: v.string(),
+    profileId: v.id("profiles"),
+    expectedUpdatedAt: v.number(),
+    reason: v.string(),
+    confirmed: v.literal(true),
+  },
+  handler: async (ctx, args) => {
+    const access = await requireAdminCapability(ctx, args.adminToken, "member_review");
+    const admin = { ...access.session, adminId: access.adminId };
+    const reason = args.reason.trim();
+    if (!reason || reason.length > 500) {
+      throw new ConvexError("Alasan Manual Approve wajib diisi (maksimal 500 karakter).");
+    }
+    return applyMemberVerificationAction(ctx, {
+      profileId: args.profileId,
+      expectedUpdatedAt: args.expectedUpdatedAt,
+    }, "verified_member", admin, {
+      sourceType: "MANUAL_ADMIN_APPROVAL",
+      sourceId: `${String(args.profileId)}:${args.expectedUpdatedAt}`,
+      idempotencyKey: `manual-admin-approval:${String(args.profileId)}:${args.expectedUpdatedAt}`,
+      reason,
+    });
+  },
+});
+
 export const setMemberDeactivation = mutation({
   args: { adminToken: v.string(), profileId: v.id("profiles"), expectedUpdatedAt: v.number(), deactivated: v.boolean(), reason: v.string() },
   handler: async (ctx, args) => {

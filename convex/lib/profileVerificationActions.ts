@@ -4,7 +4,7 @@ import { type Id } from "../_generated/dataModel";
 import { resolveMemberReviewNotifications } from "../notifications";
 import { validateMemberStatus, type MemberStatus } from "../profileValidation";
 import { type ProfileDoc, type AdminVerificationStatus } from "./profileModel";
-import { storedMemberStatus, hasVerifiedMembershipProof, hasVerifiedEligibilityAttestation, hasCompleteVerificationSubmission, isTrustedExistingMemberProfile, classifyMemberVerificationRow, getExistingUserImpact } from "./profileMembershipPolicy";
+import { canManuallyApproveMemberProfile, storedMemberStatus, hasVerifiedMembershipProof, hasVerifiedEligibilityAttestation, hasCompleteVerificationSubmission, isTrustedExistingMemberProfile, classifyMemberVerificationRow, getExistingUserImpact } from "./profileMembershipPolicy";
 import { notifyAdminPendingReview, isPrivilegedClerkUser, assertMemberAutomationTarget } from "./profileMemberWorkflow";
 
 function verificationReason(defaultReason: string): string {
@@ -55,21 +55,43 @@ export function buildMemberVerificationPatch(input: {
 
 export async function applyMemberVerificationAction(
   ctx: MutationCtx,
-  args: { profileId: Id<"profiles"> },
+  args: { profileId: Id<"profiles">; expectedUpdatedAt?: number },
   nextStatus: MemberStatus,
-  admin: { label?: string },
-  approval?: {
-    sourceType: "community_invite_join_claim";
-    sourceId: string;
-    campaignRecipientId: Id<"notificationCampaignRecipients">;
-    idempotencyKey: string;
-  },
+  admin: { label?: string; adminId?: Id<"admins"> },
+  approval?:
+    | {
+        sourceType: "community_invite_join_claim";
+        sourceId: string;
+        campaignRecipientId: Id<"notificationCampaignRecipients">;
+        idempotencyKey: string;
+      }
+    | {
+        sourceType: "MANUAL_ADMIN_APPROVAL";
+        sourceId: string;
+        idempotencyKey: string;
+        reason: string;
+      },
 ) {
   const row = (await ctx.db.get(args.profileId)) as ProfileDoc | null;
   if (!row) throw new ConvexError("Profil tidak ditemukan.");
   await assertMemberAutomationTarget(ctx, row);
   if (nextStatus === "verified_member" && row.membershipDeactivatedAt) {
     throw new ConvexError("Keanggotaan dinonaktifkan. Aktifkan kembali sebelum approval.");
+  }
+  const manualApproval = approval?.sourceType === "MANUAL_ADMIN_APPROVAL" ? approval : undefined;
+  if (manualApproval) {
+    if (args.expectedUpdatedAt === undefined || row.updatedAt !== args.expectedUpdatedAt) {
+      throw new ConvexError("Data member telah berubah. Tinjau kembali sebelum melanjutkan.");
+    }
+    if (!manualApproval.reason.trim() || manualApproval.reason.length > 500) {
+      throw new ConvexError("Alasan Manual Approve wajib diisi (maksimal 500 karakter).");
+    }
+    if (!hasVerifiedEligibilityAttestation(row)) {
+      throw new ConvexError("Eligibility member belum dikonfirmasi melalui formulir.");
+    }
+    if (!canManuallyApproveMemberProfile(row)) {
+      throw new ConvexError("Profil belum memenuhi syarat Manual Approve.");
+    }
   }
   const beforeStatus = classifyMemberVerificationRow(row).bucket;
   const currentStatus = storedMemberStatus(row);
@@ -95,7 +117,7 @@ export async function applyMemberVerificationAction(
   if (nextStatus === "verified_member" && !hasCompleteVerificationSubmission(row)) {
     throw new ConvexError("Profil belum lengkap. Lengkapi data verifikasi dulu sebelum approve.");
   }
-  if (nextStatus === "verified_member" && !hasVerifiedMembershipProof(row)) {
+  if (nextStatus === "verified_member" && !manualApproval && !hasVerifiedMembershipProof(row)) {
     throw new ConvexError("Keanggotaan WhatsApp belum dibuktikan Hermes.");
   }
   if (nextStatus === "verified_member" && !hasVerifiedEligibilityAttestation(row)) {
@@ -110,15 +132,18 @@ export async function applyMemberVerificationAction(
     now,
     moderationStatus: row.moderationStatus,
   });
+  if (manualApproval) patch.approvalSourceType = "MANUAL_ADMIN_APPROVAL";
   await ctx.db.patch(args.profileId, patch);
   const auditId = await ctx.db.insert("profileVerificationAuditLogs", {
     profileId: args.profileId,
     action: "member_status_changed",
     actorLabel: admin.label ?? "Admin PLP",
+    actorAdminId: admin.adminId,
     beforeStatus,
     afterStatus: nextStatus,
-    reason:
-      typeof patch.needsReviewReason === "string"
+    reason: manualApproval
+      ? manualApproval.reason.trim()
+      : typeof patch.needsReviewReason === "string"
         ? patch.needsReviewReason
         : typeof patch.rejectedReason === "string"
           ? patch.rejectedReason
@@ -127,7 +152,7 @@ export async function applyMemberVerificationAction(
             : undefined,
     approvalSourceType: approval?.sourceType,
     approvalSourceId: approval?.sourceId,
-    campaignRecipientId: approval?.campaignRecipientId,
+    campaignRecipientId: approval?.sourceType === "community_invite_join_claim" ? approval.campaignRecipientId : undefined,
     idempotencyKey: approval?.idempotencyKey,
     createdAt: now,
   });

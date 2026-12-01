@@ -34,6 +34,7 @@
     "listMemberDetailExportRows",
     "listMemberVerificationProfiles",
     "listPublicMapAggregate",
+    "manualApproveMemberVerificationProfile",
     "markMemberVerificationNeedsReview",
     "rejectMemberVerificationProfile",
     "rejectProfileUpdateRequest",
@@ -132,6 +133,10 @@
     "setMemberDeactivation": {
       "kind": "mutation",
       "args": "{ adminToken: v.string(), profileId: v.id(\"profiles\"), expectedUpdatedAt: v.number(), deactivated: v.boolean(), reason: v.string() }"
+    },
+    "manualApproveMemberVerificationProfile": {
+      "kind": "mutation",
+      "args": "{\n    adminToken: v.string(),\n    profileId: v.id(\"profiles\"),\n    expectedUpdatedAt: v.number(),\n    reason: v.string(),\n    confirmed: v.literal(true),\n}"
     }
   }
 }

@@ -2,7 +2,7 @@ import { getCommunityFitFlags, type MaritalStatus } from "../../src/lib/onboardi
 import { resolveMlbbIdentity } from "../../src/lib/mlbb-identity";
 import { type MemberStatus } from "../profileValidation";
 import type { ProfileDoc, SignedUserDoc, AdminVerificationStatus, ProfileUpdateRequestStatus, ProfileUpdateRequestDoc } from "./profileModel";
-import { storedMemberStatus, classifyMemberVerificationRow, getExistingUserImpact, hasVerifiedMembershipProof, hasVerifiedEligibilityAttestation, type MemberVerificationClassification } from "./profileMembershipPolicy";
+import { storedMemberStatus, classifyMemberVerificationRow, getExistingUserImpact, canManuallyApproveMemberProfile, hasVerifiedEligibilityAttestation, type MemberVerificationClassification } from "./profileMembershipPolicy";
 import { matchesVerificationSearch, matchesProfileUpdateSearch } from "./profileVerificationSearch";
 
 export type MemberVerificationAdminProfile = {
@@ -250,7 +250,7 @@ export function publicSafeMemberVerificationProfile(
   classification: MemberVerificationClassification,
 ): MemberVerificationAdminProfile {
   const mlbb = resolveMlbbIdentity(row);
-  const canApprove = classification.approvable && !row.membershipDeactivatedAt && hasVerifiedMembershipProof(row) && hasVerifiedEligibilityAttestation(row);
+  const canApprove = canManuallyApproveMemberProfile(row);
   return {
     profileId: row._id,
     bucket: classification.bucket,
@@ -289,8 +289,8 @@ export function publicSafeMemberVerificationProfile(
     reasonLabel: getVerificationReasonLabel(row, classification),
     nextAction: row.membershipDeactivatedAt
       ? "Keanggotaan website dinonaktifkan. Aktifkan kembali melalui tindakan admin untuk memulihkan akses."
-      : classification.approvable && !canApprove && !hasVerifiedMembershipProof(row)
-        ? "Menunggu bukti keanggotaan WhatsApp terbaru dari grup Ngobrol."
+      : classification.approvable && row.moderationStatus === "security_review"
+        ? "Tinjau moderasi keamanan sebelum approval."
         : classification.approvable && !canApprove && !hasVerifiedEligibilityAttestation(row)
           ? "Konfirmasi eligibility member melalui formulir sebelum approval."
           : getVerificationNextAction(classification),
