@@ -460,3 +460,12 @@ describe("review block flow contracts", () => {
     expect(source).not.toContain("reviewOverrides");
   });
 });
+
+it("uses the pending status index for the admin badge without bypassing moderation or capability", () => {
+  const source = readFileSync(resolve(projectRoot, "convex/publicReviews.ts"), "utf8");
+  const handler = source.slice(source.indexOf("export const pendingCount = query"), source.indexOf("export const listForAdmin = query"));
+  expect(handler).toContain('.withIndex("by_status", (q) => q.eq("status", "pending"))');
+  expect(handler).toContain('requireAdminCapability(ctx, adminToken, "review_approval")');
+  expect(handler).toContain("reviewerModerationStatus: profile?.moderationStatus");
+  expect(handler).toContain('status === "pending"');
+});
