@@ -75,7 +75,7 @@ describe("public map cache egress guard", () => {
   it("coalesces concurrent map reads and refreshes after TTL", async () => {
     let time = 0;
     let loads = 0;
-    const cache = createPublicMapCache(60_000, () => time);
+    const cache = createPublicMapCache<{ value: number; tables: string[] }>(60_000, () => time);
     const load = async () => ({ value: ++loads, tables: ["profiles", "signedUsers"] });
     const results = await Promise.all(Array.from({ length: 10 }, () => cache("query", path, {}, load)));
     expect(loads).toBe(1);
