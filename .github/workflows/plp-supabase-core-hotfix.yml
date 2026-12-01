@@ -14,6 +14,7 @@ on:
       - "src/lib/rooms.ts"
       - "src/lib/room-list-*.test.ts"
       - "supabase/functions/plp-admin/**"
+      - "supabase/runtime/**"
       - "supabase/migrations/**"
       - "scripts/migrations/plp-admin-edge-runtime.test.ts"
       - "scripts/migrations/plp-settings-prod-migration.test.ts"

@@ -60,11 +60,16 @@ describe("PostgresStore read strategy (2026-11-30 PROD connection exhaustion)", 
     expect(queries).toHaveLength(1);
   });
 
-  it("switches to one full load when a request keeps reading the same table (N+1 guard)", async () => {
+  it("keeps sequential point reads bounded instead of loading every profile (egress guard)", async () => {
     const { sql, queries } = fakeSql(profiles);
     const store = new PostgresStore(sql);
     for (let i = 0; i < 20; i++) expect((await store.get("profiles", `p${i}`))?._id).toBe(`p${i}`);
-    expect(queries.length).toBeLessThan(12);
+    // A per-request N+1 full-scan optimization caused hundreds of millions of rows
+    // to be returned in production. Sequential reads cost more round trips but must
+    // never silently promote into a whole-collection transfer.
+    expect(queries).toHaveLength(20);
+    expect(queries.every((query) => query.includes("convex_id = any("))).toBe(true);
+    expect(store.stats.loadedRows).toBe(0);
   });
 
   it("batches concurrent point gets into one query instead of loading the table", async () => {
