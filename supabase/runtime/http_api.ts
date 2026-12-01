@@ -49,3 +49,24 @@ export function slowRequestLog(
     loadedRows: stats.loadedRows,
   };
 }
+
+/** Only the identity-independent, aggregate-only public map is cacheable.
+ * Keep the result and dependency metadata together; never cache private queries.
+ * Per-isolate TTL bounds staleness and single-flight prevents concurrent full scans.
+ */
+export function createPublicMapCache<T>(ttlMs = 60_000, now = Date.now) {
+  let cached: { value: T; expiresAt: number } | undefined;
+  let pending: Promise<T> | undefined;
+  return async (kind: string, path: string, args: Record<string, unknown>, load: () => Promise<T>): Promise<T> => {
+    if (kind !== "query" || path !== "memberDirectory:getLiveMemberDistribution" || Object.keys(args).length !== 0) {
+      return load();
+    }
+    if (cached && cached.expiresAt > now()) return cached.value;
+    if (pending) return pending;
+    pending = Promise.resolve().then(load).then((value) => {
+      cached = { value, expiresAt: now() + ttlMs };
+      return value;
+    }).finally(() => { pending = undefined; });
+    return pending;
+  };
+}
