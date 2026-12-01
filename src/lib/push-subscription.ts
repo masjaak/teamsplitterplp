@@ -223,10 +223,13 @@ export function getPushSupportStatus(): PushSupportStatus {
 }
 
 const AUTO_SYNC_COOLDOWN_MS = 30_000;
+// A successfully registered device does not need a database heartbeat on every focus.
+const AUTO_SYNC_SUCCESS_COOLDOWN_MS = 5 * 60_000;
 let pushSyncPromise: Promise<PushSubscriptionSyncResult> | null = null;
 let lastAutoSyncAt = 0;
 let lastAutoSyncResult: PushSubscriptionSyncResult | null = null;
 let lastAutoSyncKey: string | null = null;
+let lastAutoSyncSaved = false;
 
 function logPushSync(event: string, details: Record<string, unknown> = {}) {
   if (typeof import.meta !== "undefined" && import.meta.env && !import.meta.env.DEV) return;
@@ -499,7 +502,8 @@ export async function runManagedPushSubscriptionSync(input: {
   if (
     input.trigger === "auto" &&
     lastAutoSyncKey === (input.coordinatorKey ?? null) &&
-    now() - lastAutoSyncAt < AUTO_SYNC_COOLDOWN_MS
+    now() - lastAutoSyncAt <
+      (lastAutoSyncSaved ? AUTO_SYNC_SUCCESS_COOLDOWN_MS : AUTO_SYNC_COOLDOWN_MS)
   ) {
     logPushSync("push_sync_skip_cooldown");
     return {
@@ -515,6 +519,7 @@ export async function runManagedPushSubscriptionSync(input: {
   if (input.trigger === "auto") {
     lastAutoSyncAt = now();
     lastAutoSyncKey = input.coordinatorKey ?? null;
+    lastAutoSyncSaved = false;
   }
 
   logPushSync("push_sync_start", { trigger: input.trigger });
@@ -564,7 +569,12 @@ export async function runManagedPushSubscriptionSync(input: {
 
   try {
     const result = await pushSyncPromise;
-    if (input.trigger === "auto") lastAutoSyncResult = result;
+    if (input.trigger === "auto") {
+      lastAutoSyncResult = result;
+      lastAutoSyncSaved = Boolean(
+        input.saveSubscription && result.state === "active" && result.subscription,
+      );
+    }
     return result;
   } finally {
     pushSyncPromise = null;
@@ -576,6 +586,7 @@ export function resetPushSyncCoordinatorForTests() {
   lastAutoSyncAt = 0;
   lastAutoSyncResult = null;
   lastAutoSyncKey = null;
+  lastAutoSyncSaved = false;
 }
 
 /**
