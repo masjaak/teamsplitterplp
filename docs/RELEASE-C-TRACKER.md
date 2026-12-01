@@ -1,5 +1,14 @@
 # Release C — current execution tracker
 
+## Release C continuation — Admin portal scope (2026-12-01, candidate)
+- Proven live Admin drawer lost font/surface tokens outside .plp-admin.
+- Shared CSS selector fix covers dialog/alertdialog/menu/listbox portals while Admin is mounted; workflows unchanged.
+- TDD red/green + focused 37 tests PASS. Release steps 1–9 PASS (5145 tests); clean final gate/deployment pending.
+- Read-only Admin idle sample: 5 runtime requests / 36.3 s, 105–118 ms; not load testing.
+- DEV database read access confirmed; Clerk testing key now configured locally and preflight underway. No key committed.
+- Evidence qa/release-c/admin-portals/. Hermes unchanged; no API or configuration work authorized here.
+
+
 ## P0 member room — DEPLOYED / browser verified (2026-12-01)
 - Fix 23b0c0e; integrated canonical runtime commits without force push; deployed source c961683.
 - Production dpl_DUmbVbkmbdhMWVsfAi7kA4XW8E1H, canonical project/team; pakloginpak.web.id alias READY.
@@ -10,7 +19,7 @@
 - Old service-worker/cache context recovered on normal reload without deleting cache or session. Chrome/Android emulation cold+warm PASS; WebKit iOS emulation final settled diagnostic PASS. Physical devices/WhatsApp WebView unavailable.
 - Live capacity was 8/8 at initial reproduction and 7/8 before deployment; final public/member/list all read 7/8. This task performed no registration/squad/backend writes. Do not interpret historical 8/8 boolean probes as missing data.
 - Evidence: qa/release-c/member-room-p0/ (production screenshots and JSON, including initial WebKit navigation errors).
-- Remaining Release C: authenticated multi-member mutation E2E, workspace dialog design coverage, actual notification delivery, measured performance, external Hermes API semantics. Resume from current code, not historical NOT STARTED table rows.
+- Remaining Release C: authenticated multi-member mutation E2E, workspace dialog design coverage, actual notification delivery, measured performance. Hermes remains unchanged per owner instruction. Resume from current code, not historical NOT STARTED table rows.
 
 
 ## CURRENT (2026-11-30 ~23:30 WIB) — deployed; read this before the older tables below

@@ -1,0 +1,13 @@
+{
+  "path": "/admin",
+  "windowMs": 36338.700000047684,
+  "requestCount": 5,
+  "durationsMs": [
+    105,
+    113,
+    111,
+    118,
+    114
+  ],
+  "errors": []
+}

@@ -1,4 +1,5 @@
 /* V01.1 native variables; body specificity overrides the legacy root stylesheet. */
+body:has(.plp-admin) :is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]),
 body .plp-admin {
   --surface-frame: #f5f4f0;
   --surface-body: #f5f4f0;
@@ -14,6 +15,7 @@ body .plp-admin {
   --admin-selected: #ffde50;
   font-family: "PLP Member Interface", sans-serif;
 }
+body:has(.plp-admin) :is([role="dialog"], [role="alertdialog"]) :is(h1, h2, h3),
 body .plp-admin :is(h1, h2, h3) {
   font-family: "PLP Member Display", sans-serif;
 }

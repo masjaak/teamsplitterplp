@@ -1,0 +1,44 @@
+[
+  {
+    "width": 1440,
+    "font": "\"PLP Member Interface\", sans-serif",
+    "surface": "#fdfcf9",
+    "dialogWidth": 300,
+    "overflow": 0
+  },
+  {
+    "width": 1024,
+    "font": "\"PLP Member Interface\", sans-serif",
+    "surface": "#fdfcf9",
+    "dialogWidth": 300,
+    "overflow": 0
+  },
+  {
+    "width": 768,
+    "font": "\"PLP Member Interface\", sans-serif",
+    "surface": "#fdfcf9",
+    "dialogWidth": 300,
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "font": "\"PLP Member Interface\", sans-serif",
+    "surface": "#fdfcf9",
+    "dialogWidth": 300,
+    "overflow": 0
+  },
+  {
+    "width": 360,
+    "font": "\"PLP Member Interface\", sans-serif",
+    "surface": "#fdfcf9",
+    "dialogWidth": 300,
+    "overflow": 0
+  },
+  {
+    "width": 320,
+    "font": "\"PLP Member Interface\", sans-serif",
+    "surface": "#fdfcf9",
+    "dialogWidth": 275.1988525390625,
+    "overflow": 0
+  }
+]
