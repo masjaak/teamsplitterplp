@@ -48,11 +48,11 @@ import {
 } from "./tournament_match_args";
 import {
   correctMatchResultHandler,
-  setTournamentMatchBroadcastHandler,
   setTournamentMatchScheduleHandler,
   previewTournamentMatchScheduleHandler,
   updateMatchResultHandler,
 } from "./tournament_match_handlers";
+import { setTournamentMatchBroadcastHandler } from "./tournament_broadcast_handlers";
 import {
   confirmAdvancementArgs,
   previewAdvancementArgs,

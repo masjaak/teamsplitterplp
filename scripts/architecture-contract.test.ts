@@ -543,6 +543,7 @@ describe("repository architecture contract", () => {
       "startStage",
       "updateMatchResult",
       "setTournamentMatchSchedule",
+      "setTournamentMatchBroadcast",
       "previewMatchSchedule",
       "previewSchedule",
       "applySchedule",
