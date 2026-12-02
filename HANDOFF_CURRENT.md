@@ -1,8 +1,13 @@
 # HANDOFF_CURRENT.md
 
-## P0 SQUAD CLASH matchday format + broadcast (2026-12-02) — in release
-- Planner group interleave, `isBroadcast` + `setTournamentMatchBroadcast`, MatchdaySchedule admin view, member `broadcast` label; ships together with the manual-schedule hotfix below. Contract: docs/architecture/admin-bracket.md.
-- Production repair = preview/apply with config capacity 2, 21:00-23:00, Mon-Fri, start 2026-12-03, replaceMatchIds = all 12 group matches.
+## P0 SQUAD CLASH matchday format + broadcast — DEPLOYED / production repaired (2026-12-02)
+- Code: 678c7d5 (feature) + a820a2a (handler split / entrypoint registry) + registry regen + DEV harness; pushed on production/plp-canonical (HEAD at deploy 0e4d503). release:check ADMIN_FEATURE_FIX 10/10 PASS (532 files / 5,227 tests, visual diff 0, smoke).
+- Supabase DEV plp-runtime then PROD plp-runtime **v33** (rollback v32). No Convex, schema migration, Hermes, member approval or squad changes. Vercel production **dpl_4oiVHxbsgkCANFazJCv3SpbUbfVR** (pakloginpak.web.id, canonical project/team).
+- DEV acceptance (qa/hotfix-bracket-schedule/dev-matchday-acceptance.mjs, live DEV v-new): repair to 3 matchdays x 2 sessions x 2 matches, broadcast one-per-session + public/member readback, reschedule clears flag, revision guard, weekend rejection, audits, fixture cleanup — all PASS. UI browser phase for the new view was verified on production instead (below).
+- **Production repair applied** through the Admin UI (existing authenticated Ego Lite session) via canonical preview/apply: capacity 2, 21:00-23:00, 60 min, Mon-Fri, start 2026-12-03, all 12 matches selected for replacement; preview showed 11 changes, 0 conflicts. Persisted (DB read-only readback + reload): Thu 3 Dec 21:00 gA-m1+gB-m1, 22:00 gA-m2+gB-m2; Fri 4 Dec 21:00 gA-m3+gB-m3, 22:00 gA-m4+gB-m4; Mon 7 Dec 21:00 gA-m5+gB-m5, 22:00 gA-m6+gB-m6. 12 original match IDs/pairings/groups, all status scheduled, no scores, scheduleSource auto, no broadcast assigned. Public getPublishedBracketForRoom (anonymous) returns the same 12 epochs, weekdays only, broadcast=unassigned.
+- Production UI acceptance: matchday view renders; broadcast select / switch-within-session / clear all worked and were reverted (final state unassigned; audit rows remain); manual editor preview: Saturday blocked (Save disabled), free weekday slot enables Save, occupied slot names conflicting matches. Save was NOT pressed in production, so no temporary schedule changes remain. Real Save/persist/revision/clear-broadcast was proven on DEV.
+- Owner todo: choose the livestream match per session (Jadikan siaran). Member Hub label (Livestream / Off-stream / Siaran belum ditentukan) comes from the same projection; verified on DEV API, not in a logged-in member browser.
+- Release procedure lesson: never chain release commands with `;`. Use `RELEASE_SCOPE=ADMIN_FEATURE_FIX npm run release:guard && npx vercel deploy --prod --yes` (guard needs RELEASE_SCOPE; on 2026-12-02 an unscoped guard failed but a `;` chain deployed anyway — the same commit then passed the guard, no redeploy needed).
 
 ## P0 manual bracket schedule — candidate / DEV acceptance (2026-12-02)
 - Scope /admin/bracket-match only; member approval hotfix bea8b68/608c1e8 preserved.
