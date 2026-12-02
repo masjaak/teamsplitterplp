@@ -1,0 +1,79 @@
+{
+  "pass": true,
+  "checks": [
+    "excluded weekend rejected by preview and persistence",
+    "invalid session and stale revision rejected",
+    "automatic planner preserves independent manual edit",
+    "explicit planner replacement remains available",
+    "actual Admin browser Preview \u2192 Save \u2192 reload/navigation and saved weekday settings",
+    "planner preserves the actual UI manual edits",
+    "canonical Admin/public/room/authenticated member bracket and Event Hub readback consistent",
+    "other match schedules, all participants, results and published bracket unchanged",
+    "manual source, revision and existing schedule audit persisted"
+  ],
+  "matchCount": 12,
+  "policy": {
+    "startDate": "2099-01-12",
+    "timezone": "WIB",
+    "dailyStart": "21:00",
+    "dailyEnd": "22:00",
+    "slotIntervalMinutes": 60,
+    "bo1Minutes": 60,
+    "bo3Minutes": 120,
+    "bo5Minutes": 180,
+    "parallelCapacity": 1,
+    "restBufferMinutes": 30,
+    "allowedWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "roundsOnSeparateDays": true
+  },
+  "targetScheduledAt": 4073727600000,
+  "targetScheduleRevision": 5,
+  "fixtureTournamentId": "s57aekkwazxss8jekr1m115g0mysmkm0",
+  "cleanupPassed": true,
+  "browser": {
+    "pass": true,
+    "fixtureTournamentId": "s57aekkwazxss8jekr1m115g0mysmkm0",
+    "dateOnlySaved": true,
+    "timeOnlySaved": true,
+    "reloadReadback": "2099-02-02T22:00",
+    "stageNavigationPolicy": [
+      {
+        "day": "Min",
+        "checked": false
+      },
+      {
+        "day": "Sen",
+        "checked": true
+      },
+      {
+        "day": "Sel",
+        "checked": true
+      },
+      {
+        "day": "Rab",
+        "checked": true
+      },
+      {
+        "day": "Kam",
+        "checked": true
+      },
+      {
+        "day": "Jum",
+        "checked": true
+      },
+      {
+        "day": "Sab",
+        "checked": false
+      }
+    ],
+    "failedSaveDraftRetainedPreviouslyVerified": true
+  },
+  "failedSaveDraftRetained": true,
+  "runtimeBundleSha256": "64c7cdc3971859e4a6e2eaa055e9edebe25b8358a474f85d46c4d140c2711761"
+}

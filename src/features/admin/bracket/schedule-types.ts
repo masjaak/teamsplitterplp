@@ -3,6 +3,10 @@ export type ScheduleMatchView = {
   stageId: string;
   matchKey: string;
   matchNumber?: number;
+  group?: string;
+  participantAId?: string;
+  participantBId?: string;
+  isBroadcast?: boolean;
   bestOf: number;
   status: string;
   scheduledAt?: number;
@@ -13,5 +17,7 @@ export type ScheduleMatchView = {
 export type SchedulePanelData = {
   tournament: { _id: string; revision: number; status: string };
   room?: { timezoneLabel?: string; matchAt?: string };
+  stages?: Array<{ _id: string; schedulePlanningConfig?: string }>;
+  participants?: Array<{ _id: string; displayName: string }>;
   matches: ScheduleMatchView[];
 };

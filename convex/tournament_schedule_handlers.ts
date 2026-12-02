@@ -37,6 +37,7 @@ async function prepareSchedule(ctx: QueryCtx | MutationCtx, args: PreviewArgs) {
         key: match.matchKey,
         round: match.round,
         matchNumber: match.matchNumber,
+        group: match.group,
         status: match.status,
         bestOf: match.bestOf,
         participantAId: match.participantAId ? String(match.participantAId) : undefined,
@@ -101,6 +102,7 @@ export async function applyScheduleHandler(ctx: MutationCtx, args: ApplyArgs) {
   const matchById = new Map(plan.matches.map((match) => [String(match._id), match]));
   const now = Date.now();
   let updatedCount = 0;
+  let broadcastClearedCount = 0;
   for (const row of plan.preview.rows) {
     if (
       row.source !== "auto" ||
@@ -112,9 +114,11 @@ export async function applyScheduleHandler(ctx: MutationCtx, args: ApplyArgs) {
     await ctx.db.patch(match._id, {
       scheduledAt: row.scheduledAt,
       scheduleSource: "auto",
+      isBroadcast: undefined, // new session needs a fresh explicit broadcast choice
       scheduleRevision: (match.scheduleRevision ?? 0) + 1,
       updatedAt: now,
     });
+    if (match.isBroadcast) broadcastClearedCount++;
     updatedCount++;
   }
   const actor = await canonicalActor(ctx, session);
@@ -141,5 +145,5 @@ export async function applyScheduleHandler(ctx: MutationCtx, args: ApplyArgs) {
       replacementCount: args.config.replaceMatchIds?.length ?? 0,
     }),
   });
-  return { updatedCount, idempotent: false };
+  return { updatedCount, broadcastClearedCount, idempotent: false };
 }

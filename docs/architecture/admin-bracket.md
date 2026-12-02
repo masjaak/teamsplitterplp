@@ -172,3 +172,52 @@ Tests: `legacyBrackets.integration.test.ts`, exact `brackets-api-contract.json` 
 fixture, existing builder/pairing/standings/swap/member guards and competition owner
 size/error/import checks. Auth/capability changes require their separate denial and
 persistence fixtures; moving a handler is not proof that its current guard is sufficient.
+
+## Per-match scheduling and persisted stage policy
+
+TournamentSchedulePanel restores the selected stage's schedulePlanningConfig; only an
+absent policy uses defaults. Invalid JSON reports a local configuration error. Stage/tournament
+identity and changed persisted policy reset planner review; unrelated reactive reads retain drafts.
+All saved policy settings remain intact. replaceMatchIds is one-preview replacement consent,
+so the editor does not revive historical consent on reload and consumes it after apply.
+The existing planner continues to preserve scheduled/manual rows, including explicitly cleared
+manual slots, unless the current preview explicitly selects their replacement.
+
+ManualMatchSchedule owns closed → editing → previewing → reviewed → saving → closed.
+Input changes invalidate review immediately. Preview identity includes tournament, match,
+requested epoch, timezone and schedule revision; late responses for old identity are ignored.
+A failed save returns to editing with date/time and reason retained, requiring a new preview.
+Reactive revision changes retain a dirty draft while invalidating its review. Completed/archived
+and authorization guards remain server-owned. squad_v1, like solo_v2, requires a schedule
+revision on direct mutations; legacy API registrations/validators stay compatible.
+
+Preview and mutation use the same manualScheduleConflicts owner with saved durations,
+capacity/rest and allowedWeekdays in the saved policy timezone. Manual clock choice remains
+explicit; daily windows/round-day planning retain their existing automatic-planner meaning.
+Occupied capacity feedback identifies the other match keys and asks for another slot or a
+separate explicit edit, never cascading changes. Winner/loser order and rest math stay intact.
+Successful writes retain tournamentMatches.scheduledAt, scheduleSource=manual, incremented
+scheduleRevision and tournament.match_schedule.update audit (targetId is tournament ID).
+
+Admin Bracket Match and Tournament workspace read getAdmin; the workspace initializes its
+editor from current canonical props when opened. Published/room brackets and member match
+cards read the canonical published match projection. Event Hub consumes the same match epochs.
+The Jadwal room list/calendar and existing room reminders own room/event anchors, not an
+arbitrary individual match: an individual edit must not rewrite room.matchAt or other matches.
+No new notification/calendar system, schedule storage, generation or result mutation is added.
+
+## Matchday format and broadcast designation
+
+Planner: `SchedulePlanMatch.group` is optional; within a round fixture #n of every group is
+planned before fixture #n+1, so groups share sessions (A1+B1, A2+B2). Ungrouped formats keep
+matchNumber order. Sessions per day = window ÷ slotInterval, matches per session =
+`parallelCapacity`; SQUAD CLASH policy is 21:00–23:00, capacity 2, Mon–Fri, roundsOnSeparateDays
+(a round spans both groups). Published schedules are repaired through preview/apply with
+`replaceMatchIds`; nothing else changes.
+
+Broadcast: `tournamentMatches.isBroadcast` (optional) marks the livestreamed match; a session is
+one `scheduledAt`. `setTournamentMatchBroadcast` moves the selection within the session (never two),
+needs a scheduled/conditional match, audits `tournament.match_broadcast.update`, and touches no
+schedule/score/participant field. Any reschedule (manual or auto) clears the flag and the Admin is
+told by toast. Public/member projections expose `broadcast: live | off_stream | unassigned`
+(`broadcastState`); off-stream matches remain fully official.

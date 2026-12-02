@@ -304,7 +304,10 @@ function MatchCard({
               <button
                 type="button"
                 className="text-[var(--accent)] hover:underline"
-                onClick={() => setShowScheduleEditor(true)}
+                onClick={() => {
+                  setScheduleInput(epochToLocalInput(match.scheduledAt, timezoneLabel));
+                  setShowScheduleEditor(true);
+                }}
               >
                 Ubah Jadwal
               </button>
@@ -325,7 +328,10 @@ function MatchCard({
         <button
           type="button"
           className="mt-2 text-xs text-[var(--accent)] hover:underline"
-          onClick={() => setShowScheduleEditor(true)}
+          onClick={() => {
+            setScheduleInput(epochToLocalInput(match.scheduledAt, timezoneLabel));
+            setShowScheduleEditor(true);
+          }}
         >
           Atur Jadwal
         </button>

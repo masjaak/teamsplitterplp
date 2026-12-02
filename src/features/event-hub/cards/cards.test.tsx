@@ -216,3 +216,28 @@ describe("EventCard", () => {
     expect(screen.queryByText("Batas pendaftaran")).toBeNull();
   });
 });
+
+describe("MatchCard broadcast label", () => {
+  const base = {
+    _id: "m",
+    stageId: "s",
+    matchKey: "M1",
+    round: 1,
+    matchNumber: 1,
+    status: "scheduled",
+    bestOf: 1,
+    scheduledAt: Date.parse("2026-12-03T14:00:00Z"),
+  };
+  it.each([
+    ["live", "Livestream"],
+    ["off_stream", "Off-stream"],
+    ["unassigned", "Siaran belum ditentukan"],
+  ] as const)("shows %s", (broadcast, label) => {
+    render(<MatchCard match={{ ...base, broadcast }} participants={new Map()} stageName="Grup" />);
+    expect(screen.getByText(label)).toBeTruthy();
+  });
+  it("shows nothing for finished or unscheduled matches", () => {
+    render(<MatchCard match={base} participants={new Map()} stageName="Grup" />);
+    expect(screen.queryByText(/stream|Siaran/i)).toBeNull();
+  });
+});

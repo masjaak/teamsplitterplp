@@ -5,6 +5,7 @@ export type SchedulePlanMatch = {
   key: string;
   round: number;
   matchNumber: number;
+  group?: string;
   status: string;
   bestOf: number;
   participantAId?: string;
@@ -143,8 +144,20 @@ export function planTournamentSchedule(matches: SchedulePlanMatch[], config: Sch
       incoming.get(target)!.add(match.key);
     }
   }
+  // Within a round, fixture #n of every group is placed before fixture #n+1 so that groups share
+  // sessions (A1+B1, A2+B2). Ungrouped matches keep the plain matchNumber order.
+  const rank = new Map<string, number>();
+  const seen = new Map<string, number>();
+  for (const match of [...matches].sort((a, b) => a.matchNumber - b.matchNumber)) {
+    const bucket = `${match.round}|${match.group ?? ""}`;
+    rank.set(match.key, seen.get(bucket) ?? 0);
+    seen.set(bucket, (seen.get(bucket) ?? 0) + 1);
+  }
   const compare = (a: SchedulePlanMatch, b: SchedulePlanMatch) =>
-    a.round - b.round || a.matchNumber - b.matchNumber || a.key.localeCompare(b.key);
+    a.round - b.round ||
+    (a.group === undefined && b.group === undefined ? 0 : rank.get(a.key)! - rank.get(b.key)!) ||
+    a.matchNumber - b.matchNumber ||
+    a.key.localeCompare(b.key);
   const pending = new Map([...incoming].map(([key, values]) => [key, new Set(values)]));
   const ready = matches.filter((match) => pending.get(match.key)!.size === 0).sort(compare);
   const ordered: SchedulePlanMatch[] = [];

@@ -1,0 +1,70 @@
+{
+  "saveRequests": 0,
+  "previews": [
+    {
+      "scheduledAt": 1798120800000,
+      "revision": 3,
+      "response": {
+        "status": "success",
+        "value": {
+          "conflicts": [],
+          "warnings": [],
+          "scheduleRevision": 3,
+          "scheduledAt": 1798120800000,
+          "requiresPastConfirmation": false
+        },
+        "tables": [
+          "adminSessions",
+          "adminAccess",
+          "tournamentMatches",
+          "tournaments",
+          "tournamentStages"
+        ]
+      }
+    },
+    {
+      "scheduledAt": 1796392800000,
+      "revision": 3,
+      "response": {
+        "status": "success",
+        "value": {
+          "conflicts": [
+            "gA-m1: kapasitas match paralel terlampaui."
+          ],
+          "warnings": [],
+          "scheduleRevision": 3,
+          "scheduledAt": 1796392800000,
+          "requiresPastConfirmation": false
+        },
+        "tables": [
+          "adminSessions",
+          "adminAccess",
+          "tournamentMatches",
+          "tournaments",
+          "tournamentStages"
+        ]
+      }
+    },
+    {
+      "scheduledAt": 1798293600000,
+      "revision": 3,
+      "response": {
+        "status": "success",
+        "value": {
+          "conflicts": [],
+          "warnings": [],
+          "scheduleRevision": 3,
+          "scheduledAt": 1798293600000,
+          "requiresPastConfirmation": false
+        },
+        "tables": [
+          "adminSessions",
+          "adminAccess",
+          "tournamentMatches",
+          "tournaments",
+          "tournamentStages"
+        ]
+      }
+    }
+  ]
+}

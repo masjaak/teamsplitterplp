@@ -120,3 +120,72 @@ describe("canonical schedule planning", () => {
     );
   });
 });
+
+describe("SQUAD CLASH group-stage matchday format", () => {
+  // Two groups of four, circle-method rounds; matchNumber is global, round is per group.
+  const teams = { A: ["a1", "a2", "a3", "a4"], B: ["b1", "b2", "b3", "b4"] };
+  const pairs = [
+    [0, 1, 2, 3],
+    [2, 0, 3, 1],
+    [0, 3, 2, 1],
+  ];
+  const squad: SchedulePlanMatch[] = [];
+  for (const group of ["A", "B"] as const) {
+    pairs.forEach((p, roundIndex) => {
+      for (const [x, y] of [
+        [p[0], p[1]],
+        [p[2], p[3]],
+      ]) {
+        const n = squad.length + 1;
+        squad.push(
+          match(`m${n}`, n, {
+            round: roundIndex + 1,
+            group,
+            participantAId: teams[group][x],
+            participantBId: teams[group][y],
+          }),
+        );
+      }
+    });
+  }
+  const squadConfig = {
+    ...config,
+    startDate: "2026-12-03",
+    dailyStart: "21:00",
+    dailyEnd: "23:00",
+    parallelCapacity: 2,
+    allowedWeekdays: [1, 2, 3, 4, 5],
+    roundsOnSeparateDays: true,
+  };
+  it("plays 4 matches per matchday in 2 sessions, both groups sharing each round", () => {
+    const plan = planTournamentSchedule(squad, squadConfig);
+    expect(plan.conflicts).toEqual([]);
+    const slot = (key: string) =>
+      new Date(plan.rows.find((row) => row.matchKey === key)!.scheduledAt!)
+        .toISOString()
+        .slice(0, 13);
+    const session1 = (...keys: string[]) => keys.map(slot);
+    expect(session1("m1", "m3", "m5")).toEqual(["2026-12-03T14", "2026-12-04T14", "2026-12-07T14"]);
+    expect(slot("m7")).toBe(slot("m1")); // round 1: A-first and B-first share session 1
+    expect(slot("m8")).toBe(slot("m2")); // second fixtures share session 2
+    expect(slot("m2")).toBe("2026-12-03T15");
+    const perDay = new Map<string, number>();
+    for (const row of plan.rows) {
+      const day = new Date(row.scheduledAt!).toISOString().slice(0, 10);
+      perDay.set(day, (perDay.get(day) ?? 0) + 1);
+    }
+    expect([...perDay]).toEqual([
+      ["2026-12-03", 4],
+      ["2026-12-04", 4],
+      ["2026-12-07", 4],
+    ]);
+  });
+  it("keeps one-match-per-day behaviour for the old capacity-1 policy", () => {
+    const plan = planTournamentSchedule(squad, {
+      ...squadConfig,
+      dailyEnd: "22:00",
+      parallelCapacity: 1,
+    });
+    expect(new Set(plan.rows.map((row) => row.scheduledAt)).size).toBe(12);
+  });
+});

@@ -1,3 +1,4 @@
+import { TZ_OFFSET_MINUTES } from "./roomTime";
 import type { SchedulePlanMatch, SchedulePlanConfig } from "./tournament_schedule_planner";
 
 export function manualScheduleConflicts(
@@ -7,7 +8,8 @@ export function manualScheduleConflicts(
   settings?: Pick<
     SchedulePlanConfig,
     "bo1Minutes" | "bo3Minutes" | "bo5Minutes" | "parallelCapacity" | "restBufferMinutes"
-  >,
+  > &
+    Partial<Pick<SchedulePlanConfig, "timezone" | "allowedWeekdays">>,
 ) {
   const config = settings ?? {
     bo1Minutes: 60,
@@ -33,6 +35,15 @@ export function manualScheduleConflicts(
   const targetEnd = scheduledAt + duration(target);
   const conflicts: string[] = [];
   const warnings: string[] = [];
+  const weekday = new Date(
+    scheduledAt + TZ_OFFSET_MINUTES[settings?.timezone ?? "WIB"] * 60_000,
+  ).getUTCDay();
+  if (settings?.allowedWeekdays && !settings.allowedWeekdays.includes(weekday)) {
+    conflicts.push(
+      `${target.key}: hari yang dipilih tidak diizinkan konfigurasi stage (${settings.timezone ?? "WIB"}). Pilih hari yang diizinkan.`,
+    );
+  }
+  const occupyingKeys: string[] = [];
   const playerIds = [target.participantAId, target.participantBId].filter(Boolean);
   const events: Array<[number, number]> = [
     [scheduledAt, 1],
@@ -67,6 +78,7 @@ export function manualScheduleConflicts(
       );
     }
     if (scheduledAt < otherEnd && targetEnd > other.scheduledAt) {
+      occupyingKeys.push(other.key);
       events.push(
         [Math.max(scheduledAt, other.scheduledAt), 1],
         [Math.min(targetEnd, otherEnd), -1],
@@ -80,7 +92,9 @@ export function manualScheduleConflicts(
     peak = Math.max(peak, active);
   }
   if (peak > config.parallelCapacity)
-    conflicts.push(`${target.key}: kapasitas match paralel terlampaui.`);
+    conflicts.push(
+      `${target.key}: kapasitas match paralel terlampaui (${occupyingKeys.join(", ")}). Pilih waktu lain atau ubah match tersebut melalui preview terpisah.`,
+    );
   if (playerIds.length < 2)
     warnings.push("Lawan masih TBD; konflik peserta belum dapat diverifikasi seluruhnya.");
   return { conflicts: [...new Set(conflicts)], warnings };

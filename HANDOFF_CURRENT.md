@@ -1,5 +1,18 @@
 # HANDOFF_CURRENT.md
 
+## P0 SQUAD CLASH matchday format + broadcast (2026-12-02) — in release
+- Planner group interleave, `isBroadcast` + `setTournamentMatchBroadcast`, MatchdaySchedule admin view, member `broadcast` label; ships together with the manual-schedule hotfix below. Contract: docs/architecture/admin-bracket.md.
+- Production repair = preview/apply with config capacity 2, 21:00-23:00, Mon-Fri, start 2026-12-03, replaceMatchIds = all 12 group matches.
+
+## P0 manual bracket schedule — candidate / DEV acceptance (2026-12-02)
+- Scope /admin/bracket-match only; member approval hotfix bea8b68/608c1e8 preserved.
+- Authenticated production reproduction: an available weekday preview already enables Save; an occupied slot correctly blocks Save but only names capacity, and an excluded Saturday was incorrectly accepted. No production schedule mutation was sent. Production 12-match schedule/results baseline saved locally for post-release equality checks.
+- Restored selected-stage saved policy, retained explicit per-match date/time controls, protected dirty drafts and preview identity/revisions, added saved local-weekday enforcement and named slot conflicts. Workspace opens the current canonical schedule. Historical replacement consent is not reused; existing explicit replacement remains supported.
+- TDD RED before implementation for hydration, weekday policy, conflict identification, draft/revision race, replacement consent, squad revision requirement and workspace stale input. Focused 144 tests PASS; initial typecheck PASS. Authenticated DEV published squad_v1 8-team/2-group/12-match fixture acceptance PASS, including actual browser saves/reload/navigation, public/member/Hub readback, planner preservation/replacement, audit and cleanup; release gate/deployment pending.
+- Unrelated room/squad edits preserved outside this release in stash c6cc3a506512cb358869f99a15f8f0c238dadafb; restore after the scoped release. No real SQUAD CLASH dates/results/participants changed.
+- Evidence/harness: qa/hotfix-bracket-schedule/. Supabase plp-runtime only; do not deploy Convex. Do not continue Release C.
+
+
 ## P0 manual member approval — DEPLOYED / production verified (2026-12-01)
 - Issue #29 only; canonical code commit bea8b683bec0ca7cd8f43190928b1e5951d2f2a1 pushed on production/plp-canonical. Existing manual contract forward-ported from f3ccf8e without reverting other features.
 - Supabase PROD plp-runtime **v32**, exact final bundle accepted on DEV **v48**. Runtime v31 rollback source preserved at /private/tmp/plp-manual-prod-v31-rollback/; DEV v46 at /private/tmp/plp-manual-dev-v46.ts. No Convex deployment, schema migration, Hermes configuration/API/prompt/group/schedule or R2 changes.

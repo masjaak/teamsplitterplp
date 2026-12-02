@@ -17,6 +17,12 @@ export const setTournamentMatchScheduleArgs = {
   expectedScheduleRevision: v.optional(v.number()),
   reason: v.optional(v.string()),
 };
+export const setTournamentMatchBroadcastArgs = {
+  adminToken: v.string(),
+  tournamentId: v.id("tournaments"),
+  matchId: v.id("tournamentMatches"),
+  isBroadcast: v.boolean(),
+};
 export const correctMatchResultArgs = {
   adminToken: v.string(),
   matchId: v.id("tournamentMatches"),

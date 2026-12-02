@@ -20,6 +20,7 @@ export type TournamentMatchProjection = {
   scheduledAt?: number;
   scheduleSource?: "manual" | "auto";
   scheduleRevision?: number;
+  broadcast?: "live" | "off_stream" | "unassigned";
   nextMatchKey?: string;
   nextSlot?: string;
   loserNextMatchKey?: string;

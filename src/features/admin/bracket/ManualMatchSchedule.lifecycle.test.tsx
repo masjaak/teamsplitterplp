@@ -38,7 +38,7 @@ afterEach(cleanup);
 
 // closed -> editing (editable scheduled/conditional only); editing -> previewing;
 // previewing -> reviewed | editing(error); reviewed -> saving -> closed(success)
-// | reviewed(error). Close during a pending command is ignored; planner intent stays outside.
+// | editing(error, draft retained, new preview required). Close during a pending command is ignored; planner intent stays outside.
 it("opens a focused editor without changing planner replacement intent", () => {
   const p = props();
   render(<ManualMatchSchedule {...p} />);
@@ -80,6 +80,9 @@ it("requires a server preview and preserves the failed save draft", async () => 
     "Ketersediaan peserta",
   );
   expect(p.onSaved).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Simpan waktu" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Preview waktu" }));
+  await screen.findByRole("button", { name: "Simpan waktu" });
   fireEvent.click(screen.getByRole("button", { name: "Simpan waktu" }));
   await waitFor(() => expect(p.onSaved).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -119,4 +122,46 @@ it.each([
   render(<ManualMatchSchedule {...p} editable={editable} match={{ ...p.match, status }} />);
   expect(screen.queryByRole("button", { name: "Ubah jadwal M1" })).toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("rejects an in-flight preview for a superseded schedule revision without erasing the draft", async () => {
+  let finish!: (value: unknown) => void;
+  api.preview.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const p = props();
+  const view = render(<ManualMatchSchedule {...p} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ubah jadwal M1" }));
+  fireEvent.change(screen.getByLabelText("Waktu M1"), { target: { value: "2099-01-11T21:00" } });
+  fireEvent.click(screen.getByRole("button", { name: "Preview waktu" }));
+  view.rerender(<ManualMatchSchedule {...p} match={{ ...p.match, scheduleRevision: 5 }} />);
+  expect((screen.getByLabelText("Waktu M1") as HTMLInputElement).value).toBe("2099-01-11T21:00");
+  finish({
+    scheduledAt: Date.parse("2099-01-11T14:00:00Z"),
+    scheduleRevision: 4,
+    conflicts: [],
+    warnings: [],
+    requiresPastConfirmation: false,
+  });
+  await waitFor(() =>
+    expect(
+      (screen.getByRole("button", { name: "Preview waktu" }) as HTMLButtonElement).disabled,
+    ).toBe(false),
+  );
+  const save = screen.queryByRole("button", { name: "Simpan waktu" }) as HTMLButtonElement | null;
+  expect(!save || save.disabled).toBe(true);
+  expect(api.save).not.toHaveBeenCalled();
+});
+
+it("invalidates a reviewed time immediately when date/time changes", async () => {
+  render(<ManualMatchSchedule {...props()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ubah jadwal M1" }));
+  fireEvent.change(screen.getByLabelText("Waktu M1"), { target: { value: "2099-01-11T21:00" } });
+  fireEvent.click(screen.getByRole("button", { name: "Preview waktu" }));
+  await screen.findByRole("button", { name: "Simpan waktu" });
+  fireEvent.change(screen.getByLabelText("Waktu M1"), { target: { value: "2099-01-12T21:00" } });
+  expect(screen.queryByRole("button", { name: "Simpan waktu" })).toBeNull();
+  expect(api.save).not.toHaveBeenCalled();
 });

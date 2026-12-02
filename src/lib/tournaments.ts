@@ -476,6 +476,18 @@ export async function repairTournamentStage(
   });
 }
 
+export async function setTournamentMatchBroadcast(input: {
+  tournamentId: string;
+  matchId: string;
+  isBroadcast: boolean;
+}) {
+  return await adminMutation(anyApi.tournaments.setTournamentMatchBroadcast, {
+    tournamentId: input.tournamentId as Id<"tournaments">,
+    matchId: input.matchId as Id<"tournamentMatches">,
+    isBroadcast: input.isBroadcast,
+  });
+}
+
 export async function setTournamentMatchSchedule(input: {
   tournamentId: string;
   matchId: string;

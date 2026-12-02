@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { SoftSelect, SoftSelectItem } from "@/components/ui/soft-select";
 import { extractErrorMessage } from "@/lib/errors";
 import { ManualMatchSchedule } from "./ManualMatchSchedule";
+import { MatchdaySchedule } from "./MatchdaySchedule";
 import {
   applyTournamentSchedule,
   previewTournamentSchedule,
@@ -43,7 +44,23 @@ export function TournamentSchedulePanel({
   data: SchedulePanelData;
   stageId: string;
 }) {
-  const [config, setConfig] = useState<SchedulePlanConfig>(() => defaultConfig(data));
+  const savedConfig = data.stages?.find((stage) => stage._id === stageId)?.schedulePlanningConfig;
+  const persisted = useMemo(() => {
+    try {
+      const config = savedConfig
+        ? (JSON.parse(savedConfig) as SchedulePlanConfig)
+        : defaultConfig(data);
+      // Replacement consent belongs to this preview, not the saved planning policy.
+      delete config.replaceMatchIds;
+      return { config, error: null };
+    } catch {
+      return {
+        config: undefined,
+        error: "Konfigurasi schedule stage rusak. Perbaiki konfigurasi sebelum menjadwalkan match.",
+      };
+    }
+  }, [data.tournament._id, stageId, savedConfig, data.room?.timezoneLabel, data.room?.matchAt]);
+  const [config, setConfig] = useState<SchedulePlanConfig | undefined>(persisted.config);
   const [preview, setPreview] = useState<TournamentSchedulePreview | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -51,6 +68,13 @@ export function TournamentSchedulePanel({
   const [matchSearch, setMatchSearch] = useState("");
   const [matchPage, setMatchPage] = useState(0);
   const [previewPage, setPreviewPage] = useState(0);
+  useEffect(() => {
+    setConfig(persisted.config);
+    setPreview(null);
+    setConfirmed(false);
+    setError(null);
+  }, [persisted]);
+  const timezone = persisted.config?.timezone ?? data.room?.timezoneLabel ?? "WIB";
   const matches = (data.matches ?? []).filter((match) => match.stageId === stageId);
   const filteredMatches = matches.filter((match) =>
     `${match.matchKey} ${match.matchNumber}`
@@ -60,11 +84,12 @@ export function TournamentSchedulePanel({
   const visibleMatches = filteredMatches.slice(matchPage * 30, (matchPage + 1) * 30);
   const editable = !["completed", "archived"].includes(data.tournament.status);
   const update = (patch: Partial<SchedulePlanConfig>) => {
-    setConfig((current) => ({ ...current, ...patch }));
+    setConfig((current) => (current ? { ...current, ...patch } : current));
     setPreview(null);
     setConfirmed(false);
   };
   async function makePreview() {
+    if (!config) return;
     setBusy(true);
     setError(null);
     setConfirmed(false);
@@ -89,7 +114,7 @@ export function TournamentSchedulePanel({
     setBusy(true);
     setError(null);
     try {
-      await applyTournamentSchedule({
+      const applied = await applyTournamentSchedule({
         tournamentId: data.tournament._id,
         stageId,
         expectedRevision: preview.expectedRevision,
@@ -99,7 +124,12 @@ export function TournamentSchedulePanel({
       });
       setPreview(null);
       setConfirmed(false);
+      setConfig((current) => (current ? { ...current, replaceMatchIds: undefined } : current));
       toast.success("Jadwal stage disimpan.");
+      if ((applied as { broadcastClearedCount?: number } | undefined)?.broadcastClearedCount)
+        toast.warning(
+          "Pilihan siaran pada match yang dipindah dihapus. Pilih ulang siaran per sesi.",
+        );
     } catch (failure) {
       setError(extractErrorMessage(failure, "Jadwal berubah. Buat preview baru."));
     } finally {
@@ -107,6 +137,12 @@ export function TournamentSchedulePanel({
     }
   }
   if (!matches.length) return null;
+  if (!config)
+    return (
+      <p role="alert" className="mt-3 text-sm text-[var(--danger)]">
+        {persisted.error}
+      </p>
+    );
   return (
     <section
       aria-label="Jadwal pertandingan"
@@ -119,7 +155,7 @@ export function TournamentSchedulePanel({
             Jadwalkan stage, lalu atur waktu tiap match jika diperlukan.
           </p>
         </div>
-        <Badge variant="outline">{data.room?.timezoneLabel ?? "WIB"}</Badge>
+        <Badge variant="outline">{timezone}</Badge>
       </div>
       {editable && (
         <details className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
@@ -346,6 +382,14 @@ export function TournamentSchedulePanel({
           {error}
         </p>
       )}
+      <MatchdaySchedule
+        tournamentId={data.tournament._id}
+        matches={matches}
+        participants={data.participants}
+        timezone={timezone}
+        editable={editable}
+        onChanged={() => undefined}
+      />
       <details className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
         <summary className="cursor-pointer text-sm font-semibold">
           Edit waktu per match · {matches.length}
@@ -366,7 +410,7 @@ export function TournamentSchedulePanel({
               key={match._id}
               match={match}
               tournamentId={data.tournament._id}
-              timezone={data.room?.timezoneLabel ?? "WIB"}
+              timezone={timezone}
               editable={editable}
               selectedForReplacement={config.replaceMatchIds?.includes(match._id) ?? false}
               onReplacementChange={(selected) =>

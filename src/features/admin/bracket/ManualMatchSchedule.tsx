@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,24 +38,38 @@ export function ManualMatchSchedule({
   onSaved: () => void;
 }) {
   const [local, setLocal] = useState(() => epochToLocalInput(match.scheduledAt, timezone));
+  const [dirty, setDirty] = useState(false);
   const [reason, setReason] = useState("");
   const [confirmPast, setConfirmPast] = useState(false);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [manualPreview, setManualPreview] = useState<
+    (ManualSchedulePreview & { context: string }) | null
+  >(null);
   useEffect(() => {
-    setLocal(epochToLocalInput(match.scheduledAt, timezone));
+    if (!dirty) setLocal(epochToLocalInput(match.scheduledAt, timezone));
     setConfirmPast(false);
-  }, [match.scheduledAt, match.scheduleRevision, timezone]);
-  const [manualPreview, setManualPreview] = useState<ManualSchedulePreview | null>(null);
-  useEffect(() => {
     setManualPreview(null);
-  }, [local, match.scheduleRevision]);
+  }, [match.scheduledAt, match.scheduleRevision, timezone, dirty]);
   const allowed = editable && ["scheduled", "conditional"].includes(match.status);
   useEffect(() => {
     if (!allowed) setOpen(false);
   }, [allowed]);
   const requested = localInputToEpoch(local, timezone);
+  const context = JSON.stringify([
+    tournamentId,
+    match._id,
+    match.scheduleRevision ?? 0,
+    timezone,
+    requested,
+  ]);
+  const latestContext = useRef(context);
+  latestContext.current = context;
+  const previewMatchesDraft =
+    manualPreview?.context === context &&
+    manualPreview.scheduledAt === requested &&
+    manualPreview.scheduleRevision === (match.scheduleRevision ?? 0);
   const isPast = requested !== null && requested < Date.now();
   async function previewTime() {
     if (local && requested === null) {
@@ -64,15 +78,17 @@ export function ManualMatchSchedule({
     }
     setBusy(true);
     setError(null);
+    setManualPreview(null);
     try {
-      setManualPreview(
-        await previewTournamentMatchSchedule({
-          tournamentId,
-          matchId: match._id,
-          scheduledAt: requested,
-          expectedScheduleRevision: match.scheduleRevision ?? 0,
-        }),
-      );
+      const preview = await previewTournamentMatchSchedule({
+        tournamentId,
+        matchId: match._id,
+        scheduledAt: requested,
+        expectedScheduleRevision: match.scheduleRevision ?? 0,
+      });
+      if (latestContext.current === context) setManualPreview({ ...preview, context });
+      else
+        setError("Jadwal berubah. Draft dipertahankan; buat Preview waktu baru sebelum menyimpan.");
     } catch (failure) {
       setError(extractErrorMessage(failure, "Preview perubahan gagal."));
     } finally {
@@ -80,7 +96,7 @@ export function ManualMatchSchedule({
     }
   }
   async function save() {
-    if (!manualPreview || manualPreview.conflicts.length) return;
+    if (!manualPreview || !previewMatchesDraft || manualPreview.conflicts.length) return;
     if (local && requested === null) {
       setError("Tanggal/waktu tidak valid.");
       return;
@@ -88,7 +104,7 @@ export function ManualMatchSchedule({
     setBusy(true);
     setError(null);
     try {
-      await setTournamentMatchSchedule({
+      const saved = await setTournamentMatchSchedule({
         tournamentId,
         matchId: match._id,
         scheduledAt: manualPreview.scheduledAt,
@@ -96,11 +112,22 @@ export function ManualMatchSchedule({
         confirmPast,
         reason: reason.trim() || undefined,
       });
+      setDirty(false);
       onSaved();
       setOpen(false);
       toast.success(`Jadwal ${match.matchKey} disimpan.`);
+      if ((saved as { broadcastCleared?: boolean } | undefined)?.broadcastCleared)
+        toast.warning(
+          `Pilihan siaran ${match.matchKey} dihapus karena sesi berubah. Pilih ulang siaran.`,
+        );
     } catch (failure) {
-      setError(extractErrorMessage(failure, "Jadwal gagal disimpan."));
+      setManualPreview(null);
+      setError(
+        extractErrorMessage(
+          failure,
+          "Jadwal gagal disimpan. Buat preview baru untuk mencoba lagi.",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -181,7 +208,12 @@ export function ManualMatchSchedule({
                   aria-label={`Waktu ${match.matchKey}`}
                   type="datetime-local"
                   value={local}
-                  onChange={(event) => setLocal(event.target.value)}
+                  onChange={(event) => {
+                    setDirty(true);
+                    setLocal(event.target.value);
+                    setManualPreview(null);
+                    setConfirmPast(false);
+                  }}
                   disabled={busy}
                 />
               </label>
@@ -223,7 +255,10 @@ export function ManualMatchSchedule({
                     className="mt-3 min-h-12 w-full rounded-[14px]"
                     onClick={() => void save()}
                     disabled={
-                      busy || manualPreview.conflicts.length > 0 || (isPast && !confirmPast)
+                      busy ||
+                      !previewMatchesDraft ||
+                      manualPreview.conflicts.length > 0 ||
+                      (isPast && !confirmPast)
                     }
                   >
                     {busy ? "Menyimpan…" : "Simpan waktu"}

@@ -24,11 +24,13 @@ import {
 import { resolveRoundRobinChampion } from "./tournamentChampion";
 import {
   correctMatchResultArgs,
+  setTournamentMatchBroadcastArgs,
   setTournamentMatchScheduleArgs,
   updateMatchResultArgs,
 } from "./tournament_match_args";
 
 type UpdateMatchResultArgs = ObjectType<typeof updateMatchResultArgs>;
+type SetTournamentMatchBroadcastArgs = ObjectType<typeof setTournamentMatchBroadcastArgs>;
 type SetTournamentMatchScheduleArgs = ObjectType<typeof setTournamentMatchScheduleArgs>;
 type CorrectMatchResultArgs = ObjectType<typeof correctMatchResultArgs>;
 
@@ -388,7 +390,10 @@ export async function setTournamentMatchScheduleHandler(
     throw new ConvexError("Jadwal tournament selesai atau arsip tidak dapat diubah.");
   }
   const scheduleRevision = match.scheduleRevision ?? 0;
-  if (tournament.registrationPolicy === "solo_v2" && args.expectedScheduleRevision === undefined) {
+  if (
+    ["solo_v2", "squad_v1"].includes(tournament.registrationPolicy ?? "") &&
+    args.expectedScheduleRevision === undefined
+  ) {
     throw new ConvexError("Revision jadwal wajib disertakan untuk event Tournament V2.");
   }
   if (
@@ -428,6 +433,7 @@ export async function setTournamentMatchScheduleHandler(
   const now = Date.now();
   await ctx.db.patch(match._id, {
     scheduledAt: after as number | undefined,
+    isBroadcast: undefined, // the new session needs its own explicit broadcast choice
     scheduleSource: "manual",
     scheduleRevision: scheduleRevision + 1,
     updatedAt: now,
@@ -457,7 +463,57 @@ export async function setTournamentMatchScheduleHandler(
     match: match._id,
     action: verdict.action,
     scheduleRevision: scheduleRevision + 1,
+    broadcastCleared: Boolean(match.isBroadcast) && after !== before,
   };
+}
+
+export async function setTournamentMatchBroadcastHandler(
+  ctx: MutationCtx,
+  args: SetTournamentMatchBroadcastArgs,
+) {
+  const { session } = await requireAdminAnyCapability(ctx, args.adminToken, [
+    "tournament_management",
+    "bracket_match",
+  ]);
+  const match = await ctx.db.get(args.matchId);
+  if (!match || match.tournamentId !== args.tournamentId)
+    throw new ConvexError("Match tidak ditemukan.");
+  const tournament = await getTournament(ctx, match.tournamentId);
+  if (["completed", "archived"].includes(tournament.status))
+    throw new ConvexError("Tournament selesai atau arsip tidak dapat diubah.");
+  if (!["scheduled", "conditional"].includes(match.status))
+    throw new ConvexError("Siaran hanya dapat diatur untuk match yang belum selesai.");
+  if (match.scheduledAt === undefined)
+    throw new ConvexError("Jadwalkan match sebelum memilih match siaran.");
+  if (Boolean(match.isBroadcast) === args.isBroadcast) return { updated: false };
+  const now = Date.now();
+  // One broadcast per session: choosing a match moves the selection from its simultaneous sibling.
+  const released: string[] = [];
+  if (args.isBroadcast) {
+    const stageMatches = await ctx.db
+      .query("tournamentMatches")
+      .withIndex("by_stageId", (q) => q.eq("stageId", match.stageId))
+      .take(4097);
+    for (const other of stageMatches) {
+      if (other._id === match._id || !other.isBroadcast || other.scheduledAt !== match.scheduledAt)
+        continue;
+      await ctx.db.patch(other._id, { isBroadcast: undefined, updatedAt: now });
+      released.push(String(other._id));
+    }
+  }
+  await ctx.db.patch(match._id, { isBroadcast: args.isBroadcast || undefined, updatedAt: now });
+  await writeAudit(ctx, {
+    roomId: tournament.roomId,
+    tournamentId: tournament._id,
+    actor: await canonicalActor(ctx, session),
+    action: "tournament.match_broadcast.update",
+    after: JSON.stringify({
+      matchId: String(match._id),
+      isBroadcast: args.isBroadcast,
+      released,
+    }),
+  });
+  return { updated: true, released };
 }
 
 export async function correctMatchResultHandler(ctx: MutationCtx, args: CorrectMatchResultArgs) {

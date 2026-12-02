@@ -42,11 +42,13 @@ import { applyScheduleHandler, previewScheduleHandler } from "./tournament_sched
 
 import {
   correctMatchResultArgs,
+  setTournamentMatchBroadcastArgs,
   setTournamentMatchScheduleArgs,
   updateMatchResultArgs,
 } from "./tournament_match_args";
 import {
   correctMatchResultHandler,
+  setTournamentMatchBroadcastHandler,
   setTournamentMatchScheduleHandler,
   previewTournamentMatchScheduleHandler,
   updateMatchResultHandler,
@@ -348,6 +350,11 @@ export const updateMatchResult = mutation({
 export const setTournamentMatchSchedule = mutation({
   args: setTournamentMatchScheduleArgs,
   handler: setTournamentMatchScheduleHandler,
+});
+
+export const setTournamentMatchBroadcast = mutation({
+  args: setTournamentMatchBroadcastArgs,
+  handler: setTournamentMatchBroadcastHandler,
 });
 
 export const previewMatchSchedule = query({

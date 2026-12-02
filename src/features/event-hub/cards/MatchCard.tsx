@@ -73,6 +73,17 @@ export function MatchCard({
       </p>
       <p className="plp-m-hub-match-status">
         <span className="plp-m-chip">{matchStatusLabel(match.status)}</span>
+        {match.broadcast && (
+          <span className="plp-m-chip">
+            {
+              {
+                live: "Livestream",
+                off_stream: "Off-stream",
+                unassigned: "Siaran belum ditentukan",
+              }[match.broadcast]
+            }
+          </span>
+        )}
         {official && winner && <span>Pemenang: {winner}</span>}
       </p>
     </article>

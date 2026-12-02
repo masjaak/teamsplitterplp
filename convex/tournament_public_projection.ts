@@ -148,6 +148,7 @@ export async function publicProjection(ctx: DbCtx, tournament: any) {
       scheduledAt: match.scheduledAt,
       scheduleSource: match.scheduleSource,
       scheduleRevision: match.scheduleRevision,
+      broadcast: broadcastState(match, matches),
       bestOf: match.bestOf,
     })),
     standings,
@@ -269,6 +270,21 @@ export async function buildBracketData(
       scheduledAt: match.scheduledAt,
       scheduleSource: match.scheduleSource,
       scheduleRevision: match.scheduleRevision,
+      broadcast: broadcastState(match, matches),
     })),
   };
+}
+
+/** Livestream label for members: live / off_stream / unassigned. Undefined when not applicable. */
+export function broadcastState(
+  match: { status: string; scheduledAt?: number; isBroadcast?: boolean },
+  matches: Array<{ scheduledAt?: number; isBroadcast?: boolean }>,
+): "live" | "off_stream" | "unassigned" | undefined {
+  if (match.scheduledAt === undefined || !["scheduled", "conditional"].includes(match.status))
+    return undefined;
+  if (match.isBroadcast) return "live";
+  const sessionHasLive = matches.some(
+    (other) => other.isBroadcast && other.scheduledAt === match.scheduledAt,
+  );
+  return sessionHasLive ? "off_stream" : "unassigned";
 }

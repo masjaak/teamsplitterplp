@@ -213,6 +213,8 @@ export const tournamentTables = {
     scheduledAt: v.optional(v.number()), // ms epoch; owned by tournamentMatches, edited by admins
     scheduleSource: v.optional(v.union(v.literal("manual"), v.literal("auto"))),
     scheduleRevision: v.optional(v.number()),
+    // Livestream designation only; at most one per session (same scheduledAt). Never affects play.
+    isBroadcast: v.optional(v.boolean()),
     resultRevision: v.optional(v.number()),
     nextMatchKey: v.optional(v.string()),
     nextSlot: v.optional(v.string()),
