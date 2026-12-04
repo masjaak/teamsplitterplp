@@ -177,6 +177,8 @@ describe("Tournament Management V2 workspaces", () => {
     ];
 
     expect(getNextLifecycleAction(data)?.event).toBe("mark_ready");
+    data.stages[0].status = "published";
+    expect(getNextLifecycleAction(data)?.event).toBe("mark_ready");
   });
 
   it("keeps old activity deep links in the lifecycle workspace and preserves search routes", () => {

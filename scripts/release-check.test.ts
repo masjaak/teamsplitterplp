@@ -33,11 +33,11 @@ describe("release gate", () => {
     ]);
   });
 
-  it("runs the complete unit suite serially for stable release validation", () => {
+  it("runs the complete unit suite with bounded workers for stable release validation", () => {
     expect(RELEASE_STEPS.find((step) => step.name === "unit and component tests")).toEqual({
       name: "unit and component tests",
       command: "npm",
-      args: ["test", "--", "--maxWorkers=1"],
+      args: ["test", "--", "--maxWorkers=2"],
     });
   });
 

@@ -9,6 +9,7 @@ import {
 } from "@/lib/tournament-bridge";
 import type { TeamIdentity } from "@/lib/branded-teams";
 import { formatEpochSchedule } from "@/lib/match-schedule";
+import { Radio } from "lucide-react";
 
 type RoundRobinStanding = {
   stageId: string;
@@ -207,9 +208,10 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
               {sortedMatches.map((match: any) => (
                 <article
                   key={match._id}
-                  className="rounded-xl border border-[var(--line)] p-3 text-sm"
+                  className={`relative rounded-xl border border-[var(--line)] p-3 text-sm ${match.broadcast === "live" && match.status !== "finished" ? "ring-2 ring-inset ring-red-600" : ""}`}
                 >
-                  <p className="text-xs text-[var(--ink-muted)]">
+                  {match.broadcast === "live" && match.status !== "finished" && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded bg-red-700 px-1.5 text-[10px] font-bold text-white" aria-label="Pertandingan pilihan siaran"><Radio aria-hidden="true" className="h-3 w-3" /> LIVE</span>}
+                  <p className="pr-16 text-xs text-[var(--ink-muted)]">
                     {match.group ? `Group ${match.group} · ` : ""}R{match.round} M
                     {match.matchNumber}
                   </p>
@@ -287,6 +289,7 @@ export function renderActiveBoard(context: TournamentBoardContext) {
     bestOf: m.bestOf,
     scheduledAt: m.scheduledAt,
     scheduleSource: m.scheduleSource,
+    broadcast: m.broadcast,
     nextMatchKey: m.nextMatchKey,
     nextSlot: m.nextSlot,
     loserNextMatchKey: m.loserNextMatchKey,

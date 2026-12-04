@@ -29,6 +29,7 @@ type Props = {
   isStageDraft: boolean;
   isStageReady: boolean;
   isStagePublished: boolean;
+  canActivateStage: boolean;
   isStageActive: boolean;
   hasHybridLock: boolean;
   bracketLoading: boolean;
@@ -46,6 +47,7 @@ export function TournamentStageBuilder({
   isStageDraft,
   isStageReady,
   isStagePublished,
+  canActivateStage,
   isStageActive,
   hasHybridLock,
   bracketLoading,
@@ -305,7 +307,7 @@ export function TournamentStageBuilder({
       <div className="mt-4 space-y-4">
         {renderActiveBoard()}
         <div className="flex gap-2">
-          <Button onClick={handleActivateStage} disabled={activating}>
+          <Button onClick={handleActivateStage} disabled={activating || !canActivateStage}>
             <Play /> Aktifkan Stage
           </Button>
         </div>

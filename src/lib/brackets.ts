@@ -47,6 +47,7 @@ export type BracketMatchRow = {
   matchKey?: string;
   /** Raw canonical status for conditional tournament nodes such as GF reset. */
   tournamentMatchStatus?: string;
+  broadcast?: "live" | "off_stream" | "unassigned";
   scheduleSource?: "manual" | "auto";
   round: number;
   matchNumber: number;

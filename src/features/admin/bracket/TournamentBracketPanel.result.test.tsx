@@ -27,6 +27,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 vi.mock("convex/react", () => ({
   useQuery: (reference: unknown) => {
     const name = getFunctionName(reference as never);
+    if (name === "auth:getCurrentAdminAccess") return { role: "superadmin", status: "active", permissions: [] };
     if (name === "tournaments:getAdmin") return harness.detail;
     throw new Error(`Unexpected query ${name}`);
   },

@@ -70,6 +70,7 @@ export function TournamentPanel({
   onSelectStage: (id: string | null) => void;
 }) {
   const adminToken = getAdminToken() ?? "";
+  const access = useQuery(api.auth.getCurrentAdminAccess, { adminToken });
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
 
@@ -161,6 +162,9 @@ export function TournamentPanel({
     detailLoading: detail === undefined,
     isStageDraft,
     hasHybridLock,
+    tournamentStatus: detail?.tournament?.status,
+    firstStagePublished: allStages[0]?.status === "published" && allStages[0]?._id === activeStageId,
+    startWarnings: detail?.startReadiness?.warnings,
     onSelectStage,
   });
   const { builderError, setBuilderError, handleStageSwitch } = builder;
@@ -353,6 +357,7 @@ export function TournamentPanel({
               isStageDraft={isStageDraft}
               isStageReady={isStageReady}
               isStagePublished={isStagePublished}
+              canActivateStage={detail?.tournament?.status === "ongoing" || access?.role === "superadmin" || access?.permissions?.includes("tournament_management") === true}
               isStageActive={isStageActive}
               hasHybridLock={hasHybridLock}
               bracketLoading={bracket === undefined}

@@ -240,4 +240,15 @@ describe("MatchCard broadcast label", () => {
     render(<MatchCard match={base} participants={new Map()} stageName="Grup" />);
     expect(screen.queryByText(/stream|Siaran/i)).toBeNull();
   });
+  it("frames only the selected unfinished broadcast match without claiming a finished match is live", () => {
+    const { rerender } = render(<MatchCard match={{ ...base, broadcast: "live" }} participants={new Map()} stageName="Grup" />);
+    expect(screen.getByRole("article").className).toContain("plp-m-hub-broadcast");
+    expect(screen.getByText("LIVE")).toBeTruthy();
+    rerender(<MatchCard match={{ ...base, broadcast: "off_stream" }} participants={new Map()} stageName="Grup" />);
+    expect(screen.getByRole("article").className).not.toContain("plp-m-hub-broadcast");
+    expect(screen.queryByText("LIVE")).toBeNull();
+    rerender(<MatchCard match={{ ...base, broadcast: "live", status: "finished" }} participants={new Map()} stageName="Grup" />);
+    expect(screen.getByRole("article").className).not.toContain("plp-m-hub-broadcast");
+    expect(screen.queryByText("LIVE")).toBeNull();
+  });
 });

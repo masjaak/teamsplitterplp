@@ -9,7 +9,7 @@ export function getNextLifecycleAction(data: TournamentData) {
     const firstStage = data.stages[0];
     if (
       selectedParticipants < 2 ||
-      firstStage?.status !== "ready" ||
+      !["ready", "published"].includes(firstStage?.status ?? "") ||
       (data.tournament.registrationPolicy === "solo_v2" &&
         data.tournament.rosterStatus !== "locked")
     ) {

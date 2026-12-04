@@ -1,4 +1,5 @@
 import { TeamLogo } from "@/components/ui/team-badge";
+import { Radio } from "lucide-react";
 import { SquadLogo } from "@/features/tournament-participation/SquadRegistrationForm";
 import { formatMatchSchedule } from "@/lib/match-schedule";
 import type {
@@ -42,10 +43,11 @@ export function MatchCard({
     .filter(Boolean)
     .join(" · ");
   return (
-    <article className="plp-m-hub-card plp-m-hub-match" aria-label={heading}>
+    <article className={`plp-m-hub-card plp-m-hub-match ${match.broadcast === "live" && !official ? "plp-m-hub-broadcast" : ""}`} aria-label={heading}>
       <div className="plp-m-hub-card-head">
         <p className="plp-m-slide-meta">{heading}</p>
         {mine && <span className="plp-m-hub-mine">Tim Kamu</span>}
+        {match.broadcast === "live" && !official && <span className="plp-m-hub-live" aria-label="Pertandingan pilihan siaran"><Radio aria-hidden="true" size={12} /> LIVE</span>}
       </div>
       {[match.participantAId, match.participantBId].map((id, index) => {
         const side = id ? participants.get(id) : undefined;

@@ -73,6 +73,7 @@ const harness = vi.hoisted(() => ({
   apply: vi.fn(),
   publish: vi.fn(),
   start: vi.fn(),
+  transition: vi.fn(),
   success: vi.fn(),
   board: vi.fn(),
   access: undefined as { role: string; status: string; permissions: string[] } | null | undefined,
@@ -121,6 +122,7 @@ vi.mock("@/lib/tournaments", () => ({
   applyTournamentStage: harness.apply,
   publishTournamentStage: harness.publish,
   startTournamentStage: harness.start,
+  transitionTournament: harness.transition,
 }));
 vi.mock("sonner", () => ({ toast: { success: harness.success } }));
 vi.mock("@/components/bracket/BracketBoardView", () => ({
@@ -277,7 +279,7 @@ beforeEach(() => {
   harness.board.mockClear();
   harness.success.mockReset();
   harness.preview.mockReset().mockResolvedValue(preview());
-  for (const mock of [harness.apply, harness.publish, harness.start])
+  for (const mock of [harness.apply, harness.publish, harness.start, harness.transition])
     mock.mockReset().mockResolvedValue({ ok: true });
 });
 afterEach(() => {
@@ -501,6 +503,26 @@ describe("Canonical tournament bracket lifetimes", () => {
       }
     },
   );
+
+  it("starts the published first stage through authorized tournament transitions", async () => {
+    setup("published");
+    harness.details["t-a"].tournament = { _id: "t-a", revision: 11, status: "registration_closed" } as never;
+    harness.access = { role: "superadmin", status: "active", permissions: [] };
+    render(<Page />);
+    selectAlpha();
+    fireEvent.click(screen.getByRole("button", { name: "Aktifkan Stage" }));
+    await settle();
+    expect(harness.transition.mock.calls).toEqual([["t-a", "mark_ready"], ["t-a", "start", false]]);
+    expect(harness.start).not.toHaveBeenCalled();
+  });
+  it("does not offer tournament start to a bracket-only Admin", () => {
+    setup("published");
+    harness.details["t-a"].tournament = { _id: "t-a", revision: 11, status: "registration_closed" } as never;
+    harness.access = { role: "admin", status: "active", permissions: ["bracket_match"] };
+    render(<Page />);
+    selectAlpha();
+    expect((screen.getByRole("button", { name: "Aktifkan Stage" }) as HTMLButtonElement).disabled).toBe(true);
+  });
 
   it.each(["individual", "team"])(
     "bridges %s active elimination projection with a canonical result editor action",

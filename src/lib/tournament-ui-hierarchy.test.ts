@@ -55,7 +55,7 @@ describe("Tournament Admin action hierarchy", () => {
     expect(lifecycle).toContain(
       'variant={data.registration.state === "open" ? "default" : "outline"}',
     );
-    expect(lifecycleActions).toContain('firstStage?.status !== "ready"');
+    expect(lifecycleActions).toContain('!["ready", "published"].includes(firstStage?.status ?? "")');
     expect(lifecycleActions).toContain('data.tournament.rosterStatus !== "locked"');
     expect(stageTimeline).toContain("const stageAvailableNow =");
     expect(stageTimeline).toContain("!stageAvailableNow");

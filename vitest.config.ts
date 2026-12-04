@@ -8,6 +8,7 @@ export default defineConfig({
     },
   },
   test: {
+    testTimeout: Number(process.env.PLP_TEST_TIMEOUT_MS ?? 5_000),
     projects: [
       {
         extends: true,

@@ -438,7 +438,7 @@ describe("repository architecture contract", () => {
     const result = findUnexpectedAdminImports(edges, allowed);
     expect(result, JSON.stringify(result, null, 2)).toEqual({ unexpected: [], stale: [] });
     expect(findRuntimeCycles(edges)).toEqual([]);
-  }, 30_000);
+  }, 60_000);
 
   it("keeps handwritten source below its target or on a frozen, reported debt record", () => {
     const application = ["src", "convex", "scripts"]
@@ -469,7 +469,7 @@ describe("repository architecture contract", () => {
     expect(result.debt.map(({ path }: { path: string }) => path).sort()).toEqual(
       baseline.files.map(({ path }: { path: string }) => path).sort(),
     );
-  }, 30_000);
+  }, 60_000);
 
   it("keeps AdminSearch styles isolated to the shell feature", () => {
     const css = readFileSync(

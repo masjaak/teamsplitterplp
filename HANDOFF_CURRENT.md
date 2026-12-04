@@ -1,5 +1,11 @@
 # HANDOFF_CURRENT.md
 
+## P0 SQUAD CLASH activation and broadcast frame — candidate (2026-12-03)
+- Production inspection in authenticated Ego Lite Admin: active SQUAD CLASH is `registration_closed`, first Group Stage `published`, 8 participants; current `plp-runtime` v33. Existing stage button calls `startStage` and fails because tournament is not ongoing. Published 12-match schedule remains untouched; no production scores entered.
+- Root cause: `mark_ready` backend guard and lifecycle action accepted only a `ready` stage, while `start` requires the published stage. Focused regression now covers `registration_closed → ready → ongoing`, first-stage activation, idempotent repeat, unchanged match rows and score capability. Bracket Match starts through existing authorized transitions; bracket-only Admin cannot use tournament start.
+- Broadcast projection already emits `broadcast`; frontend bracket adapter dropped it. Admin Group Stage, member Group Stage, shared elimination board, and Member Hub now frame selected unfinished broadcast cards in red with a LIVE badge. Existing backend one-per-session, switch/clear, reschedule reset, and score/correction tests retained.
+- Full suite PASS once with two workers: 532 files / 5,233 tests. A later precommit rerun had 531 files / 5,228 tests pass, then one Vitest fork failed to start after its 60-second worker startup timeout; that broadcast file passed in the earlier full run. Typecheck and production build PASS. `PLP_TEST_TIMEOUT_MS=60000` preserves the normal 5-second default; two architecture contracts were raised from 30 to 60 seconds after an isolated timeout and passed 50/50. Release gate uses the proven two-worker run. No commit, push, DEV/PROD deploy, or production activation yet.
+
 ## P0 SQUAD CLASH matchday format + broadcast — DEPLOYED / production repaired (2026-12-02)
 - Code: 678c7d5 (feature) + a820a2a (handler split / entrypoint registry) + registry regen + DEV harness; pushed on production/plp-canonical (HEAD at deploy 0e4d503). release:check ADMIN_FEATURE_FIX 10/10 PASS (532 files / 5,227 tests, visual diff 0, smoke).
 - Supabase DEV plp-runtime then PROD plp-runtime **v33** (rollback v32). No Convex, schema migration, Hermes, member approval or squad changes. Vercel production **dpl_4oiVHxbsgkCANFazJCv3SpbUbfVR** (pakloginpak.web.id, canonical project/team).

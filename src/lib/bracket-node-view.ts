@@ -25,6 +25,7 @@ export type MatchNodeView = {
   isGrandFinalReset: boolean;
   resetStatusLabel: string | null;
   kind: MatchNodeKind;
+  broadcast?: BracketMatchRow["broadcast"];
   teamAName: string;
   teamBName: string;
   teamAParticipantId?: string;
@@ -115,5 +116,6 @@ export function getMatchNodeView(match: BracketMatchRow, players: Player[]): Mat
     mvpNickname,
     matchTime: (match.matchTime ?? "").trim() || null,
     scheduleSource: match.scheduleSource,
+    broadcast: match.broadcast,
   };
 }

@@ -6,6 +6,7 @@ import {
   applyTournamentStage,
   publishTournamentStage,
   startTournamentStage,
+  transitionTournament,
 } from "@/lib/tournaments";
 
 type TournamentStagePreview = Awaited<ReturnType<typeof previewTournamentStage>> & {
@@ -20,6 +21,9 @@ export function useTournamentBracketBuilder({
   detailLoading,
   isStageDraft,
   hasHybridLock,
+  tournamentStatus,
+  firstStagePublished,
+  startWarnings,
   onSelectStage,
 }: {
   selectedId: string | null;
@@ -28,6 +32,9 @@ export function useTournamentBracketBuilder({
   detailLoading: boolean;
   isStageDraft: boolean;
   hasHybridLock: boolean;
+  tournamentStatus?: string;
+  firstStagePublished?: boolean;
+  startWarnings?: string[];
   onSelectStage: (id: string | null) => void;
 }) {
   // Builder state
@@ -150,7 +157,18 @@ export function useTournamentBracketBuilder({
     setActivating(true);
     setBuilderError(null);
     try {
-      await startTournamentStage(selectedId, activeStageId);
+      if (tournamentStatus === "registration_closed" && firstStagePublished) {
+        const confirmEarlyStart = Boolean(startWarnings?.length);
+        if (confirmEarlyStart && !window.confirm(startWarnings![0])) return;
+        await transitionTournament(selectedId, "mark_ready");
+        await transitionTournament(selectedId, "start", confirmEarlyStart);
+      } else if (tournamentStatus === "ready" && firstStagePublished) {
+        const confirmEarlyStart = Boolean(startWarnings?.length);
+        if (confirmEarlyStart && !window.confirm(startWarnings![0])) return;
+        await transitionTournament(selectedId, "start", confirmEarlyStart);
+      } else {
+        await startTournamentStage(selectedId, activeStageId);
+      }
       toast.success("Stage berhasil diaktifkan.");
     } catch (err) {
       setBuilderError(extractErrorMessage(err, "Gagal mengaktifkan stage."));

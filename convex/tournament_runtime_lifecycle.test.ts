@@ -367,6 +367,24 @@ describe("tournament runtime lifecycle recovery", () => {
     }
   });
 
+  it("starts a registration-closed tournament with its published first stage without changing matches", async () => {
+    const t = createTest();
+    const seeded = await seedPublishedTournament(t);
+    await t.run(async (ctx) => ctx.db.patch(seeded.tournamentId, { status: "registration_closed" }));
+    const before = await t.run(async (ctx) => Promise.all([seeded.match1, seeded.match2, seeded.finalMatch].map((id) => ctx.db.get(id))));
+    await t.mutation(anyApi.tournaments.transition, { adminToken: ADMIN_TOKEN, tournamentId: seeded.tournamentId, event: "mark_ready" });
+    const started = await t.mutation(anyApi.tournaments.transition, { adminToken: ADMIN_TOKEN, tournamentId: seeded.tournamentId, event: "start", confirmEarlyStart: true });
+    expect(started).toMatchObject({ status: "ongoing", activeStageId: seeded.stageId });
+    const repeated = await t.mutation(anyApi.tournaments.transition, { adminToken: ADMIN_TOKEN, tournamentId: seeded.tournamentId, event: "start" });
+    expect(repeated).toMatchObject({ idempotent: true, startedAt: started.startedAt });
+    const after = await t.run(async (ctx) => ({ tournament: await ctx.db.get(seeded.tournamentId), stage: await ctx.db.get(seeded.stageId), matches: await Promise.all([seeded.match1, seeded.match2, seeded.finalMatch].map((id) => ctx.db.get(id))) }));
+    expect(after.tournament).toMatchObject({ status: "ongoing", activeStageId: seeded.stageId });
+    expect(after.stage).toMatchObject({ status: "active" });
+    expect(after.matches).toEqual(before);
+    const detail = await t.query(anyApi.tournaments.getAdmin, { adminToken: ADMIN_TOKEN, tournamentId: seeded.tournamentId });
+    expect(detail.matches.find((match: { _id: string }) => match._id === seeded.match1)?.scoreCapability.canEditScore).toBe(true);
+  });
+
   it("archives with prior lifecycle state and restores without changing results or entrants", async () => {
     const t = createTest();
     const seeded = await seedPublishedTournament(t);

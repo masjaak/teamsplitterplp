@@ -6,6 +6,7 @@ import {
   type TournamentRosterTeam,
 } from "@/components/bracket/TournamentTeamRosterDialog";
 import { TeamLogo } from "@/components/ui/team-badge";
+import { Radio } from "lucide-react";
 import {
   tournamentMatchesToBracketRows,
   tournamentParticipantsToPlayers,
@@ -138,9 +139,10 @@ export function TournamentMemberBracketSection({ data }: { data: MemberTournamen
             return (
               <article
                 key={match._id}
-                className="rounded-xl border border-[var(--line)] p-3 text-sm"
+                className={`relative rounded-xl border border-[var(--line)] p-3 text-sm ${match.broadcast === "live" && match.status !== "Finished" ? "ring-2 ring-inset ring-red-600" : ""}`}
               >
-                <p className="text-xs text-[var(--ink-muted)]">
+                {match.broadcast === "live" && match.status !== "Finished" && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded bg-red-700 px-1.5 text-[10px] font-bold text-white" aria-label="Pertandingan pilihan siaran"><Radio aria-hidden="true" className="h-3 w-3" /> LIVE</span>}
+                <p className="pr-16 text-xs text-[var(--ink-muted)]">
                   Round {match.round} · Match {match.matchNumber} · {match.status}
                 </p>
                 <div className="mt-2 grid grid-cols-[minmax(0,1fr)_32px] gap-2">

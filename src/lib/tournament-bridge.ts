@@ -83,6 +83,7 @@ export function tournamentMatchesToBracketRows(
       roomCode: "",
       matchKey: m.matchKey,
       tournamentMatchStatus: m.status,
+      broadcast: m.broadcast,
       scheduleSource: m.scheduleSource,
       matchTime: Number.isFinite(m.scheduledAt)
         ? new Date(m.scheduledAt!).toISOString()

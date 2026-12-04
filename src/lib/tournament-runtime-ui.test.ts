@@ -4,6 +4,11 @@ import { getMatchNodeView } from "./bracket-node-view";
 import { tournamentMatchesToBracketRows } from "./tournament-bridge";
 
 describe("tournament runtime UI contract", () => {
+  it("carries selected broadcast state into the published bracket card", () => {
+    const [row] = tournamentMatchesToBracketRows([{ _id: "m1", stageId: "s1", matchKey: "gA-m1", round: 1, matchNumber: 1, status: "scheduled", broadcast: "live" }], new Map());
+    expect(row.broadcast).toBe("live");
+    expect(getMatchNodeView(row, []).broadcast).toBe("live");
+  });
   it("maps canonical nextMatchKey to the destination document id", () => {
     const rows = tournamentMatchesToBracketRows(
       [

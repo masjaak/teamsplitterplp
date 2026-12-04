@@ -168,7 +168,7 @@ export async function transitionHandler(ctx: MutationCtx, args: TransitionArgs) 
     if (tournament.registrationPolicy === "solo_v2" && tournament.rosterStatus !== "locked") {
       throw new ConvexError("Kunci roster sebelum menyiapkan bracket tournament.");
     }
-    if (participants.length < 2 || stages.length === 0 || stages[0].status !== "ready") {
+    if (participants.length < 2 || stages.length === 0 || !["ready", "published"].includes(stages[0].status)) {
       throw new ConvexError("Participant dan stage pertama harus valid sebelum Ready.");
     }
   }

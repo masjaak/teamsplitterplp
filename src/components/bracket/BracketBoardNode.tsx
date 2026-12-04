@@ -3,6 +3,7 @@ import { getEmptySlotLabel } from "@/lib/bracket-slot-label";
 import { formatMatchSchedule, isoToLocalInput, localInputToIso } from "@/lib/match-schedule";
 import { findBrandedTeamByName, type BrandedTeam, type TeamIdentity } from "@/lib/branded-teams";
 import { TeamLogo } from "@/components/ui/team-badge";
+import { Radio } from "lucide-react";
 
 export function BracketBoardNode({
   view,
@@ -58,7 +59,7 @@ export function BracketBoardNode({
     isFinished && view.scoreLabel ? view.scoreLabel.split(" – ") : [null, null];
 
   return (
-    <div className="overflow-hidden rounded-lg border border-[color:var(--line)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div className={`overflow-hidden rounded-lg border border-[color:var(--line)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${view.broadcast === "live" && !isFinished ? "ring-2 ring-inset ring-red-600" : ""}`}>
       <div
         className={
           "flex items-center gap-2 border-b border-[color:var(--line)] " +
@@ -74,6 +75,7 @@ export function BracketBoardNode({
               ? `M${view.matchNumber}`
               : view.label}
         </span>
+        {view.broadcast === "live" && !isFinished && <span className="inline-flex items-center gap-1 rounded bg-red-700 px-1.5 text-[10px] font-bold text-white" aria-label="Pertandingan pilihan siaran"><Radio aria-hidden="true" className="h-3 w-3" /> LIVE</span>}
         <span className="ml-auto">
           {view.resetStatusLabel ? (
             <BracketStatusBadge
