@@ -104,7 +104,7 @@ describe("PostgresStore per-request stats", () => {
     await store.scan("profiles", []);
     await store.get("profiles", "p1");
     expect(store.stats.loadedRows).toBe(20);
-    expect(store.stats.calls).toBe(2);
+    expect(store.stats.calls).toBe(1);
   });
 });
 

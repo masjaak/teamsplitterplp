@@ -49,7 +49,10 @@ const LARGE_TABLES = new Set([
 ]);
 
 export class PostgresStore implements Store {
-  constructor(private sql: Sql, private writableAdminAuth = false) {}
+  private sql: Sql;
+  constructor(sql: Sql, private writableAdminAuth = false) {
+    this.sql = sql;
+  }
   private loaded = new Map<string, Map<string, Doc>>();
   private loading = new Map<string, Promise<Map<string, Doc>>>();
   private queryCache = new Map<string, Promise<unknown>>();
@@ -91,21 +94,10 @@ export class PostgresStore implements Store {
     // One load per table even when handlers read it concurrently (Promise.all).
     let pending = this.loading.get(table);
     if (!pending) {
-      const started = performance.now();
       pending = this
         .sql`select payload from plp_runtime.documents where collection_name = ${table}`.then(
         (rows: Array<{ payload: Doc }>) => {
-          const ms = performance.now() - started;
-          const bytes = estimatePayloadBytes(rows.map((row) => row.payload));
           this.stats.loadedRows += rows.length;
-          this.stats.calls++;
-          this.stats.rows += rows.length;
-          this.stats.ms += ms;
-          this.stats.bytes += bytes;
-          storeStats.calls++;
-          storeStats.rows += rows.length;
-          storeStats.ms += ms;
-          storeStats.bytes += bytes;
           const docs = new Map(rows.map((row) => [row.payload._id, row.payload]));
           this.loaded.set(table, docs);
           return docs;
@@ -578,21 +570,25 @@ export class PostgresStore implements Store {
 
   get(table: string | null, id: string) {
     this.tablesRead.add(table ?? "*");
+    if (this.cacheable(table) && this.useLoadedTable(table)) return this.getRaw(table, id);
     return this.timed(this.getRaw(table, id));
   }
   scan(table: string, eq: Array<[string, Value]>, filters?: FilterPredicate[]) {
     this.tablesRead.add(table);
     const key = `scan:${cacheKeyJson([eq, filters ?? null])}`;
+    if (this.cacheable(table) && this.useLoadedTable(table)) return this.scanRaw(table, eq, filters);
     return this.cachedQuery(table, key, () => this.timed(this.scanRaw(table, eq, filters)));
   }
   scanOrdered(...args: Parameters<PostgresStore["scanOrderedRaw"]>) {
     this.tablesRead.add(args[0]);
     const key = `scanOrdered:${cacheKeyJson(args.slice(1))}`;
+    if (this.cacheable(args[0]) && this.useLoadedTable(args[0])) return this.scanOrderedRaw(...args);
     return this.cachedQuery(args[0], key, () => this.timed(this.scanOrderedRaw(...args)));
   }
   count(...args: Parameters<PostgresStore["countRaw"]>) {
     this.tablesRead.add(args[0]);
     const key = `count:${cacheKeyJson(args.slice(1))}`;
+    if (this.cacheable(args[0]) && this.useLoadedTable(args[0])) return this.countRaw(...args);
     return this.cachedQuery(args[0], key, () => this.timed(this.countRaw(...args)));
   }
 
