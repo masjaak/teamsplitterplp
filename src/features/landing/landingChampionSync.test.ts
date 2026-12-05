@@ -30,6 +30,7 @@ describe("landing champion showcase sync (Admin → Community Settings → Champ
     expect(landingRuntimeQueryConfig(ENV, "community:getCommunitySettings")).toEqual({
       url: "https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime",
       key: "sb_publishable_testfixture",
+      runtimeEnvelope: true,
       body: '{"kind":"query","path":"community:getCommunitySettings","args":{}}',
     });
     expect(landingRuntimeQueryConfig({}, "community:getCommunitySettings")).toBeNull();
