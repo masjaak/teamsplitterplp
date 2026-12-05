@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { RELEASE_STEPS, runReleaseSteps, releaseStepEnvironment } from "./release-check-lib.mjs";
 
 describe("release gate", () => {
@@ -39,6 +40,11 @@ describe("release gate", () => {
       command: "npm",
       args: ["test", "--", "--maxWorkers=2"],
     });
+  });
+
+  it("preserves an explicitly selected production runtime while defaulting local builds to Supabase", () => {
+    const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(pkg.scripts["build:production"]).toContain("${VITE_PLP_BACKEND_SOURCE:-supabase_prod_core}");
   });
 
   it("stops immediately when typecheck fails", () => {

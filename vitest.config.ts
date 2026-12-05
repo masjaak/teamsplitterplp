@@ -26,6 +26,7 @@ export default defineConfig({
           environment: "node",
           include: [
             "src/**/*.test.{ts,tsx}",
+            "server/**/*.test.ts",
             "convex/**/*.test.ts",
             "scripts/**/*.test.ts",
             "cloudflare/**/*.test.ts",

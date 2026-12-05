@@ -2,6 +2,7 @@ export type LandingPublicApiEnvironment = {
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
   VITE_PLP_RUNTIME_ENVIRONMENT?: string;
+  VITE_PLP_RUNTIME_URL?: string;
 };
 
 const PROD_SUPABASE = "https://suvtgnqkjbafvaqcnpes.supabase.co";
@@ -33,12 +34,23 @@ export function publicRpcConfig(env: LandingPublicApiEnvironment, rpc: PublicRpc
 
 /** Anonymous plp-runtime query (public Convex function) for the configured environment. */
 export function landingRuntimeQueryConfig(env: LandingPublicApiEnvironment, path: string) {
+  if (env.VITE_PLP_RUNTIME_URL) {
+    return {
+      url: env.VITE_PLP_RUNTIME_URL,
+      ...(env.VITE_PLP_RUNTIME_URL.includes(".supabase.co/functions/v1/plp-runtime")
+        ? { key: env.VITE_SUPABASE_PUBLISHABLE_KEY }
+        : {}),
+      body: JSON.stringify({ kind: "query", path, args: {} }),
+      runtimeEnvelope: true,
+    };
+  }
   const rpc = publicRpcConfig(env, "plp_public_landing_summary_v1");
   if (!rpc) return null;
   return {
     url: rpc.url.replace(/\/rest\/v1\/rpc\/.*$/, "/functions/v1/plp-runtime"),
     key: rpc.key,
     body: JSON.stringify({ kind: "query", path, args: {} }),
+    runtimeEnvelope: true,
   };
 }
 
@@ -179,20 +191,45 @@ export function usePublicRpc<T>(rpc: PublicRpc): { data: T | undefined; error: b
       },
       rpc,
     );
-    if (!config) {
+    const runtimeConfig = import.meta.env.VITE_PLP_RUNTIME_URL
+      ? {
+          url: import.meta.env.VITE_PLP_RUNTIME_URL as string,
+          key: String(import.meta.env.VITE_PLP_RUNTIME_URL).includes(".supabase.co/functions/v1/plp-runtime")
+            ? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
+            : undefined,
+          body: JSON.stringify({
+            kind: "query",
+            path: rpc === "plp_public_landing_summary_v1"
+              ? "landingStats:getLandingStats"
+              : "publicContent:publicTournamentList",
+            args: {},
+          }),
+        }
+      : null;
+    if (!runtimeConfig && !config) {
       setState({ data: undefined, error: true });
       return;
     }
     const controller = new AbortController();
-    fetch(config.url, {
+    const runtime = runtimeConfig ?? config!;
+    fetch(runtime.url, {
       method: "POST",
-      headers: { "content-type": "application/json", apikey: config.key },
-      body: "{}",
+      headers: {
+        "content-type": "application/json",
+        ...((runtimeConfig?.key ?? config?.key) ? { apikey: runtimeConfig?.key ?? config!.key } : {}),
+      },
+      body: runtimeConfig?.body ?? "{}",
       signal: controller.signal,
     })
       .then(async (response) => {
         if (!response.ok) throw new Error(`${rpc} unavailable`);
-        setState({ data: (await response.json()) as T, error: false });
+        const body = await response.json();
+        if (runtimeConfig) {
+          if (body?.status !== "success") throw new Error(`${rpc} unavailable`);
+          setState({ data: body.value as T, error: false });
+        } else {
+          setState({ data: body as T, error: false });
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setState({ data: undefined, error: true });

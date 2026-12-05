@@ -2,6 +2,7 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
+    "api/**/*.ts",
     "convex/**/*.d.ts",
     "vite.config.ts",
     "eslint.config.js"

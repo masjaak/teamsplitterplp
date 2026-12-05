@@ -70,6 +70,7 @@ function usePublishedRuntimeQuery<T extends object>(path: string, parse: (body: 
         VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
         VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
         VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
+        VITE_PLP_RUNTIME_URL: import.meta.env.VITE_PLP_RUNTIME_URL,
       },
       path,
     );
@@ -77,13 +78,15 @@ function usePublishedRuntimeQuery<T extends object>(path: string, parse: (body: 
     const controller = new AbortController();
     void fetch(config.url, {
       method: "POST",
-      headers: { "content-type": "application/json", apikey: config.key },
+      headers: { "content-type": "application/json", ...(config.key ? { apikey: config.key } : {}) },
       body: config.body,
       signal: controller.signal,
     })
       .then(async (response) => {
         if (!response.ok) return;
-        const parsed = parse(await response.json());
+        const body = await response.json();
+        if (config.runtimeEnvelope && body?.status !== "success") return;
+        const parsed = parse(config.runtimeEnvelope ? body.value : body);
         if (Object.keys(parsed).length > 0) setValue(parsed);
       })
       .catch(() => undefined);
@@ -102,6 +105,7 @@ export function PublicLanding() {
       VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
       VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
+      VITE_PLP_RUNTIME_URL: import.meta.env.VITE_PLP_RUNTIME_URL,
     });
     if (!config) {
       setDistError(true);
@@ -110,12 +114,15 @@ export function PublicLanding() {
     const controller = new AbortController();
     void fetch(config.url, {
       method: "POST",
-      headers: { "content-type": "application/json", apikey: config.key },
+      headers: { "content-type": "application/json", ...(config.key ? { apikey: config.key } : {}) },
       body: config.body,
       signal: controller.signal,
     })
       .then(async (response) => {
-        const parsed = response.ok ? parseLiveDistribution(await response.json()) : null;
+        const body = response.ok ? await response.json() : null;
+        const parsed = body && config.runtimeEnvelope
+          ? body.status === "success" ? parseLiveDistribution(body.value) : null
+          : body ? parseLiveDistribution(body) : null;
         if (!parsed) throw new Error("Live distribution unavailable");
         setDist(parsed);
         setDistError(false);

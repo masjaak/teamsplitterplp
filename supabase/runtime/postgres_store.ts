@@ -49,7 +49,7 @@ const LARGE_TABLES = new Set([
 ]);
 
 export class PostgresStore implements Store {
-  constructor(private sql: Sql) {}
+  constructor(private sql: Sql, private writableAdminAuth = false) {}
   private loaded = new Map<string, Map<string, Doc>>();
   private loading = new Map<string, Promise<Map<string, Doc>>>();
   private queryCache = new Map<string, Promise<unknown>>();
@@ -91,18 +91,29 @@ export class PostgresStore implements Store {
     // One load per table even when handlers read it concurrently (Promise.all).
     let pending = this.loading.get(table);
     if (!pending) {
+      const started = performance.now();
       pending = this
         .sql`select payload from plp_runtime.documents where collection_name = ${table}`.then(
         (rows: Array<{ payload: Doc }>) => {
+          const ms = performance.now() - started;
+          const bytes = estimatePayloadBytes(rows.map((row) => row.payload));
           this.stats.loadedRows += rows.length;
+          this.stats.calls++;
+          this.stats.rows += rows.length;
+          this.stats.ms += ms;
+          this.stats.bytes += bytes;
+          storeStats.calls++;
+          storeStats.rows += rows.length;
+          storeStats.ms += ms;
+          storeStats.bytes += bytes;
           const docs = new Map(rows.map((row) => [row.payload._id, row.payload]));
           this.loaded.set(table, docs);
           return docs;
         },
       );
-      this.loading.set(table, pending);
+      this.loading.set(table, pending!);
     }
-    return pending;
+    return pending!;
   }
 
   private async timed<T>(work: Promise<T>): Promise<T> {
@@ -124,7 +135,7 @@ export class PostgresStore implements Store {
 
   private async adminAuth(
     table: string,
-    where: "id" | "token" | "adminId",
+    where: "id" | "token" | "adminId" | "username",
     value: string,
   ): Promise<Doc[]> {
     if (table === "adminSessions") {
@@ -166,14 +177,20 @@ export class PostgresStore implements Store {
           }) as Doc,
       );
     }
-    const rows = await this
-      .sql`select id, username, label, created_at_ms, last_login_at_ms from plp_app.admins where id = ${value}`;
+    const rows = where === "username"
+      ? await this.sql`select id, username, password_hash, salt, iterations, label, created_at_ms, last_login_at_ms from plp_app.admins where lower(username) = lower(${value})`
+      : await this.sql`select id, username, label, created_at_ms, last_login_at_ms from plp_app.admins where id = ${value}`;
     return rows.map(
       (r: Record<string, unknown>) =>
         ({
           _id: r.id,
           _creationTime: Number(r.created_at_ms),
           username: r.username,
+            ...(where === "username" ? {
+              passwordHash: r.password_hash,
+              salt: r.salt,
+              iterations: Number(r.iterations),
+            } : {}),
           label: r.label,
           createdAt: Number(r.created_at_ms),
           lastLoginAt: r.last_login_at_ms === null ? undefined : Number(r.last_login_at_ms),
@@ -270,6 +287,7 @@ export class PostgresStore implements Store {
       return { frag: sql`not coalesce((${inner.frag}), false)`, pushed: true };
     }
 
+    if (!("field" in pred)) return { frag: sql``, pushed: false };
     const { op, field, value } = pred;
     if (!/^[A-Za-z0-9_.]+$/.test(field)) return { frag: sql``, pushed: false };
     const p = this.fieldPathSql(field);
@@ -412,11 +430,25 @@ export class PostgresStore implements Store {
     if (ADMIN_AUTH.has(table)) {
       const token = eq.find(([f]) => f === "token")?.[1];
       const adminId = eq.find(([f]) => f === "adminId")?.[1];
+      const username = eq.find(([f]) => f === "username")?.[1];
       if (table === "adminSessions" && typeof token === "string")
         return this.adminAuth(table, "token", token);
       if (table === "adminAccess" && typeof adminId === "string")
         return this.adminAuth(table, "adminId", adminId);
+      if (table === "admins" && typeof username === "string")
+        return this.adminAuth(table, "username", username);
       return this.adminAuthAll(table);
+    }
+    const normalizedPhone = table === "profiles" && eq.length === 1 &&
+      eq[0][0] === "whatsappPhoneNormalized" && typeof eq[0][1] === "string"
+      ? eq[0][1] as string
+      : undefined;
+    if (normalizedPhone !== undefined && (!filters || filters.length === 0)) {
+      const rows = await this.sql`
+        select payload from plp_runtime.documents
+        where collection_name = 'profiles'
+          and payload->>'whatsappPhoneNormalized' = ${normalizedPhone}`;
+      return rows.map((row: { payload: Doc }) => row.payload);
     }
     const contains: Record<string, Value> = {};
     const missing: string[] = [];
@@ -565,7 +597,7 @@ export class PostgresStore implements Store {
   }
 
   private guard(table: string) {
-    if (ADMIN_AUTH.has(table))
+    if (ADMIN_AUTH.has(table) && !this.writableAdminAuth)
       throw new Error(`${table} is owned by plp-admin and is read-only here`);
   }
 
@@ -577,6 +609,19 @@ export class PostgresStore implements Store {
     if (PAYLOAD_TABLES[table]) {
       await this
         .sql`insert into plp_app.${this.sql(PAYLOAD_TABLES[table])} (id, payload) values (${doc._id}, ${this.sql.json(doc)})`;
+      return;
+    }
+    if (ADMIN_AUTH.has(table)) {
+      if (table === "admins") {
+        await this.sql`insert into plp_app.admins (id,username,password_hash,salt,iterations,label,created_at_ms,last_login_at_ms)
+          values (${doc._id},${doc.username},${doc.passwordHash},${doc.salt},${doc.iterations},${doc.label},${doc.createdAt},${doc.lastLoginAt ?? null})`;
+      } else if (table === "adminAccess") {
+        await this.sql`insert into plp_app.admin_access (id,clerk_user_id,admin_id,role,status,permissions,created_at_ms,updated_at_ms)
+          values (${doc._id},${doc.clerkUserId ?? ""},${doc.adminId},${doc.role},${doc.status},${doc.permissions},${doc.createdAt},${doc.updatedAt})`;
+      } else {
+        await this.sql`insert into plp_app.admin_sessions (id,token_hash,admin_id,expires_at_ms,created_at_ms)
+          values (${doc._id},encode(sha256(convert_to(${doc.token},'UTF8')),'hex'),${doc.adminId},${doc.expiresAt},${doc.createdAt})`;
+      }
       return;
     }
     await this
@@ -596,6 +641,22 @@ export class PostgresStore implements Store {
       if (!rows.length) throw new Error(`Document ${doc._id} does not exist`);
       return;
     }
+    if (ADMIN_AUTH.has(table)) {
+      if (table === "admins") {
+        const rows = await this.sql`update plp_app.admins set username=${doc.username}, password_hash=${doc.passwordHash}, salt=${doc.salt},
+          iterations=${doc.iterations}, label=${doc.label}, last_login_at_ms=${doc.lastLoginAt ?? null} where id=${doc._id} returning 1`;
+        if (!rows.length) throw new Error(`Document ${doc._id} does not exist`);
+      } else if (table === "adminAccess") {
+        const rows = await this.sql`update plp_app.admin_access set clerk_user_id=${doc.clerkUserId ?? ""}, role=${doc.role}, status=${doc.status},
+          permissions=${doc.permissions}, updated_at_ms=${doc.updatedAt} where id=${doc._id} returning 1`;
+        if (!rows.length) throw new Error(`Document ${doc._id} does not exist`);
+      } else {
+        const rows = await this.sql`update plp_app.admin_sessions set token_hash=encode(sha256(convert_to(${doc.token},'UTF8')),'hex'),
+          expires_at_ms=${doc.expiresAt} where id=${doc._id} returning 1`;
+        if (!rows.length) throw new Error(`Document ${doc._id} does not exist`);
+      }
+      return;
+    }
     const rows = await this
       .sql`update plp_runtime.documents set payload = ${this.sql.json(doc)}, updated_at = now()
       where collection_name = ${table} and convex_id = ${doc._id} returning 1`;
@@ -609,6 +670,11 @@ export class PostgresStore implements Store {
     this.loaded.get(table)?.delete(id);
     if (PAYLOAD_TABLES[table]) {
       await this.sql`delete from plp_app.${this.sql(PAYLOAD_TABLES[table])} where id = ${id}`;
+      return;
+    }
+    if (ADMIN_AUTH.has(table)) {
+      const name = table === "admins" ? "admins" : table === "adminAccess" ? "admin_access" : "admin_sessions";
+      await this.sql`delete from plp_app.${this.sql(name)} where id=${id}`;
       return;
     }
     await this

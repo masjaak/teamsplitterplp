@@ -109,6 +109,23 @@ describe("Vercel build environment contract", () => {
     }
   });
 
+  it("accepts the serverless runtime endpoint override and rejects arbitrary hosts", () => {
+    const base = {
+      VERCEL_ENV: "production",
+      VITE_PLP_RUNTIME_ENVIRONMENT: "production",
+      VITE_PLP_BACKEND_SOURCE: "supabase_prod_core",
+      VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_testfixture_public_key_only",
+      VITE_CLERK_PUBLISHABLE_KEY: "pk_live_syntheticfixture",
+    };
+    expect(validateVercelBuildEnvironment({
+      ...base,
+      VITE_PLP_RUNTIME_URL: "/api/plp-runtime",
+      VITE_PLP_BACKEND_SOURCE: "vercel_neon",
+    }).backend).toBe("vercel_neon");
+    expect(() => validateVercelBuildEnvironment({ ...base, VITE_PLP_RUNTIME_URL: "https://attacker.example/api/plp-runtime" })).toThrow();
+  });
+
   it("does not impose Vercel deployment bindings on local build and smoke modes", () => {
     expect(validateVercelBuildEnvironment({})).toEqual({ environment: "local" });
     expect(validateVercelBuildEnvironment({ PLP_ROUTE_SMOKE_MODE: "offline" })).toEqual({

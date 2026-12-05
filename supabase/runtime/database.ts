@@ -194,8 +194,9 @@ const cmpAst = (
   const la = toAst(a);
   const lb = toAst(b);
   if (!la || !lb) return null;
-  if (la.kind === "field" && lb.kind === "lit") return { op, field: la.path, value: lb.value };
-  if (la.kind === "lit" && lb.kind === "field")
+  if ("kind" in la && la.kind === "field" && "kind" in lb && lb.kind === "lit")
+    return { op, field: la.path, value: lb.value };
+  if ("kind" in la && la.kind === "lit" && "kind" in lb && lb.kind === "field")
     return { op: FLIP_OP[op], field: lb.path, value: la.value };
   return null;
 };

@@ -18,6 +18,20 @@ let _runtime: PlpRuntimeClient | null | undefined;
 /** The Convex-compatible Supabase runtime client, when this build is bound to a PLP Supabase project. */
 export function getRuntimeClient(): PlpRuntimeClient | null {
   if (_runtime !== undefined) return _runtime;
+  const runtimeOverride = import.meta.env.VITE_PLP_RUNTIME_URL as string | undefined;
+  if (runtimeOverride) {
+    const supabaseRuntime = runtimeOverride.includes(".supabase.co/functions/v1/plp-runtime");
+    const client = new PlpRuntimeClient(
+      runtimeOverride,
+      supabaseRuntime ? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined : undefined,
+    );
+    if (typeof window !== "undefined") {
+      window.setInterval(() => {
+        if (document.visibilityState === "visible") client.invalidate();
+      }, 30_000);
+    }
+    return (_runtime = client);
+  }
   const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, "");
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
   if (!url || !key || !SUPABASE_PROJECTS.has(url)) return (_runtime = null);

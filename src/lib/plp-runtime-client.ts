@@ -16,6 +16,10 @@ type Watch = {
 };
 type FetchToken = (options: { forceRefreshToken: boolean }) => Promise<string | null | undefined>;
 
+export function resolveRuntimeEndpoint(endpoint: string, origin?: string) {
+  return endpoint.startsWith("/") && origin ? new URL(endpoint, origin).toString() : endpoint;
+}
+
 const CONNECTED = {
   hasInflightRequests: false,
   isWebSocketConnected: true,
@@ -40,9 +44,13 @@ export class PlpRuntimeClient {
 
   constructor(
     private endpoint: string,
-    private publishableKey: string,
+    private publishableKey?: string,
     options: { fetcher?: typeof fetch; retryDelayMs?: number; tableDelayMs?: number } = {},
   ) {
+    this.endpoint = resolveRuntimeEndpoint(
+      endpoint,
+      typeof window === "undefined" ? undefined : window.location.origin,
+    );
     this.fetcher = options.fetcher ?? ((...a) => fetch(...a));
     this.retryDelayMs = options.retryDelayMs ?? 400;
     this.tableDelayMs = options.tableDelayMs ?? 500;
@@ -63,10 +71,8 @@ export class PlpRuntimeClient {
     const token = this.fetchToken
       ? await this.fetchToken({ forceRefreshToken: false }).catch(() => null)
       : null;
-    const headers: Record<string, string> = {
-      apikey: this.publishableKey,
-      "Content-Type": "application/json",
-    };
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (this.publishableKey) headers.apikey = this.publishableKey;
     if (token) headers.Authorization = `Bearer ${token}`;
     const send = () =>
       this.fetcher(this.endpoint, {

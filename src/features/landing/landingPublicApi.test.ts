@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   landingDistributionConfig,
   landingPublicApiConfig,
+  landingRuntimeQueryConfig,
   parseLiveDistribution,
 } from "./landingPublicApi";
 
@@ -55,9 +56,23 @@ describe("public landing live distribution (canonical census)", () => {
     ).toEqual({
       url: `${prod}/functions/v1/plp-runtime`,
       key: publicKey,
+      runtimeEnvelope: true,
       body: '{"kind":"query","path":"memberDirectory:getLiveMemberDistribution","args":{}}',
     });
     expect(landingDistributionConfig({ VITE_SUPABASE_URL: prod })).toBeNull();
+  });
+
+  it("uses the same-origin Neon runtime without a public database key and keeps a keyed Supabase switchback", () => {
+    expect(landingRuntimeQueryConfig({ VITE_PLP_RUNTIME_URL: "/api/plp-runtime" }, "community:getCommunitySettings"))
+      .toEqual({
+        url: "/api/plp-runtime",
+        body: '{"kind":"query","path":"community:getCommunitySettings","args":{}}',
+        runtimeEnvelope: true,
+      });
+    expect(landingRuntimeQueryConfig({
+      VITE_PLP_RUNTIME_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime",
+      VITE_SUPABASE_PUBLISHABLE_KEY: publicKey,
+    }, "community:getCommunitySettings")).toMatchObject({ key: publicKey });
   });
 
   it("whitelists aggregate fields only and rejects malformed payloads", () => {

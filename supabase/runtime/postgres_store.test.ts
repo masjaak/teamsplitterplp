@@ -33,6 +33,39 @@ function fixture() {
 }
 
 describe("PostgresStore bounded member reads (egress regression)", () => {
+  it("writes Admin sessions to the Neon auth tables only when explicitly enabled", async () => {
+    const statements: string[] = [];
+    const sql = (strings: TemplateStringsArray) => {
+      statements.push(strings.join(" "));
+      return Promise.resolve([]);
+    };
+    const session: Doc = {
+      _id: "session1",
+      _creationTime: 10,
+      token: "a".repeat(64),
+      adminId: "admin1",
+      expiresAt: 100,
+      createdAt: 10,
+    };
+    await expect(new PostgresStore(sql).insert("adminSessions", session)).rejects.toThrow("read-only");
+    await new PostgresStore(sql, true).insert("adminSessions", session);
+    expect(statements[0]).toContain("plp_app.admin_sessions");
+    expect(statements[0]).toContain("sha256(convert_to(");
+  });
+  it("uses the canonical phone expression lookup instead of a profile collection scan", async () => {
+    const queries: string[] = [];
+    const sql = (strings: TemplateStringsArray) => {
+      const statement = strings.join(" ");
+      queries.push(statement);
+      return Promise.resolve([{ payload: { _id: "p1", whatsappPhoneNormalized: "6281234567890" } }]);
+    };
+    const store = new PostgresStore(sql);
+    await expect(store.scanRaw("profiles", [["whatsappPhoneNormalized", "6281234567890"]]))
+      .resolves.toMatchObject([{ _id: "p1" }]);
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain("payload->>'whatsappPhoneNormalized'");
+    expect(queries[0]).not.toContain("payload @>");
+  });
   it("keeps 14 sequential point lookups bounded instead of switching to a collection read", async () => {
     const { docs, queries, store } = fixture();
     for (const doc of docs) {

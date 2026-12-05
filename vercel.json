@@ -2,6 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": "dist/client",
+  "functions": {
+    "api/plp-runtime.ts": {
+      "maxDuration": 30
+    }
+  },
   "framework": "vite",
   "redirects": [
     {
@@ -17,6 +22,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/plp-runtime",
+      "destination": "/api/plp-runtime.ts"
+    },
     {
       "source": "/",
       "destination": "/index.html"

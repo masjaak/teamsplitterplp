@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { anyApi } from "convex/server";
 import { ConvexError } from "convex/values";
-import { PlpRuntimeClient } from "./plp-runtime-client";
+import { PlpRuntimeClient, resolveRuntimeEndpoint } from "./plp-runtime-client";
 
 function server(
   handler: (body: { kind: string; path: string; args: unknown }, auth: string | null) => unknown,
@@ -15,6 +15,12 @@ function server(
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe("PlpRuntimeClient (ConvexReactClient-compatible)", () => {
+  it("resolves the serverless runtime override against the page origin", () => {
+    expect(resolveRuntimeEndpoint("/api/plp-runtime", "https://pakloginpak.web.id"))
+      .toBe("https://pakloginpak.web.id/api/plp-runtime");
+    expect(resolveRuntimeEndpoint("https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime"))
+      .toBe("https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime");
+  });
   it("opens a quota circuit on HTTP 402, suppresses repeat calls, and recovers on a controlled probe", async () => {
     vi.useFakeTimers();
     try {

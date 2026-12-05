@@ -78,14 +78,23 @@ function requireStagingBinding(env) {
 }
 
 export function validateVercelBuildEnvironment(env = process.env) {
+  if (env.VITE_PLP_RUNTIME_URL !== undefined) {
+    const value = env.VITE_PLP_RUNTIME_URL;
+    const validPath = value === "/api/plp-runtime";
+    const validSupabase = value === "https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime";
+    if (!validPath && !validSupabase) throw new Error("VITE_PLP_RUNTIME_URL must be /api/plp-runtime or the canonical PROD Supabase runtime endpoint.");
+  }
   if (env.VERCEL_ENV === "preview") {
     requireStagingBinding(env);
     return { environment: "staging" };
   }
 
   if (env.VERCEL_ENV === "production") {
-    if (env.VITE_PLP_BACKEND_SOURCE !== "supabase_prod_core") {
-      throw new Error("Production Vercel builds must use Supabase PROD core.");
+    const serverlessRuntime = env.VITE_PLP_RUNTIME_URL === "/api/plp-runtime";
+    if (env.VITE_PLP_BACKEND_SOURCE !== (serverlessRuntime ? "vercel_neon" : "supabase_prod_core")) {
+      throw new Error(serverlessRuntime
+        ? "Production Vercel serverless runtime requires VITE_PLP_BACKEND_SOURCE=vercel_neon."
+        : "Production Vercel builds must use Supabase PROD core.");
     }
     const origin = exactHttpsOrigin(env.VITE_SUPABASE_URL, "VITE_SUPABASE_URL");
     if (
@@ -96,7 +105,7 @@ export function validateVercelBuildEnvironment(env = process.env) {
     ) {
       throw new Error("Production Supabase+Clerk core bindings are invalid.");
     }
-    return { environment: "production", backend: "supabase_prod_core" };
+    return { environment: "production", backend: env.VITE_PLP_BACKEND_SOURCE };
   }
 
   return { environment: "local" };

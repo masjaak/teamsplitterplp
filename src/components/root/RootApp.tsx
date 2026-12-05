@@ -107,7 +107,11 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   // Isolated DEV admin recovery must never mount Convex hooks or PushSubscriptionLifecycle.
   const prodCoreCutover =
     import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
-    import.meta.env.VITE_PLP_BACKEND_SOURCE === "supabase_prod_core";
+    ["supabase_prod_core", "vercel_neon"].includes(import.meta.env.VITE_PLP_BACKEND_SOURCE as string);
+  const vercelNeonRuntime =
+    import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
+    import.meta.env.VITE_PLP_BACKEND_SOURCE === "vercel_neon" &&
+    import.meta.env.VITE_PLP_RUNTIME_URL === "/api/plp-runtime";
   // Convex-compatible Supabase runtime: canonical routes use their original Convex code paths.
   const canonicalRuntime =
     isCanonicalRuntimeEnabled({
@@ -136,7 +140,7 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const isSupabaseAdminRecoveryRoute =
     pathname === "/admin/recovery" ||
     // Recovery only when production admin cannot reach a matching PROD Supabase binding.
-    (prodCoreCutover && isAdminPath(pathname) && !isSupabaseAdminShell && !canonicalRuntime);
+    (prodCoreCutover && !vercelNeonRuntime && isAdminPath(pathname) && !isSupabaseAdminShell && !canonicalRuntime);
   // Recovery scoped to the broken authenticated routes; public landing stays unchanged.
   const isSupabaseMemberCoreRoute =
     supabaseMemberRuntime &&
