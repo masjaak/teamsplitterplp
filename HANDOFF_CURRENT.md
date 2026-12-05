@@ -1,5 +1,26 @@
 # HANDOFF_CURRENT.md
 
+## P0 Supabase Pooler Egress Optimization — READY locally, LIVE DEPLOY BLOCKED by HTTP 402 (2026-12-05)
+- **Root cause:** 99.7% of total egress (11.02 GB of 11.87 GB; PROD 7.33 GB, DEV 3.69 GB) came from Shared Pooler Egress (`SELECT payload FROM plp_runtime.documents WHERE collection_name = $1`), driven by: (1) `Query.paginate()`, `Query.unique()`, and `.filter()` queries bypassing `scanOrdered` and transferring entire collections; (2) `hermesOnboarding:findMembers` scanning up to 5,000 `profiles` rows per WhatsApp phone lookup; (3) unthrottled presence writes on pathname changes; and (4) client retries on HTTP 402.
+- **Changes implemented (canonical branch `production/plp-canonical`):**
+  1. **HTTP 402 circuit breaker + logout cache clear:** `src/lib/plp-runtime-client.ts` + tests.
+  2. **Presence write throttling (15 min) + pathname-mutation removal:** `convex/signedUsers.ts`, `src/components/root/SignedInWithProfileGate.tsx` + tests.
+  3. **Runtime SQL Pushdown & Instrumentation:** `supabase/runtime/database.ts`, `supabase/runtime/postgres_store.ts`, `supabase/runtime/http_api.ts`, `supabase/runtime/database.test.ts`:
+     - `Query.paginate()` pushes down `limit: numItems + 1` and keyset cursor (`after`) to SQL instead of loading full collections.
+     - `Query.unique()` pushes down `limit: 2`.
+     - `filterBuilder` attaches an AST so simple `eq`/`neq`/`lt`/`lte`/`gt`/`gte`/`and`/`or`/`not` `.filter()` predicates push down to SQL (with JS re-verification preserving Convex `null` vs missing `undefined` semantics).
+     - `Query.count()` pushes down `SELECT count(*)::int` to SQL.
+     - Request-scoped query deduplication in `PostgresStore` (with `undefined`-safe cache keys and table invalidation on `insert`/`replace`/`delete`).
+     - Per-request SQL instrumentation (`calls`, `rows`, `bytes`, `loadedRows`, `ms`) without logging PII or secrets.
+  4. **Indexed Canonical Phone Lookup:** `convex/schema.ts` (`profiles.whatsappPhoneNormalized` optional + `by_whatsappPhoneNormalized` index), `convex/lib/phoneIdentity.ts`, `convex/hermesOnboarding.ts` (`findMembers` + `_backfillPhoneIndex`), and write-sync in `convex/lib/profileOnboarding.ts`, `convex/lib/profileMemberEditing.ts`, `convex/lib/profileUpdateReview.ts` + tests.
+- **Deterministic BEFORE vs AFTER (1,000-profile local fixture via `PostgresStore` instrumentation; live DEV/PROD calls NOT executed due to HTTP 402):**
+  - `paginate({ numItems: 20 })`: **1,000 rows / 199,064 bytes** → **21 rows / 4,068 bytes** (-97.9% rows, -98.0% bytes).
+  - `withIndex("by_status").filter(score > 100).take(10)`: **500 rows / 99,781 bytes** → **10 rows / 1,941 bytes** (-98.0% rows, -98.1% bytes).
+  - `withIndex("by_status").count()`: **500 rows / 99,781 bytes** → **1 scalar row / 8 bytes** (-99.99% bytes).
+  - 3x identical query in one request: **3 SQL calls / 1,500 rows / 299,343 bytes** → **1 SQL call / 500 rows / 99,781 bytes** (-66.7%).
+  - `hermesOnboarding` phone lookup (after `_backfillPhoneIndex` on 5,000 profiles): **5,000 rows** → **1 matching row** (or **0** for unknown phone).
+- **Live Deploy Status:** **BLOCKED by organization HTTP 402** (Supabase billing/quota limit; resets **2027-01-04** unless upgraded). Code is tested, gated, committed, and pushed; once quota resets or plan is upgraded, deploy `plp-runtime` (and run `hermesOnboarding:_backfillPhoneIndex` in batches until `done: true`) before deploying the frontend.
+
 ## P0 SQUAD CLASH activation and broadcast frame — DEPLOYED / production verified (2026-12-04)
 - Root cause: `mark_ready` accepted only a `ready` first stage while `start` requires the published stage; Bracket Match called stage activation before tournament start. Commit `cae596a` pushed on `production/plp-canonical` uses the existing authorized `mark_ready → start` workflow and preserves roster, revision, registration, publication, readiness, `startedAt`, and audit checks. Bracket-only Admins cannot start the tournament.
 - Production Supabase `plp-runtime` **v34 ACTIVE**, bundle SHA `4acb8d67573f67772c5c03be7ad979442c956c1fe9aaca6db07ede2324f38d23`, identical to DEV v51. Previous PROD v33 source is saved at `/private/tmp/plp-runtime-v33-rollback.ts`; v33 deployment hash `34f1c9242591bf95e634e3b08a957ba2a8c30b651195ff7363ac2d184069d57d`. No Convex deployment or schema migration. Vercel production **dpl_HEx5yWqiDfcTsVeHaBB92TPGkJR2** READY, aliased to `pakloginpak.web.id`; prior READY deployment `dpl_4oiVHxbsgkCANFazJCv3SpbUbfVR` remains in history.

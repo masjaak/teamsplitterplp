@@ -15,6 +15,41 @@ function server(
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe("PlpRuntimeClient (ConvexReactClient-compatible)", () => {
+  it("opens a quota circuit on HTTP 402, suppresses repeat calls, and recovers on a controlled probe", async () => {
+    vi.useFakeTimers();
+    try {
+      let restricted = true;
+      const fetcher = vi.fn(async () => restricted
+        ? new Response("", { status: 402 })
+        : new Response(JSON.stringify({ status: "success", value: 7 }))
+      ) as unknown as typeof fetch;
+      const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+      await expect(client.query(anyApi.a.mine)).rejects.toThrow(/temporarily unavailable/i);
+      await expect(client.query(anyApi.a.mine)).rejects.toThrow(/temporarily unavailable/i);
+      await expect(client.mutation(anyApi.a.write)).rejects.toThrow(/temporarily unavailable/i);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      restricted = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      await expect(client.query(anyApi.a.mine)).resolves.toBe(7);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("drops cached private watch results immediately on logout", async () => {
+    const fetcher = server((_body, auth) => auth
+      ? { status: "success", value: { privateName: "Member A" } }
+      : { status: "error", errorData: "Unauthorized" });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    client.setAuth(async () => "member-a-token");
+    await flush();
+    const watch = client.watchQuery(anyApi.a.mine);
+    watch.onUpdate(() => {});
+    await flush();
+    expect(watch.localQueryResult()).toEqual({ privateName: "Member A" });
+    client.clearAuth();
+    expect(watch.localQueryResult()).toBeUndefined();
+  });
   it("delivers watched query results to listeners and localQueryResult", async () => {
     const fetcher = server(() => ({ status: "success", value: [1, 2] }));
     const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });

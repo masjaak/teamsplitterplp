@@ -59,12 +59,10 @@ export function SignedInWithProfileGate() {
       username,
       email,
       imageUrl,
-      path: pathname,
     }).catch(() => {});
   }, [
     onAdminPath,
     onAuthCallbackPath,
-    pathname,
     upsertSignedUserSeen,
     userId,
     userLoaded,

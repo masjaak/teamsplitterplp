@@ -43,7 +43,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("member seen tracking transitions", () => {
-  // Same identity/metadata/path -> no write; changed identity, payload or path -> write.
+  // Same identity/metadata -> no write; navigation stays local.
   // Admin and auth callback -> no member-tracking write. Profile queries remain loading.
   it("does not write again when Clerk supplies an equivalent new User object", () => {
     const view = render(<SignedInWithProfileGate />);
@@ -55,17 +55,23 @@ describe("member seen tracking transitions", () => {
     expect(h.seen).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["metadata", "identity", "path"])("keeps tracking a changed %s", (change) => {
+  it.each(["metadata", "identity"])("keeps tracking a changed %s", (change) => {
     const view = render(<SignedInWithProfileGate />);
     if (change === "metadata") h.user = { ...h.user, fullName: "Updated Name" };
     if (change === "identity") h.user = { ...h.user, id: "other-test-user" };
-    if (change === "path") h.router.state.location.pathname = "/profile";
     view.rerender(<SignedInWithProfileGate />);
     expect(h.seen).toHaveBeenCalledTimes(2);
     if (change === "metadata")
       expect(h.seen).toHaveBeenLastCalledWith(
         expect.objectContaining({ displayName: "Updated Name" }),
       );
+  });
+
+  it("does not send another presence mutation for member route changes", () => {
+    const view = render(<SignedInWithProfileGate />);
+    h.router.state.location.pathname = "/profile";
+    view.rerender(<SignedInWithProfileGate />);
+    expect(h.seen).toHaveBeenCalledTimes(1);
   });
 
   it.each(["/admin", "/auth-callback"])("does not track member activity on %s", (path) => {

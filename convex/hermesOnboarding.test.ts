@@ -3,7 +3,9 @@ import { anyApi } from "convex/server";
 import { convexTest } from "convex-test";
 import schema from "./schema";
 import { convexModules } from "./test.setup";
+import { internal } from "./_generated/api";
 import { normalizePlpPhone } from "./hermesOnboarding";
+import { buildProfileUpdateApprovalPatch } from "./lib/profileUpdateReview";
 
 const SECRET = "hermes-onboarding-test-secret";
 
@@ -284,5 +286,43 @@ describe("Hermes onboarding contract", () => {
       if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
       else process.env.HERMES_HEARTBEAT_SECRET = previous;
     }
+  });
+
+  it("backfills whatsappPhoneNormalized in batches and looks up members via index without full scan", async () => {
+    const t = createTest();
+    const validId = await seedProfile(t, "0812-3456-789", "IndexedValid");
+    const invalidId = await seedProfile(t, "not-a-phone", "IndexedInvalid");
+
+    const batch = await t.mutation(internal.hermesOnboarding._backfillPhoneIndex, { limit: 10 });
+    expect(batch).toMatchObject({ processed: 2, updated: 2, done: true });
+
+    const validRow = await t.run((ctx) => ctx.db.get(validId));
+    const invalidRow = await t.run((ctx) => ctx.db.get(invalidId));
+    expect(validRow?.whatsappPhoneNormalized).toBe("628123456789");
+    expect(invalidRow?.whatsappPhoneNormalized).toBe("");
+
+    const found = await t.query(internal.hermesOnboarding._lookupMember, {
+      phoneNormalized: "628123456789",
+    });
+    expect(found).toMatchObject({
+      found: true,
+      duplicate: false,
+      phoneNormalized: "628123456789",
+      member: { profileId: String(validId), eligibility: "eligible" },
+    });
+
+    const missing = await t.query(internal.hermesOnboarding._lookupMember, {
+      phoneNormalized: "628999999999",
+    });
+    expect(missing).toEqual({ found: false, phoneNormalized: "628999999999" });
+  });
+
+  it("keeps whatsappPhoneNormalized synced when whatsappName is updated via approval patch", () => {
+    const patch = buildProfileUpdateApprovalPatch({
+      request: { proposedChanges: { whatsappName: "0811-2233-4455" } },
+      now: 123456,
+    });
+    expect(patch.whatsappName).toBe("0811-2233-4455");
+    expect(patch.whatsappPhoneNormalized).toBe("6281122334455");
   });
 });

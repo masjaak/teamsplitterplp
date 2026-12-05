@@ -6,6 +6,7 @@ import type { ProfileDoc, ProfileUpdateRequestDoc } from "./profileModel";
 import { storedMemberStatus, hasCompleteVerificationSubmission } from "./profileMembershipPolicy";
 import { notifyAdminPendingReview, waitingReconciliationPatch } from "./profileMemberWorkflow";
 import { createOrReplacePendingProfileUpdateRequest } from "./profileUpdateReview";
+import { toIndexedPhoneField } from "./phoneIdentity";
 import type { ProfilePatchInput } from "../profileValidation";
 type ProfileMemberPatch = ProfilePatchInput & { allowNotifications?: boolean; calendarConnected?: boolean };
 
@@ -72,6 +73,7 @@ export async function updateProfileImpl(ctx: MutationCtx, patch: ProfileMemberPa
   }
   if (patch.whatsappName !== undefined) {
     updates.whatsappName = cleanPatch.whatsappName;
+    updates.whatsappPhoneNormalized = toIndexedPhoneField(cleanPatch.whatsappName);
   }
   if (patch.ingameNickname !== undefined) {
     const display = cleanPatch.ingameNicknameDisplay!;

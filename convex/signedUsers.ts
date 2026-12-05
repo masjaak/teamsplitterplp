@@ -43,19 +43,26 @@ export const upsertCurrentUserSeen = mutation({
       profileStatus: profile ? profile.participationStatus : "missing_profile",
       reviewConsent: review?.consentPublic,
       reviewStatus: review?.status,
-      updatedAt: now,
-      lastSeenAt: now,
-      appLastOpenedAt: now,
     };
 
     if (existing) {
-      await ctx.db.patch(existing._id, patch);
+      const changed = (Object.keys(patch) as Array<keyof typeof patch>).some(
+        (key) => existing[key] !== patch[key],
+      );
+      // Presence is approximate within 15 minutes; identity and review changes still persist immediately.
+      if (!changed && now - existing.lastSeenAt < 15 * 60_000) {
+        return { id: existing._id, created: false };
+      }
+      await ctx.db.patch(existing._id, { ...patch, updatedAt: now, lastSeenAt: now, appLastOpenedAt: now });
       return { id: existing._id, created: false };
     }
 
     const id = await ctx.db.insert("signedUsers", {
       clerkUserId,
       ...patch,
+      updatedAt: now,
+      lastSeenAt: now,
+      appLastOpenedAt: now,
       createdAt: now,
     });
     return { id, created: true };

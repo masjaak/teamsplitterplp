@@ -8,10 +8,19 @@ export type Doc = { _id: string; _creationTime: number; [field: string]: Value }
 export type IndexDef = { indexDescriptor: string; fields: string[] };
 export type Indexes = Record<string, IndexDef[]>;
 
+export type FilterPredicate =
+  | { op: "eq" | "neq" | "lt" | "lte" | "gt" | "gte"; field: string; value: Value }
+  | { op: "and" | "or"; args: FilterPredicate[] }
+  | { op: "not"; arg: FilterPredicate };
+
 /** Storage contract. `eq` lists index-prefix equalities; undefined means "field missing". */
 export interface Store {
   get(table: string | null, id: string): Promise<Doc | null>;
-  scan(table: string, eq: Array<[string, Value]>): Promise<Doc[]>;
+  scan(
+    table: string,
+    eq: Array<[string, Value]>,
+    filters?: FilterPredicate[],
+  ): Promise<Doc[]>;
   /** Optional pushdown for index order + limit; results are re-checked and re-sorted exactly in JS. */
   scanOrdered?(
     table: string,
@@ -20,7 +29,17 @@ export interface Store {
     orderFields: string[],
     direction: "asc" | "desc",
     limit: number,
+    options?: {
+      filters?: FilterPredicate[];
+      after?: Doc;
+    },
   ): Promise<Doc[]>;
+  count?(
+    table: string,
+    eq: Array<[string, Value]>,
+    bounds: Array<[string, { op: "gt" | "gte" | "lt" | "lte"; value: Value }]>,
+    filters?: FilterPredicate[],
+  ): Promise<number>;
   insert(table: string, doc: Doc): Promise<void>;
   replace(table: string, doc: Doc): Promise<void>;
   delete(table: string, id: string): Promise<void>;
@@ -151,48 +170,86 @@ class IndexRange {
 }
 
 type Expr = (doc: Doc) => Value;
+type AstNode =
+  | { kind: "field"; path: string }
+  | { kind: "lit"; value: Value }
+  | FilterPredicate;
+
+const exprAst = new WeakMap<Expr, AstNode>();
+const tagExpr = (expr: Expr, ast: AstNode): Expr => {
+  exprAst.set(expr, ast);
+  return expr;
+};
+const toAst = (x: unknown): AstNode | null =>
+  typeof x === "function"
+    ? (exprAst.get(x as Expr) ?? null)
+    : { kind: "lit", value: x as Value };
+
+const FLIP_OP = { eq: "eq", neq: "neq", lt: "gt", lte: "gte", gt: "lt", gte: "lte" } as const;
+const cmpAst = (
+  op: "eq" | "neq" | "lt" | "lte" | "gt" | "gte",
+  a: unknown,
+  b: unknown,
+): AstNode | null => {
+  const la = toAst(a);
+  const lb = toAst(b);
+  if (!la || !lb) return null;
+  if (la.kind === "field" && lb.kind === "lit") return { op, field: la.path, value: lb.value };
+  if (la.kind === "lit" && lb.kind === "field")
+    return { op: FLIP_OP[op], field: lb.path, value: la.value };
+  return null;
+};
+const isPred = (n: AstNode | null): n is FilterPredicate =>
+  !!n && "op" in n;
+
 const lift = (x: unknown): Expr => (typeof x === "function" ? (x as Expr) : () => x as Value);
 const filterBuilder = {
-  field:
-    (path: string): Expr =>
-    (doc) =>
-      field(doc, path),
-  eq:
-    (a: unknown, b: unknown): Expr =>
-    (d) =>
-      compareValues(lift(a)(d), lift(b)(d)) === 0,
-  neq:
-    (a: unknown, b: unknown): Expr =>
-    (d) =>
-      compareValues(lift(a)(d), lift(b)(d)) !== 0,
-  lt:
-    (a: unknown, b: unknown): Expr =>
-    (d) =>
-      compareValues(lift(a)(d), lift(b)(d)) < 0,
-  lte:
-    (a: unknown, b: unknown): Expr =>
-    (d) =>
-      compareValues(lift(a)(d), lift(b)(d)) <= 0,
-  gt:
-    (a: unknown, b: unknown): Expr =>
-    (d) =>
-      compareValues(lift(a)(d), lift(b)(d)) > 0,
-  gte:
-    (a: unknown, b: unknown): Expr =>
-    (d) =>
-      compareValues(lift(a)(d), lift(b)(d)) >= 0,
-  and:
-    (...xs: unknown[]): Expr =>
-    (d) =>
-      xs.every((x) => lift(x)(d) === true),
-  or:
-    (...xs: unknown[]): Expr =>
-    (d) =>
-      xs.some((x) => lift(x)(d) === true),
-  not:
-    (x: unknown): Expr =>
-    (d) =>
-      lift(x)(d) !== true,
+  field: (path: string): Expr => tagExpr((doc) => field(doc, path), { kind: "field", path }),
+  eq: (a: unknown, b: unknown): Expr => {
+    const fn: Expr = (d) => compareValues(lift(a)(d), lift(b)(d)) === 0;
+    const ast = cmpAst("eq", a, b);
+    return ast ? tagExpr(fn, ast) : fn;
+  },
+  neq: (a: unknown, b: unknown): Expr => {
+    const fn: Expr = (d) => compareValues(lift(a)(d), lift(b)(d)) !== 0;
+    const ast = cmpAst("neq", a, b);
+    return ast ? tagExpr(fn, ast) : fn;
+  },
+  lt: (a: unknown, b: unknown): Expr => {
+    const fn: Expr = (d) => compareValues(lift(a)(d), lift(b)(d)) < 0;
+    const ast = cmpAst("lt", a, b);
+    return ast ? tagExpr(fn, ast) : fn;
+  },
+  lte: (a: unknown, b: unknown): Expr => {
+    const fn: Expr = (d) => compareValues(lift(a)(d), lift(b)(d)) <= 0;
+    const ast = cmpAst("lte", a, b);
+    return ast ? tagExpr(fn, ast) : fn;
+  },
+  gt: (a: unknown, b: unknown): Expr => {
+    const fn: Expr = (d) => compareValues(lift(a)(d), lift(b)(d)) > 0;
+    const ast = cmpAst("gt", a, b);
+    return ast ? tagExpr(fn, ast) : fn;
+  },
+  gte: (a: unknown, b: unknown): Expr => {
+    const fn: Expr = (d) => compareValues(lift(a)(d), lift(b)(d)) >= 0;
+    const ast = cmpAst("gte", a, b);
+    return ast ? tagExpr(fn, ast) : fn;
+  },
+  and: (...xs: unknown[]): Expr => {
+    const fn: Expr = (d) => xs.every((x) => lift(x)(d) === true);
+    const args = xs.map(toAst);
+    return args.every(isPred) ? tagExpr(fn, { op: "and", args }) : fn;
+  },
+  or: (...xs: unknown[]): Expr => {
+    const fn: Expr = (d) => xs.some((x) => lift(x)(d) === true);
+    const args = xs.map(toAst);
+    return args.every(isPred) ? tagExpr(fn, { op: "or", args }) : fn;
+  },
+  not: (x: unknown): Expr => {
+    const fn: Expr = (d) => lift(x)(d) !== true;
+    const arg = toAst(x);
+    return isPred(arg) ? tagExpr(fn, { op: "not", arg }) : fn;
+  },
   add:
     (a: unknown, b: unknown): Expr =>
     (d) =>
@@ -257,12 +314,24 @@ class Query implements AsyncIterable<Doc> {
     return this;
   }
 
-  private async run(limit?: number): Promise<Doc[]> {
+  private compiledFilters(): FilterPredicate[] | null {
+    if (this.filters.length === 0) return [];
+    const preds: FilterPredicate[] = [];
+    for (const expr of this.filters) {
+      const ast = exprAst.get(expr);
+      if (!isPred(ast ?? null)) return null;
+      preds.push(ast as FilterPredicate);
+    }
+    return preds;
+  }
+
+  private async run(limit?: number, after?: Doc): Promise<Doc[]> {
     if (this.search) return this.runSearch(this.search);
     const fields = [...(this.index?.fields ?? []), "_creationTime"];
+    const compiled = this.compiledFilters();
     // shortcut: SQL picks the top-n by jsonb ordering, which matches Convex ordering when an index field
     // holds one JSON type (true for this schema); the subset is still filtered and sorted exactly below.
-    const pushdown = limit !== undefined && this.store.scanOrdered && this.filters.length === 0;
+    const pushdown = limit !== undefined && !!this.store.scanOrdered && compiled !== null;
     let docs = pushdown
       ? await this.store.scanOrdered!(
           this.table,
@@ -271,8 +340,9 @@ class Query implements AsyncIterable<Doc> {
           fields,
           this.direction,
           limit,
+          { filters: compiled, after },
         )
-      : await this.store.scan(this.table, this.range.eqs);
+      : await this.store.scan(this.table, this.range.eqs, compiled ?? undefined);
     docs = docs.filter((doc) => {
       for (const [f, v] of this.range.eqs) if (compareValues(field(doc, f), v) !== 0) return false;
       for (const [f, b] of this.range.bounds) {
@@ -282,14 +352,19 @@ class Query implements AsyncIterable<Doc> {
       }
       return this.filters.every((expr) => expr(doc) === true);
     });
-    docs.sort((a, b) => {
+    const cmp = (a: Doc, b: Doc) => {
       for (const f of fields) {
         const c = compareValues(field(a, f), field(b, f));
         if (c) return c;
       }
       return compareValues(a._id, b._id);
-    });
-    return this.direction === "desc" ? docs.reverse() : docs;
+    };
+    docs.sort(cmp);
+    if (this.direction === "desc") docs.reverse();
+    if (after) {
+      docs = docs.filter((d) => (this.direction === "desc" ? cmp(d, after) < 0 : cmp(d, after) > 0));
+    }
+    return docs;
   }
 
   private async runSearch(search: {
@@ -320,12 +395,30 @@ class Query implements AsyncIterable<Doc> {
     return (await this.run(1))[0] ?? null;
   }
   async unique() {
-    const docs = await this.run();
+    const docs = await this.run(2);
     if (docs.length > 1)
       throw new Error(`unique() query on ${this.table} returned more than one document`);
     return docs[0] ?? null;
   }
+  async count(): Promise<number> {
+    const compiled = this.compiledFilters();
+    if (this.store.count && !this.search && compiled !== null) {
+      return this.store.count(this.table, this.range.eqs, this.range.bounds, compiled);
+    }
+    return (await this.run()).length;
+  }
   async paginate(options: { numItems: number; cursor: string | null }) {
+    if (options.numItems <= 0) return { page: [], isDone: true, continueCursor: "" };
+    const compiled = this.compiledFilters();
+    if (this.store.scanOrdered && !this.search && compiled !== null) {
+      const cursorDoc = options.cursor ? await this.store.get(this.table, options.cursor) : null;
+      if (!options.cursor || cursorDoc) {
+        const docs = await this.run(options.numItems + 1, cursorDoc ?? undefined);
+        const page = docs.slice(0, options.numItems);
+        const isDone = docs.length <= options.numItems;
+        return { page, isDone, continueCursor: isDone ? "" : (page.at(-1)?._id ?? "") };
+      }
+    }
     const docs = await this.run();
     const start = options.cursor ? docs.findIndex((d) => d._id === options.cursor) + 1 : 0;
     const page = docs.slice(start, start + options.numItems);

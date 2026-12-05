@@ -6,6 +6,7 @@ import type { ProfileDoc } from "./profileModel";
 import { storedMemberStatus } from "./profileMembershipPolicy";
 import { notifyAdminPendingReview, waitingReconciliationPatch } from "./profileMemberWorkflow";
 import { createOrReplacePendingProfileUpdateRequest } from "./profileUpdateReview";
+import { toIndexedPhoneField } from "./phoneIdentity";
 import type { CreateProfileInput } from "../profileValidation";
 type ProfileOnboardingInput = CreateProfileInput & { notificationConsent?: boolean; allowNotifications?: boolean };
 
@@ -46,6 +47,7 @@ export async function createProfileImpl(ctx: MutationCtx, args: ProfileOnboardin
     plpUsername: profileInput.plpUsername,
     discordUsername: profileInput.discordUsername,
     whatsappName: profileInput.whatsappName,
+    whatsappPhoneNormalized: toIndexedPhoneField(profileInput.whatsappName),
     ingameNickname: profileInput.ingameNickname,
     ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
     mobileLegendId: profileInput.mobileLegendId,
@@ -125,6 +127,7 @@ export async function submitOnboardingImpl(ctx: MutationCtx, args: ProfileOnboar
       plpUsername: profileInput.plpUsername,
       discordUsername: profileInput.discordUsername,
       whatsappName: profileInput.whatsappName,
+      whatsappPhoneNormalized: toIndexedPhoneField(profileInput.whatsappName),
       ingameNickname: profileInput.ingameNickname,
       ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
       mobileLegendId: profileInput.mobileLegendId,
@@ -199,6 +202,7 @@ export async function submitOnboardingImpl(ctx: MutationCtx, args: ProfileOnboar
     displayName: profileInput.displayName,
     discordUsername: profileInput.discordUsername,
     whatsappName: profileInput.whatsappName,
+    whatsappPhoneNormalized: toIndexedPhoneField(profileInput.whatsappName),
     ingameNickname: profileInput.ingameNickname,
     ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
     mobileLegendId: profileInput.mobileLegendId,
@@ -240,6 +244,7 @@ export async function submitOnboardingImpl(ctx: MutationCtx, args: ProfileOnboar
     displayName: profileInput.displayName,
     discordUsername: profileInput.discordUsername,
     whatsappName: profileInput.whatsappName,
+    whatsappPhoneNormalized: toIndexedPhoneField(profileInput.whatsappName),
     ingameNickname: profileInput.ingameNickname,
     ingameNicknameDisplay: profileInput.ingameNicknameDisplay,
     mobileLegendId: profileInput.mobileLegendId,

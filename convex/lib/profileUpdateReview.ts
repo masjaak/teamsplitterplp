@@ -6,6 +6,7 @@ import { createAdminOperationalNotifications, resolveAdminOperationalNotificatio
 import type { ProfileDoc, ProfileUpdateRequestDoc } from "./profileModel";
 import { storedMemberStatus } from "./profileMembershipPolicy";
 import { waitingReconciliationPatch } from "./profileMemberWorkflow";
+import { toIndexedPhoneField } from "./phoneIdentity";
 
 export const REVIEWABLE_PROFILE_UPDATE_FIELDS = [
   "displayName",
@@ -92,6 +93,9 @@ export function buildProfileUpdateApprovalPatch(input: {
     if (field in input.request.proposedChanges) {
       patch[field] = input.request.proposedChanges[field];
     }
+  }
+  if ("whatsappName" in patch) {
+    patch.whatsappPhoneNormalized = toIndexedPhoneField(patch.whatsappName);
   }
   return patch;
 }

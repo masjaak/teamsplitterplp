@@ -846,6 +846,8 @@ export default defineSchema({
     discordUsername: v.optional(v.string()),
     // WhatsApp number used for joining the PLP group
     whatsappName: v.string(),
+    // Canonical 628... phone (or "" for non-phone legacy values) for indexed lookup.
+    whatsappPhoneNormalized: v.optional(v.string()),
     // Mobile Legends in-game nickname — stored LOWERCASED; used as the
     // unique match/dedup key (by_ingameNickname index).
     ingameNickname: v.string(),
@@ -957,7 +959,8 @@ export default defineSchema({
     .index("by_memberStatus", ["memberStatus"])
     .index("by_memberStatus_updatedAt", ["memberStatus", "updatedAt"])
     .index("by_updatedAt", ["updatedAt"])
-    .index("by_moderationStatus", ["moderationStatus"]),
+    .index("by_moderationStatus", ["moderationStatus"])
+    .index("by_whatsappPhoneNormalized", ["whatsappPhoneNormalized"]),
 
   profileVerificationAuditLogs: defineTable({
     profileId: v.id("profiles"),

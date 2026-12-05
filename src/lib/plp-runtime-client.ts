@@ -35,6 +35,8 @@ export class PlpRuntimeClient {
   private tableDelayMs: number;
   private changedTables = new Set<string>();
   private tableTimer: ReturnType<typeof setTimeout> | null = null;
+  private quotaBlockedUntil = 0;
+  private quotaProbeInFlight = false;
 
   constructor(
     private endpoint: string,
@@ -52,6 +54,12 @@ export class PlpRuntimeClient {
     args: unknown,
     meta?: { tables?: string[]; writtenTables?: string[] },
   ): Promise<unknown> {
+    const probing = this.quotaBlockedUntil > 0 && Date.now() >= this.quotaBlockedUntil && kind === "query";
+    if (this.quotaBlockedUntil > 0 && (!probing || this.quotaProbeInFlight)) {
+      throw new ConvexError("Service temporarily unavailable: Supabase egress quota exceeded.");
+    }
+    if (probing) this.quotaProbeInFlight = true;
+    try {
     const token = this.fetchToken
       ? await this.fetchToken({ forceRefreshToken: false }).catch(() => null)
       : null;
@@ -67,6 +75,10 @@ export class PlpRuntimeClient {
         body: JSON.stringify({ kind, path: name, args: args ?? {} }),
       });
     let response = await send();
+    if (response.status === 402) {
+      this.quotaBlockedUntil = Date.now() + 60_000;
+      throw new ConvexError("Service temporarily unavailable: Supabase egress quota exceeded.");
+    }
     // Cold Edge instances can hit the platform compute limit (546); queries are read-only, so retry them.
     for (
       let attempt = 1;
@@ -87,6 +99,10 @@ export class PlpRuntimeClient {
       writtenTables?: string[];
     };
     if (body.status === "success") {
+      if (probing) {
+        this.quotaBlockedUntil = 0;
+        queueMicrotask(() => this.invalidate());
+      }
       if (meta) {
         meta.tables = body.tables;
         if (Array.isArray(body.writtenTables) && body.writtenTables.every((table) => typeof table === "string"))
@@ -96,6 +112,12 @@ export class PlpRuntimeClient {
     }
     if (body.errorData !== undefined) throw new ConvexError(body.errorData as never);
     throw new Error(body.errorMessage ?? "Server Error");
+    } catch (error) {
+      if (probing && this.quotaBlockedUntil > 0) this.quotaBlockedUntil = Date.now() + 60_000;
+      throw error;
+    } finally {
+      if (probing) this.quotaProbeInFlight = false;
+    }
   }
 
   private refresh(watch: Watch): Promise<void> {
@@ -203,18 +225,27 @@ export class PlpRuntimeClient {
     return value;
   }
 
+  private clearWatchedResults() {
+    for (const watch of this.watches.values()) {
+      watch.result = undefined;
+      for (const listener of [...watch.listeners]) listener();
+    }
+  }
+
   setAuth(fetchToken: FetchToken, onChange?: (isAuthenticated: boolean) => void) {
     this.fetchToken = fetchToken;
+    this.clearWatchedResults();
+    this.invalidate();
     void fetchToken({ forceRefreshToken: false })
       .catch(() => null)
       .then((token) => {
         onChange?.(Boolean(token));
-        this.invalidate();
       });
   }
 
   clearAuth() {
     this.fetchToken = null;
+    this.clearWatchedResults();
     this.invalidate();
   }
 

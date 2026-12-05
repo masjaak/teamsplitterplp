@@ -35,7 +35,7 @@ export function slowRequestLog(
   kind: string,
   correlationId: string,
   ms: number,
-  stats: { calls: number; rows: number; ms: number; loadedRows: number },
+  stats: { calls: number; rows: number; ms: number; loadedRows: number; bytes?: number },
 ) {
   if (ms < SLOW_MS && stats.loadedRows < LARGE_LOAD_ROWS) return null;
   return {
@@ -47,6 +47,7 @@ export function slowRequestLog(
     rows: stats.rows,
     dbMs: Math.round(stats.ms),
     loadedRows: stats.loadedRows,
+    ...(stats.bytes !== undefined ? { bytes: stats.bytes } : {}),
   };
 }
 

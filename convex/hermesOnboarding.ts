@@ -8,6 +8,9 @@ import { isPrivilegedClerkUser } from "./lib/profileMemberWorkflow";
 import { isEligibleMaritalStatus } from "../src/lib/onboarding-eligibility";
 import { requireHermesBridgeEnabled } from "./lib/runtimeEnvironment";
 import { HYGIENE_STATES, hygieneCaseValidator } from "./lib/hermesHygieneContract";
+import { backfillPhoneIndexBatch, findMembersByPhone, normalizePlpPhone } from "./lib/phoneIdentity";
+
+export { normalizePlpPhone };
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -36,17 +39,6 @@ function short(value: string | undefined, field: string) {
   const result = clean(value);
   if (!result || result.length > MAX_SHORT) throw new ConvexError(`${field} tidak valid.`);
   return result;
-}
-
-/** Canonical PLP phone identity: 0812..., 62812..., and +62812... -> 62812.... */
-export function normalizePlpPhone(value: unknown): string | null {
-  const input = String(value ?? "").trim();
-  if (!/^(?:\+|\(\+)?[\d\s()./-]+$/.test(input)) return null;
-  let digits = input.replace(/\D/g, "");
-  if (digits.startsWith("00")) digits = digits.slice(2);
-  if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
-  if (!/^62\d{8,13}$/.test(digits)) return null;
-  return digits;
 }
 
 function maskPhone(phone: string) {
@@ -117,10 +109,13 @@ function memberProjection(row: any, phoneNormalized: string) {
 }
 
 async function findMembers(ctx: any, phoneNormalized: string) {
-  // ponytail: bounded scan; add a canonical-phone index if profiles exceed 5k.
-  const rows = await ctx.db.query("profiles").take(MAX_SCAN);
-  return rows.filter((row: any) => normalizePlpPhone(row.whatsappName) === phoneNormalized);
+  return findMembersByPhone(ctx, phoneNormalized, MAX_SCAN);
 }
+
+export const _backfillPhoneIndex = internalMutation({
+  args: { limit: v.optional(v.number()) },
+  handler: async (ctx, args) => backfillPhoneIndexBatch(ctx, args.limit),
+});
 
 export const _lookupMember = internalQuery({
   args: { phoneNormalized: v.string() },

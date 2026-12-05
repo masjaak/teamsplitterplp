@@ -29,6 +29,7 @@ export default defineConfig({
             "convex/**/*.test.ts",
             "scripts/**/*.test.ts",
             "cloudflare/**/*.test.ts",
+            "supabase/runtime/**/*.test.ts",
           ],
           exclude: ["node_modules", "dist", "convex/_generated", "convex/integration/**"],
           // Keep tests fast and deterministic.

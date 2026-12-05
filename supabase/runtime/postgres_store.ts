@@ -1,4 +1,4 @@
-import type { Doc, Store, Value } from "./database.ts";
+import type { Doc, FilterPredicate, Store, Value } from "./database.ts";
 
 // deno-lint-ignore no-explicit-any
 type Sql = any;
@@ -22,7 +22,20 @@ const PAYLOAD_TABLES: Record<string, string> = {
 const ADMIN_AUTH = new Set(["adminSessions", "adminAccess", "admins"]);
 
 /** plp_runtime.documents. Index-prefix equalities use the GIN containment index; exact matching stays in database.ts. */
-export const storeStats = { calls: 0, rows: 0, ms: 0 };
+export const storeStats = { calls: 0, rows: 0, ms: 0, bytes: 0 };
+
+const cacheKeyJson = (v: unknown) =>
+  JSON.stringify(v, (_k, val) => (val === undefined ? "__plp_undef__" : val));
+
+function estimatePayloadBytes(result: unknown): number {
+  if (result === null || result === undefined) return 0;
+  if (typeof result === "number") return 8;
+  try {
+    return JSON.stringify(result).length;
+  } catch {
+    return 0;
+  }
+}
 
 // Point reads and index lookups go to SQL; a table is loaded whole (once per store instance = one
 // request or transaction attempt) only for explicit unfiltered scans.
@@ -39,13 +52,33 @@ export class PostgresStore implements Store {
   constructor(private sql: Sql) {}
   private loaded = new Map<string, Map<string, Doc>>();
   private loading = new Map<string, Promise<Map<string, Doc>>>();
+  private queryCache = new Map<string, Promise<unknown>>();
+
+  private invalidateTable(table: string) {
+    const prefix = `${table}:`;
+    for (const key of this.queryCache.keys()) {
+      if (key.startsWith(prefix)) this.queryCache.delete(key);
+    }
+  }
+
+  private cachedQuery<T>(table: string, key: string, load: () => Promise<T>): Promise<T> {
+    const cacheKey = `${table}:${key}`;
+    const existing = this.queryCache.get(cacheKey);
+    if (existing) return (existing as Promise<T>).then((v) => structuredClone(v));
+    const pending = load().catch((err) => {
+      this.queryCache.delete(cacheKey);
+      throw err;
+    });
+    this.queryCache.set(cacheKey, pending);
+    return pending.then((v) => structuredClone(v));
+  }
 
   private cacheable(table: string | null): table is string {
     return !!table && !LARGE_TABLES.has(table) && !PAYLOAD_TABLES[table] && !ADMIN_AUTH.has(table);
   }
 
   /** Per-request counters for the slow-request log (storeStats is shared across requests). */
-  stats = { calls: 0, rows: 0, ms: 0, loadedRows: 0 };
+  stats = { calls: 0, rows: 0, ms: 0, loadedRows: 0, bytes: 0 };
   /** Tables read, so clients refetch a query only when one of them changes ("*" = unknown). */
   tablesRead = new Set<string>();
   tablesWritten = new Set<string>();
@@ -77,12 +110,15 @@ export class PostgresStore implements Store {
     const result = await work;
     const ms = performance.now() - start;
     const rows = Array.isArray(result) ? result.length : result ? 1 : 0;
+    const bytes = estimatePayloadBytes(result);
     storeStats.calls++;
     storeStats.ms += ms;
     storeStats.rows += rows;
+    storeStats.bytes += bytes;
     this.stats.calls++;
     this.stats.ms += ms;
     this.stats.rows += rows;
+    this.stats.bytes += bytes;
     return result;
   }
 
@@ -208,7 +244,163 @@ export class PostgresStore implements Store {
     return (rows[0]?.payload as Doc) ?? null;
   }
 
-  async scanRaw(table: string, eq: Array<[string, Value]>): Promise<Doc[]> {
+  private fieldPathSql(field: string) {
+    if (!/^[A-Za-z0-9_.]+$/.test(field)) throw new Error(`Invalid index field ${field}`);
+    return field === "_creationTime"
+      ? this.sql`creation_time_ms`
+      : this.sql`(payload #> ${field.split(".")}::text[])`;
+  }
+
+  private compileFilter(pred: FilterPredicate): { frag: Sql; pushed: boolean } {
+    const sql = this.sql;
+    if (pred.op === "and" || pred.op === "or") {
+      if (pred.args.length === 0) return { frag: sql`${pred.op === "and"}`, pushed: true };
+      const compiled = pred.args.map((a) => this.compileFilter(a));
+      if (compiled.some((c) => !c.pushed)) return { frag: sql``, pushed: false };
+      const joiner = pred.op === "and" ? sql`and` : sql`or`;
+      const combined = compiled.reduce(
+        (acc, c, i) => (i === 0 ? c.frag : sql`${acc} ${joiner} ${c.frag}`),
+        sql``,
+      );
+      return { frag: sql`(${combined})`, pushed: true };
+    }
+    if (pred.op === "not") {
+      const inner = this.compileFilter(pred.arg);
+      if (!inner.pushed) return { frag: sql``, pushed: false };
+      return { frag: sql`not coalesce((${inner.frag}), false)`, pushed: true };
+    }
+
+    const { op, field, value } = pred;
+    if (!/^[A-Za-z0-9_.]+$/.test(field)) return { frag: sql``, pushed: false };
+    const p = this.fieldPathSql(field);
+    const ops = { gt: sql`>`, gte: sql`>=`, lt: sql`<`, lte: sql`<=` };
+
+    if (field === "_creationTime") {
+      if (typeof value !== "number") return { frag: sql``, pushed: false };
+      if (op === "eq") return { frag: sql`${p} = ${value}`, pushed: true };
+      if (op === "neq") return { frag: sql`${p} <> ${value}`, pushed: true };
+      return { frag: sql`${p} ${ops[op]} ${value}`, pushed: true };
+    }
+
+    if (op === "eq") {
+      if (value === undefined) {
+        return !field.includes(".")
+          ? { frag: sql`not (payload ? ${field})`, pushed: true }
+          : { frag: sql`${p} is null`, pushed: true };
+      }
+      if (value === null) return { frag: sql`jsonb_typeof(${p}) = 'null'`, pushed: true };
+      if (typeof value === "number" || typeof value === "boolean" || typeof value === "string") {
+        return { frag: sql`${p} = ${sql.json(value)}`, pushed: true };
+      }
+      return { frag: sql``, pushed: false };
+    }
+
+    if (op === "neq") {
+      if (value === undefined) return { frag: sql`${p} is not null`, pushed: true };
+      if (value === null || typeof value === "number" || typeof value === "boolean" || typeof value === "string") {
+        return { frag: sql`${p} is distinct from ${sql.json(value)}`, pushed: true };
+      }
+      return { frag: sql``, pushed: false };
+    }
+
+    if (typeof value === "number") {
+      return {
+        frag: sql`(jsonb_typeof(${p}) = 'number' and (${p} #>> '{}')::numeric ${ops[op]} ${value})`,
+        pushed: true,
+      };
+    }
+    return { frag: sql``, pushed: false };
+  }
+
+  private compileFilters(filters?: FilterPredicate[]): { frag: Sql; allPushed: boolean } {
+    const sql = this.sql;
+    if (!filters || filters.length === 0) return { frag: sql``, allPushed: true };
+    let frag = sql``;
+    let allPushed = true;
+    for (const f of filters) {
+      const c = this.compileFilter(f);
+      if (c.pushed) frag = sql`${frag} and ${c.frag}`;
+      else allPushed = false;
+    }
+    return { frag, allPushed };
+  }
+
+  private fieldValue(doc: Doc, path: string): Value {
+    let cur: Value = doc;
+    for (const part of path.split(".")) {
+      if (!cur || typeof cur !== "object" || Array.isArray(cur)) return undefined;
+      cur = cur[part];
+    }
+    return cur;
+  }
+
+  private keysetTupleSql(orderFields: string[], direction: "asc" | "desc", after: Doc): Sql {
+    const sql = this.sql;
+    const isDesc = direction === "desc";
+    const cmpOp = isDesc ? sql`<` : sql`>`;
+
+    const rankExpr = (p: Sql) =>
+      sql`(case jsonb_typeof(${p}) when 'null' then 1 when 'number' then 3 when 'boolean' then 4 when 'string' then 5 when 'array' then 7 when 'object' then 8 else 0 end)`;
+
+    const valueRank = (v: Value): number => {
+      if (v === undefined) return 0;
+      if (v === null) return 1;
+      if (typeof v === "number") return 3;
+      if (typeof v === "boolean") return 4;
+      if (typeof v === "string") return 5;
+      return Array.isArray(v) ? 7 : 8;
+    };
+
+    const colTerm = (field: string): { gt: Sql; eq: Sql } | null => {
+      const p = this.fieldPathSql(field);
+      if (field === "_creationTime") {
+        const v = after._creationTime;
+        return { gt: sql`${p} ${cmpOp} ${v}`, eq: sql`${p} = ${v}` };
+      }
+      const v = this.fieldValue(after, field);
+      const r = valueRank(v);
+      const re = rankExpr(p);
+      if (v === undefined) {
+        return { gt: sql`${re} ${cmpOp} 0`, eq: sql`${p} is null` };
+      }
+      if (v === null) {
+        return { gt: sql`${re} ${cmpOp} 1`, eq: sql`jsonb_typeof(${p}) = 'null'` };
+      }
+      if (typeof v === "number") {
+        return {
+          gt: sql`(${re} ${cmpOp} 3 or (jsonb_typeof(${p}) = 'number' and (${p} #>> '{}')::numeric ${cmpOp} ${v}))`,
+          eq: sql`(jsonb_typeof(${p}) = 'number' and (${p} #>> '{}')::numeric = ${v})`,
+        };
+      }
+      if (typeof v === "boolean") {
+        return {
+          gt: sql`(${re} ${cmpOp} 4 or (jsonb_typeof(${p}) = 'boolean' and (${p} #>> '{}')::boolean ${cmpOp} ${v}))`,
+          eq: sql`(jsonb_typeof(${p}) = 'boolean' and (${p} #>> '{}')::boolean = ${v})`,
+        };
+      }
+      if (typeof v === "string") {
+        return {
+          gt: sql`(${re} ${cmpOp} 5 or (jsonb_typeof(${p}) = 'string' and (${p} #>> '{}') collate "C" ${cmpOp} ${v}))`,
+          eq: sql`(jsonb_typeof(${p}) = 'string' and (${p} #>> '{}') collate "C" = ${v})`,
+        };
+      }
+      return null;
+    };
+
+    let expr = sql`convex_id ${cmpOp} ${after._id}`;
+    for (let i = orderFields.length - 1; i >= 0; i--) {
+      const term = colTerm(orderFields[i]);
+      if (!term) return sql``;
+      expr = sql`(${term.gt} or (${term.eq} and ${expr}))`;
+    }
+    return sql`and ${expr}`;
+  }
+
+  async scanRaw(
+    table: string,
+    eq: Array<[string, Value]>,
+    filters?: FilterPredicate[],
+  ): Promise<Doc[]> {
     // Exact index-prefix matching happens in database.ts, so a loaded table returns every document
     // and the containment query below may return a superset.
     if (this.cacheable(table) && (eq.length === 0 || this.useLoadedTable(table)))
@@ -233,11 +425,13 @@ export class PostgresStore implements Store {
         if (!field.includes(".")) missing.push(field);
       } else Object.assign(contains, nested(field, value));
     }
+    const { frag: filterSql } = this.compileFilters(filters);
     const rows = await this.sql`
       select payload from plp_runtime.documents
       where collection_name = ${table}
         and payload @> ${this.sql.json(contains)}
-        ${missing.length ? this.sql`and not (payload ?| ${missing})` : this.sql``}`;
+        ${missing.length ? this.sql`and not (payload ?| ${missing})` : this.sql``}
+        ${filterSql}`;
     return rows.map((row: { payload: Doc }) => row.payload);
   }
 
@@ -248,20 +442,18 @@ export class PostgresStore implements Store {
     orderFields: string[],
     direction: "asc" | "desc",
     limit: number,
+    options?: { filters?: FilterPredicate[]; after?: Doc },
   ): Promise<Doc[]> {
     // Top-n goes to SQL for every document table unless this request already holds it in memory.
     if (PAYLOAD_TABLES[table] || ADMIN_AUTH.has(table) || this.loading.has(table))
-      return this.scanRaw(table, eq);
+      return this.scanRaw(table, eq, options?.filters);
     // jsonb compares strings by DB collation (en_US), not Convex byte order: only numeric bounds go to SQL.
     if (bounds.some(([field, b]) => field !== "_creationTime" && typeof b.value !== "number"))
-      return this.scanRaw(table, eq);
+      return this.scanRaw(table, eq, options?.filters);
+    const { frag: filterSql, allPushed } = this.compileFilters(options?.filters);
+    if (!allPushed) return this.scanRaw(table, eq, options?.filters);
     const sql = this.sql;
-    const path = (field: string) => {
-      if (!/^[A-Za-z0-9_.]+$/.test(field)) throw new Error(`Invalid index field ${field}`);
-      return field === "_creationTime"
-        ? sql`creation_time_ms`
-        : sql`(payload #> ${field.split(".")}::text[])`;
-    };
+    const path = (field: string) => this.fieldPathSql(field);
     const contains: Record<string, Value> = {};
     const missing: string[] = [];
     for (const [field, value] of eq) {
@@ -272,11 +464,15 @@ export class PostgresStore implements Store {
     const ops = { gt: sql`>`, gte: sql`>=`, lt: sql`<`, lte: sql`<=` };
     // postgres.js treats arrays as parameter lists, so fragments are folded explicitly.
     const rangeFilters = bounds
-      .filter(([field, b]) => field !== "_creationTime" && b.value !== undefined)
+      .filter(([, b]) => b.value !== undefined)
       .reduce(
-        (acc, [field, b]) => sql`${acc} and ${path(field)} ${ops[b.op]} ${sql.json(b.value)}`,
+        (acc, [field, b]) =>
+          field === "_creationTime"
+            ? sql`${acc} and creation_time_ms ${ops[b.op]} ${b.value}`
+            : sql`${acc} and ${path(field)} ${ops[b.op]} ${sql.json(b.value)}`,
         sql``,
       );
+    const keysetSql = options?.after ? this.keysetTupleSql(orderFields, direction, options.after) : sql``;
     const nulls = direction === "asc" ? sql`nulls first` : sql`nulls last`;
     const dir = direction === "asc" ? sql`asc` : sql`desc`;
     // Per field: JSON type, then numeric value, then text in byte order (Convex string ordering).
@@ -296,22 +492,76 @@ export class PostgresStore implements Store {
         and payload @> ${sql.json(contains)}
         ${missing.length ? sql`and not (payload ?| ${missing})` : sql``}
         ${rangeFilters}
+        ${filterSql}
+        ${keysetSql}
       order by ${order}, convex_id ${dir}
       limit ${limit}`;
     return rows.map((row: { payload: Doc }) => row.payload);
+  }
+
+  async countRaw(
+    table: string,
+    eq: Array<[string, Value]>,
+    bounds: Array<[string, { op: "gt" | "gte" | "lt" | "lte"; value: Value }]>,
+    filters?: FilterPredicate[],
+  ): Promise<number> {
+    if (
+      PAYLOAD_TABLES[table] ||
+      ADMIN_AUTH.has(table) ||
+      this.loading.has(table) ||
+      bounds.some(([field, b]) => field !== "_creationTime" && typeof b.value !== "number")
+    ) {
+      return (await this.scanRaw(table, eq, filters)).length;
+    }
+    const { frag: filterSql, allPushed } = this.compileFilters(filters);
+    if (!allPushed) return (await this.scanRaw(table, eq, filters)).length;
+    const sql = this.sql;
+    const path = (field: string) => this.fieldPathSql(field);
+    const contains: Record<string, Value> = {};
+    const missing: string[] = [];
+    for (const [field, value] of eq) {
+      if (value === undefined) {
+        if (!field.includes(".")) missing.push(field);
+      } else Object.assign(contains, nested(field, value));
+    }
+    const ops = { gt: sql`>`, gte: sql`>=`, lt: sql`<`, lte: sql`<=` };
+    const rangeFilters = bounds
+      .filter(([, b]) => b.value !== undefined)
+      .reduce(
+        (acc, [field, b]) =>
+          field === "_creationTime"
+            ? sql`${acc} and creation_time_ms ${ops[b.op]} ${b.value}`
+            : sql`${acc} and ${path(field)} ${ops[b.op]} ${sql.json(b.value)}`,
+        sql``,
+      );
+    const rows = await sql`
+      select count(*)::int as count from plp_runtime.documents
+      where collection_name = ${table}
+        and payload @> ${sql.json(contains)}
+        ${missing.length ? sql`and not (payload ?| ${missing})` : sql``}
+        ${rangeFilters}
+        ${filterSql}`;
+    return Number(rows[0]?.count ?? 0);
   }
 
   get(table: string | null, id: string) {
     this.tablesRead.add(table ?? "*");
     return this.timed(this.getRaw(table, id));
   }
-  scan(table: string, eq: Array<[string, Value]>) {
+  scan(table: string, eq: Array<[string, Value]>, filters?: FilterPredicate[]) {
     this.tablesRead.add(table);
-    return this.timed(this.scanRaw(table, eq));
+    const key = `scan:${cacheKeyJson([eq, filters ?? null])}`;
+    return this.cachedQuery(table, key, () => this.timed(this.scanRaw(table, eq, filters)));
   }
   scanOrdered(...args: Parameters<PostgresStore["scanOrderedRaw"]>) {
     this.tablesRead.add(args[0]);
-    return this.timed(this.scanOrderedRaw(...args));
+    const key = `scanOrdered:${cacheKeyJson(args.slice(1))}`;
+    return this.cachedQuery(args[0], key, () => this.timed(this.scanOrderedRaw(...args)));
+  }
+  count(...args: Parameters<PostgresStore["countRaw"]>) {
+    this.tablesRead.add(args[0]);
+    const key = `count:${cacheKeyJson(args.slice(1))}`;
+    return this.cachedQuery(args[0], key, () => this.timed(this.countRaw(...args)));
   }
 
   private guard(table: string) {
@@ -322,6 +572,7 @@ export class PostgresStore implements Store {
   async insert(table: string, doc: Doc) {
     this.guard(table);
     this.tablesWritten.add(table);
+    this.invalidateTable(table);
     this.loaded.get(table)?.set(doc._id, structuredClone(doc));
     if (PAYLOAD_TABLES[table]) {
       await this
@@ -336,6 +587,7 @@ export class PostgresStore implements Store {
   async replace(table: string, doc: Doc) {
     this.guard(table);
     this.tablesWritten.add(table);
+    this.invalidateTable(table);
     this.loaded.get(table)?.set(doc._id, structuredClone(doc));
     if (PAYLOAD_TABLES[table]) {
       const rows = await this
@@ -353,6 +605,7 @@ export class PostgresStore implements Store {
   async delete(table: string, id: string) {
     this.guard(table);
     this.tablesWritten.add(table);
+    this.invalidateTable(table);
     this.loaded.get(table)?.delete(id);
     if (PAYLOAD_TABLES[table]) {
       await this.sql`delete from plp_app.${this.sql(PAYLOAD_TABLES[table])} where id = ${id}`;
