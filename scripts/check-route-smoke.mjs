@@ -604,7 +604,7 @@ try {
       detached: process.platform !== "win32",
     },
   );
-  await waitForUrl(baseUrl, "offline route-smoke preview", 30000, preview);
+  await waitForUrl(baseUrl, "offline route-smoke preview", 90_000, preview);
 
   browser = spawn(
     chrome,
