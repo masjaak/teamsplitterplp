@@ -23,6 +23,19 @@ describe("Neon runtime bootstrap", () => {
     expect(unsafe).toHaveBeenCalledTimes(statements.length);
   });
 
+  it("accepts the system collections that production stores, such as _scheduled_functions", async () => {
+    const statements: string[] = [];
+    const sql = Object.assign(vi.fn(), {
+      unsafe: vi.fn(async (query: string) => void statements.push(query)),
+    });
+    await ensureNeonRuntimeSchema(sql as never);
+    const table = statements.find((q) => q.includes("CREATE TABLE IF NOT EXISTS plp_runtime.documents"));
+    const pattern = new RegExp(/collection_name ~ '([^']+)'/.exec(table ?? "")?.[1] ?? "^$");
+    for (const name of ["profiles", "_scheduled_functions", "_cron_jobs", "_storage"])
+      expect(pattern.test(name), name).toBe(true);
+    for (const name of ["1profiles", "__x", "bad-name", ""]) expect(pattern.test(name), name).toBe(false);
+  });
+
   it("creates the Admin auth stores and lookup indexes on an empty database", async () => {
     const statements: string[] = [];
     const sql = Object.assign(vi.fn(), {

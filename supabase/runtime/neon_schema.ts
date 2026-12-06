@@ -4,7 +4,7 @@ const initialized = new WeakMap<object, Promise<void>>();
 
 const ddl = [
   "CREATE SCHEMA IF NOT EXISTS plp_runtime",
-  "CREATE TABLE IF NOT EXISTS plp_runtime.documents (collection_name text NOT NULL CHECK (collection_name ~ '^[A-Za-z][A-Za-z0-9_]*$'), convex_id text NOT NULL, creation_time_ms double precision NOT NULL, payload jsonb NOT NULL CHECK (jsonb_typeof(payload) = 'object' AND payload->>'_id' = convex_id), updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (collection_name, convex_id))",
+  "CREATE TABLE IF NOT EXISTS plp_runtime.documents (collection_name text NOT NULL CHECK (collection_name ~ '^_?[A-Za-z][A-Za-z0-9_]*$'), convex_id text NOT NULL, creation_time_ms double precision NOT NULL, payload jsonb NOT NULL CHECK (jsonb_typeof(payload) = 'object' AND payload->>'_id' = convex_id), updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (collection_name, convex_id))",
   "CREATE UNIQUE INDEX IF NOT EXISTS plp_runtime_documents_id_idx ON plp_runtime.documents (convex_id)",
   "CREATE INDEX IF NOT EXISTS plp_runtime_documents_payload_idx ON plp_runtime.documents USING gin (payload jsonb_path_ops)",
   "CREATE INDEX IF NOT EXISTS plp_runtime_documents_order_idx ON plp_runtime.documents (collection_name, creation_time_ms, convex_id)",
