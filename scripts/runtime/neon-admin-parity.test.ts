@@ -102,3 +102,24 @@ describe("Neon runtime Admin parity", () => {
     expect(statements.some((query) => query.includes("plp_app.admin_access"))).toBe(true);
   });
 });
+
+describe("Neon Admin credential writes", () => {
+  it("keeps stored credentials when a login stamp patches an Admin read by id", async () => {
+    const { PostgresStore } = await import("../../supabase/runtime/postgres_store.ts");
+    const calls: { query: string; values: unknown[] }[] = [];
+    const sql: any = (parts: TemplateStringsArray, ...values: unknown[]) => {
+      calls.push({ query: Array.from(parts).join("?"), values });
+      return Promise.resolve([{ "?column?": 1 }]);
+    };
+    sql.json = (value: unknown) => value;
+    const store = new PostgresStore(sql, true);
+    // Admins read by id never carry passwordHash/salt/iterations (credentials stay in plp_app).
+    await store.replace("admins", {
+      _id: "admin-1", _creationTime: 1, username: "owner", label: "Owner", createdAt: 1, lastLoginAt: 2,
+    } as never);
+    const update = calls.find((call) => call.query.includes("update plp_app.admins"));
+    expect(update).toBeDefined();
+    expect(update!.values).not.toContain(undefined);
+    expect(update!.query).toMatch(/password_hash\s*=\s*coalesce\(/);
+  });
+});

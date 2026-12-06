@@ -35,6 +35,19 @@ describe("runtime storage", () => {
     );
   });
 
+  it("returns no image URL instead of failing reads when media is not configured", async () => {
+    const store = new MemoryStore();
+    store.load("_storage", { _id: ID, _creationTime: 1, size: 3, sha256: "x", contentType: "image/png" });
+    for (const missing of [{ mediaUrl: "", signingKey: "" }, { mediaUrl: "https://media.test", signingKey: "" }]) {
+      const storage = createStorage(store, missing);
+      expect(await storage.getUrl(ID)).toBeNull();
+      await expect(storage.generateUploadUrl()).rejects.toThrow();
+      await expect(
+        registerUpload(store, missing, { storageId: ID, exp: Date.now() + 60_000, sig: "", size: 1, sha256: "x", contentType: "image/png" }),
+      ).rejects.toThrow();
+    }
+  });
+
   it("issues expiring upload URLs and registers only correctly signed uploads", async () => {
     const store = new MemoryStore();
     const url = new URL(await createStorage(store, config).generateUploadUrl());

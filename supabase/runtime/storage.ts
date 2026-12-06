@@ -26,6 +26,8 @@ export function createStorage(store: Store, config: StorageConfig, fetcher: type
     `${config.mediaUrl}/${id}?sig=${await sign(config.signingKey, `get|${id}`)}`;
   const storage = {
     async getUrl(id: string) {
+      // Unconfigured media renders as "no image" instead of failing the whole query; writes stay strict.
+      if (!config.mediaUrl || !config.signingKey) return null;
       return (await store.get("_storage", id)) ? signedGet(id) : null;
     },
     async getMetadata(id: string) {

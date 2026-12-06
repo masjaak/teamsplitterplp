@@ -639,8 +639,10 @@ export class PostgresStore implements Store {
     }
     if (ADMIN_AUTH.has(table)) {
       if (table === "admins") {
-        const rows = await this.sql`update plp_app.admins set username=${doc.username}, password_hash=${doc.passwordHash}, salt=${doc.salt},
-          iterations=${doc.iterations}, label=${doc.label}, last_login_at_ms=${doc.lastLoginAt ?? null} where id=${doc._id} returning 1`;
+        // Admins read by id omit credentials, so a patch (e.g. the login stamp) must keep the stored ones.
+        const rows = await this.sql`update plp_app.admins set username=${doc.username}, password_hash=coalesce(${doc.passwordHash ?? null}, password_hash),
+          salt=coalesce(${doc.salt ?? null}, salt), iterations=coalesce(${doc.iterations ?? null}, iterations), label=${doc.label},
+          last_login_at_ms=${doc.lastLoginAt ?? null} where id=${doc._id} returning 1`;
         if (!rows.length) throw new Error(`Document ${doc._id} does not exist`);
       } else if (table === "adminAccess") {
         const rows = await this.sql`update plp_app.admin_access set clerk_user_id=${doc.clerkUserId ?? ""}, role=${doc.role}, status=${doc.status},
