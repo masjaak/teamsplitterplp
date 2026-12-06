@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite dev",
     "prebuild": "node scripts/vercel-build-environment.mjs",
-    "build": "vite build",
+    "build": "node scripts/runtime/build-neon.mjs && vite build",
     "build:production": "VERCEL_ENV=production VITE_PLP_RUNTIME_ENVIRONMENT=production VITE_PLP_BACKEND_SOURCE=${VITE_PLP_BACKEND_SOURCE:-supabase_prod_core} npm run build",
     "postbuild": "node scripts/trim-modulepreloads.mjs",
     "build:dev": "vite build --mode development",

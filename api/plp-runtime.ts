@@ -1,6 +1,5 @@
 import { createRuntimeNodeAdapter } from "../server/runtime_adapter.ts";
 import { runtimeDatabaseConfiguration } from "../server/runtime_config.ts";
-import { getNeonRuntime } from "../server/neon_runtime.ts";
 import process from "node:process";
 
 export default createRuntimeNodeAdapter({
@@ -15,5 +14,7 @@ export default createRuntimeNodeAdapter({
       return "Runtime JWT issuer is not configured.";
     return undefined;
   },
-  runtime: async (request) => (await getNeonRuntime()).handler(request),
+  // The bundle resolves convex/ extensionless imports that Node ESM cannot load directly.
+  runtime: async (request) =>
+    (await (await import("../server/neon_runtime.bundle.mjs")).getNeonRuntime()).handler(request),
 });

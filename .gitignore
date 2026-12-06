@@ -54,4 +54,5 @@ tests/visual-baseline/.current-*.png
 .env.convex.prod
 
 # Generated bundle (scripts/runtime/build.mjs)
+server/neon_runtime.bundle.mjs
 supabase/functions/plp-runtime/
