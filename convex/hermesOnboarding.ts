@@ -3,14 +3,16 @@ import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { constantTimeEqual } from "./hermesOps";
 import { applyMemberVerificationAction } from "./lib/profileVerificationActions";
-import { CANONICAL_NGOBROL_GROUP_ID, classifyMemberVerificationRow, hasCompleteVerificationSubmission } from "./lib/profileMembershipPolicy";
+import { CANONICAL_NGOBROL_GROUP_ID } from "./lib/profileMembershipPolicy";
 import { isPrivilegedClerkUser } from "./lib/profileMemberWorkflow";
-import { isEligibleMaritalStatus } from "../src/lib/onboarding-eligibility";
 import { requireHermesBridgeEnabled } from "./lib/runtimeEnvironment";
 import { HYGIENE_STATES, hygieneCaseValidator } from "./lib/hermesHygieneContract";
 import { backfillPhoneIndexBatch, findMembersByPhone, normalizePlpPhone } from "./lib/phoneIdentity";
+import { exportMemberCacheSnapshot } from "./lib/hermesMemberCache";
+import { eligibilityFor, memberProjection } from "./lib/hermesMemberProjection";
 
 export { normalizePlpPhone };
+export type { HermesMemberDecision } from "./lib/hermesMemberProjection";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -18,15 +20,6 @@ const AGENT_ID = "plp-hermes";
 const AUTH_ERROR = "Hermes onboarding ditolak.";
 const MAX_SCAN = 5_000;
 const MAX_SHORT = 160;
-
-export type HermesMemberDecision =
-  | "eligible"
-  | "not_eligible"
-  | "unknown"
-  | "manual_review"
-  | "rejected"
-  | "suspended"
-  | "duplicate_block";
 
 function clean(value: unknown, fallback = "") {
   return String(value ?? fallback)
@@ -43,69 +36,6 @@ function short(value: string | undefined, field: string) {
 
 function maskPhone(phone: string) {
   return `••••${phone.slice(-4)}`;
-}
-
-function eligibilityFor(row: {
-  maritalStatus?: string;
-  eligibilityAttestedAt?: number;
-}): HermesMemberDecision {
-  if (row.maritalStatus === "never_married") return "not_eligible";
-  if (isEligibleMaritalStatus(row.maritalStatus) && (row.eligibilityAttestedAt ?? 0) > 0) {
-    return "eligible";
-  }
-  return "unknown";
-}
-
-function accountDecision(row: {
-  memberStatus?: string;
-  moderationStatus?: string;
-  membershipDeactivatedAt?: number;
-  displayName?: string;
-  whatsappName?: string;
-  ingameNickname?: string;
-  mobileLegendId?: string;
-  mainRole?: string;
-  currentRank?: string;
-  province?: string;
-  cityOrRegency?: string;
-  reasonToJoin?: string;
-  cultureConsent?: boolean;
-  submittedAt?: number;
-  maritalStatus?: string;
-  eligibilityAttestedAt?: number;
-}): HermesMemberDecision {
-  if (row.membershipDeactivatedAt) return "suspended";
-  if (row.memberStatus === "rejected") return "rejected";
-  if (row.memberStatus === "banned" || row.moderationStatus === "blocked") return "suspended";
-  if (row.moderationStatus === "security_review") return "manual_review";
-  const eligibility = eligibilityFor(row);
-  if (eligibility === "not_eligible") return eligibility;
-  if (row.memberStatus !== "pending_review" && row.memberStatus !== "needs_review" && row.memberStatus !== "verified_member") {
-    return "manual_review";
-  }
-  if (!hasCompleteVerificationSubmission(row)) return "manual_review";
-  return eligibility;
-}
-
-function memberProjection(row: any, phoneNormalized: string) {
-  const classification = classifyMemberVerificationRow(row);
-  return {
-    profileId: String(row._id),
-    displayName: clean(row.displayName || row.whatsappName, "Member").slice(0, 100),
-    phoneNormalized,
-    mlbbId: row.mlbbId ?? row.mobileLegendId ?? null,
-    mlbbServer: row.mlbbServerId ?? row.mlbbServer ?? null,
-    memberStatus: row.memberStatus ?? null,
-    bucket: classification.bucket,
-    moderationStatus: row.moderationStatus ?? null,
-    maritalStatus: row.maritalStatus ?? null,
-    eligibilityAttestedAt: row.eligibilityAttestedAt ?? null,
-    eligibility: eligibilityFor(row),
-    accountDecision: accountDecision(row),
-    complete: hasCompleteVerificationSubmission(row),
-    alreadyJoined: row.alreadyJoinedCommunityGroup === "yes",
-    reconciliationState: row.whatsappReconciliationState ?? "WAITING_WHATSAPP_RECONCILIATION",
-  };
 }
 
 async function findMembers(ctx: any, phoneNormalized: string) {
@@ -148,6 +78,34 @@ export const lookupMember = action({
     const phoneNormalized = normalizePlpPhone(args.phone);
     if (!phoneNormalized) return { found: false, invalidPhone: true };
     return await ctx.runQuery(internal.hermesOnboarding._lookupMember, { phoneNormalized });
+  },
+});
+
+export const _exportMemberCache = internalQuery({
+  args: {},
+  handler: exportMemberCacheSnapshot,
+});
+
+export const exportMemberCache = action({
+  args: { secret: v.string() },
+  handler: async (ctx, args): Promise<unknown> => {
+    assertSecret(args.secret);
+    let complete = false;
+    let recordsInspected = 0;
+    // shortcut: one explicit sync backfills up to MAX_SCAN profiles; raise the bound after measured growth.
+    for (let batch = 0; batch < Math.ceil(MAX_SCAN / 500); batch += 1) {
+      const result = await ctx.runMutation(internal.hermesOnboarding._backfillPhoneIndex, {
+        limit: MAX_SCAN,
+      });
+      recordsInspected += result.processed;
+      if (result.done) {
+        complete = true;
+        break;
+      }
+      if (recordsInspected >= MAX_SCAN) break;
+    }
+    if (!complete) return { complete: false, recordsInspected, generatedAt: Date.now(), members: [] };
+    return await ctx.runQuery(internal.hermesOnboarding._exportMemberCache, {});
   },
 });
 

@@ -6,6 +6,7 @@ import { Outlet, useRouter } from "@tanstack/react-router";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { Toaster } from "sonner";
 import { PlpLoadingScreen, PlpSplash } from "../PlpLoadingScreen";
+import { RuntimeConnectionBanner } from "../RuntimeConnectionBanner";
 import { getConvexClient, getRuntimeClient, MISSING_CONVEX_URL_MESSAGE } from "@/lib/convex";
 import {
   isAdminPath,
@@ -108,6 +109,7 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   const prodCoreCutover =
     import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
     ["supabase_prod_core", "vercel_neon"].includes(import.meta.env.VITE_PLP_BACKEND_SOURCE as string);
+  const neonBackendSelected = import.meta.env.VITE_PLP_BACKEND_SOURCE === "vercel_neon";
   const vercelNeonRuntime =
     import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production" &&
     import.meta.env.VITE_PLP_BACKEND_SOURCE === "vercel_neon" &&
@@ -138,9 +140,14 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   // It must never mount disabled Convex subscriptions, including on production.
   const isSupabasePublicLandingRoute = pathname === "/";
   const isSupabaseAdminRecoveryRoute =
-    pathname === "/admin/recovery" ||
+    (pathname === "/admin/recovery" && !neonBackendSelected) ||
     // Recovery only when production admin cannot reach a matching PROD Supabase binding.
-    (prodCoreCutover && !vercelNeonRuntime && isAdminPath(pathname) && !isSupabaseAdminShell && !canonicalRuntime);
+    (prodCoreCutover &&
+      !neonBackendSelected &&
+      !vercelNeonRuntime &&
+      isAdminPath(pathname) &&
+      !isSupabaseAdminShell &&
+      !canonicalRuntime);
   // Recovery scoped to the broken authenticated routes; public landing stays unchanged.
   const isSupabaseMemberCoreRoute =
     supabaseMemberRuntime &&
@@ -378,6 +385,7 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   );
   const appContent = (
     <>
+      <RuntimeConnectionBanner />
       {hydrationPhase !== "public" && bootState === "initial_splash" && <PlpSplash />}
       {hydrationPhase !== "public" &&
         (bootState === "clerk_loading" || bootState === "clerk_slow") && (

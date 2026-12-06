@@ -21,7 +21,7 @@ describe("PlpRuntimeClient (ConvexReactClient-compatible)", () => {
     expect(resolveRuntimeEndpoint("https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime"))
       .toBe("https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime");
   });
-  it("opens a quota circuit on HTTP 402, suppresses repeat calls, and recovers on a controlled probe", async () => {
+  it("opens a quota circuit on HTTP 402 and recovers only after an explicit retry", async () => {
     vi.useFakeTimers();
     try {
       let restricted = true;
@@ -36,7 +36,10 @@ describe("PlpRuntimeClient (ConvexReactClient-compatible)", () => {
       expect(fetcher).toHaveBeenCalledTimes(1);
       restricted = false;
       await vi.advanceTimersByTimeAsync(60_000);
-      await expect(client.query(anyApi.a.mine)).resolves.toBe(7);
+      await expect(client.query(anyApi.a.mine)).rejects.toThrow(/temporarily unavailable/i);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      await client.retryConnection();
+      expect(client.runtimeStatus()).toBe("healthy");
       expect(fetcher).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
@@ -311,5 +314,81 @@ describe("write dependency egress guard", () => {
     client.clearAuth();
     await flush();
     expect(calls).toEqual(["a:unknown", "a:wild", "a:known"]);
+  });
+});
+
+describe("runtime connection status", () => {
+  it("opens the 402 breaker without background requests and recovers only on an explicit retry", async () => {
+    let blocked = true;
+    const fetcher = vi.fn(async () => blocked
+      ? new Response("quota", { status: 402 })
+      : new Response(JSON.stringify({ status: "success", value: 7 }), { status: 200 }));
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const states: string[] = [];
+    client.subscribeToRuntimeStatus((status) => states.push(status));
+    const watch = client.watchQuery(anyApi.a.profile as never, {});
+    watch.onUpdate(() => {});
+
+    await flush();
+    expect(client.runtimeStatus()).toBe("quota_blocked");
+    const callsAtOpen = fetcher.mock.calls.length;
+    client.invalidate();
+    await flush();
+    expect(fetcher).toHaveBeenCalledTimes(callsAtOpen);
+
+    blocked = false;
+    await client.retryConnection();
+    await flush();
+    expect(client.runtimeStatus()).toBe("healthy");
+    expect(fetcher).toHaveBeenCalledTimes(callsAtOpen + 1);
+    expect(states).toContain("quota_blocked");
+    expect(states.at(-1)).toBe("healthy");
+  });
+
+  it("keeps an unresolved query unresolved on 402 so auth guards do not treat it as absent", async () => {
+    const client = new PlpRuntimeClient("https://rt.test", "pk", {
+      fetcher: vi.fn(async () => new Response("quota", { status: 402 })) as unknown as typeof fetch,
+    });
+    const watch = client.watchQuery(anyApi.profiles.getMyProfile as never, { clerkUserId: "u1" });
+    watch.onUpdate(() => {});
+    await flush();
+
+    expect(client.runtimeStatus()).toBe("quota_blocked");
+    expect(watch.localQueryResult()).toBeUndefined();
+  });
+
+  it("reports ordinary transport failures as degraded and successful requests as healthy", async () => {
+    let status = 503;
+    const client = new PlpRuntimeClient("https://rt.test", "pk", {
+      fetcher: vi.fn(async () => status === 503
+        ? new Response("unavailable", { status })
+        : new Response(JSON.stringify({ status: "success", value: 1 }), { status: 200 })) as unknown as typeof fetch,
+      retryDelayMs: 0,
+    });
+
+    await expect(client.query(anyApi.a.profile as never, {})).rejects.toThrow();
+    expect(client.runtimeStatus()).toBe("degraded");
+    status = 200;
+    await client.query(anyApi.a.profile as never, {});
+    expect(client.runtimeStatus()).toBe("healthy");
+  });
+
+  it("opens the quota breaker if a transient query retry returns HTTP 402", async () => {
+    let attempts = 0;
+    const fetcher = vi.fn(async () => {
+      attempts += 1;
+      return new Response("unavailable", { status: attempts === 1 ? 503 : 402 });
+    });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", {
+      fetcher: fetcher as unknown as typeof fetch,
+      retryDelayMs: 0,
+    });
+
+    await expect(client.query(anyApi.a.profile as never, {})).rejects.toThrow();
+
+    expect(client.runtimeStatus()).toBe("quota_blocked");
+    const callsAtOpen = fetcher.mock.calls.length;
+    await expect(client.query(anyApi.a.profile as never, {})).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledTimes(callsAtOpen);
   });
 });

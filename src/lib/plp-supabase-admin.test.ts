@@ -25,6 +25,19 @@ const env = {
 };
 
 describe("canonical Admin Supabase runtime", () => {
+  it("keeps Vercel Neon Admin routes off the Supabase Admin function", () => {
+    const neon = {
+      ...env,
+      VITE_PLP_RUNTIME_ENVIRONMENT: "production",
+      VITE_PLP_BACKEND_SOURCE: "vercel_neon",
+      VITE_PLP_RUNTIME_URL: "/api/plp-runtime",
+      VITE_SUPABASE_URL: "https://suvtgnqkjbafvaqcnpes.supabase.co",
+    };
+
+    expect(isSupabaseAdminRuntime(neon)).toBe(false);
+    expect(isSupabaseAdminShellRuntime(neon, "/admin")).toBe(false);
+  });
+
   it("mounts every canonical admin path on DEV and PROD Supabase runtimes, never recovery", () => {
     const production = {
       ...env,

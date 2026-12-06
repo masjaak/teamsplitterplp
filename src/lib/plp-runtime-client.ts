@@ -4,6 +4,8 @@ import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 
 type Result = { ok: true; value: unknown } | { ok: false; error: Error };
+export type RuntimeStatus = "healthy" | "degraded" | "quota_blocked";
+class RuntimeConnectionError extends Error {}
 type Watch = {
   name: string;
   args: unknown;
@@ -39,8 +41,10 @@ export class PlpRuntimeClient {
   private tableDelayMs: number;
   private changedTables = new Set<string>();
   private tableTimer: ReturnType<typeof setTimeout> | null = null;
-  private quotaBlockedUntil = 0;
-  private quotaProbeInFlight = false;
+  private quotaBlocked = false;
+  private lastQuery: { name: string; args: unknown } | undefined;
+  private status: RuntimeStatus = "healthy";
+  private statusListeners = new Set<(status: RuntimeStatus) => void>();
 
   constructor(
     private endpoint: string,
@@ -62,29 +66,30 @@ export class PlpRuntimeClient {
     args: unknown,
     meta?: { tables?: string[]; writtenTables?: string[] },
   ): Promise<unknown> {
-    const probing = this.quotaBlockedUntil > 0 && Date.now() >= this.quotaBlockedUntil && kind === "query";
-    if (this.quotaBlockedUntil > 0 && (!probing || this.quotaProbeInFlight)) {
-      throw new ConvexError("Service temporarily unavailable: Supabase egress quota exceeded.");
-    }
-    if (probing) this.quotaProbeInFlight = true;
-    try {
+    if (kind === "query") this.lastQuery = { name, args: args ?? {} };
+    if (this.quotaBlocked)
+      throw new RuntimeConnectionError(
+        "Service temporarily unavailable due to database quota limits.",
+      );
     const token = this.fetchToken
       ? await this.fetchToken({ forceRefreshToken: false }).catch(() => null)
       : null;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (this.publishableKey) headers.apikey = this.publishableKey;
     if (token) headers.Authorization = `Bearer ${token}`;
-    const send = () =>
-      this.fetcher(this.endpoint, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ kind, path: name, args: args ?? {} }),
-      });
+    const send = async () => {
+      try {
+        return await this.fetcher(this.endpoint, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ kind, path: name, args: args ?? {} }),
+        });
+      } catch {
+        this.setRuntimeStatus("degraded");
+        throw new RuntimeConnectionError("Runtime connection failed.");
+      }
+    };
     let response = await send();
-    if (response.status === 402) {
-      this.quotaBlockedUntil = Date.now() + 60_000;
-      throw new ConvexError("Service temporarily unavailable: Supabase egress quota exceeded.");
-    }
     // Cold Edge instances can hit the platform compute limit (546); queries are read-only, so retry them.
     for (
       let attempt = 1;
@@ -94,6 +99,18 @@ export class PlpRuntimeClient {
       await new Promise((resolve) => setTimeout(resolve, this.retryDelayMs * attempt));
       response = await send();
     }
+    if (response.status === 402) {
+      this.quotaBlocked = true;
+      this.setRuntimeStatus("quota_blocked");
+      throw new RuntimeConnectionError(
+        "Service temporarily unavailable due to database quota limits.",
+      );
+    }
+    if (!response.ok) {
+      this.setRuntimeStatus("degraded");
+      throw new RuntimeConnectionError(`Runtime request failed with HTTP ${response.status}.`);
+    }
+    this.setRuntimeStatus("healthy");
     const body = (await response
       .json()
       .catch(() => ({ status: "error", errorMessage: "Server Error" }))) as {
@@ -105,25 +122,18 @@ export class PlpRuntimeClient {
       writtenTables?: string[];
     };
     if (body.status === "success") {
-      if (probing) {
-        this.quotaBlockedUntil = 0;
-        queueMicrotask(() => this.invalidate());
-      }
       if (meta) {
         meta.tables = body.tables;
-        if (Array.isArray(body.writtenTables) && body.writtenTables.every((table) => typeof table === "string"))
+        if (
+          Array.isArray(body.writtenTables) &&
+          body.writtenTables.every((table) => typeof table === "string")
+        )
           meta.writtenTables = body.writtenTables;
       }
       return body.value ?? null;
     }
     if (body.errorData !== undefined) throw new ConvexError(body.errorData as never);
     throw new Error(body.errorMessage ?? "Server Error");
-    } catch (error) {
-      if (probing && this.quotaBlockedUntil > 0) this.quotaBlockedUntil = Date.now() + 60_000;
-      throw error;
-    } finally {
-      if (probing) this.quotaProbeInFlight = false;
-    }
   }
 
   private refresh(watch: Watch): Promise<void> {
@@ -144,6 +154,10 @@ export class PlpRuntimeClient {
         if (watch.stale) {
           watch.stale = false;
           return this.refresh(watch);
+        }
+        if (!result.ok && result.error instanceof RuntimeConnectionError) {
+          for (const listener of [...watch.listeners]) listener();
+          return;
         }
         // A transient server failure keeps the last good value: throwing would send the route to
         // its error boundary and wipe in-progress forms. Domain errors (ConvexError) still surface.
@@ -168,7 +182,12 @@ export class PlpRuntimeClient {
       this.changedTables = new Set();
       this.tableTimer = null;
       for (const watch of this.watches.values()) {
-        if (changed.has("*") || watch.inFlight || !watch.tables || watch.tables.some((t) => t === "*" || changed.has(t)))
+        if (
+          changed.has("*") ||
+          watch.inFlight ||
+          !watch.tables ||
+          watch.tables.some((t) => t === "*" || changed.has(t))
+        )
           void this.refresh(watch);
       }
     }, this.tableDelayMs);
@@ -218,7 +237,11 @@ export class PlpRuntimeClient {
       const changed = new Set(meta.writtenTables);
       for (const watch of this.watches.values()) {
         // In-flight reads may not yet know their dependencies. Fail open on unknown metadata.
-        if (watch.inFlight || !watch.tables || watch.tables.some((t) => t === "*" || changed.has(t)))
+        if (
+          watch.inFlight ||
+          !watch.tables ||
+          watch.tables.some((t) => t === "*" || changed.has(t))
+        )
           void this.refresh(watch);
       }
     }
@@ -257,6 +280,41 @@ export class PlpRuntimeClient {
 
   connectionState() {
     return CONNECTED;
+  }
+
+  runtimeStatus() {
+    return this.status;
+  }
+
+  subscribeToRuntimeStatus(listener: (status: RuntimeStatus) => void) {
+    this.statusListeners.add(listener);
+    listener(this.status);
+    return () => {
+      this.statusListeners.delete(listener);
+    };
+  }
+
+  async retryConnection() {
+    if (this.quotaBlocked) {
+      this.quotaBlocked = false;
+      this.setRuntimeStatus("degraded");
+    }
+    const watches = [...this.watches.values()];
+    if (watches.length > 0) {
+      await Promise.all(watches.map((watch) => this.refresh(watch)));
+    } else if (this.lastQuery) {
+      try {
+        await this.call("query", this.lastQuery.name, this.lastQuery.args);
+      } catch {
+        // The status banner reports whether the explicit probe recovered.
+      }
+    }
+  }
+
+  private setRuntimeStatus(status: RuntimeStatus) {
+    if (this.status === status) return;
+    this.status = status;
+    for (const listener of [...this.statusListeners]) listener(status);
   }
 
   subscribeToConnectionState() {

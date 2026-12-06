@@ -317,6 +317,38 @@ describe("Hermes onboarding contract", () => {
     expect(missing).toEqual({ found: false, phoneNormalized: "628999999999" });
   });
 
+  it("exports a complete local member-cache snapshot only when the worker secret matches", async () => {
+    const t = createTest();
+    const profileId = await seedProfile(t, "08123456789", "CacheOne");
+    await seedProfile(t, "+628123456789", "CacheDuplicate");
+    const previousSecret = process.env.HERMES_HEARTBEAT_SECRET;
+    process.env.HERMES_HEARTBEAT_SECRET = SECRET;
+    try {
+      await expect(t.action(anyApi.hermesOnboarding.exportMemberCache, { secret: "wrong" })).rejects.toThrow();
+      await expect(
+        t.action(anyApi.hermesOnboarding.exportMemberCache, { secret: SECRET }),
+      ).resolves.toMatchObject({
+        complete: true,
+        members: [
+          {
+            phoneNormalized: "628123456789",
+            lookup: {
+              found: true,
+              duplicate: true,
+              member: { phoneNormalized: "628123456789" },
+            },
+          },
+        ],
+      });
+      await expect(t.run((ctx) => ctx.db.get(profileId))).resolves.toMatchObject({
+        whatsappPhoneNormalized: "628123456789",
+      });
+    } finally {
+      if (previousSecret === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
+      else process.env.HERMES_HEARTBEAT_SECRET = previousSecret;
+    }
+  });
+
   it("keeps whatsappPhoneNormalized synced when whatsappName is updated via approval patch", () => {
     const patch = buildProfileUpdateApprovalPatch({
       request: { proposedChanges: { whatsappName: "0811-2233-4455" } },

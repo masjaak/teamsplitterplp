@@ -53,7 +53,7 @@ describe("Tournament V2 capacity editing", () => {
         expectedRevision: 7,
       }),
     );
-    expect(screen.getByText(/10 main registrants/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/10 main registrants/)).toBeTruthy());
     expect(screen.getByText(/4 menunggu/)).toBeTruthy();
     expect(screen.getByText(/disetujui lagi sebelum roster lock/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Konfirmasi perubahan kapasitas" }));

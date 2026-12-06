@@ -1,11 +1,66 @@
 # HANDOFF_CURRENT.md
 
+## P0 recovery implementation status (2026-12-06)
+
+Status: candidate code is ready for review. The live Neon cutover remains blocked until production data is imported and the pooled Neon URL is available.
+
+- The Neon runtime route uses the registered Convex-compatible Admin handlers. The parity test covers Admin login and access, settings, member verification, manual approval, profile updates, member claims, squad review, tournament stage activation, matchday scheduling, score edits, broadcast selection, and audit logs.
+- Startup DDL creates the document store, Admin credential and session tables, settings stores, and their lookup indexes idempotently. The bootstrap helper creates one superadmin only when no Admin account exists.
+- The browser runtime exposes `healthy`, `degraded`, and `quota_blocked` status. It keeps watched queries unresolved after transport failures, holds the 402 breaker until an explicit retry, and does not issue network retries while the breaker is open.
+- Neon builds route `/admin/recovery` to the canonical member verification route. The recovery alias no longer intercepts Neon Admin traffic.
+- The Hermes bridge stores group messages, member cache records, and heartbeat state in `~/.hermes/hermes.db`. The scheduled summary reads messages from that database, writes summary outcomes to the local ledger, and removes messages older than 48 hours after a completed summary. Run the member-cache sync command only after the initial data import and after Admin approvals.
+- Supabase compatibility remains for staging and older builds. Production Admin calls use Neon only when Vercel selects `VITE_PLP_BACKEND_SOURCE=vercel_neon` and `VITE_PLP_RUNTIME_URL=/api/plp-runtime`.
+- The PLP worktree has no Neon endpoint or imported production dataset. I did not change Vercel environment variables or deploy. The existing local Hermes checkout also contains unrelated uncommitted changes, so keep its new local files out of the PLP commit.
+
+### Neon production setup
+
+1. Import the production PLP data into Neon and verify profiles, squads, tournaments, Admin accounts, and audit history before routing production traffic.
+2. From the canonical PLP checkout, confirm the Vercel project and team from `docs/architecture/admin-contracts.md`. Add these production environment variables in that project:
+
+   - `RUNTIME_DATABASE_URL`: the pooled Neon connection string. Keep this server-only.
+   - `PLP_CLERK_JWT_ISSUER`: the production Clerk JWT issuer. Keep this server-only.
+   - `VITE_PLP_RUNTIME_URL`: `/api/plp-runtime`.
+   - `VITE_PLP_BACKEND_SOURCE`: `vercel_neon`.
+   - `VITE_PLP_RUNTIME_ENVIRONMENT`: `production`.
+   - `VITE_PLP_CONVEX_RUNTIME`: `enabled`.
+
+   Run these commands from the linked canonical project and confirm the team and project before entering values:
+
+   ```sh
+   vercel env add RUNTIME_DATABASE_URL production
+   vercel env add PLP_CLERK_JWT_ISSUER production
+   vercel env add VITE_PLP_RUNTIME_URL production
+   vercel env add VITE_PLP_BACKEND_SOURCE production
+   vercel env add VITE_PLP_RUNTIME_ENVIRONMENT production
+   vercel env add VITE_PLP_CONVEX_RUNTIME production
+   ```
+
+   Enter the pooled Neon URL for `RUNTIME_DATABASE_URL`, the issuer for `PLP_CLERK_JWT_ISSUER`, `/api/plp-runtime` for `VITE_PLP_RUNTIME_URL`, `vercel_neon` for `VITE_PLP_BACKEND_SOURCE`, `production` for `VITE_PLP_RUNTIME_ENVIRONMENT`, and `enabled` for `VITE_PLP_CONVEX_RUNTIME`. Paste secret values at the CLI prompt. Do not put database credentials in `VITE_` variables or repository files.
+3. If the imported database has no Admin accounts, set `RUNTIME_DATABASE_URL`, `NEON_BOOTSTRAP_ADMIN_USERNAME`, and `NEON_BOOTSTRAP_ADMIN_PASSWORD` in a secure local shell. Run `node scripts/bootstrap-neon-admin.mjs` once. The script creates the owner account only when `plp_app.admins` is empty. Use the imported owner account when Admin rows already exist.
+4. Validate the selected runtime before deploying:
+
+   ```sh
+   RELEASE_SCOPE=ADMIN_FEATURE_FIX \
+   VITE_PLP_RUNTIME_URL=/api/plp-runtime \
+   VITE_PLP_BACKEND_SOURCE=vercel_neon \
+   VITE_PLP_CONVEX_RUNTIME=enabled \
+   npm run release:check
+   ```
+
+5. Deploy only after the imported data, owner login, Admin workflows, and release gate pass. This task does not authorize production deployment.
+
+### Hermes local setup
+
+1. Set `HERMES_CONVEX_URL` to `https://pakloginpak.web.id/api/plp-runtime` and set `HERMES_HEARTBEAT_SECRET` from the configured secret store.
+2. Run `node scripts/whatsapp-bridge/plp_member_cache_sync.mjs` from the Hermes agent checkout after the initial PLP data import. Run it again after an Admin approval. The sync action backfills the normalized phone index before it exports the complete cache. It refuses an incomplete snapshot and preserves the previous cache.
+3. Keep the Hermes agent on the Node version supported by its `.nvmrc`. Node reports `node:sqlite` as experimental, so verify the SQLite bridge test after Node upgrades.
+
 ## P0 Supabase egress emergency runtime cutover — CANDIDATE / CUTOVER BLOCKED (2026-12-05)
 - Starting PROD runtime v34 on branch 6e8550c. Supabase organization Usage page showed services restricted until 04 Jan 2027 and uncached egress 11.87 GB / 5 GB included for 04 Dec to 04 Jan, cached egress 0.00 GB. 04 Dec all projects: Shared Pooler 11.022 GB (99.7%), Functions 21.146 MB, Realtime 9.609 MB, PostgREST 324.558 KB. PROD: pooler 7.331 GB, Functions 20.536 MB, Realtime 9.609 MB, PostgREST 313.743 KB. DEV: pooler 3.691 GB, Functions 624.425 KB, PostgREST 10.814 KB.
 - Previous-cycle daily peaks: 30 Nov all-project egress 40.3 GB; PROD pooler 38.355 GB, DEV pooler 1.46 GB. PROD pooler 01 Dec 6.405 GB, 02 Dec 7.7 GB, 03 Dec 8.35 GB. These are daily chart values, not a prior-cycle aggregate.
 - pg_stat_statements is cumulative since Nov 17: full collection scan 833,173 calls / 348,777,272 rows / 112.42 ms mean; containment 18,035 / 11,377,297 / 14.49 ms; ordered query 5,080 / 5,791,992 / 345.47 ms; another containment query 927,729 / 4,674,839 / 0.89 ms. Two samples 56 seconds apart showed zero delta for those query ids while the service was restricted. This is not a representative workload delta.
 - Existing 6e8550c already provides SQL filter/count/order/keyset pushdown, normalized Hermes phone lookup, presence throttling, and quota 402 circuit breaker. Candidate code adds a shared Web Request runtime handler, Vercel Node /api/plp-runtime adapter, pooled postgres max=1, cold-start Neon schema/index creation, writable Neon Admin session storage, initial superadmin bootstrap CLI, reversible VITE_PLP_RUNTIME_URL, landing runtime routing, and query/row/payload/response metrics. Targeted 9 suites: 76/76 PASS; typecheck PASS; local Vercel build PASS. Vercel Build Output confirmed only api/plp-runtime.func is exposed. Local Vercel POST with no DB URL returned HTTP 503 and the configuration envelope.
-- Admin sign-in uses the existing auth.login runtime action. Neon bootstrap creates a superadmin with PBKDF2 credentials and access; auth-session table writes are enabled only for the Neon serverless adapter. Supabase runtime keeps admin auth storage read-only. Matchday/result Admin mutations remain in the existing runtime handlers. The existing plp-admin RPC-only operations outside this runtime are not migrated.
+- Admin sign-in uses the existing auth.login runtime action. Neon bootstrap creates a superadmin with PBKDF2 credentials and access; auth-session table writes are enabled only for the Neon serverless adapter. Supabase runtime keeps admin auth storage read-only. Matchday/result Admin mutations remain in the existing runtime handlers. This 2026-12-05 checkpoint did not yet migrate the remaining plp-admin RPC-only operations.
 - **Live cutover not performed.** Canonical Vercel production environment was rechecked and has no RUNTIME_DATABASE_URL or VITE_PLP_RUNTIME_URL. No Neon endpoint or imported production dataset is available in this session. A fresh empty Neon database would lose profiles, squads, tournaments, audit history, and current admin accounts unless migrated. Do not set production VITE_PLP_RUNTIME_URL or deploy this candidate until a Neon pooled URL, data migration, and first-admin bootstrap are ready.
 - After provisioning: set server-only RUNTIME_DATABASE_URL to Neon's pooled endpoint, server-only PLP_CLERK_JWT_ISSUER, and existing media/scheduler secrets if used; set public VITE_PLP_RUNTIME_URL=/api/plp-runtime, VITE_PLP_BACKEND_SOURCE=vercel_neon, VITE_PLP_RUNTIME_ENVIRONMENT=production. Run scripts/bootstrap-neon-admin.mjs once with NEON_BOOTSTRAP_ADMIN_USERNAME/PASSWORD while Neon has zero Admin rows. Hermes endpoint becomes https://pakloginpak.web.id/api/plp-runtime with the existing service-side POST envelopes for hermesOnboarding:lookupMember and hermesOps:heartbeat.
 - Cost check: Neon Free currently includes 5 GB egress/month, while Supabase PROD pooler alone reached 38.355 GB in one day in the prior cycle and 7.331 GB on 04 Dec. At comparable traffic, the requested <4 GB per cycle goal needs far more reduction than 80%; no post-cutover usage or zero-cost claim is verified.

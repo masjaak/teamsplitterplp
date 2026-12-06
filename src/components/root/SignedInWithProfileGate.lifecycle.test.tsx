@@ -38,6 +38,7 @@ beforeEach(() => {
   };
   h.loaded = true;
   h.router.state.location.pathname = "/home";
+  h.router.navigate.mockReset().mockResolvedValue(undefined);
   h.seen.mockReset().mockResolvedValue(null);
 });
 afterEach(cleanup);
@@ -78,5 +79,11 @@ describe("member seen tracking transitions", () => {
     h.router.state.location.pathname = path;
     render(<SignedInWithProfileGate />);
     expect(h.seen).not.toHaveBeenCalled();
+  });
+
+  it("does not redirect an authenticated member while the profile query is unresolved", () => {
+    render(<SignedInWithProfileGate />);
+
+    expect(h.router.navigate).not.toHaveBeenCalled();
   });
 });

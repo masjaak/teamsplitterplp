@@ -122,8 +122,27 @@ describe("Vercel build environment contract", () => {
       ...base,
       VITE_PLP_RUNTIME_URL: "/api/plp-runtime",
       VITE_PLP_BACKEND_SOURCE: "vercel_neon",
+      VITE_PLP_CONVEX_RUNTIME: "enabled",
     }).backend).toBe("vercel_neon");
     expect(() => validateVercelBuildEnvironment({ ...base, VITE_PLP_RUNTIME_URL: "https://attacker.example/api/plp-runtime" })).toThrow();
+  });
+
+  it("accepts the Neon runtime without Supabase production bindings", () => {
+    const neon = {
+      VERCEL_ENV: "production",
+      VITE_PLP_RUNTIME_ENVIRONMENT: "production",
+      VITE_PLP_RUNTIME_URL: "/api/plp-runtime",
+      VITE_PLP_BACKEND_SOURCE: "vercel_neon",
+      VITE_PLP_CONVEX_RUNTIME: "enabled",
+      VITE_CLERK_PUBLISHABLE_KEY: "pk_live_neon_build_fixture",
+    };
+    expect(validateVercelBuildEnvironment(neon)).toEqual({
+      environment: "production",
+      backend: "vercel_neon",
+    });
+    expect(() =>
+      validateVercelBuildEnvironment({ ...neon, VITE_PLP_CONVEX_RUNTIME: undefined }),
+    ).toThrow("Production runtime or Clerk bindings are invalid.");
   });
 
   it("does not impose Vercel deployment bindings on local build and smoke modes", () => {

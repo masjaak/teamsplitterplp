@@ -96,14 +96,21 @@ export function validateVercelBuildEnvironment(env = process.env) {
         ? "Production Vercel serverless runtime requires VITE_PLP_BACKEND_SOURCE=vercel_neon."
         : "Production Vercel builds must use Supabase PROD core.");
     }
-    const origin = exactHttpsOrigin(env.VITE_SUPABASE_URL, "VITE_SUPABASE_URL");
     if (
       env.VITE_PLP_RUNTIME_ENVIRONMENT !== "production" ||
-      origin.origin !== PRODUCTION_SUPABASE_URL ||
-      !PUBLIC_SUPABASE_KEY.test(env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "") ||
-      !/^pk_live_[A-Za-z0-9_-]+$/.test(env.VITE_CLERK_PUBLISHABLE_KEY ?? "")
+      !/^pk_live_[A-Za-z0-9_-]+$/.test(env.VITE_CLERK_PUBLISHABLE_KEY ?? "") ||
+      (serverlessRuntime && env.VITE_PLP_CONVEX_RUNTIME !== "enabled")
     ) {
-      throw new Error("Production Supabase+Clerk core bindings are invalid.");
+      throw new Error("Production runtime or Clerk bindings are invalid.");
+    }
+    if (!serverlessRuntime) {
+      const origin = exactHttpsOrigin(env.VITE_SUPABASE_URL, "VITE_SUPABASE_URL");
+      if (
+        origin.origin !== PRODUCTION_SUPABASE_URL ||
+        !PUBLIC_SUPABASE_KEY.test(env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "")
+      ) {
+        throw new Error("Production Supabase+Clerk core bindings are invalid.");
+      }
     }
     return { environment: "production", backend: env.VITE_PLP_BACKEND_SOURCE };
   }
