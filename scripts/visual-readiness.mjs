@@ -1,4 +1,20 @@
-// Serialized into the browser by Playwright; no module-local dependencies.
+export async function waitForPreviewReady(url, preview) {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    if (preview.exitCode !== null || preview.signalCode !== null) {
+      throw new Error(`preview exited before ready (${preview.exitCode ?? preview.signalCode})`);
+    }
+    try {
+      const response = await fetch(url);
+      if (response.ok) return;
+    } catch {
+      // Preview is still starting.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`preview did not become ready: ${url}`);
+}
+
+// Playwright serializes these functions into the browser, so keep them self-contained.
 export async function visibleImagesReady() {
   const images = Array.from(document.images).map(async (image) => {
     const rect = image.getBoundingClientRect();

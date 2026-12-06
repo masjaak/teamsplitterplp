@@ -3,9 +3,29 @@ import {
   landingContentReady,
   reducedMotionHallReady,
   visibleImagesReady,
+  waitForPreviewReady,
 } from "./visual-readiness.mjs";
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("retries a cold preview until it returns a successful response", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true });
+  vi.stubGlobal("fetch", fetcher);
+
+  await waitForPreviewReady("http://127.0.0.1:4173/", { exitCode: null, signalCode: null });
+
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("stops waiting when the preview process exits", async () => {
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+
+  await expect(
+    waitForPreviewReady("http://127.0.0.1:4173/", { exitCode: 1, signalCode: null }),
+  ).rejects.toThrow("preview exited before ready (1)");
+  expect(fetcher).not.toHaveBeenCalled();
+});
 
 it("waits for decoded visible images while ignoring pending images outside the screenshot", async () => {
   vi.stubGlobal("window", { innerHeight: 1000, innerWidth: 1440 });

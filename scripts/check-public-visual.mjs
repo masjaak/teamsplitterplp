@@ -5,12 +5,12 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { inflateSync } from "node:zlib";
-import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import {
   landingContentReady,
   reducedMotionHallReady,
   visibleImagesReady,
+  waitForPreviewReady,
 } from "./visual-readiness.mjs";
 
 const contract = JSON.parse(readFileSync(resolve(process.cwd(), "release-contract.json"), "utf8"));
@@ -28,19 +28,6 @@ function getFreePort() {
       server.close(() => resolvePort(port));
     });
   });
-}
-
-async function waitFor(url) {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {
-      // Preview is still starting.
-    }
-    await delay(200);
-  }
-  throw new Error(`preview did not become ready: ${url}`);
 }
 
 function paeth(a, b, c) {
@@ -251,26 +238,27 @@ async function checkResponsiveLayout(page, width) {
 async function main() {
   mkdirSync(baselineRoot, { recursive: true });
   let preview;
-  let baseUrl = process.env.PLP_VISUAL_BASE_URL;
-  if (!baseUrl) {
-    const port = await getFreePort();
-    preview = spawn(
-      "npm",
-      ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(port)],
-      {
-        cwd: process.cwd(),
-        stdio: "ignore",
-      },
-    );
-    baseUrl = `http://127.0.0.1:${port}`;
-    await waitFor(`${baseUrl}/`);
-  }
-  const browser = await chromium.launch({ executablePath: chromePath });
-  const context = await browser.newContext({ baseURL: baseUrl });
-  await context.setExtraHTTPHeaders({ "x-plp-visual-contract": "1" });
-  const page = await context.newPage();
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  let browser;
   try {
+    let baseUrl = process.env.PLP_VISUAL_BASE_URL;
+    if (!baseUrl) {
+      const port = await getFreePort();
+      preview = spawn(
+        "npm",
+        ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(port)],
+        {
+          cwd: process.cwd(),
+          stdio: "ignore",
+        },
+      );
+      baseUrl = `http://127.0.0.1:${port}`;
+      await waitForPreviewReady(`${baseUrl}/`, preview);
+    }
+    browser = await chromium.launch({ executablePath: chromePath });
+    const context = await browser.newContext({ baseURL: baseUrl });
+    await context.setExtraHTTPHeaders({ "x-plp-visual-contract": "1" });
+    const page = await context.newPage();
+    await page.emulateMedia({ reducedMotion: "reduce" });
     for (const [name, viewport] of Object.entries({
       desktop: contract.visual.desktopViewport,
       mobile: contract.visual.mobileViewport,
@@ -300,8 +288,12 @@ async function main() {
       await checkResponsiveLayout(page, width);
     }
   } finally {
-    await browser.close();
-    if (preview) preview.kill("SIGTERM");
+    try {
+      if (browser) await browser.close();
+    } finally {
+      if (preview && preview.exitCode === null && preview.signalCode === null)
+        preview.kill("SIGTERM");
+    }
   }
 }
 
