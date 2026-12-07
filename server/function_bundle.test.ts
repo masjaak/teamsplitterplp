@@ -10,6 +10,7 @@ describe("Vercel function bundle", () => {
 
   for (const file of [
     "api/plp-runtime.ts",
+    "api/plp-scheduler.ts",
     "server/neon_runtime.ts",
     "supabase/runtime/request_handler.ts",
   ]) {

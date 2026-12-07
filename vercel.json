@@ -5,6 +5,16 @@
   "functions": {
     "api/plp-runtime.ts": {
       "maxDuration": 30
+    },
+    "api/plp-scheduler.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "plp-runtime-tick": {
+      "schedule": "*/15 * * * *",
+      "function": "api/plp-scheduler"
     }
   },
   "framework": "vite",
