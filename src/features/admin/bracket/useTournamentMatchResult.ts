@@ -23,6 +23,8 @@ export type ResultEditorMatch = {
   scoreB?: number;
   winnerParticipantId?: string;
   resultRevision?: number;
+  killDiffA?: number;
+  killDiffB?: number;
   scheduledAt?: number;
   scoreCapability?: {
     canEditScore: boolean;

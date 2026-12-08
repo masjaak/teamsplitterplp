@@ -202,13 +202,23 @@ async function playStage(t: T, stageId: Id<"tournamentStages">, strength: Map<st
       next.bracketSection === "grand_final" ||
       (strength.get(String(next.participantAId)) ?? 999) <= (strength.get(String(next.participantBId)) ?? 999);
     const wins = Math.ceil(next.bestOf / 2);
-    await t.mutation(api.tournaments.updateMatchResult, {
+    const result = await t.mutation(api.tournaments.updateMatchResult, {
       adminToken: ADMIN,
       matchId: next._id,
       scoreA: aWins ? wins : 0,
       scoreB: aWins ? 0 : wins,
       expectedResultRevision: next.resultRevision ?? 0,
     });
+    if (next.bracketSection === "round_robin" && !result.tournamentCompleted) {
+      // Squad Clash ranks group ties by Kill Diff; every group result carries one.
+      await t.mutation(api.tournaments.setMatchKillDiff, {
+        adminToken: ADMIN,
+        matchId: next._id,
+        killDiffA: aWins ? 5 : -5,
+        killDiffB: aWins ? -5 : 5,
+        expectedResultRevision: (next.resultRevision ?? 0) + 1,
+      });
+    }
   }
   throw new Error("match limit exceeded");
 }

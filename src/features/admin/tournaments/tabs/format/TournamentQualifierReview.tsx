@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Stage, TournamentData } from "../../model/types";
 import { participantName, move } from "./model";
+import { formatKillDiff } from "@/lib/kill-diff";
 
 export function TournamentQualifierReview({
   data,
@@ -69,23 +70,57 @@ export function TournamentQualifierReview({
                 ? `Top ${stage.config.advancement.topN} per group`
                 : `Top ${stage.config.advancement?.topN} overall`}
           </p>
+          {advancement.missingKillDiffMatches?.length > 0 && (
+            <p
+              role="alert"
+              className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+            >
+              Stage 2 tertahan: Kill Diff belum diisi untuk{" "}
+              {advancement.missingKillDiffMatches
+                .map(
+                  (match: any) =>
+                    `${match.group ? `Group ${match.group} ` : ""}M${match.matchNumber}`,
+                )
+                .join(", ")}
+              . Isi lewat Bracket Match, lalu Hitung Qualifier lagi.
+            </p>
+          )}
           {advancement.unresolvedParticipantIds.length > 0 && (
             <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              Manual resolution required. Pilih tepat {advancement.requiredQualifierCount}{" "}
-              qualifier.
+              Posisi masih seri setelah Poin → H2H → Kill Diff:{" "}
+              {advancement.standings
+                .filter((row: any) =>
+                  advancement.unresolvedParticipantIds.includes(row.participantId),
+                )
+                .map(
+                  (row: any) =>
+                    `${row.group ? `Group ${row.group} ` : ""}#${row.rank} ${row.displayName}`,
+                )
+                .join(", ")}
+              . Periksa Kill Diff atau pilih tepat {advancement.requiredQualifierCount} qualifier
+              secara manual.
             </p>
           )}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
                 <tr>
-                  {["", "Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map(
-                    (head) => (
-                      <th key={head} className="border-b border-[var(--line)] px-3 py-2">
-                        {head}
-                      </th>
-                    ),
-                  )}
+                  {[
+                    "",
+                    "Rank",
+                    "Participant",
+                    "Group",
+                    "P",
+                    "W",
+                    "L",
+                    "Points",
+                    "Game Diff",
+                    "Kill Diff",
+                  ].map((head) => (
+                    <th key={head} className="border-b border-[var(--line)] px-3 py-2">
+                      {head}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -107,6 +142,7 @@ export function TournamentQualifierReview({
                     <td className="px-3 py-2">{row.losses}</td>
                     <td className="px-3 py-2">{row.points}</td>
                     <td className="px-3 py-2">{row.scoreDiff}</td>
+                    <td className="px-3 py-2">{formatKillDiff(row.killDiff ?? 0)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -150,7 +186,10 @@ export function TournamentQualifierReview({
             </div>
           )}
           <div className="mt-4 flex justify-end">
-            <Button onClick={onConfirm} disabled={busy}>
+            <Button
+              onClick={onConfirm}
+              disabled={busy || advancement.missingKillDiffMatches?.length > 0}
+            >
               <Check /> Confirm Advancement
             </Button>
           </div>

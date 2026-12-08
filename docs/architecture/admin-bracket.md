@@ -221,3 +221,38 @@ needs a scheduled/conditional match, audits `tournament.match_broadcast.update`,
 schedule/score/participant field. Any reschedule (manual or auto) clears the flag and the Admin is
 told by toast. Public/member projections expose `broadcast: live | off_stream | unassigned`
 (`broadcastState`); off-stream matches remain fully official.
+
+## Kill Diff, group ranking and Stage 2 advancement (2026-12-08)
+
+Kill Diff is a per-match ranking statistic on finished round-robin matches:
+`tournamentMatches.killDiffA/killDiffB` (optional; absent = not entered, `0` is valid).
+`tournaments.setMatchKillDiff` saves it without touching score, winner, participants, schedule
+or broadcast. Server rules: both values or neither, integers, `A = −B`; `expectedResultRevision`
+required and bumped; a reason is required to change a stored value; audit
+`tournament.match.kill_diff`. Once the next stage has qualifiers or matches the shared
+`assertStandingsNotConsumed` guard rejects both Kill Diff and score corrections.
+
+Ranking (`rankRoundRobin`, owner decision 2026-12-08): points/wins → head-to-head only for a
+two-team tie → Kill Diff → Game Diff → game wins. Three or more tied teams skip head-to-head;
+it is not re-applied after Kill Diff splits them. Any surviving tie at ranks 1..topN or the
+qualification boundary is unresolved. Admin standings (`getAdmin`), public standings, qualifier
+preview and Round Robin champion all read matches through `rankMatchInput`.
+
+| State | Event | Result |
+| --- | --- | --- |
+| squad_v1 Stage 1 completed, any finished match lacks Kill Diff | previewAdvancement | `canAdvance=false`, `missingKillDiffMatches` |
+| same | confirmAdvancement (incl. manual qualifiers) | rejected, names the matches |
+| Kill Diff complete, ranks clear | previewAdvancement | qualifiers + `previewToken` |
+| score/Kill Diff changed after preview | confirmAdvancement with old token | rejected; recompute |
+| confirmed | applyStage (repeat) | idempotent; no duplicate matches |
+
+With `seedingMethod: "standings"` and per-group Top 2 the seed order is A1, B1, A2, B2 and
+`seedPositions(4)` seats SF1 = A1 vs B2, SF2 = B1 vs A2; winners fill the Final through
+`nextMatchKey`. `snake` reverses rank 2 (A1, B1, B2, A2) and would pair A1 vs A2, so it is
+unsuitable for a two-group crossover; `manual` uses the Admin's seed order verbatim.
+
+Bracket Match shows Kill Diff per match, Game Diff and Kill Diff standings columns and a
+next-step banner once Stage 1 completes. Tournament Management → Matches uses the same result
+mutations with result revision and a required correction reason, and points Kill Diff entry to
+Bracket Match. Tests: `squadClashKillDiff.integration.test.ts`, `tournament_management.test.ts`,
+`src/lib/kill-diff.test.ts`, `TournamentMatchResultEditor.test.tsx`.

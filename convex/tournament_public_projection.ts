@@ -7,6 +7,7 @@ import {
   listStageMatches,
   listStages,
   parseConfig,
+  rankMatchInput,
   registrationProjection,
   stageParticipantRows,
 } from "./tournament_api_db";
@@ -43,12 +44,7 @@ export async function computeStageStandings(ctx: DbCtx, tournamentId: any, stage
           (match: any) =>
             ids.has(String(match.participantAId)) && ids.has(String(match.participantBId)),
         )
-        .map((match: any) => ({
-          participantAId: String(match.participantAId),
-          participantBId: String(match.participantBId),
-          scoreA: match.scoreA,
-          scoreB: match.scoreB,
-        })),
+        .map(rankMatchInput),
       pointsWin: config.pointsWin,
       pointsLoss: config.pointsLoss,
       topN: Math.max(1, groupParticipants.length),

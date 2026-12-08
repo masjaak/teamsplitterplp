@@ -6,6 +6,7 @@ const harness = vi.hoisted(() => ({
   update: vi.fn(),
   correct: vi.fn(),
   previewCorrection: vi.fn(),
+  killDiff: vi.fn(),
   success: vi.fn(),
 }));
 
@@ -13,6 +14,7 @@ vi.mock("@/lib/tournaments", () => ({
   updateTournamentMatchResult: harness.update,
   correctTournamentMatchResult: harness.correct,
   previewTournamentMatchCorrection: harness.previewCorrection,
+  setTournamentMatchKillDiff: harness.killDiff,
 }));
 vi.mock("sonner", () => ({ toast: { success: harness.success } }));
 
@@ -49,6 +51,7 @@ beforeEach(() => {
   harness.update.mockReset().mockResolvedValue({});
   harness.correct.mockReset().mockResolvedValue({});
   harness.success.mockReset();
+  harness.killDiff.mockReset().mockResolvedValue({ updated: true });
   harness.previewCorrection.mockReset().mockResolvedValue({
     canApply: true,
     expectedRevision: 7,
@@ -63,6 +66,69 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("TournamentMatchResultEditor", () => {
+  const finishedGroupMatch = (overrides: Record<string, unknown> = {}) =>
+    match({
+      matchKey: "gB-m5",
+      bracketSection: "round_robin",
+      status: "finished",
+      bestOf: 1,
+      scoreA: 0,
+      scoreB: 1,
+      winnerParticipantId: "participant-b",
+      resultRevision: 4,
+      scoreCapability: { ...editableCapability, canEditScore: false, canCorrectScore: true },
+      ...overrides,
+    });
+  const groupProps = { names: { a: "BBM", b: "KBT1" }, history: [], open: true, onOpenChange: vi.fn() };
+
+  it("saves Kill Diff for a finished group match without touching the score", async () => {
+    render(<TournamentMatchResultEditor match={finishedGroupMatch() as never} {...groupProps} />);
+    fireEvent.change(screen.getByLabelText("Kill Diff BBM"), { target: { value: "+8" } });
+    fireEvent.change(screen.getByLabelText("Kill Diff KBT1"), { target: { value: "-7" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan Kill Diff" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/berlawanan/);
+    expect(harness.killDiff).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Kill Diff KBT1"), { target: { value: "−8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan Kill Diff" }));
+    await waitFor(() =>
+      expect(harness.killDiff).toHaveBeenCalledWith({
+        matchId: "match-1",
+        killDiffA: 8,
+        killDiffB: -8,
+        expectedResultRevision: 4,
+        reason: undefined,
+      }),
+    );
+    expect(harness.correct).not.toHaveBeenCalled();
+  });
+
+  it("shows the stored Kill Diff on reopen and requires a reason to change it", () => {
+    render(
+      <TournamentMatchResultEditor
+        match={finishedGroupMatch({ killDiffA: 0, killDiffB: 0 }) as never}
+        {...groupProps}
+      />,
+    );
+    expect((screen.getByLabelText("Kill Diff BBM") as HTMLInputElement).value).toBe("0");
+    expect((screen.getByLabelText("Kill Diff KBT1") as HTMLInputElement).value).toBe("0");
+    fireEvent.change(screen.getByLabelText("Kill Diff BBM"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Kill Diff KBT1"), { target: { value: "-2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan Kill Diff" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/Alasan koreksi/);
+    expect(harness.killDiff).not.toHaveBeenCalled();
+  });
+
+  it("hides Kill Diff for elimination matches", () => {
+    render(
+      <TournamentMatchResultEditor
+        match={finishedGroupMatch({ bracketSection: undefined }) as never}
+        {...groupProps}
+      />,
+    );
+    expect(screen.queryByLabelText("Kill Diff BBM")).toBeNull();
+  });
+
   it("discards a pending confirmation when a newer match result arrives", () => {
     const props = {
       names: { a: "Alpha", b: "Beta" },

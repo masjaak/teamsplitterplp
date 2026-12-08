@@ -428,6 +428,15 @@ describe("squad registration (squad_v1)", () => {
           scoreA: Math.ceil(next.bestOf / 2),
           scoreB: 0,
         });
+        if (next.bracketSection === "round_robin") {
+          await ctx.t.mutation(api.tournaments.setMatchKillDiff, {
+            adminToken: ADMIN,
+            matchId: next._id,
+            killDiffA: next.matchNumber,
+            killDiffB: -next.matchNumber,
+            expectedResultRevision: (next.resultRevision ?? 0) + 1,
+          });
+        }
       }
     };
     await playStage(groupStage._id);

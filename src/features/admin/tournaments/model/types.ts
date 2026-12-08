@@ -75,6 +75,8 @@ export type TournamentMatch = {
   scheduleSource?: "manual" | "auto";
   scheduleRevision?: number;
   resultRevision?: number;
+  killDiffA?: number;
+  killDiffB?: number;
   scoreCapability: {
     canEditScore: boolean;
     canCorrectScore: boolean;
@@ -138,6 +140,7 @@ export type TournamentData = {
     losses: number;
     points: number;
     scoreDiff: number;
+    killDiff?: number;
     rank: number;
   }>;
   activity: Array<{

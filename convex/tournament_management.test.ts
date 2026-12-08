@@ -652,6 +652,82 @@ describe("round-robin standings and advancement", () => {
     expect(ranked.canAdvance).toBe(false);
     expect(ranked.unresolvedParticipantIds.sort()).toEqual(["p1", "p2", "p3"]);
   });
+
+  // Squad Clash tie-break (owner decision 2026-12-08): points -> head-to-head for a
+  // two-team tie only -> Kill Diff. A three-team tie skips head-to-head entirely.
+  const m = (a: string, b: string, killDiffA?: number) => ({
+    participantAId: a,
+    participantBId: b,
+    scoreA: 1,
+    scoreB: 0,
+    killDiffA,
+    killDiffB: killDiffA === undefined ? undefined : -killDiffA,
+  });
+  // p1>p2, p2>p3, p3>p1 (circular) and all three beat p4; Kill Diff comes from the p4 games.
+  const circularGroup = (kill: { p1: number; p2: number; p3: number }) =>
+    rankRoundRobin({
+      participants: participants(4),
+      matches: [
+        m("p1", "p2", 0),
+        m("p2", "p3", 0),
+        m("p3", "p1", 0),
+        m("p1", "p4", kill.p1),
+        m("p2", "p4", kill.p2),
+        m("p3", "p4", kill.p3),
+      ],
+      pointsWin: 3,
+      pointsLoss: 0,
+      topN: 2,
+    });
+
+  it("breaks a circular three-team tie by accumulated Kill Diff", () => {
+    const ranked = circularGroup({ p1: 10, p2: 5, p3: 3 });
+    const killDiff = Object.fromEntries(
+      ranked.standings.map((row) => [row.participantId, row.killDiff]),
+    );
+
+    expect(killDiff).toEqual({ p1: 10, p2: 5, p3: 3, p4: -18 });
+    expect(ranked.standings.map((row) => row.participantId)).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(ranked.canAdvance).toBe(true);
+    expect(ranked.qualifierIds).toEqual(["p1", "p2"]);
+  });
+
+  it("does not re-apply head-to-head after Kill Diff splits a three-team tie", () => {
+    // p1 beat p2, but once p3 is ranked first Kill Diff still orders p2 above p1.
+    const ranked = circularGroup({ p1: 3, p2: 5, p3: 10 });
+
+    expect(ranked.standings.map((row) => row.participantId)).toEqual(["p3", "p2", "p1", "p4"]);
+    expect(ranked.qualifierIds).toEqual(["p3", "p2"]);
+  });
+
+  it("blocks advancement when #1 and #2 stay tied after Kill Diff", () => {
+    const ranked = circularGroup({ p1: 6, p2: 6, p3: -2 });
+
+    expect(ranked.canAdvance).toBe(false);
+    expect(ranked.unresolvedParticipantIds.sort()).toEqual(["p1", "p2"]);
+    expect(ranked.qualifierIds).toEqual([]);
+  });
+
+  it("keeps head-to-head ahead of Kill Diff for a two-team tie", () => {
+    // p1 and p2 both finish on 6 points; p1 won their meeting, p2 has far more Kill Diff.
+    const ranked = rankRoundRobin({
+      participants: participants(4),
+      matches: [
+        m("p1", "p2", 1),
+        m("p4", "p1", 1),
+        m("p1", "p3", 1),
+        m("p2", "p3", 40),
+        m("p2", "p4", 40),
+        m("p3", "p4", 1),
+      ],
+      pointsWin: 3,
+      pointsLoss: 0,
+      topN: 2,
+    });
+
+    expect(ranked.standings.slice(0, 2).map((row) => row.participantId)).toEqual(["p1", "p2"]);
+    expect(ranked.canAdvance).toBe(true);
+  });
 });
 
 describe("tournament lifecycle", () => {

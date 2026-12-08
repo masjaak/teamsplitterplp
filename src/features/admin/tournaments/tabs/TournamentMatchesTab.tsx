@@ -11,6 +11,7 @@ import {
   setTournamentMatchSchedule,
   updateTournamentMatchResult,
 } from "@/lib/tournaments";
+import { formatKillDiff } from "@/lib/kill-diff";
 import { formatTournamentLabel as label } from "../model/labels";
 import type { Participant, Stage, TournamentData, TournamentMatch } from "../model/types";
 
@@ -21,7 +22,17 @@ function StandingsTable({ rows }: { rows: TournamentData["standings"] }) {
       <table className="w-full min-w-[620px] text-left text-sm">
         <thead>
           <tr>
-            {["Rank", "Participant", "Group", "P", "W", "L", "Points", "Diff"].map((heading) => (
+            {[
+              "Rank",
+              "Participant",
+              "Group",
+              "P",
+              "W",
+              "L",
+              "Points",
+              "Game Diff",
+              "Kill Diff",
+            ].map((heading) => (
               <th key={heading} className="border-b border-[var(--line)] px-3 py-2 text-xs">
                 {heading}
               </th>
@@ -39,6 +50,7 @@ function StandingsTable({ rows }: { rows: TournamentData["standings"] }) {
               <td className="px-3 py-2">{row.losses}</td>
               <td className="px-3 py-2">{row.points}</td>
               <td className="px-3 py-2">{row.scoreDiff}</td>
+              <td className="px-3 py-2">{formatKillDiff(row.killDiff ?? 0)}</td>
             </tr>
           ))}
         </tbody>
@@ -175,6 +187,7 @@ function MatchCard({
   const [scoreB, setScoreB] = useState(match.scoreB ?? 0);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [reason, setReason] = useState("");
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
   const [scheduleInput, setScheduleInput] = useState(
     epochToLocalInput(match.scheduledAt, timezoneLabel),
@@ -237,6 +250,7 @@ function MatchCard({
   function cancelEdit() {
     setScoreA(match.scoreA ?? 0);
     setScoreB(match.scoreB ?? 0);
+    setReason("");
     setEditing(false);
   }
 
@@ -244,7 +258,13 @@ function MatchCard({
     if (busy) return;
     setBusy(true);
     try {
-      await updateTournamentMatchResult(match._id, scoreA, scoreB);
+      await updateTournamentMatchResult(
+        match._id,
+        scoreA,
+        scoreB,
+        undefined,
+        match.resultRevision ?? 0,
+      );
       toast.success("Hasil match disimpan.");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal menyimpan hasil match."));
@@ -255,6 +275,10 @@ function MatchCard({
 
   async function saveCorrection() {
     if (busy) return;
+    if (!reason.trim()) {
+      toast.error("Alasan koreksi wajib diisi.");
+      return;
+    }
     const oldWinner = match.winnerParticipantId;
     const newWinner = scoreA > scoreB ? match.participantAId : match.participantBId;
     const impact =
@@ -273,7 +297,11 @@ function MatchCard({
       return;
     setBusy(true);
     try {
-      await correctTournamentMatchResult(match._id, scoreA, scoreB);
+      await correctTournamentMatchResult(match._id, scoreA, scoreB, {
+        reason: reason.trim(),
+        expectedResultRevision: match.resultRevision ?? 0,
+      });
+      setReason("");
       setEditing(false);
       toast.success("Hasil pertandingan diperbarui.");
     } catch (error) {
@@ -391,6 +419,24 @@ function MatchCard({
         <p className="mt-3 text-xs text-[var(--ink-muted)]">
           {match.scoreCapability.reason ?? "Mulai tournament terlebih dahulu untuk mengisi score."}
         </p>
+      )}
+      {isFinished && stageType === "round_robin" && (
+        <p className="mt-3 text-xs text-[var(--ink-muted)]">
+          {match.killDiffA === undefined
+            ? "Kill Diff belum diisi. Isi lewat Bracket Match → Koreksi hasil / Kill Diff."
+            : `Kill Diff ${formatKillDiff(match.killDiffA)} / ${formatKillDiff(match.killDiffB)} · ubah lewat Bracket Match.`}
+        </p>
+      )}
+      {isFinished && editing && (
+        <Input
+          className="mt-3"
+          aria-label="Alasan koreksi"
+          placeholder="Alasan koreksi (wajib)"
+          value={reason}
+          maxLength={240}
+          onChange={(event) => setReason(event.target.value)}
+          disabled={busy}
+        />
       )}
       {isFinished && editing && (
         <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">

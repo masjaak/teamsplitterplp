@@ -351,6 +351,7 @@ export function TournamentFormatTab({
         manualQualifierIds:
           !advancement.canAdvance || qualifierOverride ? selectedQualifierIds : undefined,
         manualSeedOrder: seedingMethod === "manual" ? manualSeedOrder : undefined,
+        previewToken: advancement.previewToken,
       });
       toast.success("Qualifier dikonfirmasi. Preview stage berikutnya sekarang tersedia.");
       setAdvancement(null);

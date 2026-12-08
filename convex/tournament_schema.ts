@@ -216,6 +216,9 @@ export const tournamentTables = {
     // Livestream designation only; at most one per session (same scheduledAt). Never affects play.
     isBroadcast: v.optional(v.boolean()),
     resultRevision: v.optional(v.number()),
+    // Round-robin ranking statistic, entered per finished match (A = -B). Absent = not entered yet.
+    killDiffA: v.optional(v.number()),
+    killDiffB: v.optional(v.number()),
     nextMatchKey: v.optional(v.string()),
     nextSlot: v.optional(v.string()),
     loserNextMatchKey: v.optional(v.string()),

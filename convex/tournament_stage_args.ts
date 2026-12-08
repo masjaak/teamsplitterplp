@@ -14,6 +14,8 @@ export const confirmAdvancementArgs = {
   expectedRevision: v.number(),
   manualQualifierIds: v.optional(v.array(v.id("tournamentParticipants"))),
   manualSeedOrder: v.optional(v.array(v.id("tournamentParticipants"))),
+  // previewAdvancement().previewToken; rejects a confirmation of outdated standings.
+  previewToken: v.optional(v.string()),
 };
 
 export const publishStageArgs = {

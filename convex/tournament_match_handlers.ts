@@ -163,6 +163,26 @@ export async function propagateResolvedMatches(ctx: MutationCtx, stageId: Id<"to
   }
 }
 
+/** Round-robin results are frozen once the next stage has qualifiers or matches. */
+export async function assertStandingsNotConsumed(
+  ctx: QueryCtx | MutationCtx,
+  stages: Doc<"tournamentStages">[],
+  stage: Doc<"tournamentStages">,
+) {
+  const nextStage = stages.find((candidate) => candidate.order === stage.order + 1);
+  if (!nextStage) return;
+  const nextMatches = await listStageMatches(ctx, nextStage._id);
+  if (
+    ["ready", "published", "active", "completed", "locked"].includes(nextStage.status) ||
+    nextMatches.length > 0 ||
+    (nextStage.participantIds?.length ?? 0) > 0
+  ) {
+    throw new ConvexError(
+      "Klasemen sudah digunakan untuk stage berikutnya. Reset stage berikutnya terlebih dahulu sebelum mengoreksi hasil.",
+    );
+  }
+}
+
 export async function finishStageWhenSettled(ctx: MutationCtx, stage: Doc<"tournamentStages">) {
   const matches = await listStageMatches(ctx, stage._id);
   if (
@@ -236,6 +256,8 @@ export async function finishTournamentWhenSettled(
         participantBId: match.participantBId ? String(match.participantBId) : undefined,
         scoreA: match.scoreA,
         scoreB: match.scoreB,
+        killDiffA: match.killDiffA,
+        killDiffB: match.killDiffB,
       })),
     });
     if (resolution.status !== "winner") return false;
@@ -567,21 +589,7 @@ export async function correctMatchResultHandler(ctx: MutationCtx, args: CorrectM
       "Hasil ini sudah digunakan oleh pertandingan berikutnya yang memiliki skor. Reset hasil pertandingan lanjutan terlebih dahulu sebelum mengubah pemenang.",
     );
   }
-  if (stage.type === "round_robin") {
-    const nextStage = stages.find((candidate) => candidate.order === stage.order + 1);
-    if (nextStage) {
-      const nextMatches = await listStageMatches(ctx, nextStage._id);
-      if (
-        ["ready", "published", "active", "completed", "locked"].includes(nextStage.status) ||
-        nextMatches.length > 0 ||
-        (nextStage.participantIds?.length ?? 0) > 0
-      ) {
-        throw new ConvexError(
-          "Klasemen sudah digunakan untuk stage berikutnya. Reset stage berikutnya terlebih dahulu sebelum mengoreksi hasil.",
-        );
-      }
-    }
-  }
+  if (stage.type === "round_robin") await assertStandingsNotConsumed(ctx, stages, stage);
   const before = {
     matchId: String(match._id),
     matchKey: match.matchKey,

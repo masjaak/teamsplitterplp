@@ -212,6 +212,8 @@ export type RoundRobinStanding = {
   gameWins: number;
   gameLosses: number;
   scoreDiff: number;
+  /** Sum of per-match Kill Diff; a match without Kill Diff counts as 0. */
+  killDiff: number;
   rank: number;
 };
 

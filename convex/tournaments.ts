@@ -42,6 +42,7 @@ import { applyScheduleHandler, previewScheduleHandler } from "./tournament_sched
 
 import {
   correctMatchResultArgs,
+  setMatchKillDiffArgs,
   setTournamentMatchBroadcastArgs,
   setTournamentMatchScheduleArgs,
   updateMatchResultArgs,
@@ -53,6 +54,7 @@ import {
   updateMatchResultHandler,
 } from "./tournament_match_handlers";
 import { setTournamentMatchBroadcastHandler } from "./tournament_broadcast_handlers";
+import { setMatchKillDiffHandler } from "./tournament_kill_diff_handlers";
 import {
   confirmAdvancementArgs,
   previewAdvancementArgs,
@@ -371,6 +373,11 @@ export const applySchedule = mutation({ args: applyScheduleArgs, handler: applyS
 export const previewMatchCorrection = query({
   args: previewMatchCorrectionArgs,
   handler: previewMatchCorrectionHandler,
+});
+
+export const setMatchKillDiff = mutation({
+  args: setMatchKillDiffArgs,
+  handler: setMatchKillDiffHandler,
 });
 
 export const correctMatchResult = mutation({

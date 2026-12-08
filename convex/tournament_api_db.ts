@@ -157,6 +157,18 @@ export function registrationProjection(room: any, now = Date.now()) {
 export async function canonicalPlayerIdentity(ctx: DbCtx, player: any, fallback?: string) {
   return await resolveTournamentParticipantIdentity(ctx, player, fallback);
 }
+/** One mapping from a stored match to the ranking input, shared by every standings reader. */
+export function rankMatchInput(match: Doc<"tournamentMatches">) {
+  return {
+    participantAId: String(match.participantAId),
+    participantBId: String(match.participantBId),
+    scoreA: match.scoreA!,
+    scoreB: match.scoreB!,
+    killDiffA: match.killDiffA,
+    killDiffB: match.killDiffB,
+  };
+}
+
 export async function listStageMatches(
   ctx: DbCtx,
   stageId: Id<"tournamentStages">,

@@ -23,6 +23,14 @@ export const setTournamentMatchBroadcastArgs = {
   matchId: v.id("tournamentMatches"),
   isBroadcast: v.boolean(),
 };
+export const setMatchKillDiffArgs = {
+  adminToken: v.string(),
+  matchId: v.id("tournamentMatches"),
+  killDiffA: v.union(v.number(), v.null()),
+  killDiffB: v.union(v.number(), v.null()),
+  expectedResultRevision: v.number(),
+  reason: v.optional(v.string()),
+};
 export const correctMatchResultArgs = {
   adminToken: v.string(),
   matchId: v.id("tournamentMatches"),

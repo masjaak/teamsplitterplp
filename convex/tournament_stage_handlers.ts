@@ -9,6 +9,7 @@ import {
   listStageMatches,
   listStages,
   parseConfig,
+  rankMatchInput,
   stageParticipantRows,
   writeAudit,
   type DbCtx,
@@ -23,6 +24,7 @@ import {
   orderQualifierIds,
   rankRoundRobin,
   resolveQualifierSlots,
+  stablePreviewToken,
 } from "./tournament_management_core";
 import {
   confirmAdvancementArgs,
@@ -79,12 +81,7 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
             groupIds.has(String(match.participantAId)) &&
             groupIds.has(String(match.participantBId)),
         )
-        .map((match: any) => ({
-          participantAId: String(match.participantAId),
-          participantBId: String(match.participantBId),
-          scoreA: match.scoreA,
-          scoreB: match.scoreB,
-        })),
+        .map(rankMatchInput),
       pointsWin: config.pointsWin,
       pointsLoss: config.pointsLoss,
       topN: qualifierSlots[groupIndex],
@@ -99,11 +96,27 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
     qualifierIds.push(...ranked.qualifierIds);
     unresolvedParticipantIds.push(...ranked.unresolvedParticipantIds);
   }
+  // Squad Clash ranks ties by Kill Diff, so every official Stage 1 result needs one.
+  const missingKillDiffMatches =
+    tournament.registrationPolicy === "squad_v1"
+      ? matches
+          .filter((match: any) => match.killDiffA === undefined || match.killDiffB === undefined)
+          .sort((a: any, b: any) => a.matchNumber - b.matchNumber)
+          .map((match: any) => ({
+            matchId: String(match._id),
+            matchKey: match.matchKey,
+            matchNumber: match.matchNumber,
+            group: match.group,
+          }))
+      : [];
+  const canAdvance = unresolvedParticipantIds.length === 0 && missingKillDiffMatches.length === 0;
   return {
     standings,
     qualifierIds,
     unresolvedParticipantIds: [...new Set(unresolvedParticipantIds)],
-    canAdvance: unresolvedParticipantIds.length === 0,
+    missingKillDiffMatches,
+    canAdvance,
+    previewToken: stablePreviewToken({ standings, qualifierIds, missingKillDiffMatches }),
     requiredQualifierCount: finalStageSize ?? qualifierSlots.reduce((sum, slots) => sum + slots, 0),
     qualifierSlots,
     qualifierSlotsByGroup: groups.map((group, index) => ({
@@ -140,6 +153,16 @@ export async function confirmAdvancementHandler(ctx: MutationCtx, args: ConfirmA
     throw new ConvexError("Stage tidak ditemukan.");
   }
   const preview = await advancementPreview(ctx, tournament, stage);
+  if (args.previewToken !== undefined && args.previewToken !== preview.previewToken) {
+    throw new ConvexError(
+      "Preview qualifier sudah berubah karena skor atau Kill Diff dikoreksi. Hitung ulang qualifier sebelum konfirmasi.",
+    );
+  }
+  if (preview.missingKillDiffMatches.length > 0) {
+    throw new ConvexError(
+      `Kill Diff belum lengkap: ${preview.missingKillDiffMatches.map((match: any) => match.matchKey).join(", ")}.`,
+    );
+  }
   const manualQualifierIds = args.manualQualifierIds?.map(String);
   const manualSeedOrder = args.manualSeedOrder?.map(String);
   if (!preview.canAdvance && !args.manualQualifierIds) {

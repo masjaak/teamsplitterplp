@@ -277,6 +277,15 @@ export function orderQualifierIds(
   return ordered.length === qualifierIds.length ? ordered : qualifierIds;
 }
 
+type StandingRow = Omit<RoundRobinStanding, "rank">;
+
+/**
+ * Group ranking. Tie-break order (owner decision 2026-12-08):
+ * points/wins -> head-to-head, only when exactly two teams are tied ->
+ * Kill Diff -> game diff -> game wins. Three or more tied teams skip head-to-head.
+ * Any adjacent tie that survives the chain within the top N (or at its boundary)
+ * is unresolved and blocks automatic advancement.
+ */
 export function rankRoundRobin(input: {
   participants: TournamentParticipantInput[];
   matches: Array<{
@@ -284,6 +293,8 @@ export function rankRoundRobin(input: {
     participantBId: string;
     scoreA: number;
     scoreB: number;
+    killDiffA?: number;
+    killDiffB?: number;
   }>;
   pointsWin: number;
   pointsLoss: number;
@@ -294,7 +305,7 @@ export function rankRoundRobin(input: {
   unresolvedParticipantIds: string[];
   canAdvance: boolean;
 } {
-  const rows = new Map<string, Omit<RoundRobinStanding, "rank">>();
+  const rows = new Map<string, StandingRow>();
   for (const participant of sortedParticipants(input.participants)) {
     rows.set(participant.id, {
       participantId: participant.id,
@@ -305,8 +316,11 @@ export function rankRoundRobin(input: {
       gameWins: 0,
       gameLosses: 0,
       scoreDiff: 0,
+      killDiff: 0,
     });
   }
+  const pairKey = (a: StandingRow, b: StandingRow) =>
+    [a.participantId, b.participantId].sort().join(":");
   const headToHead = new Map<string, string>();
   for (const match of input.matches) {
     const a = rows.get(match.participantAId);
@@ -320,46 +334,56 @@ export function rankRoundRobin(input: {
     b.gameLosses += match.scoreA;
     a.scoreDiff += match.scoreA - match.scoreB;
     b.scoreDiff += match.scoreB - match.scoreA;
+    a.killDiff += match.killDiffA ?? 0;
+    b.killDiff += match.killDiffB ?? 0;
     const winner = match.scoreA > match.scoreB ? a : b;
     const loser = winner === a ? b : a;
     winner.wins++;
     winner.points += input.pointsWin;
     loser.losses++;
     loser.points += input.pointsLoss;
-    headToHead.set([a.participantId, b.participantId].sort().join(":"), winner.participantId);
+    headToHead.set(pairKey(a, b), winner.participantId);
   }
-  const primaryCompare = (
-    a: Omit<RoundRobinStanding, "rank">,
-    b: Omit<RoundRobinStanding, "rank">,
-  ) => b.points - a.points || b.wins - a.wins;
-  const scoreCompare = (a: Omit<RoundRobinStanding, "rank">, b: Omit<RoundRobinStanding, "rank">) =>
-    b.scoreDiff - a.scoreDiff || b.gameWins - a.gameWins;
-  const automaticTie = (a: Omit<RoundRobinStanding, "rank">, b: Omit<RoundRobinStanding, "rank">) =>
-    primaryCompare(a, b) === 0 && scoreCompare(a, b) === 0;
-  const ordered = [...rows.values()].sort((a, b) => {
-    const primary = primaryCompare(a, b);
-    if (primary !== 0) return primary;
-    const direct = headToHead.get([a.participantId, b.participantId].sort().join(":"));
-    if (direct === a.participantId) return -1;
-    if (direct === b.participantId) return 1;
-    return scoreCompare(a, b) || a.participantId.localeCompare(b.participantId);
-  });
-  const standings = ordered.map((row, index) => ({ ...row, rank: index + 1 }));
-  const boundaryA = ordered[input.topN - 1];
-  const boundaryB = ordered[input.topN];
-  const unresolvedParticipantIds: string[] = [];
-  if (boundaryA && boundaryB && automaticTie(boundaryA, boundaryB)) {
-    const tied = ordered.filter((row) => automaticTie(row, boundaryA));
-    const direct =
-      tied.length === 2
-        ? headToHead.get([tied[0].participantId, tied[1].participantId].sort().join(":"))
-        : undefined;
-    if (!direct) {
-      unresolvedParticipantIds.push(...tied.map((row) => row.participantId));
+  const byPoints = (a: StandingRow, b: StandingRow) => b.points - a.points || b.wins - a.wins;
+  const byStats = (a: StandingRow, b: StandingRow) =>
+    b.killDiff - a.killDiff || b.scoreDiff - a.scoreDiff || b.gameWins - a.gameWins;
+
+  const ordered: StandingRow[] = [];
+  const tiedWithNext = new Set<number>();
+  const byPointsOrder = [...rows.values()].sort(byPoints);
+  for (let start = 0; start < byPointsOrder.length;) {
+    let end = start + 1;
+    while (end < byPointsOrder.length && byPoints(byPointsOrder[start], byPointsOrder[end]) === 0) {
+      end++;
     }
+    const block = byPointsOrder.slice(start, end);
+    const directWinner =
+      block.length === 2 ? headToHead.get(pairKey(block[0], block[1])) : undefined;
+    if (directWinner) {
+      block.sort((a) => (a.participantId === directWinner ? -1 : 1));
+    } else {
+      block.sort((a, b) => byStats(a, b) || a.participantId.localeCompare(b.participantId));
+      for (let index = 0; index + 1 < block.length; index++) {
+        if (byStats(block[index], block[index + 1]) === 0) tiedWithNext.add(start + index);
+      }
+    }
+    ordered.push(...block);
+    start = end;
   }
+
+  const unresolved = new Set<string>();
+  for (let index = 0; index < input.topN && index + 1 < ordered.length; index++) {
+    if (!tiedWithNext.has(index)) continue;
+    // Report the whole tied run so Admin sees every team sharing the open positions.
+    let first = index;
+    while (tiedWithNext.has(first - 1)) first--;
+    let last = index + 1;
+    while (tiedWithNext.has(last)) last++;
+    for (let tied = first; tied <= last; tied++) unresolved.add(ordered[tied].participantId);
+  }
+  const unresolvedParticipantIds = [...unresolved];
   return {
-    standings,
+    standings: ordered.map((row, index) => ({ ...row, rank: index + 1 })),
     qualifierIds:
       unresolvedParticipantIds.length === 0
         ? ordered.slice(0, input.topN).map((row) => row.participantId)

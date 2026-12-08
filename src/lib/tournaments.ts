@@ -385,11 +385,24 @@ export async function correctTournamentMatchResult(
     matchId: matchId as Id<"tournamentMatches">,
     scoreA,
     scoreB,
-    reason: options?.reason ?? "Koreksi hasil dari Matches",
+    reason: options?.reason ?? "",
     expectedResultRevision: options?.expectedResultRevision,
     expectedRevision: options?.expectedRevision,
     previewFingerprint: options?.previewFingerprint,
     confirmResetImpact: options?.confirmResetImpact,
+  });
+}
+
+export async function setTournamentMatchKillDiff(input: {
+  matchId: string;
+  killDiffA: number | null;
+  killDiffB: number | null;
+  expectedResultRevision: number;
+  reason?: string;
+}) {
+  return await adminMutation(api.tournaments.setMatchKillDiff, {
+    ...input,
+    matchId: input.matchId as Id<"tournamentMatches">,
   });
 }
 
@@ -434,6 +447,7 @@ export async function confirmTournamentAdvancement(input: {
   expectedRevision: number;
   manualQualifierIds?: string[];
   manualSeedOrder?: string[];
+  previewToken?: string;
 }) {
   return await adminMutation(api.tournaments.confirmAdvancement, {
     ...input,
