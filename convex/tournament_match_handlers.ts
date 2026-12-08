@@ -256,8 +256,6 @@ export async function finishTournamentWhenSettled(
         participantBId: match.participantBId ? String(match.participantBId) : undefined,
         scoreA: match.scoreA,
         scoreB: match.scoreB,
-        killDiffA: match.killDiffA,
-        killDiffB: match.killDiffB,
       })),
     });
     if (resolution.status !== "winner") return false;

@@ -5,7 +5,7 @@
 // ensures tests create both adminSessions and adminAccess in one call.
 
 import type { GenericMutationCtx } from "convex/server";
-import type { DataModel } from "./_generated/dataModel";
+import type { DataModel, Id } from "./_generated/dataModel";
 
 /**
  * Create a superadmin session + access row for tests.
@@ -79,4 +79,42 @@ export async function createTestAdmin(
     updatedAt: now,
   });
   return token;
+}
+
+/**
+ * Saves a balanced all-zero Kill Diff recap for every group of a round-robin
+ * stage, so Squad Clash fixtures can advance once results are in.
+ */
+export async function saveZeroKillRecaps(
+  t: {
+    run: <T>(fn: (ctx: GenericMutationCtx<DataModel>) => Promise<T>) => Promise<T>;
+    mutation: (ref: any, args: any) => Promise<any>;
+  },
+  adminToken: string,
+  stageId: Id<"tournamentStages">,
+) {
+  const { stage, participants } = await t.run(async (ctx) => {
+    const stage = (await ctx.db.get(stageId))!;
+    const participants = stage.participantIds?.length
+      ? await Promise.all(stage.participantIds.map((id: any) => ctx.db.get(id)))
+      : (
+          await ctx.db
+            .query("tournamentParticipants")
+            .withIndex("by_tournamentId", (q) => q.eq("tournamentId", stage.tournamentId))
+            .collect()
+        ).filter((row) => row.status === "selected");
+    return { stage, participants: participants as any[] };
+  });
+  const { api } = await import("./_generated/api");
+  for (const group of new Set(participants.map((row) => row.group ?? "A"))) {
+    await t.mutation(api.tournaments.saveKillRecap, {
+      adminToken,
+      stageId,
+      group,
+      rows: participants
+        .filter((row) => (row.group ?? "A") === group)
+        .map((row) => ({ participantId: row._id, killsFor: 0, killsAgainst: 0 })),
+      expectedRevision: stage.killRecap?.find((entry) => entry.group === group)?.revision ?? 0,
+    });
+  }
 }

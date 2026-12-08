@@ -164,8 +164,41 @@ export function rankMatchInput(match: Doc<"tournamentMatches">) {
     participantBId: String(match.participantBId),
     scoreA: match.scoreA!,
     scoreB: match.scoreB!,
-    killDiffA: match.killDiffA,
-    killDiffB: match.killDiffB,
+  };
+}
+
+/** The official results a group recap was verified against; a score change makes it stale. */
+export function killRecapFingerprint(groupMatches: Doc<"tournamentMatches">[]) {
+  return groupMatches
+    .map((match) => `${match._id}:${match.scoreA}-${match.scoreB}`)
+    .sort()
+    .join("|");
+}
+
+/** One group's ranking input: its finished matches plus the verified Kill Diff recap. */
+export function groupRankingInput(
+  stage: Doc<"tournamentStages">,
+  group: string,
+  groupIds: Set<string>,
+  finishedMatches: Doc<"tournamentMatches">[],
+) {
+  const matches = finishedMatches.filter(
+    (match) =>
+      groupIds.has(String(match.participantAId)) && groupIds.has(String(match.participantBId)),
+  );
+  const entry = stage.killRecap?.find((candidate) => candidate.group === group);
+  const recap = new Map((entry?.rows ?? []).map((row) => [String(row.participantId), row]));
+  return {
+    matches: matches.map(rankMatchInput),
+    killDiffByParticipant: Object.fromEntries(
+      [...recap].map(([id, row]) => [id, row.killsFor - row.killsAgainst]),
+    ),
+    recap,
+    recapIssue: !entry
+      ? ("missing" as const)
+      : entry.resultFingerprint === killRecapFingerprint(matches)
+        ? undefined
+        : ("stale" as const),
   };
 }
 

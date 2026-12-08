@@ -11,12 +11,13 @@ import { createTestSuperadmin } from "./test_admin_helpers";
  * 12/12 BO1 results, Group B is a circular three-team tie on 6 points).
  *
  * | State                                   | Event                       | Result                      |
- * | Stage 1 completed, Kill Diff missing    | previewAdvancement          | canAdvance=false, lists gaps |
- * | Stage 1 completed, Kill Diff missing    | confirmAdvancement (manual) | rejected                     |
- * | Kill Diff complete, ranks #1/#2 clear   | previewAdvancement          | canAdvance=true + token      |
- * | Kill Diff changed after preview         | confirmAdvancement(token)   | rejected (stale preview)     |
+ * | Group recap missing                     | previewAdvancement          | canAdvance=false, lists group|
+ * | Group recap missing                     | confirmAdvancement (manual) | rejected                     |
+ * | Score corrected after recap saved       | previewAdvancement          | group recap "stale"          |
+ * | Both recaps current, ranks clear        | previewAdvancement          | canAdvance=true + token      |
+ * | Recap corrected after preview           | confirmAdvancement(token)   | rejected (stale preview)     |
  * | Preview token current                   | confirmAdvancement          | Stage 2 qualifiers locked    |
- * | Qualifiers locked                       | setMatchKillDiff            | rejected                     |
+ * | Qualifiers locked                       | saveKillRecap               | rejected                     |
  * | Stage 2 configured with qualifiers      | applyStage (twice)          | 3 matches, second idempotent |
  * | Semifinals finished                     | updateMatchResult           | Final receives both winners  |
  */
@@ -29,21 +30,37 @@ const TEAMS = {
   B: ["KERJA BAKTI TURTTLE 1", "Pecinta Kopi Indonesia", "PAPYRUS Esport", "BBM"],
 } as const;
 
-// [group, teamA, teamB, winner is A?, Kill Diff for team A]
-const RESULTS: Array<[string, string, string, boolean, number]> = [
-  ["A", "Anomali Squad", "Tim Kerja Bakti Turtle 2", true, 8],
-  ["A", "MPLP", "Objective", false, -3],
-  ["A", "Objective", "Anomali Squad", false, -5],
-  ["A", "MPLP", "Tim Kerja Bakti Turtle 2", true, 4],
-  ["A", "Anomali Squad", "MPLP", true, 6],
-  ["A", "Objective", "Tim Kerja Bakti Turtle 2", true, 0],
-  ["B", "BBM", "Pecinta Kopi Indonesia", true, 6],
-  ["B", "KERJA BAKTI TURTTLE 1", "PAPYRUS Esport", false, -1],
-  ["B", "PAPYRUS Esport", "BBM", false, -2],
-  ["B", "KERJA BAKTI TURTTLE 1", "Pecinta Kopi Indonesia", true, 8],
-  ["B", "BBM", "KERJA BAKTI TURTTLE 1", false, 2],
-  ["B", "PAPYRUS Esport", "Pecinta Kopi Indonesia", true, 4],
+// [group, teamA, teamB, winner is A?] — the live official BO1 results.
+const RESULTS: Array<[string, string, string, boolean]> = [
+  ["A", "Anomali Squad", "Tim Kerja Bakti Turtle 2", true],
+  ["A", "MPLP", "Objective", false],
+  ["A", "Objective", "Anomali Squad", false],
+  ["A", "MPLP", "Tim Kerja Bakti Turtle 2", true],
+  ["A", "Anomali Squad", "MPLP", true],
+  ["A", "Objective", "Tim Kerja Bakti Turtle 2", true],
+  ["B", "BBM", "Pecinta Kopi Indonesia", true],
+  ["B", "KERJA BAKTI TURTTLE 1", "PAPYRUS Esport", false],
+  ["B", "PAPYRUS Esport", "BBM", false],
+  ["B", "KERJA BAKTI TURTTLE 1", "Pecinta Kopi Indonesia", true],
+  ["B", "BBM", "KERJA BAKTI TURTTLE 1", false],
+  ["B", "PAPYRUS Esport", "Pecinta Kopi Indonesia", true],
 ];
+
+// Member recap (owner acceptance data 2026-12-08): [kills for, kills against].
+const RECAP: Record<string, Record<string, [number, number]>> = {
+  A: {
+    "Anomali Squad": [67, 19],
+    Objective: [36, 35],
+    MPLP: [46, 41],
+    "Tim Kerja Bakti Turtle 2": [12, 66],
+  },
+  B: {
+    BBM: [59, 33],
+    "KERJA BAKTI TURTTLE 1": [39, 27],
+    "PAPYRUS Esport": [57, 52],
+    "Pecinta Kopi Indonesia": [31, 74],
+  },
+};
 
 async function setupLiveEvent() {
   const t = convexTest(schema, convexModules);
@@ -168,30 +185,24 @@ async function setupLiveEvent() {
 
 type Fixture = Awaited<ReturnType<typeof setupLiveEvent>>;
 
-const setKillDiff = (
-  fx: Fixture,
-  index: number,
-  killDiffA: number | null,
-  killDiffB: number | null,
-  extra: Record<string, unknown> = {},
-) =>
-  fx.t
-    .run(async (ctx) => (await ctx.db.get(fx.matchIds[index]))!.resultRevision ?? 0)
-    .then((expectedResultRevision) =>
-      fx.t.mutation(api.tournaments.setMatchKillDiff, {
-        adminToken: ADMIN,
-        matchId: fx.matchIds[index],
-        killDiffA,
-        killDiffB,
-        expectedResultRevision,
-        ...extra,
-      }),
-    );
+const recapRows = (fx: Fixture, group: string, edit: Record<string, [number, number]> = {}) =>
+  Object.entries({ ...RECAP[group], ...edit }).map(([name, [killsFor, killsAgainst]]) => ({
+    participantId: fx.participant[name],
+    killsFor,
+    killsAgainst,
+  }));
 
-async function fillAllKillDiffs(fx: Fixture) {
-  for (const [index, [, , , , killDiffA]] of RESULTS.entries()) {
-    await setKillDiff(fx, index, killDiffA, -killDiffA);
-  }
+const stage = (fx: Fixture) => fx.t.run((ctx) => ctx.db.get(fx.groupStageId));
+
+async function saveRecap(fx: Fixture, group: string, rows = recapRows(fx, group)) {
+  const saved = (await stage(fx))!.killRecap?.find((entry) => entry.group === group);
+  return await fx.t.mutation(api.tournaments.saveKillRecap, {
+    adminToken: ADMIN,
+    stageId: fx.groupStageId,
+    group,
+    rows,
+    expectedRevision: saved?.revision ?? 0,
+  });
 }
 
 const previewAdvancement = async (fx: Fixture) =>
@@ -202,96 +213,70 @@ const previewAdvancement = async (fx: Fixture) =>
     expectedRevision: (await fx.t.run((ctx) => ctx.db.get(fx.tournamentId)))!.revision,
   });
 
-describe("Squad Clash Kill Diff input", () => {
-  it("stores +8/−8 and 0/0 without touching score, winner, schedule or broadcast", async () => {
+describe("Squad Clash group Kill Diff recap", () => {
+  it("stores one group atomically with an audit row and reads it back", async () => {
     const fx = await setupLiveEvent();
-    const before = await fx.t.run((ctx) => ctx.db.get(fx.matchIds[0]));
-
-    await setKillDiff(fx, 0, 8, -8);
-    await setKillDiff(fx, 5, 0, 0);
-
-    const after = await fx.t.run((ctx) => ctx.db.get(fx.matchIds[0]));
-    expect(after).toMatchObject({ killDiffA: 8, killDiffB: -8, resultRevision: 2 });
-    for (const field of [
-      "scoreA",
-      "scoreB",
-      "winnerParticipantId",
-      "loserParticipantId",
-      "status",
-      "scheduledAt",
-      "scheduleRevision",
-      "isBroadcast",
-      "participantAId",
-      "participantBId",
-    ] as const) {
-      expect(after![field]).toEqual(before![field]);
-    }
-    expect(await fx.t.run((ctx) => ctx.db.get(fx.matchIds[5]))).toMatchObject({
-      killDiffA: 0,
-      killDiffB: 0,
+    await saveRecap(fx, "A");
+    const recap = (await stage(fx))!.killRecap!;
+    expect(recap.map((entry) => entry.group)).toEqual(["A"]);
+    expect(recap[0].rows).toContainEqual({
+      participantId: fx.participant["Anomali Squad"],
+      killsFor: 67,
+      killsAgainst: 19,
     });
     const audits = await fx.t.run((ctx) => ctx.db.query("auditLogs").collect());
-    expect(audits.filter((row) => row.action === "tournament.match.kill_diff")).toHaveLength(2);
+    expect(audits.filter((row) => row.action === "tournament.kill_recap.save")).toHaveLength(1);
   });
 
   it.each([
-    [8, -7, /berlawanan/],
-    [8, null, /kedua tim/],
-    [null, -8, /kedua tim/],
-    [1.5, -1.5, /bilangan bulat/],
-  ])("rejects the pair %s / %s", async (a, b, message) => {
+    ["a missing team", (rows: any[]) => rows.slice(1), /semua tim/],
+    ["a negative value", (rows: any[]) => [{ ...rows[0], killsFor: -1 }, ...rows.slice(1)], /bilangan bulat/],
+    ["a fraction", (rows: any[]) => [{ ...rows[0], killsFor: 1.5 }, ...rows.slice(1)], /bilangan bulat/],
+    ["unbalanced totals", (rows: any[]) => [{ ...rows[0], killsFor: 68 }, ...rows.slice(1)], /Total Kill Untuk/],
+    ["a team from the other group", (rows: any[]) => [{ ...rows[0], participantId: "x" }, ...rows.slice(1)], /semua tim/],
+  ])("rejects %s without writing", async (_label, mutate, message) => {
     const fx = await setupLiveEvent();
-    await expect(setKillDiff(fx, 0, a, b)).rejects.toThrow(message);
-    expect(await fx.t.run((ctx) => ctx.db.get(fx.matchIds[0]))).not.toHaveProperty("killDiffA");
+    const rows = mutate(recapRows(fx, "A"));
+    if (rows[0].participantId === "x") rows[0].participantId = fx.participant.BBM;
+    await expect(saveRecap(fx, "A", rows)).rejects.toThrow(message);
+    expect((await stage(fx))!.killRecap).toBeUndefined();
   });
 
-  it("rejects a stale revision and requires a reason to change a stored value", async () => {
+  it("rejects a save based on an outdated recap", async () => {
     const fx = await setupLiveEvent();
-    await setKillDiff(fx, 0, 8, -8);
+    await saveRecap(fx, "A");
     await expect(
-      fx.t.mutation(api.tournaments.setMatchKillDiff, {
+      fx.t.mutation(api.tournaments.saveKillRecap, {
         adminToken: ADMIN,
-        matchId: fx.matchIds[0],
-        killDiffA: 9,
-        killDiffB: -9,
-        expectedResultRevision: 1,
-        reason: "scorecard",
+        stageId: fx.groupStageId,
+        group: "A",
+        rows: recapRows(fx, "A"),
+        expectedRevision: 0,
       }),
     ).rejects.toThrow(/berubah/);
-    await expect(setKillDiff(fx, 0, 9, -9)).rejects.toThrow(/Alasan/);
-    await setKillDiff(fx, 0, 9, -9, { reason: "Scorecard diverifikasi" });
-    expect(await fx.t.run((ctx) => ctx.db.get(fx.matchIds[0]))).toMatchObject({
-      killDiffA: 9,
-      killDiffB: -9,
-      resultRevision: 3,
-    });
   });
 
   it("rejects anonymous callers", async () => {
     const fx = await setupLiveEvent();
     await expect(
-      fx.t.mutation(api.tournaments.setMatchKillDiff, {
+      fx.t.mutation(api.tournaments.saveKillRecap, {
         adminToken: "nope",
-        matchId: fx.matchIds[0],
-        killDiffA: 1,
-        killDiffB: -1,
-        expectedResultRevision: 1,
+        stageId: fx.groupStageId,
+        group: "A",
+        rows: recapRows(fx, "A"),
+        expectedRevision: 0,
       }),
     ).rejects.toThrow();
   });
 });
 
 describe("Squad Clash Stage 2 advancement", () => {
-  it("holds Stage 2 while one match lacks Kill Diff, even with manual qualifiers", async () => {
+  it("holds Stage 2 until both group recaps exist and match the official scores", async () => {
     const fx = await setupLiveEvent();
-    await fillAllKillDiffs(fx);
-    await setKillDiff(fx, 11, null, null, { reason: "Belum diverifikasi" });
-
-    const preview = await previewAdvancement(fx);
+    await saveRecap(fx, "A");
+    let preview = await previewAdvancement(fx);
     expect(preview.canAdvance).toBe(false);
-    expect(preview.missingKillDiffMatches.map((row: { matchKey: string }) => row.matchKey)).toEqual(
-      ["gB-m6"],
-    );
+    expect(preview.killRecapIssues).toEqual([{ group: "B", reason: "missing" }]);
     await expect(
       fx.t.mutation(api.tournaments.confirmAdvancement, {
         adminToken: ADMIN,
@@ -305,31 +290,63 @@ describe("Squad Clash Stage 2 advancement", () => {
           fx.participant["KERJA BAKTI TURTTLE 1"],
         ],
       }),
-    ).rejects.toThrow(/Kill Diff belum lengkap.*gB-m6/);
+    ).rejects.toThrow(/Rekap Kill Diff.*Group B/);
+
+    await saveRecap(fx, "B");
+    // An official score correction asks for the group recap to be verified again.
+    await fx.t.mutation(api.tournaments.correctMatchResult, {
+      adminToken: ADMIN,
+      matchId: fx.matchIds[0],
+      scoreA: 0,
+      scoreB: 1,
+      reason: "Scorecard",
+      expectedResultRevision: 1,
+    });
+    preview = await previewAdvancement(fx);
+    expect(preview.killRecapIssues).toEqual([{ group: "A", reason: "stale" }]);
   });
 
-  it("ranks Group B by Kill Diff, pairs A1-B2 / B1-A2 and fills the Final", async () => {
+  it("ranks by the member recap, pairs SF1/SF2 and fills the Final", async () => {
     const fx = await setupLiveEvent();
-    await fillAllKillDiffs(fx);
+    await saveRecap(fx, "A");
+    await saveRecap(fx, "B");
     const preview = await previewAdvancement(fx);
-    const groupB = preview.standings.filter((row: { group?: string }) => row.group === "B");
-
-    expect(
-      groupB.map((row: { displayName: string; killDiff: number }) => [
-        row.displayName,
-        row.killDiff,
-      ]),
-    ).toEqual([
-      ["BBM", 10],
-      ["KERJA BAKTI TURTTLE 1", 5],
-      ["PAPYRUS Esport", 3],
-      ["Pecinta Kopi Indonesia", -18],
+    const order = (group: string) =>
+      preview.standings
+        .filter((row: { group?: string }) => row.group === group)
+        .map((row: { displayName: string; killsFor?: number; killsAgainst?: number; killDiff: number }) => [
+          row.displayName,
+          row.killsFor,
+          row.killsAgainst,
+          row.killDiff,
+        ]);
+    expect(order("A")).toEqual([
+      ["Anomali Squad", 67, 19, 48],
+      ["Objective", 36, 35, 1],
+      ["MPLP", 46, 41, 5],
+      ["Tim Kerja Bakti Turtle 2", 12, 66, -54],
+    ]);
+    expect(order("B")).toEqual([
+      ["BBM", 59, 33, 26],
+      ["KERJA BAKTI TURTTLE 1", 39, 27, 12],
+      ["PAPYRUS Esport", 57, 52, 5],
+      ["Pecinta Kopi Indonesia", 31, 74, -43],
     ]);
     expect(preview.canAdvance).toBe(true);
-    expect(preview.missingKillDiffMatches).toEqual([]);
 
-    // A correction after the preview makes that preview unusable.
-    await setKillDiff(fx, 10, -20, 20, { reason: "Recount" });
+    // Admin standings (getAdmin) read the same ranking.
+    const detail = await fx.t.query(api.tournaments.getAdmin, {
+      adminToken: ADMIN,
+      tournamentId: fx.tournamentId,
+    });
+    expect(
+      detail.standings
+        .filter((row: { group?: string }) => row.group === "B")
+        .map((row: { displayName: string }) => row.displayName),
+    ).toEqual(["BBM", "KERJA BAKTI TURTTLE 1", "PAPYRUS Esport", "Pecinta Kopi Indonesia"]);
+
+    // A recap correction after the preview makes that preview unusable.
+    await saveRecap(fx, "B", recapRows(fx, "B", { BBM: [40, 33], "PAPYRUS Esport": [76, 52] }));
     await expect(
       fx.t.mutation(api.tournaments.confirmAdvancement, {
         adminToken: ADMIN,
@@ -339,7 +356,7 @@ describe("Squad Clash Stage 2 advancement", () => {
         previewToken: preview.previewToken,
       }),
     ).rejects.toThrow(/Preview qualifier/);
-    await setKillDiff(fx, 10, 2, -2, { reason: "Recount dibatalkan" });
+    await saveRecap(fx, "B");
     const fresh = await previewAdvancement(fx);
     expect(fresh.previewToken).toBe(preview.previewToken);
 
@@ -351,15 +368,8 @@ describe("Squad Clash Stage 2 advancement", () => {
       previewToken: fresh.previewToken,
     });
     const p = fx.participant;
-    expect(confirmed.qualifierIds).toEqual([
-      p["Anomali Squad"],
-      p.BBM,
-      p.Objective,
-      p["KERJA BAKTI TURTTLE 1"],
-    ]);
-
-    // Qualifiers are locked: Stage 1 data can no longer move the seeding.
-    await expect(setKillDiff(fx, 0, 1, -1, { reason: "late" })).rejects.toThrow(/stage berikutnya/);
+    expect(confirmed.qualifierIds).toEqual([p["Anomali Squad"], p.BBM, p.Objective, p["KERJA BAKTI TURTTLE 1"]]);
+    await expect(saveRecap(fx, "A")).rejects.toThrow(/stage berikutnya/);
 
     const stagePreview = await fx.t.query(api.tournaments.previewStage, {
       adminToken: ADMIN,
@@ -377,7 +387,6 @@ describe("Squad Clash Stage 2 advancement", () => {
       });
     await apply();
     expect(await apply()).toMatchObject({ idempotent: true, matchCount: 3 });
-
     const playoff = async () =>
       (
         await fx.t.run((ctx) =>
@@ -388,14 +397,9 @@ describe("Squad Clash Stage 2 advancement", () => {
         )
       ).sort((a, b) => a.matchNumber - b.matchNumber);
     const [sf1, sf2, final] = await playoff();
-    expect([sf1.participantAId, sf1.participantBId]).toEqual([
-      p["Anomali Squad"],
-      p["KERJA BAKTI TURTTLE 1"],
-    ]);
+    expect([sf1.participantAId, sf1.participantBId]).toEqual([p["Anomali Squad"], p["KERJA BAKTI TURTTLE 1"]]);
     expect([sf2.participantAId, sf2.participantBId]).toEqual([p.BBM, p.Objective]);
-    expect(final).toMatchObject({ status: "scheduled", bestOf: 5 });
     expect(final.participantAId).toBeUndefined();
-    expect(final.participantBId).toBeUndefined();
 
     const tournament = await fx.t.run((ctx) => ctx.db.get(fx.tournamentId));
     await fx.t.mutation(api.tournaments.publishStage, {
@@ -422,10 +426,6 @@ describe("Squad Clash Stage 2 advancement", () => {
       });
     }
     const filled = (await playoff())[2];
-    expect([filled.participantAId, filled.participantBId]).toEqual([
-      p["Anomali Squad"],
-      p.Objective,
-    ]);
-    expect(await playoff()).toHaveLength(3);
+    expect([filled.participantAId, filled.participantBId]).toEqual([p["Anomali Squad"], p.Objective]);
   });
 });

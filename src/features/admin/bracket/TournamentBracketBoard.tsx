@@ -12,6 +12,7 @@ import { formatEpochSchedule } from "@/lib/match-schedule";
 import { Link } from "@tanstack/react-router";
 import { Radio } from "lucide-react";
 import { formatKillDiff } from "@/lib/kill-diff";
+import { KillRecapDialog } from "./KillRecapDialog";
 
 type RoundRobinStanding = {
   stageId: string;
@@ -24,11 +25,20 @@ type RoundRobinStanding = {
   points: number;
   scoreDiff: number;
   killDiff?: number;
+  killsFor?: number;
+  killsAgainst?: number;
+  killRecapStale?: boolean;
   rank: number;
 };
 
+/** "—" until the group recap is saved; a real zero stays "0". */
+const killCells = (row: RoundRobinStanding) =>
+  row.killsFor === undefined || row.killsAgainst === undefined
+    ? ["—", "—", "—"]
+    : [String(row.killsFor), String(row.killsAgainst), formatKillDiff(row.killsFor - row.killsAgainst)];
+
 // prettier-ignore
-const STANDING_HEADINGS = ["Rank", "Participant", "Group", "P", "W", "L", "Points", "Game Diff", "Kill Diff"];
+const STANDING_HEADINGS = ["Rank", "Participant", "Group", "P", "W", "L", "Points", "Game Diff", "Kill Untuk", "Kill Lawan", "Kill Diff", "Status"];
 
 type TournamentBoardContext = {
   bracket: any;
@@ -71,22 +81,25 @@ function renderNextStepBanner(context: TournamentBoardContext) {
   const nextStage = detail?.stages?.find((stage: any) => stage.order === activeStage.order + 1);
   if (!nextStage) return null;
   const qualifiersLocked = (nextStage.participantIds?.length ?? 0) > 0;
+  const rows = ((detail?.standings ?? []) as RoundRobinStanding[]).filter(
+    (row) => row.stageId === activeStageId,
+  );
+  // Groups whose recap is missing, or stale because an official score changed after saving.
   const missing =
     detail?.tournament?.registrationPolicy === "squad_v1"
-      ? (detail?.matches ?? []).filter(
-          (match: any) =>
-            match.stageId === activeStageId &&
-            match.status === "finished" &&
-            (match.killDiffA === undefined || match.killDiffB === undefined),
-        )
+      ? [
+          ...new Set(
+            rows
+              .filter((row) => row.killsFor === undefined || row.killRecapStale)
+              .map((row) => row.group ?? "A"),
+          ),
+        ].sort()
       : [];
   const step = qualifiersLocked
     ? `Qualifier sudah dikonfirmasi. Buka Stage ${nextStage.order}: ${nextStage.name} untuk generate, cek pairing, lalu publish.`
     : missing.length > 0
-      ? `Langkah berikutnya: isi Kill Diff ${missing.length} match (${missing
-          .map((match: any) => `${match.group ? `Group ${match.group} ` : ""}M${match.matchNumber}`)
-          .join(", ")}) lewat tombol "Koreksi hasil / Kill Diff".`
-      : "Kill Diff lengkap. Langkah berikutnya: Hitung Qualifier → Confirm Advancement di Format & Bracket, lalu generate Stage 2 di sini.";
+      ? `Langkah berikutnya: isi atau verifikasi ulang rekap Kill Diff Grup ${missing.join(", ")} lewat tombol Kill Diff di Standings.`
+      : "Rekap Kill Diff lengkap. Langkah berikutnya: Hitung Qualifier → Confirm Advancement di Format & Bracket, lalu generate Stage 2 di sini.";
   return (
     <div
       role="status"
@@ -125,10 +138,19 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
   const stageStandings = ((detail?.standings ?? []) as RoundRobinStanding[]).filter(
     (row) => row.stageId === activeStageId,
   );
-  // The published bracket omits Kill Diff; read it from the admin match rows.
-  const adminMatchById = new Map<string, any>(
-    (detail?.matches ?? []).map((match: any) => [match._id, match]),
+  const activeStageRow = detail?.stages?.find((stage: any) => stage._id === activeStageId);
+  const nextStageRow = detail?.stages?.find(
+    (stage: any) => activeStageRow && stage.order === activeStageRow.order + 1,
   );
+  const topN = activeStageRow?.config?.advancement?.topN;
+  const statusOf = (row: RoundRobinStanding) =>
+    nextStageRow?.participantIds?.length
+      ? nextStageRow.participantIds.includes(row.participantId)
+        ? "Lolos"
+        : "—"
+      : topN && row.rank <= topN
+        ? "Zona lolos"
+        : "—";
   const participantMap = new Map<string, { displayName: string; teamIdentity?: TeamIdentity }>(
     bracketParticipants.map((p: any) => [p.participantId, p]),
   );
@@ -178,7 +200,16 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
 
       {stageStandings.length > 0 && (
         <div>
-          <h3 className="mb-2 text-sm font-semibold">Standings</h3>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Standings</h3>
+            {onEditMatch && detail?.tournament?.registrationPolicy === "squad_v1" && activeStageId && (
+              <KillRecapDialog
+                stageId={activeStageId}
+                teams={stageStandings}
+                recap={activeStageRow?.killRecap}
+              />
+            )}
+          </div>
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[600px] text-left text-sm">
               <thead>
@@ -206,7 +237,12 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
                     <td className="px-3 py-2">{row.losses}</td>
                     <td className="px-3 py-2">{row.points}</td>
                     <td className="px-3 py-2">{row.scoreDiff}</td>
-                    <td className="px-3 py-2">{formatKillDiff(row.killDiff ?? 0)}</td>
+                    {killCells(row).map((value, index) => (
+                      <td key={index} className="px-3 py-2 tabular-nums">
+                        {value}
+                      </td>
+                    ))}
+                    <td className="px-3 py-2">{statusOf(row)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -241,7 +277,10 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
                     ["L", row.losses],
                     ["Points", row.points],
                     ["Game Diff", row.scoreDiff],
-                    ["Kill Diff", formatKillDiff(row.killDiff ?? 0)],
+                    ["Kill Untuk", killCells(row)[0]],
+                    ["Kill Lawan", killCells(row)[1]],
+                    ["Kill Diff", killCells(row)[2]],
+                    ["Status", statusOf(row)],
                   ].map(([label, value]) => (
                     <div key={label} className="min-w-0 rounded-lg bg-[var(--surface-frame)] p-2">
                       <dt className="truncate text-[10px] text-[var(--ink-muted)]">{label}</dt>
@@ -290,13 +329,6 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
                       "Belum dijadwalkan"}
                     {match.scheduleSource === "manual" ? " · Manual" : ""}
                   </p>
-                  {match.status === "finished" && adminMatchById.has(match._id) && (
-                    <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                      {adminMatchById.get(match._id).killDiffA === undefined
-                        ? "Kill Diff belum diisi"
-                        : `Kill Diff ${formatKillDiff(adminMatchById.get(match._id).killDiffA)} / ${formatKillDiff(adminMatchById.get(match._id).killDiffB)}`}
-                    </p>
-                  )}
                   {onEditMatch && canEditMatch?.(match._id) && (
                     <Button
                       type="button"
@@ -306,7 +338,7 @@ export function renderRoundRobinBoard(context: TournamentBoardContext) {
                       aria-label={`${match.status === "finished" ? "Koreksi" : "Masukkan"} hasil Match ${match.matchNumber}`}
                       onClick={() => onEditMatch(match._id)}
                     >
-                      {match.status === "finished" ? "Koreksi hasil / Kill Diff" : "Masukkan hasil"}
+                      {match.status === "finished" ? "Koreksi hasil" : "Masukkan hasil"}
                     </Button>
                   )}
                 </article>

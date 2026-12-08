@@ -8,8 +8,8 @@ import {
   listParticipants,
   listStageMatches,
   listStages,
+  groupRankingInput,
   parseConfig,
-  rankMatchInput,
   stageParticipantRows,
   writeAudit,
   type DbCtx,
@@ -67,21 +67,22 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
   const standings: Array<any> = [];
   const qualifierIds: string[] = [];
   const unresolvedParticipantIds: string[] = [];
+  const killRecapIssues: Array<{ group: string; reason: "missing" | "stale" }> = [];
   for (const [groupIndex, group] of groups.entries()) {
     const groupParticipants =
       group === "overall"
         ? participants
         : participants.filter((participant: any) => (participant.group ?? "A") === group);
     const groupIds = new Set(groupParticipants.map((participant: any) => String(participant._id)));
+    const input = groupRankingInput(stage, group, groupIds, matches);
+    // Squad Clash breaks ties by the verified group Kill Diff recap, so each group needs a current one.
+    if (tournament.registrationPolicy === "squad_v1" && input.recapIssue) {
+      killRecapIssues.push({ group, reason: input.recapIssue });
+    }
     const ranked = rankRoundRobin({
       participants: groupParticipants.map(coreParticipant),
-      matches: matches
-        .filter(
-          (match: any) =>
-            groupIds.has(String(match.participantAId)) &&
-            groupIds.has(String(match.participantBId)),
-        )
-        .map(rankMatchInput),
+      matches: input.matches,
+      killDiffByParticipant: input.killDiffByParticipant,
       pointsWin: config.pointsWin,
       pointsLoss: config.pointsLoss,
       topN: qualifierSlots[groupIndex],
@@ -89,6 +90,8 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
     standings.push(
       ...ranked.standings.map((row) => ({
         ...row,
+        killsFor: input.recap.get(row.participantId)?.killsFor,
+        killsAgainst: input.recap.get(row.participantId)?.killsAgainst,
         group: group === "overall" ? undefined : group,
         displayName: displayNameById.get(row.participantId) ?? "Participant",
       })),
@@ -96,27 +99,14 @@ async function advancementPreview(ctx: DbCtx, tournament: any, stage: any) {
     qualifierIds.push(...ranked.qualifierIds);
     unresolvedParticipantIds.push(...ranked.unresolvedParticipantIds);
   }
-  // Squad Clash ranks ties by Kill Diff, so every official Stage 1 result needs one.
-  const missingKillDiffMatches =
-    tournament.registrationPolicy === "squad_v1"
-      ? matches
-          .filter((match: any) => match.killDiffA === undefined || match.killDiffB === undefined)
-          .sort((a: any, b: any) => a.matchNumber - b.matchNumber)
-          .map((match: any) => ({
-            matchId: String(match._id),
-            matchKey: match.matchKey,
-            matchNumber: match.matchNumber,
-            group: match.group,
-          }))
-      : [];
-  const canAdvance = unresolvedParticipantIds.length === 0 && missingKillDiffMatches.length === 0;
+  const canAdvance = unresolvedParticipantIds.length === 0 && killRecapIssues.length === 0;
   return {
     standings,
     qualifierIds,
     unresolvedParticipantIds: [...new Set(unresolvedParticipantIds)],
-    missingKillDiffMatches,
+    killRecapIssues,
     canAdvance,
-    previewToken: stablePreviewToken({ standings, qualifierIds, missingKillDiffMatches }),
+    previewToken: stablePreviewToken({ standings, qualifierIds, killRecapIssues }),
     requiredQualifierCount: finalStageSize ?? qualifierSlots.reduce((sum, slots) => sum + slots, 0),
     qualifierSlots,
     qualifierSlotsByGroup: groups.map((group, index) => ({
@@ -155,12 +145,12 @@ export async function confirmAdvancementHandler(ctx: MutationCtx, args: ConfirmA
   const preview = await advancementPreview(ctx, tournament, stage);
   if (args.previewToken !== undefined && args.previewToken !== preview.previewToken) {
     throw new ConvexError(
-      "Preview qualifier sudah berubah karena skor atau Kill Diff dikoreksi. Hitung ulang qualifier sebelum konfirmasi.",
+      "Preview qualifier sudah berubah karena skor atau rekap Kill Diff dikoreksi. Hitung ulang qualifier sebelum konfirmasi.",
     );
   }
-  if (preview.missingKillDiffMatches.length > 0) {
+  if (preview.killRecapIssues.length > 0) {
     throw new ConvexError(
-      `Kill Diff belum lengkap: ${preview.missingKillDiffMatches.map((match: any) => match.matchKey).join(", ")}.`,
+      `Rekap Kill Diff belum lengkap atau perlu diverifikasi ulang: ${preview.killRecapIssues.map((issue) => `Group ${issue.group}`).join(", ")}.`,
     );
   }
   const manualQualifierIds = args.manualQualifierIds?.map(String);

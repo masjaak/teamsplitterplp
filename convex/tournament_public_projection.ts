@@ -7,7 +7,7 @@ import {
   listStageMatches,
   listStages,
   parseConfig,
-  rankMatchInput,
+  groupRankingInput,
   registrationProjection,
   stageParticipantRows,
 } from "./tournament_api_db";
@@ -37,20 +37,20 @@ export async function computeStageStandings(ctx: DbCtx, tournamentId: any, stage
         ? participants
         : participants.filter((participant: any) => (participant.group ?? "A") === group);
     const ids = new Set(groupParticipants.map((participant: any) => String(participant._id)));
+    const input = groupRankingInput(stage, group, ids, matches);
     const ranked = rankRoundRobin({
       participants: groupParticipants.map(coreParticipant),
-      matches: matches
-        .filter(
-          (match: any) =>
-            ids.has(String(match.participantAId)) && ids.has(String(match.participantBId)),
-        )
-        .map(rankMatchInput),
+      matches: input.matches,
+      killDiffByParticipant: input.killDiffByParticipant,
       pointsWin: config.pointsWin,
       pointsLoss: config.pointsLoss,
       topN: Math.max(1, groupParticipants.length),
     });
     return ranked.standings.map((row) => ({
       ...row,
+      killsFor: input.recap.get(row.participantId)?.killsFor,
+      killsAgainst: input.recap.get(row.participantId)?.killsAgainst,
+      killRecapStale: input.recapIssue === "stale" || undefined,
       stageId: stage._id,
       group: group === "overall" ? undefined : group,
       displayName: displayNameById.get(row.participantId) ?? "Participant",

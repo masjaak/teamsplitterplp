@@ -256,3 +256,15 @@ next-step banner once Stage 1 completes. Tournament Management → Matches uses 
 mutations with result revision and a required correction reason, and points Kill Diff entry to
 Bracket Match. Tests: `squadClashKillDiff.integration.test.ts`, `tournament_management.test.ts`,
 `src/lib/kill-diff.test.ts`, `TournamentMatchResultEditor.test.tsx`.
+
+### Update: group Kill Diff recap replaces per-match input (2026-12-08)
+
+Kill Diff is entered once per group from Bracket Match → Standings ("Isi Kill Diff" /
+"Edit Kill Diff"), as Kill Untuk and Kill Lawan per team. `tournaments.saveKillRecap` stores one
+group atomically on `tournamentStages.killRecap` (revision guard, `tournament.kill_recap.save`
+audit). The server requires every team in the group, non-negative integers, and equal totals for
+Kill Untuk and Kill Lawan. Standings and the qualifier preview rank from this recap only
+(`groupRankingInput`); per-match `killDiffA/B` fields are no longer read or written (kept optional
+in the schema). Each recap stores a fingerprint of the group's official results. A later score
+correction marks it stale, and advancement then reports `killRecapIssues` until Admin saves it
+again. `setMatchKillDiff` was removed; production had no per-match values when it was removed.

@@ -8,7 +8,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { KillDiffEditor } from "./KillDiffEditor";
 import type { ResultEditorMatch } from "./useTournamentMatchResult";
 import { useTournamentMatchResult } from "./useTournamentMatchResult";
 
@@ -320,10 +319,6 @@ export function TournamentMatchResultEditor({
             </DialogFooter>
           </div>
         )}
-
-        {match.status === "finished" &&
-          match.bracketSection === "round_robin" &&
-          !result.confirming && <KillDiffEditor match={match} names={names} />}
 
         <section aria-label="Riwayat hasil terakhir" className="border-t border-[var(--line)] pt-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">

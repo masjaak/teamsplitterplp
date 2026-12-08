@@ -293,9 +293,9 @@ export function rankRoundRobin(input: {
     participantBId: string;
     scoreA: number;
     scoreB: number;
-    killDiffA?: number;
-    killDiffB?: number;
   }>;
+  /** Verified group recap (kills for − kills against); a missing team ranks as 0. */
+  killDiffByParticipant?: Record<string, number>;
   pointsWin: number;
   pointsLoss: number;
   topN: number;
@@ -316,7 +316,7 @@ export function rankRoundRobin(input: {
       gameWins: 0,
       gameLosses: 0,
       scoreDiff: 0,
-      killDiff: 0,
+      killDiff: input.killDiffByParticipant?.[participant.id] ?? 0,
     });
   }
   const pairKey = (a: StandingRow, b: StandingRow) =>
@@ -334,8 +334,6 @@ export function rankRoundRobin(input: {
     b.gameLosses += match.scoreA;
     a.scoreDiff += match.scoreA - match.scoreB;
     b.scoreDiff += match.scoreB - match.scoreA;
-    a.killDiff += match.killDiffA ?? 0;
-    b.killDiff += match.killDiffB ?? 0;
     const winner = match.scoreA > match.scoreB ? a : b;
     const loser = winner === a ? b : a;
     winner.wins++;

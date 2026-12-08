@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import schema from "./schema";
 import type { Doc, Id } from "./_generated/dataModel";
 import { convexModules } from "./test.setup";
-import { createTestSuperadmin } from "./test_admin_helpers";
+import { createTestSuperadmin, saveZeroKillRecaps } from "./test_admin_helpers";
 
 /*
  * Release C format compatibility matrix (FIXTURE, convex-test; not authenticated E2E).
@@ -298,14 +298,8 @@ async function playStage(
       expectedResultRevision: next.resultRevision ?? 0,
     });
     if (next.bracketSection === "round_robin" && !result.tournamentCompleted) {
-      // Squad Clash ranks group ties by Kill Diff; every group result carries one.
-      await t.mutation(api.tournaments.setMatchKillDiff, {
-        adminToken: ADMIN,
-        matchId: next._id,
-        killDiffA: aWins ? 5 : -5,
-        killDiffB: aWins ? -5 : 5,
-        expectedResultRevision: (next.resultRevision ?? 0) + 1,
-      });
+      // Squad Clash ranks group ties by the group Kill Diff recap, verified against current results.
+      await saveZeroKillRecaps(t, ADMIN, next.stageId);
     }
   }
   throw new Error("match limit exceeded");

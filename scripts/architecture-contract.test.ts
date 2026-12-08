@@ -548,7 +548,7 @@ describe("repository architecture contract", () => {
       "previewSchedule",
       "applySchedule",
       "previewMatchCorrection",
-      "setMatchKillDiff",
+      "saveKillRecap",
       "correctMatchResult",
       "previewAdvancement",
       "confirmAdvancement",

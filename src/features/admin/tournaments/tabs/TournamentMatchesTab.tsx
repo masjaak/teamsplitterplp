@@ -50,7 +50,7 @@ function StandingsTable({ rows }: { rows: TournamentData["standings"] }) {
               <td className="px-3 py-2">{row.losses}</td>
               <td className="px-3 py-2">{row.points}</td>
               <td className="px-3 py-2">{row.scoreDiff}</td>
-              <td className="px-3 py-2">{formatKillDiff(row.killDiff ?? 0)}</td>
+              <td className="px-3 py-2">{row.killsFor === undefined ? "—" : formatKillDiff(row.killDiff)}</td>
             </tr>
           ))}
         </tbody>
@@ -418,13 +418,6 @@ function MatchCard({
       {!isFinished && !match.scoreCapability.canEditScore && (
         <p className="mt-3 text-xs text-[var(--ink-muted)]">
           {match.scoreCapability.reason ?? "Mulai tournament terlebih dahulu untuk mengisi score."}
-        </p>
-      )}
-      {isFinished && stageType === "round_robin" && (
-        <p className="mt-3 text-xs text-[var(--ink-muted)]">
-          {match.killDiffA === undefined
-            ? "Kill Diff belum diisi. Isi lewat Bracket Match → Koreksi hasil / Kill Diff."
-            : `Kill Diff ${formatKillDiff(match.killDiffA)} / ${formatKillDiff(match.killDiffB)} · ubah lewat Bracket Match.`}
         </p>
       )}
       {isFinished && editing && (

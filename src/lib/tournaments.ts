@@ -393,16 +393,19 @@ export async function correctTournamentMatchResult(
   });
 }
 
-export async function setTournamentMatchKillDiff(input: {
-  matchId: string;
-  killDiffA: number | null;
-  killDiffB: number | null;
-  expectedResultRevision: number;
-  reason?: string;
+export async function saveTournamentKillRecap(input: {
+  stageId: string;
+  group: string;
+  rows: Array<{ participantId: string; killsFor: number; killsAgainst: number }>;
+  expectedRevision: number;
 }) {
-  return await adminMutation(api.tournaments.setMatchKillDiff, {
+  return await adminMutation(api.tournaments.saveKillRecap, {
     ...input,
-    matchId: input.matchId as Id<"tournamentMatches">,
+    stageId: input.stageId as Id<"tournamentStages">,
+    rows: input.rows.map((row) => ({
+      ...row,
+      participantId: row.participantId as Id<"tournamentParticipants">,
+    })),
   });
 }
 

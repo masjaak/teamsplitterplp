@@ -23,13 +23,18 @@ export const setTournamentMatchBroadcastArgs = {
   matchId: v.id("tournamentMatches"),
   isBroadcast: v.boolean(),
 };
-export const setMatchKillDiffArgs = {
+export const saveKillRecapArgs = {
   adminToken: v.string(),
-  matchId: v.id("tournamentMatches"),
-  killDiffA: v.union(v.number(), v.null()),
-  killDiffB: v.union(v.number(), v.null()),
-  expectedResultRevision: v.number(),
-  reason: v.optional(v.string()),
+  stageId: v.id("tournamentStages"),
+  group: v.string(),
+  rows: v.array(
+    v.object({
+      participantId: v.id("tournamentParticipants"),
+      killsFor: v.number(),
+      killsAgainst: v.number(),
+    }),
+  ),
+  expectedRevision: v.number(),
 };
 export const correctMatchResultArgs = {
   adminToken: v.string(),

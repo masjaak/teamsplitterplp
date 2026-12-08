@@ -121,6 +121,24 @@ export const tournamentTables = {
     previewToken: v.optional(v.string()),
     lastSchedulePlanFingerprint: v.optional(v.string()),
     schedulePlanningConfig: v.optional(v.string()),
+    // Official per-group Kill Diff recap (Squad Clash tie-break), verified against the results fingerprint.
+    killRecap: v.optional(
+      v.array(
+        v.object({
+          group: v.string(),
+          rows: v.array(
+            v.object({
+              participantId: v.id("tournamentParticipants"),
+              killsFor: v.number(),
+              killsAgainst: v.number(),
+            }),
+          ),
+          revision: v.number(),
+          resultFingerprint: v.string(),
+          savedAt: v.number(),
+        }),
+      ),
+    ),
     revision: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import schema from "./schema";
 import type { Id } from "./_generated/dataModel";
 import { convexModules } from "./test.setup";
-import { createTestSuperadmin } from "./test_admin_helpers";
+import { createTestSuperadmin, saveZeroKillRecaps } from "./test_admin_helpers";
 
 const ADMIN = "squad-admin-token";
 const api = anyApi;
@@ -429,13 +429,7 @@ describe("squad registration (squad_v1)", () => {
           scoreB: 0,
         });
         if (next.bracketSection === "round_robin") {
-          await ctx.t.mutation(api.tournaments.setMatchKillDiff, {
-            adminToken: ADMIN,
-            matchId: next._id,
-            killDiffA: next.matchNumber,
-            killDiffB: -next.matchNumber,
-            expectedResultRevision: (next.resultRevision ?? 0) + 1,
-          });
+          await saveZeroKillRecaps(ctx.t, ADMIN, next.stageId);
         }
       }
     };

@@ -70,19 +70,19 @@ export function TournamentQualifierReview({
                 ? `Top ${stage.config.advancement.topN} per group`
                 : `Top ${stage.config.advancement?.topN} overall`}
           </p>
-          {advancement.missingKillDiffMatches?.length > 0 && (
+          {advancement.killRecapIssues?.length > 0 && (
             <p
               role="alert"
               className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
             >
-              Stage 2 tertahan: Kill Diff belum diisi untuk{" "}
-              {advancement.missingKillDiffMatches
+              Stage 2 tertahan: rekap Kill Diff{" "}
+              {advancement.killRecapIssues
                 .map(
-                  (match: any) =>
-                    `${match.group ? `Group ${match.group} ` : ""}M${match.matchNumber}`,
+                  (issue: any) =>
+                    `Group ${issue.group} ${issue.reason === "stale" ? "perlu diverifikasi ulang karena skor resmi berubah" : "belum diisi"}`,
                 )
-                .join(", ")}
-              . Isi lewat Bracket Match, lalu Hitung Qualifier lagi.
+                .join("; ")}
+              . Isi lewat Bracket Match → Standings → Kill Diff, lalu Hitung Qualifier lagi.
             </p>
           )}
           {advancement.unresolvedParticipantIds.length > 0 && (
@@ -142,7 +142,7 @@ export function TournamentQualifierReview({
                     <td className="px-3 py-2">{row.losses}</td>
                     <td className="px-3 py-2">{row.points}</td>
                     <td className="px-3 py-2">{row.scoreDiff}</td>
-                    <td className="px-3 py-2">{formatKillDiff(row.killDiff ?? 0)}</td>
+                    <td className="px-3 py-2">{row.killsFor === undefined ? "—" : formatKillDiff(row.killDiff)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -188,7 +188,7 @@ export function TournamentQualifierReview({
           <div className="mt-4 flex justify-end">
             <Button
               onClick={onConfirm}
-              disabled={busy || advancement.missingKillDiffMatches?.length > 0}
+              disabled={busy || advancement.killRecapIssues?.length > 0}
             >
               <Check /> Confirm Advancement
             </Button>

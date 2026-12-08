@@ -16,8 +16,6 @@ export function resolveRoundRobinChampion(input: {
     participantBId?: string;
     scoreA?: number;
     scoreB?: number;
-    killDiffA?: number;
-    killDiffB?: number;
   }>;
 }): RoundRobinChampionResolution {
   const groups = new Set(input.participants.map((participant) => participant.group ?? "A"));
@@ -46,8 +44,6 @@ export function resolveRoundRobinChampion(input: {
       participantBId: match.participantBId,
       scoreA: match.scoreA!,
       scoreB: match.scoreB!,
-      killDiffA: match.killDiffA,
-      killDiffB: match.killDiffB,
     });
   }
 
