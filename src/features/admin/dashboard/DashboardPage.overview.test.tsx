@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { getFunctionName } from "convex/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -14,7 +14,7 @@ const harness = vi.hoisted(() => ({
     participantCount: 41,
     needsAttention: 2,
   } as unknown,
-  stats: { reviews: { pending: 9 } } as unknown,
+  pending: 9 as unknown,
 }));
 
 vi.mock("@/lib/plp-supabase-dev-config", () => ({ getSupabaseDevRoomsEnvFromVite: () => ({}) }));
@@ -40,7 +40,7 @@ vi.mock("convex/react", () => ({
     if (args === "skip") return undefined;
     if (name === "auth:getCurrentAdminAccess") return harness.access;
     if (name === "tournaments:dashboardSummary") return harness.summary;
-    if (name === "communityStats:getAdminDashboardStats") return harness.stats;
+    if (name === "publicReviews:pendingCount") return harness.pending;
     return undefined;
   },
 }));
@@ -60,7 +60,7 @@ afterEach(() => {
   harness.calls = [];
   harness.access = undefined;
   harness.summary = SUMMARY;
-  harness.stats = { reviews: { pending: 9 } };
+  harness.pending = 9;
 });
 
 const dashboardOnly = { role: "admin", status: "active", permissions: ["dashboard"] };
@@ -83,18 +83,28 @@ describe("Overview (V01.1 m0NmRR / g8sm1 / D6n2if)", () => {
       "3Pendaftaran terbuka",
       "41Peserta terdaftar",
     ]);
-    // Existing widgets stay, below the new overview.
+    // Operational widgets mount only on demand, below the overview.
+    expect(screen.queryByTestId("widgets")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tampilkan ringkasan operasional" }));
     expect(
       screen.getByText("Perlu perhatian").compareDocumentPosition(screen.getByTestId("widgets")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
-  it("shows the review row and issues its stats query only with review_approval", () => {
+  it("never loads the operational stats query for the overview", () => {
+    harness.access = withReview;
+    render(<DashboardPage adminToken="t" />);
+    expect(harness.calls.some((c) => c.name === "communityStats:getAdminDashboardStats")).toBe(
+      false,
+    );
+  });
+
+  it("shows the review row and issues its count query only with review_approval", () => {
     harness.access = dashboardOnly;
     render(<DashboardPage adminToken="t" />);
     expect(screen.queryByText("Review menunggu moderasi")).toBeNull();
-    const stats = harness.calls.filter((c) => c.name === "communityStats:getAdminDashboardStats");
+    const stats = harness.calls.filter((c) => c.name === "publicReviews:pendingCount");
     expect(stats.every((c) => c.args === "skip")).toBe(true);
     expect(within(screen.getByRole("table")).getByText("Turnamen draft")).toBeTruthy();
   });
@@ -144,7 +154,7 @@ describe("Overview (V01.1 m0NmRR / g8sm1 / D6n2if)", () => {
   it("does not issue the dashboard stats query or private rows until access resolves", () => {
     harness.access = undefined;
     render(<DashboardPage adminToken="t" />);
-    const stats = harness.calls.filter((c) => c.name === "communityStats:getAdminDashboardStats");
+    const stats = harness.calls.filter((c) => c.name === "publicReviews:pendingCount");
     expect(stats.length).toBeGreaterThan(0);
     expect(stats.every((c) => c.args === "skip")).toBe(true);
     expect(screen.queryByText("Review menunggu moderasi")).toBeNull();
@@ -156,7 +166,7 @@ describe("Overview (V01.1 m0NmRR / g8sm1 / D6n2if)", () => {
   it("hides zero-count rows, shows an empty state, and keeps the upcoming count", () => {
     harness.access = withReview;
     harness.summary = { ...SUMMARY, needsAttention: 0 };
-    harness.stats = { reviews: { pending: 0 } };
+    harness.pending = 0;
     render(<DashboardPage adminToken="t" />);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByText("Review menunggu moderasi")).toBeNull();
@@ -178,7 +188,7 @@ describe("Overview (V01.1 m0NmRR / g8sm1 / D6n2if)", () => {
   it("shows loading rows instead of the empty state while counts load", () => {
     harness.access = withReview;
     harness.summary = undefined;
-    harness.stats = undefined;
+    harness.pending = undefined;
     render(<DashboardPage adminToken="t" />);
     expect(within(screen.getByRole("table")).getAllByText("Memuat…")).toHaveLength(2);
     expect(screen.queryByText("Tidak ada pekerjaan yang menunggu keputusan.")).toBeNull();

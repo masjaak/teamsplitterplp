@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { AdminDashboardWidgets } from "@/features/admin/shared/overview/AdminDashboardWidgets";
 import { getSupabaseAdminToken } from "@/lib/admin-auth";
 import { hasAdminCapability, type AdminAccessSnapshot } from "@/lib/admin-access-state";
-import { adminDashboardStatsArgs } from "@/lib/phase4a-query-activation";
 import { useAdminSessionLifecycle } from "@/lib/admin-session-lifecycle";
 import { getSupabaseDevRoomsEnvFromVite } from "@/lib/plp-supabase-dev-config";
 import {
@@ -71,6 +70,9 @@ function SupabaseDashboardPage() {
 function ConvexDashboardPage({ adminToken }: { adminToken: string }) {
   const [retryKey, setRetryKey] = useState(0);
   const retry = () => setRetryKey((k) => k + 1);
+  // The runtime refetches every mounted query each 30 s; the heavy operational stats
+  // (~1,300 rows / ~880 KB per read on 2026-12-08 data) load only when requested.
+  const [showOperational, setShowOperational] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -80,9 +82,15 @@ function ConvexDashboardPage({ adminToken }: { adminToken: string }) {
         <TournamentWidget key={retryKey} adminToken={adminToken} />
       </RouteErrorBoundary>
 
-      <RouteErrorBoundary label="Ringkasan admin">
-        <AdminDashboardWidgets />
-      </RouteErrorBoundary>
+      {showOperational ? (
+        <RouteErrorBoundary label="Ringkasan admin">
+          <AdminDashboardWidgets />
+        </RouteErrorBoundary>
+      ) : (
+        <Button variant="outline" onClick={() => setShowOperational(true)}>
+          Tampilkan ringkasan operasional
+        </Button>
+      )}
     </div>
   );
 }
@@ -99,15 +107,15 @@ function TournamentWidget({ adminToken }: { adminToken: string }) {
   const canViewReviews =
     hasAdminCapability(access, "dashboard") && hasAdminCapability(access, "review_approval");
   const canViewHermes = hasAdminCapability(access, "hermes_ops");
-  // Same args as AdminDashboardWidgets, so the client shares one subscription.
-  const stats = useQuery(
-    anyApi.communityStats.getAdminDashboardStats,
-    canViewReviews ? adminDashboardStatsArgs({ adminToken, active: true }) : "skip",
-  ) as { reviews?: { pending: number } } | undefined;
+  // Same query and args as the shell's review badge, so both share one subscription.
+  const pendingReviews = useQuery(
+    anyApi.publicReviews.pendingCount,
+    canViewReviews ? { adminToken } : "skip",
+  ) as number | undefined;
 
   const rows: AttentionRow[] = [];
   const reviewRow = canViewReviews
-    ? countedRow(stats && (stats.reviews?.pending ?? 0), {
+    ? countedRow(pendingReviews, {
         task: "Review menunggu moderasi",
         unit: "review pending",
         destination: "Moderasi review",

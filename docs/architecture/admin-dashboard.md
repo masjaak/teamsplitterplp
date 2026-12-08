@@ -53,3 +53,14 @@ Focused source contracts cover dashboard labels and error isolation, Hermes-card
 composition, competition navigation and query capability. `convex/adminAccessResolution`
 checks the dashboard grants; `phase4a.ioOptimization` checks bounded aggregate reads.
 Those source contracts do not substitute for authenticated production smoke.
+
+## First-open load (2026-12-08)
+
+The Neon runtime client refetches every mounted query every 30 s while the tab is visible,
+so the overview mounts only `tournaments.dashboardSummary` and the review count. The review
+row reads `publicReviews.pendingCount`, the same query and args as the shell badge (one shared
+subscription, `review_approval` gated). `AdminDashboardWidgets` (operational stats, analytics,
+Hermes card) mounts after "Tampilkan ringkasan operasional". Measured on production Neon data
+(read-only SQL equivalents of each query): 1,879 rows / 1,121,393 B → 285 rows / 161,356 B per
+load and per refresh. `dashboardSummary` still collects rooms/tournaments/participants; reducing
+it further needs a count/aggregate the Convex query API does not expose.
