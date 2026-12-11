@@ -98,6 +98,31 @@ describe("PLP release guard", () => {
     },
   );
 
+  it("admits server-only vercel.json keys (regions, functions, schedules) for non-visual fixes", () => {
+    const serverOnly = {
+      ...beforeConfig,
+      regions: ["sin1"],
+      functions: { "api/x.ts": { maxDuration: 30 } },
+      schedules: { tick: { schedule: "*/15 * * * *", function: "api/x" } },
+    };
+    expect(() =>
+      assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig: serverOnly }),
+    ).not.toThrow();
+    expect(() =>
+      assertReleaseScope("HERMES_ONLY", ["vercel.json"], { beforeConfig, afterConfig: serverOnly }),
+    ).toThrow();
+  });
+
+  it.each(["rewrites", "headers", "redirects", "outputDirectory"])(
+    "still blocks public vercel.json key %s next to server-only keys",
+    (key) => {
+      const altered = { ...structuredClone(beforeConfig), regions: ["sin1"], [key]: "changed" };
+      expect(() =>
+        assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig: altered }),
+      ).toThrow();
+    },
+  );
+
   it("A: permits exactly one generated root route", () => {
     expect(() =>
       assertSingleRootRoute({

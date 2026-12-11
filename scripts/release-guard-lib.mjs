@@ -49,6 +49,18 @@ function isVerifiedAnalyticsCspChange({ beforeConfig, afterConfig } = {}) {
   return isDeepStrictEqual(beforeConfig, copy);
 }
 
+// vercel.json keys that configure serverless functions only, never the built public output.
+const SERVER_ONLY_CONFIG_KEYS = ["regions", "functions", "schedules"];
+
+function isServerOnlyConfigChange({ beforeConfig, afterConfig } = {}) {
+  if (!beforeConfig || !afterConfig) return false;
+  const publicPart = (config) =>
+    Object.fromEntries(
+      Object.entries(config).filter(([key]) => !SERVER_ONLY_CONFIG_KEYS.includes(key)),
+    );
+  return isDeepStrictEqual(publicPart(beforeConfig), publicPart(afterConfig));
+}
+
 export function assertReleaseScope(scope, changedFiles = [], configChange) {
   if (!RELEASE_SCOPES.has(scope)) {
     fail(
@@ -62,7 +74,7 @@ export function assertReleaseScope(scope, changedFiles = [], configChange) {
       !(
         file === "vercel.json" &&
         scope === "ADMIN_FEATURE_FIX" &&
-        isVerifiedAnalyticsCspChange(configChange)
+        (isVerifiedAnalyticsCspChange(configChange) || isServerOnlyConfigChange(configChange))
       ),
   );
   if (scope !== "PUBLIC_UI_CHANGE" && publicChanges.length > 0) {
