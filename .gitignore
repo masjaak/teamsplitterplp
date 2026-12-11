@@ -56,3 +56,6 @@ tests/visual-baseline/.current-*.png
 # Generated bundle (scripts/runtime/build.mjs)
 server/neon_runtime.bundle.mjs
 supabase/functions/plp-runtime/
+
+# Local agent optimization notes
+OPTIMIZATION_MEMORY.md

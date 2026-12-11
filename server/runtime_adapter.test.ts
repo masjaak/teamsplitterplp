@@ -42,3 +42,11 @@ describe("Vercel runtime node adapter", () => {
     expect(JSON.parse(res.body)).toMatchObject({ status: "success", value: [], tables: ["rooms"] });
   });
 });
+
+describe("runtime function region", () => {
+  // Regression: functions defaulted to iad1 while Neon is ap-southeast-1; each SQL round trip crossed the Pacific.
+  it("runs functions in sin1, next to the Neon database", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(JSON.parse(readFileSync("vercel.json", "utf8")).regions).toEqual(["sin1"]);
+  });
+});
