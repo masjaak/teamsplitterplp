@@ -33,6 +33,13 @@ if (isCronRegistrationEnabled()) {
     { hourUTC: 5, minuteUTC: 0 },
     internal.communityInviteCampaigns.runNoonInvitationJob,
   );
+
+  // 03:00 WIB = 20:00 UTC, a quiet hour.
+  crons.daily(
+    "purge-old-logs",
+    { hourUTC: 20, minuteUTC: 0 },
+    internal.logRetention.purgeOldLogs,
+  );
 }
 
 export default crons;

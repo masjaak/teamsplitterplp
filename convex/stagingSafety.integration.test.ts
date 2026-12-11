@@ -104,7 +104,7 @@ describe("staging safety boundaries", () => {
     },
   );
 
-  it("retains the four cron registrations for the explicit verified production contract", async () => {
+  it("retains the five cron registrations for the explicit verified production contract", async () => {
     productionEnvironment();
     vi.resetModules();
     const { default: crons } = await import("./crons");
@@ -113,6 +113,7 @@ describe("staging safety boundaries", () => {
       "purge-expired-inbox-notifications",
       "auto-close-room-registration",
       "plp-web-community-invitation-noon-wib",
+      "purge-old-logs",
     ]);
   });
 

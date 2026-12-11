@@ -111,6 +111,7 @@ import type * as lib_publicReviewModeration from "../lib/publicReviewModeration.
 import type * as lib_publicReviewRoles from "../lib/publicReviewRoles.js";
 import type * as lib_publicReviewState from "../lib/publicReviewState.js";
 import type * as lib_securityText from "../lib/securityText.js";
+import type * as logRetention from "../logRetention.js";
 import type * as manual_room_player from "../manual_room_player.js";
 import type * as memberDatabase from "../memberDatabase.js";
 import type * as memberDatabaseAdmin from "../memberDatabaseAdmin.js";
@@ -365,6 +366,7 @@ declare const fullApi: ApiFromModules<{
   "lib/publicReviewRoles": typeof lib_publicReviewRoles;
   "lib/publicReviewState": typeof lib_publicReviewState;
   "lib/securityText": typeof lib_securityText;
+  logRetention: typeof logRetention;
   manual_room_player: typeof manual_room_player;
   memberDatabase: typeof memberDatabase;
   memberDatabaseAdmin: typeof memberDatabaseAdmin;
