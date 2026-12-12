@@ -62,8 +62,12 @@ type PublicLandingSnapshot = LandingStats & {
   championShowcases?: NonNullable<PublicLandingProps["settings"]>["championShowcases"];
 };
 
-/** Anonymous plp-runtime query; returns the parsed value only when it is non-empty. */
-function usePublishedRuntimeQuery<T extends object>(path: string, parse: (body: unknown) => T) {
+/** Anonymous plp-runtime query; returns the parsed value only when it is non-empty, unless keepEmpty. */
+function usePublishedRuntimeQuery<T extends object>(
+  path: string,
+  parse: (body: unknown) => T,
+  keepEmpty = false,
+) {
   const [value, setValue] = useState<T>();
   useEffect(() => {
     const config = landingRuntimeQueryConfig(
@@ -86,8 +90,12 @@ function usePublishedRuntimeQuery<T extends object>(path: string, parse: (body: 
       .then(async (response) => {
         if (!response.ok) return;
         // The parsers read the whole { status, value } envelope themselves.
-        const parsed = parse(await response.json());
-        if (Object.keys(parsed).length > 0) setValue(parsed);
+        const body = await response.json();
+        const parsed = parse(body);
+        // An empty result counts only from a successful read; parsers also return empty on errors.
+        if (Object.keys(parsed).length > 0 || (keepEmpty && body?.status === "success")) {
+          setValue(parsed);
+        }
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -138,6 +146,7 @@ export function PublicLanding() {
   const showcaseProducts = usePublishedRuntimeQuery(
     "merch:getLandingShowcase",
     parsePublishedMerchShowcase,
+    true, // [] is the designed empty catalog; undefined would keep "Memuat katalog merch…".
   );
   const communityImage = slots?.community_editorial_visual?.[0];
   const photoStoryImages = slots?.photo_story_visual;

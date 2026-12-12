@@ -115,3 +115,19 @@ it("reports the public data error when a runtime summary query fails", async () 
     expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ publicDataError: true })),
   );
 });
+
+it("ends merch loading when no product is published on the landing", async () => {
+  const published = values["merch:getLandingShowcase"];
+  // Live case 2026-12-12: one product, created before the cutoff, never toggled Show on landing.
+  values["merch:getLandingShowcase"] = [
+    { slug: "old-tee", name: "Old Tee", coverUrl: "https://media.example/o.webp", createdAt: Date.parse("2026-07-22T00:00:00Z") },
+  ];
+  try {
+    render(<PublicLanding />);
+    await waitFor(() =>
+      expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ showcaseProducts: [] })),
+    );
+  } finally {
+    values["merch:getLandingShowcase"] = published;
+  }
+});
