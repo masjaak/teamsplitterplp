@@ -14,6 +14,7 @@ import {
   landingDistributionConfig,
   landingPublicApiConfig,
   landingRuntimeQueryConfig,
+  loadRuntimeLandingSummary,
   parseLiveDistribution,
   parsePublishedChampionShowcases,
   parsePublishedLandingSlots,
@@ -84,9 +85,8 @@ function usePublishedRuntimeQuery<T extends object>(path: string, parse: (body: 
     })
       .then(async (response) => {
         if (!response.ok) return;
-        const body = await response.json();
-        if (config.runtimeEnvelope && body?.status !== "success") return;
-        const parsed = parse(config.runtimeEnvelope ? body.value : body);
+        // The parsers read the whole { status, value } envelope themselves.
+        const parsed = parse(await response.json());
         if (Object.keys(parsed).length > 0) setValue(parsed);
       })
       .catch(() => undefined);
@@ -119,10 +119,7 @@ export function PublicLanding() {
       signal: controller.signal,
     })
       .then(async (response) => {
-        const body = response.ok ? await response.json() : null;
-        const parsed = body && config.runtimeEnvelope
-          ? body.status === "success" ? parseLiveDistribution(body.value) : null
-          : body ? parseLiveDistribution(body) : null;
+        const parsed = response.ok ? parseLiveDistribution(await response.json()) : null;
         if (!parsed) throw new Error("Live distribution unavailable");
         setDist(parsed);
         setDistError(false);
@@ -166,25 +163,30 @@ export function PublicLanding() {
       VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       VITE_PLP_RUNTIME_ENVIRONMENT: import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT,
     });
-    if (!config) {
+    const runtimeUrl = import.meta.env.VITE_PLP_RUNTIME_URL as string | undefined;
+    if (!config && !runtimeUrl) {
       if (import.meta.env.VITE_PLP_RUNTIME_ENVIRONMENT === "production") {
         setPublicDataError(true);
       }
       return;
     }
     const controller = new AbortController();
-    void fetch(config.url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        apikey: config.key,
-      },
-      body: "{}",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Public landing data unavailable");
-        const value: unknown = await response.json();
+    const load = runtimeUrl
+      ? loadRuntimeLandingSummary(runtimeUrl, controller.signal)
+      : fetch(config!.url, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            apikey: config!.key,
+          },
+          body: "{}",
+          signal: controller.signal,
+        }).then((response) => {
+          if (!response.ok) throw new Error("Public landing data unavailable");
+          return response.json() as Promise<unknown>;
+        });
+    void load
+      .then((value) => {
         if (!value || typeof value !== "object" || Array.isArray(value)) {
           throw new Error("Invalid public landing payload");
         }

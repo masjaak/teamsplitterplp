@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createVersionedQueryCache } from "../../supabase/runtime/http_api";
+import { VERSIONED_QUERY_PATHS, createVersionedQueryCache } from "../../supabase/runtime/http_api";
 
 const PATH = "hermesTournamentOps:_getState";
 
@@ -95,5 +95,20 @@ describe("versioned query cache", () => {
     expect(loads).toBe(2);
     version = "v2";
     expect(await cold(PATH, {}, store, load)).toEqual({ loads: 3 });
+  });
+});
+
+describe("cached query list", () => {
+  it("caches the landing's per-visit public reads, but not time-stamped ones", () => {
+    for (const path of [
+      "hermesTournamentOps:_getState",
+      "hermesOnboarding:_exportMemberCache",
+      "publicReviews:listApproved", // one profile point read per review
+      "publicContent:publicTournamentList",
+    ]) {
+      expect(VERSIONED_QUERY_PATHS.has(path)).toBe(true);
+    }
+    // getLandingStats returns updatedAt: Date.now(); a cache hit would freeze it.
+    expect(VERSIONED_QUERY_PATHS.has("landingStats:getLandingStats")).toBe(false);
   });
 });

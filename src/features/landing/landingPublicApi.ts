@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import type { Distribution } from "./landingTypes";
 import type { ChampionShowcaseSlideResolved } from "@/lib/homepage-slides";
 import type { LandingShowcaseProduct } from "@/lib/use-merch";
+import type { PublicReview } from "./landingReviewUtils";
 
 export type PublicRpc = "plp_public_landing_summary_v1" | "plp_public_tournament_list_v1";
 
@@ -173,6 +174,47 @@ export function parseLiveDistribution(body: unknown): Distribution | null {
     ...(finite(v.verifiedMemberCount) ? { verifiedMemberCount: v.verifiedMemberCount } : {}),
     ...(finite(v.generatedAt) ? { generatedAt: v.generatedAt } : {}),
     cities,
+  };
+}
+
+/** Same output as the retired Supabase summary RPC, built from public runtime queries. */
+export async function loadRuntimeLandingSummary(runtimeUrl: string, signal: AbortSignal) {
+  const value = async (path: string) => {
+    const config = landingRuntimeQueryConfig(
+      {
+        VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        VITE_PLP_RUNTIME_URL: runtimeUrl,
+      },
+      path,
+    )!;
+    const response = await fetch(config.url, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(config.key ? { apikey: config.key } : {}) },
+      body: config.body,
+      signal,
+    });
+    const body = response.ok ? await response.json() : null;
+    if (body?.status !== "success") throw new Error(`${path} unavailable`);
+    return body.value as unknown;
+  };
+  const [stats, reviews, tournaments] = await Promise.all([
+    value("landingStats:getLandingStats"),
+    value("publicReviews:listApproved"),
+    value("publicContent:publicTournamentList"),
+  ]);
+  if (!stats || typeof stats !== "object" || !Array.isArray(reviews) || !Array.isArray(tournaments)) {
+    throw new Error("Invalid public landing payload");
+  }
+  return {
+    ...stats,
+    tournaments,
+    // The RPC returned the newest 20 and dropped avatars not hosted by Clerk.
+    reviews: (reviews as PublicReview[]).slice(0, 20).map((review) => ({
+      ...review,
+      avatarUrl: /^https:\/\/img\.clerk\.com\/[^\s<>"']+$/.test(review.avatarUrl ?? "")
+        ? review.avatarUrl
+        : undefined,
+    })),
   };
 }
 

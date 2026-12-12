@@ -8,7 +8,7 @@ import { verifyIdentity } from "./auth.ts";
 import { runSerializable } from "./transaction.ts";
 import { createStorage, registerUpload } from "./storage.ts";
 import { runTick, type CronSpec } from "./scheduler.ts";
-import { parseRuntimeRequest, publicErrorMessage, slowRequestLog, createPublicMapCache, createVersionedQueryCache, isDatabaseFreeQuery } from "./http_api.ts";
+import { parseRuntimeRequest, publicErrorMessage, slowRequestLog, createPublicMapCache, createVersionedQueryCache, isDatabaseFreeQuery, VERSIONED_QUERY_PATHS } from "./http_api.ts";
 import type { Indexes, Value } from "./database.ts";
 
 const registry = buildRegistry(MODULES);
@@ -36,9 +36,9 @@ export function createRuntimeHttpHandler(config: RuntimeHandlerConfig) {
   const serializable = <T>(fn: (store: PostgresStore) => Promise<T>) =>
     runSerializable(sql, (tx: any) => fn(new PostgresStore(tx, config.writableAdminAuth)));
   const cachedPublicMap = createPublicMapCache<{ value: unknown; tables: string[] }>();
-  // Hermes polls these; their source rows change far less often than they are read.
+  // Their source rows change far less often than they are read.
   const queryCache = createVersionedQueryCache(
-    new Set(["hermesTournamentOps:_getState", "hermesOnboarding:_exportMemberCache"]),
+    VERSIONED_QUERY_PATHS,
     (tables) => documentsVersion(sql, tables),
     { get: regionalGet, set: regionalSet },
   );

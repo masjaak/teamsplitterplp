@@ -72,6 +72,14 @@ export function createPublicMapCache<T>(ttlMs = 60_000, now = Date.now) {
   };
 }
 
+/** Identity- and clock-independent reads that are polled (Hermes) or run on every landing visit. */
+export const VERSIONED_QUERY_PATHS = new Set([
+  "hermesTournamentOps:_getState",
+  "hermesOnboarding:_exportMemberCache",
+  "publicReviews:listApproved",
+  "publicContent:publicTournamentList",
+]);
+
 // Stored outside plp_runtime.documents, so the documents fingerprint cannot see their writes.
 const UNFINGERPRINTED_TABLES = new Set(["*", "admins", "adminAccess", "adminSessions"]);
 
