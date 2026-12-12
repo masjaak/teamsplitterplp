@@ -26,6 +26,13 @@ export type Deps<S extends Store = Store> = {
   transaction: <T>(fn: (store: S) => Promise<T>) => Promise<T>;
   /** ctx.storage bound to the store (and transaction) of the running function. */
   storage?: (store: S) => unknown;
+  /** Optional read cache for listed queries; see createVersionedQueryCache. */
+  queryCache?: (
+    path: string,
+    args: Record<string, Value>,
+    store: S,
+    load: () => Promise<unknown>,
+  ) => Promise<unknown>;
 };
 
 export function buildRegistry(modules: Record<string, Record<string, unknown>>): Registry {
@@ -128,12 +135,19 @@ export async function invoke<S extends Store>(
       storage: deps.storage?.(deps.store),
       runQuery: call("query"),
     };
-    return fn._handler(ctx, args ?? {});
+    const load = () => fn._handler(ctx, args ?? {}) as Promise<unknown>;
+    return deps.queryCache ? deps.queryCache(path, args ?? {}, deps.store, load) : load();
   }
   if (kind === "mutation") {
     // Nested internal mutations share the caller's transaction (deps.store is already bound).
     const run = (store: S) => {
-      const inner = { ...deps, store, transaction: <T>(f: (s: S) => Promise<T>) => f(store) };
+      // No read cache inside a transaction: it cannot see the transaction's own writes.
+      const inner = {
+        ...deps,
+        store,
+        queryCache: undefined,
+        transaction: <T>(f: (s: S) => Promise<T>) => f(store),
+      };
       const db = createDatabase(store, deps.indexes);
       // Durable outbox in the same transaction; a separate processor runs due jobs.
       const schedule = (scheduledTime: number, ref: unknown, a: Record<string, Value> = {}) =>

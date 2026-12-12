@@ -105,7 +105,9 @@ export const exportMemberCache = action({
       if (recordsInspected >= MAX_SCAN) break;
     }
     if (!complete) return { complete: false, recordsInspected, generatedAt: Date.now(), members: [] };
-    return await ctx.runQuery(internal.hermesOnboarding._exportMemberCache, {});
+    // generatedAt is stamped here so the inner read stays cacheable (data-only).
+    const snapshot = await ctx.runQuery(internal.hermesOnboarding._exportMemberCache, {});
+    return { ...(snapshot as object), generatedAt: Date.now() };
   },
 });
 

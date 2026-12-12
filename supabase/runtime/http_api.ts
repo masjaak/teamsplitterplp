@@ -72,6 +72,55 @@ export function createPublicMapCache<T>(ttlMs = 60_000, now = Date.now) {
   };
 }
 
+// Stored outside plp_runtime.documents, so the documents fingerprint cannot see their writes.
+const UNFINGERPRINTED_TABLES = new Set(["*", "admins", "adminAccess", "adminSessions"]);
+
+/** Reuses an identity-independent read while its source tables are unchanged.
+ * The fingerprint is taken before each reload, so a write that races a read
+ * causes one extra reload, never a stale hit. Per-instance memory only.
+ */
+export function createVersionedQueryCache(
+  paths: Set<string>,
+  fingerprint: (tables: string[]) => Promise<string>,
+) {
+  const entries = new Map<string, { tables: string[]; version?: string; value: unknown }>();
+  return async (
+    path: string,
+    args: Record<string, unknown>,
+    store: { tablesRead?: Set<string> },
+    load: () => Promise<unknown>,
+  ): Promise<unknown> => {
+    if (!paths.has(path) || !store.tablesRead) return load();
+    const key = `${path}:${JSON.stringify(args)}`;
+    const entry = entries.get(key);
+    const before = entry ? await fingerprint(entry.tables) : undefined;
+    if (entry?.version !== undefined && before === entry.version) {
+      for (const table of entry.tables) store.tablesRead.add(table);
+      return entry.value;
+    }
+
+    const outer = store.tablesRead;
+    const inner = new Set<string>();
+    store.tablesRead = inner;
+    let value: unknown;
+    try {
+      value = await load();
+    } finally {
+      store.tablesRead = outer;
+      for (const table of inner) outer.add(table);
+    }
+    const tables = [...inner].sort();
+    if (tables.length === 0 || tables.some((table) => UNFINGERPRINTED_TABLES.has(table))) {
+      entries.delete(key);
+      return value;
+    }
+    // A version is only trusted when it was taken before a read of the same tables.
+    const sameTables = entry !== undefined && entry.tables.join() === tables.join();
+    entries.set(key, { tables, version: sameTables ? before : undefined, value });
+    return value;
+  };
+}
+
 /** These registered public queries read only deployment configuration. */
 export function isDatabaseFreeQuery(kind: Kind, path: string): boolean {
   return kind === "query" && (path === "push:getVapidConfig" || path === "push:getVapidPublicKey");

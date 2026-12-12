@@ -240,7 +240,6 @@ export const _getState = internalQuery({
 
     return {
       featureEnabled: flag?.enabled === true,
-      observedAt: Date.now(),
       tournaments: projections.sort((a, b) => a.tournamentName.localeCompare(b.tournamentName)),
     };
   },
@@ -253,6 +252,8 @@ export const getState = action({
     if (!configuredSecret || !constantTimeEqual(args.secret, configuredSecret)) {
       throw new ConvexError(AUTH_ERROR);
     }
-    return await ctx.runQuery(internal.hermesTournamentOps._getState, {});
+    // observedAt is stamped here so the inner read stays cacheable (data-only).
+    const state = await ctx.runQuery(internal.hermesTournamentOps._getState, {});
+    return { ...state, observedAt: Date.now() };
   },
 });

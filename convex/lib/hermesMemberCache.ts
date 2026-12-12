@@ -16,7 +16,6 @@ export async function exportMemberCacheSnapshot(ctx: any): Promise<unknown> {
   }
   return {
     complete: true,
-    generatedAt: Date.now(),
     members: [...byPhone].map(([phoneNormalized, matches]) => ({
       phoneNormalized,
       lookup: {

@@ -8,7 +8,7 @@ import { verifyIdentity } from "./auth.ts";
 import { runSerializable } from "./transaction.ts";
 import { createStorage, registerUpload } from "./storage.ts";
 import { runTick, type CronSpec } from "./scheduler.ts";
-import { parseRuntimeRequest, publicErrorMessage, slowRequestLog, createPublicMapCache, isDatabaseFreeQuery } from "./http_api.ts";
+import { parseRuntimeRequest, publicErrorMessage, slowRequestLog, createPublicMapCache, createVersionedQueryCache, isDatabaseFreeQuery } from "./http_api.ts";
 import type { Indexes, Value } from "./database.ts";
 
 const registry = buildRegistry(MODULES);
@@ -36,6 +36,14 @@ export function createRuntimeHttpHandler(config: RuntimeHandlerConfig) {
   const serializable = <T>(fn: (store: PostgresStore) => Promise<T>) =>
     runSerializable(sql, (tx: any) => fn(new PostgresStore(tx, config.writableAdminAuth)));
   const cachedPublicMap = createPublicMapCache<{ value: unknown; tables: string[] }>();
+  // Hermes polls these; their source rows change far less often than they are read.
+  const queryCache = createVersionedQueryCache(
+    new Set(["hermesTournamentOps:_getState", "hermesOnboarding:_exportMemberCache"]), async (tables) => {
+    const [row] = await sql`select count(*)::text || ':' ||
+        coalesce(sum(hashtext(convex_id || ':' || updated_at::text)::bigint), 0)::text as version
+      from plp_runtime.documents where collection_name = any(${tables})`;
+    return String(row.version);
+  });
   const allowedOrigin = (origin: string | null) =>
     origin === null || origin === "https://pakloginpak.web.id" || origin === "https://www.pakloginpak.web.id" ||
     (!production && (/^https:\/\/teamsplitterplp-[a-z0-9]+-masjaaks-projects\.vercel\.app$/.test(origin) || /^http:\/\/localhost:\d+$/.test(origin)));
@@ -111,6 +119,7 @@ export function createRuntimeHttpHandler(config: RuntimeHandlerConfig) {
           return committed.value;
         },
         storage: (source: PostgresStore) => createStorage(source, media),
+        queryCache,
       };
       const result = await cachedPublicMap(kind, path, args, async () => {
         const value = kind === "query" && !isDatabaseFreeQuery(kind, path)

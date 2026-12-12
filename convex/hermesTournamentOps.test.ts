@@ -30,6 +30,22 @@ async function seedRoom(t: ReturnType<typeof createTest>, roomCode: string) {
 }
 
 describe("Hermes tournament read model", () => {
+  it("keeps the cacheable inner query free of clock values; the action stamps observedAt", async () => {
+    const t = createTest();
+    const inner = await t.query(anyApi.hermesTournamentOps._getState, {});
+    expect(inner).not.toHaveProperty("observedAt");
+    const previous = process.env.HERMES_HEARTBEAT_SECRET;
+    process.env.HERMES_HEARTBEAT_SECRET = SECRET;
+    try {
+      const before = Date.now();
+      const state = await t.action(anyApi.hermesTournamentOps.getState, { secret: SECRET });
+      expect(state.observedAt).toBeGreaterThanOrEqual(before);
+    } finally {
+      if (previous === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
+      else process.env.HERMES_HEARTBEAT_SECRET = previous;
+    }
+  });
+
   it("reads published canonical stages and preserves unresolved bracket slots", async () => {
     const t = createTest();
     const roomId = await seedRoom(t, "tn6uxn");

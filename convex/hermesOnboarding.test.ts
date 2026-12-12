@@ -343,6 +343,11 @@ describe("Hermes onboarding contract", () => {
       await expect(t.run((ctx) => ctx.db.get(profileId))).resolves.toMatchObject({
         whatsappPhoneNormalized: "628123456789",
       });
+      // The inner read is data-only so the runtime can cache it; the action stamps the time.
+      expect(await t.query(anyApi.hermesOnboarding._exportMemberCache, {})).not.toHaveProperty("generatedAt");
+      expect(
+        (await t.action(anyApi.hermesOnboarding.exportMemberCache, { secret: SECRET })).generatedAt,
+      ).toEqual(expect.any(Number));
     } finally {
       if (previousSecret === undefined) delete process.env.HERMES_HEARTBEAT_SECRET;
       else process.env.HERMES_HEARTBEAT_SECRET = previousSecret;
