@@ -6,9 +6,17 @@ import type { Doc } from "../../supabase/runtime/database";
 function fakeSql(seed: Array<[string, Doc]>) {
   const docs = [...seed];
   const queries: string[] = [];
+  const versionChecks: string[] = [];
+  const salt = Math.random(); // fakes never share a version, like separate databases
   const sql = (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.join("?");
     if (!text.includes("plp_runtime.documents")) return Promise.resolve([]);
+    if (text.includes("hashtext")) {
+      const tables = values[0] as string[];
+      versionChecks.push(tables.join());
+      const rows = docs.filter(([t]) => tables.includes(t));
+      return Promise.resolve([{ version: `${salt}:${JSON.stringify(rows)}` }]);
+    }
     queries.push(text.replace(/\s+/g, " ").trim());
     const table = values[0];
     if (text.startsWith("insert")) {
@@ -26,7 +34,7 @@ function fakeSql(seed: Array<[string, Doc]>) {
     return Promise.resolve(rows.map((payload) => ({ payload })));
   };
   sql.json = (json: unknown) => ({ json });
-  return { sql, queries };
+  return { sql, queries, versionChecks };
 }
 
 const profiles: Array<[string, Doc]> = Array.from({ length: 20 }, (_, i) => [
@@ -104,7 +112,7 @@ describe("PostgresStore per-request stats", () => {
     await store.scan("profiles", []);
     await store.get("profiles", "p1");
     expect(store.stats.loadedRows).toBe(20);
-    expect(store.stats.calls).toBe(1);
+    expect(store.stats.calls).toBe(2); // version check + table load
   });
 });
 
@@ -149,5 +157,50 @@ describe("PostgresStore ordered pushdown", () => {
       5,
     );
     expect(queries[0]).not.toContain("limit");
+  });
+});
+
+describe("PostgresStore shared whole-table loads (Neon egress)", () => {
+  it("reuses an unchanged collection across requests with only a version check", async () => {
+    const { sql, queries, versionChecks } = fakeSql([["sharedA", { _id: "a1", _creationTime: 1 }]]);
+    expect(await new PostgresStore(sql).scan("sharedA", [])).toHaveLength(1);
+    const second = new PostgresStore(sql);
+    expect(await second.scan("sharedA", [])).toHaveLength(1);
+    expect(queries.filter((q) => q.startsWith("select payload"))).toHaveLength(1);
+    expect(versionChecks).toEqual(["sharedA", "sharedA"]);
+    expect(second.stats.loadedRows).toBe(0);
+  });
+
+  it("reloads as soon as another request changed the collection (no stale reads)", async () => {
+    const { sql } = fakeSql([["sharedB", { _id: "b1", _creationTime: 1 }]]);
+    await new PostgresStore(sql).scan("sharedB", []);
+    await new PostgresStore(sql).insert("sharedB", { _id: "b2", _creationTime: 2 });
+    const rows = await new PostgresStore(sql).scan("sharedB", []);
+    expect(rows.map((d) => d._id).sort()).toEqual(["b1", "b2"]);
+  });
+
+  it("hands each request a private copy", async () => {
+    const { sql } = fakeSql([["sharedC", { _id: "c1", _creationTime: 1, name: "x" }]]);
+    const first = new PostgresStore(sql);
+    await first.scan("sharedC", []);
+    (await first.scan("sharedC", []))[0].name = "mutated";
+    expect((await new PostgresStore(sql).scan("sharedC", []))[0].name).toBe("x");
+  });
+
+  it("never shares rows loaded by a store that already wrote to the collection", async () => {
+    const { sql, queries } = fakeSql([["sharedD", { _id: "d1", _creationTime: 1 }]]);
+    const writer = new PostgresStore(sql); // e.g. a transaction that may still roll back
+    await writer.insert("sharedD", { _id: "d2", _creationTime: 2 });
+    await writer.scan("sharedD", []);
+    await new PostgresStore(sql).scan("sharedD", []);
+    expect(queries.filter((q) => q.startsWith("select payload"))).toHaveLength(2);
+  });
+
+  it("treats an unfiltered take of 1000+ rows as a shared whole-table load", async () => {
+    const { sql, queries } = fakeSql([["sharedE", { _id: "e1", _creationTime: 1 }]]);
+    await new PostgresStore(sql).scanOrdered("sharedE", [], [], ["_creationTime"], "asc", 5_000);
+    await new PostgresStore(sql).scanOrdered("sharedE", [], [], ["_creationTime"], "asc", 5_000);
+    expect(queries.filter((q) => q.startsWith("select payload"))).toHaveLength(1);
+    expect(queries.some((q) => q.includes("limit"))).toBe(false);
   });
 });

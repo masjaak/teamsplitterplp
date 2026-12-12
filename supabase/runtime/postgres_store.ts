@@ -48,6 +48,18 @@ const LARGE_TABLES = new Set([
   "profileVerificationAuditLogs",
 ]);
 
+/** One-row fingerprint of the listed collections: changes on any insert, update or delete. */
+export async function documentsVersion(sql: Sql, tables: string[]): Promise<string> {
+  const [row] = await sql`select count(*)::text || ':' ||
+      coalesce(sum(hashtext(convex_id || ':' || updated_at::text)::bigint), 0)::text as version
+    from plp_runtime.documents where collection_name = any(${tables})`;
+  return String(row.version);
+}
+
+// Whole-collection loads shared by requests on this instance while the collection is unchanged.
+// shortcut: unbounded per-instance memory (all non-large collections ≈ a few MB); add LRU if that grows.
+const sharedTables = new Map<string, { version: string; docs: Map<string, Doc> }>();
+
 export class PostgresStore implements Store {
   private sql: Sql;
   constructor(sql: Sql, private writableAdminAuth = false) {
@@ -94,18 +106,29 @@ export class PostgresStore implements Store {
     // One load per table even when handlers read it concurrently (Promise.all).
     let pending = this.loading.get(table);
     if (!pending) {
-      pending = this
-        .sql`select payload from plp_runtime.documents where collection_name = ${table}`.then(
-        (rows: Array<{ payload: Doc }>) => {
-          this.stats.loadedRows += rows.length;
-          const docs = new Map(rows.map((row) => [row.payload._id, row.payload]));
-          this.loaded.set(table, docs);
-          return docs;
-        },
-      );
+      pending = this.loadTable(table).then((docs) => {
+        this.loaded.set(table, docs);
+        return docs;
+      });
       this.loading.set(table, pending!);
     }
     return pending!;
+  }
+
+  // The version is read before the rows, so a write racing the load forces a reload next time.
+  // Inside a transaction both reads share its snapshot, so a hit equals what SQL would return.
+  private async loadTable(table: string): Promise<Map<string, Doc>> {
+    const version = await this.timed(documentsVersion(this.sql, [table]));
+    const shared = sharedTables.get(table);
+    if (shared?.version === version) return structuredClone(shared.docs);
+    const rows: Array<{ payload: Doc }> = await this.timed(
+      this.sql`select payload from plp_runtime.documents where collection_name = ${table}`,
+    );
+    this.stats.loadedRows += rows.length;
+    const docs = new Map(rows.map((row) => [row.payload._id, row.payload]));
+    // Never publish rows this store wrote itself: its transaction may still roll back.
+    if (!this.tablesWritten.has(table)) sharedTables.set(table, { version, docs: structuredClone(docs) });
+    return docs;
   }
 
   private async timed<T>(work: Promise<T>): Promise<T> {
@@ -459,6 +482,17 @@ export class PostgresStore implements Store {
     return rows.map((row: { payload: Doc }) => row.payload);
   }
 
+  // take(MAX_SCAN)-style reads return the whole collection anyway; share that load across requests.
+  // shortcut: assumes such tables hold < ~limit rows; large append-only tables are excluded by cacheable().
+  private isWholeTableTake(
+    eq: Array<[string, Value]>,
+    bounds: Array<unknown>,
+    limit: number,
+    options?: { filters?: FilterPredicate[]; after?: Doc },
+  ): boolean {
+    return eq.length === 0 && bounds.length === 0 && !options?.filters?.length && !options?.after && limit >= 1_000;
+  }
+
   async scanOrderedRaw(
     table: string,
     eq: Array<[string, Value]>,
@@ -471,6 +505,8 @@ export class PostgresStore implements Store {
     // Top-n goes to SQL for every document table unless this request already holds it in memory.
     if (PAYLOAD_TABLES[table] || ADMIN_AUTH.has(table) || this.loading.has(table))
       return this.scanRaw(table, eq, options?.filters);
+    if (this.cacheable(table) && this.isWholeTableTake(eq, bounds, limit, options))
+      return this.scanRaw(table, [], undefined);
     // jsonb compares strings by DB collation (en_US), not Convex byte order: only numeric bounds go to SQL.
     if (bounds.some(([field, b]) => field !== "_creationTime" && typeof b.value !== "number"))
       return this.scanRaw(table, eq, options?.filters);
@@ -576,13 +612,16 @@ export class PostgresStore implements Store {
   scan(table: string, eq: Array<[string, Value]>, filters?: FilterPredicate[]) {
     this.tablesRead.add(table);
     const key = `scan:${cacheKeyJson([eq, filters ?? null])}`;
-    if (this.cacheable(table) && this.useLoadedTable(table)) return this.scanRaw(table, eq, filters);
+    // Whole-table loads count their own SQL in loadTable; memory hits must not count as egress.
+    if (this.cacheable(table) && (eq.length === 0 || this.useLoadedTable(table)))
+      return this.scanRaw(table, eq, filters);
     return this.cachedQuery(table, key, () => this.timed(this.scanRaw(table, eq, filters)));
   }
   scanOrdered(...args: Parameters<PostgresStore["scanOrderedRaw"]>) {
     this.tablesRead.add(args[0]);
     const key = `scanOrdered:${cacheKeyJson(args.slice(1))}`;
-    if (this.cacheable(args[0]) && this.useLoadedTable(args[0])) return this.scanOrderedRaw(...args);
+    if (this.cacheable(args[0]) && (this.useLoadedTable(args[0]) || this.isWholeTableTake(args[1], args[2], args[5], args[6])))
+      return this.scanOrderedRaw(...args);
     return this.cachedQuery(args[0], key, () => this.timed(this.scanOrderedRaw(...args)));
   }
   count(...args: Parameters<PostgresStore["countRaw"]>) {

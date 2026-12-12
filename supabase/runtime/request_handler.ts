@@ -3,7 +3,7 @@ import schema from "../../convex/schema.ts";
 import crons from "../../convex/crons.ts";
 import { MODULES } from "./modules.ts";
 import { buildRegistry, invoke, type Kind } from "./invoke.ts";
-import { PostgresStore, storeStats } from "./postgres_store.ts";
+import { PostgresStore, documentsVersion, storeStats } from "./postgres_store.ts";
 import { verifyIdentity } from "./auth.ts";
 import { runSerializable } from "./transaction.ts";
 import { createStorage, registerUpload } from "./storage.ts";
@@ -38,12 +38,9 @@ export function createRuntimeHttpHandler(config: RuntimeHandlerConfig) {
   const cachedPublicMap = createPublicMapCache<{ value: unknown; tables: string[] }>();
   // Hermes polls these; their source rows change far less often than they are read.
   const queryCache = createVersionedQueryCache(
-    new Set(["hermesTournamentOps:_getState", "hermesOnboarding:_exportMemberCache"]), async (tables) => {
-    const [row] = await sql`select count(*)::text || ':' ||
-        coalesce(sum(hashtext(convex_id || ':' || updated_at::text)::bigint), 0)::text as version
-      from plp_runtime.documents where collection_name = any(${tables})`;
-    return String(row.version);
-  });
+    new Set(["hermesTournamentOps:_getState", "hermesOnboarding:_exportMemberCache"]),
+    (tables) => documentsVersion(sql, tables),
+  );
   const allowedOrigin = (origin: string | null) =>
     origin === null || origin === "https://pakloginpak.web.id" || origin === "https://www.pakloginpak.web.id" ||
     (!production && (/^https:\/\/teamsplitterplp-[a-z0-9]+-masjaaks-projects\.vercel\.app$/.test(origin) || /^http:\/\/localhost:\d+$/.test(origin)));

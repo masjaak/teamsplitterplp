@@ -13,6 +13,8 @@ function fixture() {
   const queries: QueryRecord[] = [];
   const sql = (strings: TemplateStringsArray, ...params: unknown[]) => {
     const statement = strings.join("?");
+    // Whole-table loads first read a collection version; a fresh value per call never hits the shared cache.
+    if (statement.includes("hashtext")) return Promise.resolve([{ version: String(Math.random()) }]);
     queries.push({ sql: statement, params });
     if (statement.includes("convex_id = any(")) {
       const ids = params.find((value): value is string[] => Array.isArray(value)) ?? [];
