@@ -207,17 +207,18 @@
   grid-template-columns: 1fr 1fr;
   gap: 32px;
 }
+/* Stage geometry comes from desktopActivityGeometry (activityFrame.ts); defaults = 760px+ windows. */
 .plp-activity-section[data-enhanced="true"] .plp-activity-track {
-  height: calc(760px + var(--activity-travel));
+  height: calc(var(--activity-stage, 760px) + var(--activity-travel));
 }
 .plp-activity-section[data-enhanced="true"] .plp-activity-composition {
   position: sticky;
-  top: 80px;
-  min-height: 760px;
+  top: var(--activity-top, 80px);
+  min-height: var(--activity-stage, 760px);
 }
 .plp-activity-section[data-enhanced="true"] .plp-activity-stack {
   position: relative;
-  height: 760px;
+  height: var(--activity-stage, 760px);
   padding: 0 56px;
 }
 .plp-activity-section[data-enhanced="true"] .plp-activity-stack .plp-editorial-activity-card {
@@ -225,7 +226,7 @@
   top: 0;
   left: 56px;
   width: min(520px, calc(100% - 112px));
-  min-height: 600px;
+  min-height: var(--activity-card-min, 600px);
 }
 .plp-activity-section[data-enhanced="true"]
   .plp-activity-stack

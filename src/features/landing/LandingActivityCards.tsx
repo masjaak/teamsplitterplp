@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { activityFrame, shouldEnhanceActivity } from "./activityFrame";
+import { activityFrame, desktopActivityGeometry, shouldEnhanceActivity } from "./activityFrame";
 import type { EditorialRecord, LandingEditorialCollection } from "./landingEditorialTypes";
 
 const EMPTY_CARDS: EditorialRecord[] = [];
@@ -40,6 +40,8 @@ export function LandingActivityCards({
       section.style.removeProperty("--activity-travel");
       section.style.removeProperty("--activity-card-height");
       section.style.removeProperty("--activity-stack-height");
+      for (const name of ["--activity-top", "--activity-stage", "--activity-card-min"])
+        section.style.removeProperty(name);
       for (const element of elements) {
         element.style.removeProperty("transform");
         element.style.removeProperty("visibility");
@@ -72,6 +74,10 @@ export function LandingActivityCards({
       section.style.setProperty("--activity-travel", `${travel}px`);
       section.style.setProperty("--activity-card-height", `${maxHeight}px`);
       section.style.setProperty("--activity-stack-height", `${stackHeight}px`);
+      const desktop = desktopActivityGeometry(window.innerHeight);
+      section.style.setProperty("--activity-top", `${desktop.top}px`);
+      section.style.setProperty("--activity-stage", `${desktop.stage}px`);
+      section.style.setProperty("--activity-card-min", `${desktop.cardMin}px`);
       const copy = stage.querySelector<HTMLElement>(".plp-activity-copy");
       const mobileStart = copy
         ? copy.getBoundingClientRect().bottom +
@@ -80,7 +86,7 @@ export function LandingActivityCards({
         : 0;
       const p = mobile
         ? (window.scrollY - mobileStart + 16) / travel
-        : (80 - stage.parentElement!.getBoundingClientRect().top) / travel;
+        : (desktop.top - stage.parentElement!.getBoundingClientRect().top) / travel;
       const state = activityFrame(p, cards.length, mobile ? window.innerHeight : 760, stackOffset);
       elements.forEach((element, index) => {
         const pose = state.cards[index];

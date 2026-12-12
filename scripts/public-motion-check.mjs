@@ -19,6 +19,18 @@ const sample = () => {
     merch: top("merch"),
     reviews: top("reviews"),
     textX: text ? new DOMMatrix(getComputedStyle(text).transform).m41 : null,
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    section: (() => {
+      const box = document.getElementById("mabar")?.getBoundingClientRect();
+      return box ? { top: box.top, bottom: box.bottom } : null;
+    })(),
+    title: (() => {
+      const box = document.getElementById("activity-title")?.getBoundingClientRect();
+      return box ? { top: box.top, bottom: box.bottom } : null;
+    })(),
+    cards: [...document.querySelectorAll("#mabar .plp-activity-stack .plp-editorial-activity-card")].map(
+      (card) => ({ top: card.getBoundingClientRect().top, shown: getComputedStyle(card).visibility !== "hidden" }),
+    ),
   };
 };
 
@@ -62,8 +74,26 @@ export async function checkScrollMotion(browser, baseUrl, viewport, { step = 100
 
     const backwards = frames.filter(([a, b]) => a.textX !== null && b.textX > a.textX + 0.5);
     assert.deepEqual(backwards.map(([, b]) => Math.round(b.y)), [], `${label} closing marquee moved backwards`);
+    checkActivityStack(frames.map(([, b]) => b), viewport, label);
     console.log(`✅ scroll motion ${label} (${frames.length} steps)`);
   } finally {
     await context.close();
   }
+}
+
+// Section 3 ("BEDA KOTA. SATU ROOM."): pinned stage, cards settle one by one into a stack.
+function checkActivityStack(steps, viewport, label) {
+  assert.ok(steps.every((s) => s.overflow <= 0), `${label} page overflows sideways`);
+  assert.ok(steps.every((s) => s.enhanced === "true"), `${label} activity cards are a plain list, not stacking`);
+  const pinned = steps.filter((s) => s.section && s.section.top < 0 && s.section.bottom > viewport.height);
+  assert.ok(pinned.length >= 5, `${label} activity section is never pinned`);
+  if (viewport.width >= 960) {
+    const lost = pinned.filter((s) => !s.title || s.title.top < 0 || s.title.bottom > viewport.height);
+    assert.deepEqual(lost.map((s) => Math.round(s.y)), [], `${label} pinned heading left the viewport`);
+  }
+  // Card i is settled once it is shown and within 120px of card 0 (stacked, not a list).
+  const settled = (s, i) => s.cards[i]?.shown && Math.abs(s.cards[i].top - s.cards[0].top) <= 120 + i * 20;
+  const firstSettled = [1, 2].map((i) => pinned.findIndex((s) => settled(s, i)));
+  assert.ok(firstSettled.every((index) => index >= 0), `${label} cards never stack (${firstSettled})`);
+  assert.ok(firstSettled[0] < firstSettled[1], `${label} cards 2 and 3 did not enter one by one (${firstSettled})`);
 }

@@ -1,6 +1,14 @@
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
-/** Keep in sync with .plp-activity-section[data-enhanced="true"] card min-height. */
-const DESKTOP_ENHANCED_CARD_MIN = 600;
+const DESKTOP_STAGE = 760;
+
+/** Pinned desktop stage: the approved 760px stage at 80px from 760px windows up; below that it
+ * fits the window (16px margins) so short laptop windows still get the stacking cards. */
+export function desktopActivityGeometry(viewportHeight: number) {
+  if (viewportHeight >= DESKTOP_STAGE) return { top: 80, stage: DESKTOP_STAGE, cardMin: 600 };
+  const top = 16;
+  const stage = viewportHeight - top * 2;
+  return { top, stage, cardMin: Math.min(600, stage - 160) };
+}
 
 export function shouldEnhanceActivity(
   width: number,
@@ -11,8 +19,13 @@ export function shouldEnhanceActivity(
   reducedMotion: boolean,
 ) {
   if (keyboard || reducedMotion || count < 2) return false;
-  // Enhanced desktop cards get min-height: 600px; measuring either mode must give one answer.
-  if (width >= 960) return height >= Math.max(cardHeight, DESKTOP_ENHANCED_CARD_MIN) + 160;
+  if (width >= 960) {
+    // Enhanced cards get min-height cardMin; using max() gives one answer in both modes.
+    const { stage, cardMin } = desktopActivityGeometry(height);
+    const card = Math.max(cardHeight, cardMin);
+    if (height >= DESKTOP_STAGE) return height >= card + 160;
+    return stage >= card + (Math.min(count, 3) - 1) * 52;
+  }
   const stackOffset = Math.min(52, Math.max(24, height * 0.06));
   const stackHeight = cardHeight + (Math.min(count, 3) - 1) * stackOffset;
   return height >= stackHeight + 32;

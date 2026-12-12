@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityFrame, shouldEnhanceActivity } from "./activityFrame";
+import { activityFrame, desktopActivityGeometry, shouldEnhanceActivity } from "./activityFrame";
 
 // Static → enhanced on fitting desktop; focus/reduced motion restore static.
 // Enhanced progress settles A at 0, B at .38, C at .76; entering layers are inert.
@@ -40,12 +40,23 @@ describe("native V02 featured stack", () => {
   // At 736-759px windows each mode disabled the other on every frame: the copy flickered, the
   // section height above merch/reviews/closing swung by ~1100px and the marquee snapped back.
   it("decides desktop enhancement the same way in both modes", () => {
-    for (const height of [700, 736, 740, 759, 760, 800]) {
+    for (const height of [640, 700, 712, 736, 740, 759, 760, 800, 900]) {
+      const { cardMin } = desktopActivityGeometry(height);
       expect(shouldEnhanceActivity(1440, height, 576, 3, false, false)).toBe(
-        shouldEnhanceActivity(1440, height, 600, 3, false, false),
+        shouldEnhanceActivity(1440, height, Math.max(576, cardMin), 3, false, false),
       );
     }
-    expect(shouldEnhanceActivity(1440, 760, 576, 3, false, false)).toBe(true);
-    expect(shouldEnhanceActivity(1440, 740, 576, 3, false, false)).toBe(false);
+  });
+  // Phase 7: short laptop windows (712-759px) got a plain list; the stage now fits the window.
+  it("stacks on short desktop windows whenever the cards fit", () => {
+    expect(shouldEnhanceActivity(1440, 740, 576, 3, false, false)).toBe(true);
+    expect(shouldEnhanceActivity(1440, 712, 576, 3, false, false)).toBe(true);
+    expect(shouldEnhanceActivity(1440, 700, 576, 3, false, false)).toBe(false);
+    expect(shouldEnhanceActivity(1024, 660, 512, 3, false, false)).toBe(true);
+  });
+  it("keeps the approved desktop stage from 760px up and fits it below", () => {
+    expect(desktopActivityGeometry(900)).toEqual({ top: 80, stage: 760, cardMin: 600 });
+    expect(desktopActivityGeometry(760)).toEqual({ top: 80, stage: 760, cardMin: 600 });
+    expect(desktopActivityGeometry(740)).toEqual({ top: 16, stage: 708, cardMin: 548 });
   });
 });
