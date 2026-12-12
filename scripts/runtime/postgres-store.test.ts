@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PostgresStore } from "../../supabase/runtime/postgres_store";
+import { PostgresStore, documentsVersion, useRegionalCache } from "../../supabase/runtime/postgres_store";
 import type { Doc } from "../../supabase/runtime/database";
 
 // Fake postgres.js tag: records each documents query and answers from an in-memory table.
@@ -202,5 +202,29 @@ describe("PostgresStore shared whole-table loads (Neon egress)", () => {
     await new PostgresStore(sql).scanOrdered("sharedE", [], [], ["_creationTime"], "asc", 5_000);
     expect(queries.filter((q) => q.startsWith("select payload"))).toHaveLength(1);
     expect(queries.some((q) => q.includes("limit"))).toBe(false);
+  });
+
+  it("lets a cold instance take an unchanged collection from the regional cache", async () => {
+    const { sql, queries } = fakeSql([["sharedF", { _id: "f1", _creationTime: 1 }]]);
+    const regionalStore = new Map<string, unknown>();
+    useRegionalCache({
+      get: async (key) => regionalStore.get(key),
+      set: async (key, value) => void regionalStore.set(key, value),
+    });
+    try {
+      // Another instance published this collection at the current version.
+      const version = await documentsVersion(sql as never, ["sharedF"]);
+      regionalStore.set("table:sharedF", { version, docs: [{ _id: "f1", _creationTime: 1 }] });
+      expect((await new PostgresStore(sql).scan("sharedF", [])).map((d) => d._id)).toEqual(["f1"]);
+      expect(queries.filter((q) => q.startsWith("select payload"))).toHaveLength(0);
+      // A stale regional entry is ignored and replaced.
+      const { sql: sql2, queries: queries2 } = fakeSql([["sharedG", { _id: "g2", _creationTime: 2 }]]);
+      regionalStore.set("table:sharedG", { version: "old", docs: [{ _id: "g1", _creationTime: 1 }] });
+      expect((await new PostgresStore(sql2).scan("sharedG", [])).map((d) => d._id)).toEqual(["g2"]);
+      expect(queries2.filter((q) => q.startsWith("select payload"))).toHaveLength(1);
+      expect((regionalStore.get("table:sharedG") as { docs: Array<{ _id: string }> }).docs[0]._id).toBe("g2");
+    } finally {
+      useRegionalCache(undefined);
+    }
   });
 });

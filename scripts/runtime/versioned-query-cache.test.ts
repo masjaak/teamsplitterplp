@@ -71,4 +71,29 @@ describe("versioned query cache", () => {
     await s.cache(PATH, { id: "b" }, s.store, s.load(["rooms"]));
     expect(s.loads()).toBe(3);
   });
+
+  it("lets a cold instance reuse a trusted entry from the regional cache", async () => {
+    let version = "v1";
+    const fingerprint = async () => version;
+    const regionalStore = new Map<string, unknown>();
+    const regional = {
+      get: async (key: string) => regionalStore.get(key),
+      set: async (key: string, value: unknown) => void regionalStore.set(key, value),
+    };
+    let loads = 0;
+    const store = { tablesRead: new Set<string>() };
+    const load = async () => {
+      loads++;
+      store.tablesRead.add("rooms");
+      return { loads };
+    };
+    const warm = createVersionedQueryCache(new Set([PATH]), fingerprint, regional);
+    await warm(PATH, {}, store, load);
+    await warm(PATH, {}, store, load); // trusted (pre-read version) -> published regionally
+    const cold = createVersionedQueryCache(new Set([PATH]), fingerprint, regional);
+    expect(await cold(PATH, {}, store, load)).toEqual({ loads: 2 });
+    expect(loads).toBe(2);
+    version = "v2";
+    expect(await cold(PATH, {}, store, load)).toEqual({ loads: 3 });
+  });
 });

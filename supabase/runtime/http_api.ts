@@ -82,8 +82,10 @@ const UNFINGERPRINTED_TABLES = new Set(["*", "admins", "adminAccess", "adminSess
 export function createVersionedQueryCache(
   paths: Set<string>,
   fingerprint: (tables: string[]) => Promise<string>,
+  regional?: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void> },
 ) {
-  const entries = new Map<string, { tables: string[]; version?: string; value: unknown }>();
+  type Entry = { tables: string[]; version?: string; value: unknown };
+  const entries = new Map<string, Entry>();
   return async (
     path: string,
     args: Record<string, unknown>,
@@ -92,9 +94,11 @@ export function createVersionedQueryCache(
   ): Promise<unknown> => {
     if (!paths.has(path) || !store.tablesRead) return load();
     const key = `${path}:${JSON.stringify(args)}`;
-    const entry = entries.get(key);
+    // A cold instance starts from the regional copy; it is trusted only if the version still matches.
+    const entry = entries.get(key) ?? ((await regional?.get(`query:${key}`)) as Entry | undefined);
     const before = entry ? await fingerprint(entry.tables) : undefined;
     if (entry?.version !== undefined && before === entry.version) {
+      entries.set(key, entry);
       for (const table of entry.tables) store.tablesRead.add(table);
       return entry.value;
     }
@@ -116,7 +120,9 @@ export function createVersionedQueryCache(
     }
     // A version is only trusted when it was taken before a read of the same tables.
     const sameTables = entry !== undefined && entry.tables.join() === tables.join();
-    entries.set(key, { tables, version: sameTables ? before : undefined, value });
+    const next: Entry = { tables, version: sameTables ? before : undefined, value };
+    entries.set(key, next);
+    if (next.version !== undefined) await regional?.set(`query:${key}`, next);
     return value;
   };
 }

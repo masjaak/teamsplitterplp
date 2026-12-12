@@ -56,6 +56,31 @@ export async function documentsVersion(sql: Sql, tables: string[]): Promise<stri
   return String(row.version);
 }
 
+/** Cross-instance cache (Vercel Runtime Cache in production). Entries are only trusted after a
+ * version check against Neon, so the cache can be stale or empty without affecting correctness. */
+export type RegionalCache = {
+  get(key: string): Promise<unknown>;
+  set(key: string, value: unknown, options?: { ttl?: number }): Promise<void>;
+};
+let regionalCache: RegionalCache | undefined;
+export function useRegionalCache(cache: RegionalCache | undefined) {
+  regionalCache = cache;
+}
+export async function regionalGet(key: string): Promise<unknown> {
+  try {
+    return (await regionalCache?.get(key)) ?? undefined;
+  } catch {
+    return undefined; // a cache outage is a miss, never a failed request
+  }
+}
+export async function regionalSet(key: string, value: unknown): Promise<void> {
+  try {
+    await regionalCache?.set(key, value, { ttl: 86_400 });
+  } catch {
+    // Oversized (> 2 MB) or unavailable: the next cold instance loads from Neon.
+  }
+}
+
 // Whole-collection loads shared by requests on this instance while the collection is unchanged.
 // shortcut: unbounded per-instance memory (all non-large collections ≈ a few MB); add LRU if that grows.
 const sharedTables = new Map<string, { version: string; docs: Map<string, Doc> }>();
@@ -121,13 +146,22 @@ export class PostgresStore implements Store {
     const version = await this.timed(documentsVersion(this.sql, [table]));
     const shared = sharedTables.get(table);
     if (shared?.version === version) return structuredClone(shared.docs);
+    const regional = (await regionalGet(`table:${table}`)) as { version?: string; docs?: Doc[] } | undefined;
+    if (regional?.version === version && Array.isArray(regional.docs)) {
+      const docs = new Map(regional.docs.map((doc) => [doc._id, doc]));
+      sharedTables.set(table, { version, docs: structuredClone(docs) });
+      return docs;
+    }
     const rows: Array<{ payload: Doc }> = await this.timed(
       this.sql`select payload from plp_runtime.documents where collection_name = ${table}`,
     );
     this.stats.loadedRows += rows.length;
     const docs = new Map(rows.map((row) => [row.payload._id, row.payload]));
     // Never publish rows this store wrote itself: its transaction may still roll back.
-    if (!this.tablesWritten.has(table)) sharedTables.set(table, { version, docs: structuredClone(docs) });
+    if (!this.tablesWritten.has(table)) {
+      sharedTables.set(table, { version, docs: structuredClone(docs) });
+      await regionalSet(`table:${table}`, { version, docs: [...docs.values()] });
+    }
     return docs;
   }
 

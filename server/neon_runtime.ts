@@ -1,7 +1,9 @@
 import postgres from "postgres";
+import { getCache } from "@vercel/functions";
 import { createRuntimeHttpHandler } from "../supabase/runtime/request_handler.ts";
 import { ensureNeonRuntimeSchema } from "../supabase/runtime/neon_schema.ts";
 import { runtimeDatabaseConfiguration } from "./runtime_config.ts";
+import { useRegionalCache } from "../supabase/runtime/postgres_store.ts";
 
 let sql: ReturnType<typeof postgres> | undefined;
 let handlerPromise: Promise<(request: Request) => Promise<Response>> | undefined;
@@ -19,6 +21,8 @@ export async function getNeonRuntime() {
     max_lifetime: 60,
     ssl: "require",
   });
+  // Shared by all instances in the region; outside Vercel it falls back to process memory.
+  useRegionalCache(getCache({ namespace: "plp-runtime" }));
   handlerPromise ??= ensureNeonRuntimeSchema(sql)
     .then(() => createRuntimeHttpHandler({
       sql,
