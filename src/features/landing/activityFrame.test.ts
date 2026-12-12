@@ -36,4 +36,16 @@ describe("native V02 featured stack", () => {
     expect(shouldEnhanceActivity(375, 844, 480, 3, false, true)).toBe(false);
     expect(shouldEnhanceActivity(375, 844, 480, 1, false, false)).toBe(false);
   });
+  // Regression 2026-12-12: desktop cards measure 576px static but 600px enhanced (min-height).
+  // At 736-759px windows each mode disabled the other on every frame: the copy flickered, the
+  // section height above merch/reviews/closing swung by ~1100px and the marquee snapped back.
+  it("decides desktop enhancement the same way in both modes", () => {
+    for (const height of [700, 736, 740, 759, 760, 800]) {
+      expect(shouldEnhanceActivity(1440, height, 576, 3, false, false)).toBe(
+        shouldEnhanceActivity(1440, height, 600, 3, false, false),
+      );
+    }
+    expect(shouldEnhanceActivity(1440, 760, 576, 3, false, false)).toBe(true);
+    expect(shouldEnhanceActivity(1440, 740, 576, 3, false, false)).toBe(false);
+  });
 });

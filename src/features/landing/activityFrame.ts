@@ -1,4 +1,6 @@
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
+/** Keep in sync with .plp-activity-section[data-enhanced="true"] card min-height. */
+const DESKTOP_ENHANCED_CARD_MIN = 600;
 
 export function shouldEnhanceActivity(
   width: number,
@@ -9,7 +11,8 @@ export function shouldEnhanceActivity(
   reducedMotion: boolean,
 ) {
   if (keyboard || reducedMotion || count < 2) return false;
-  if (width >= 960) return height >= cardHeight + 160;
+  // Enhanced desktop cards get min-height: 600px; measuring either mode must give one answer.
+  if (width >= 960) return height >= Math.max(cardHeight, DESKTOP_ENHANCED_CARD_MIN) + 160;
   const stackOffset = Math.min(52, Math.max(24, height * 0.06));
   const stackHeight = cardHeight + (Math.min(count, 3) - 1) * stackOffset;
   return height >= stackHeight + 32;

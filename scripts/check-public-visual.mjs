@@ -12,6 +12,7 @@ import {
   visibleImagesReady,
   waitForPreviewReady,
 } from "./visual-readiness.mjs";
+import { checkScrollMotion, MOTION_VIEWPORTS } from "./public-motion-check.mjs";
 
 const contract = JSON.parse(readFileSync(resolve(process.cwd(), "release-contract.json"), "utf8"));
 const baselineRoot = resolve(process.cwd(), "tests/visual-baseline");
@@ -286,6 +287,9 @@ async function main() {
 
     for (const width of [375, 390, 430, 768, 1280, 1440, 1920]) {
       await checkResponsiveLayout(page, width);
+    }
+    for (const viewport of MOTION_VIEWPORTS) {
+      await checkScrollMotion(browser, baseUrl, viewport);
     }
   } finally {
     try {
