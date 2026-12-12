@@ -84,7 +84,7 @@ export default {
       ...base,
       "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
       "Content-Length": String(object.size),
-      "Cache-Control": "public,max-age=86400,immutable",
+      "Cache-Control": "public,max-age=31536000,immutable",
     };
     if (object.httpEtag) headers.ETag = object.httpEtag;
     return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });

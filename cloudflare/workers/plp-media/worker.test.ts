@@ -46,6 +46,8 @@ describe("plp-media worker", () => {
     const get = await run(new Request(`https://m.test/${ID}?sig=${await sign(KEY, `get|${ID}`)}`));
     expect(get.status).toBe(200);
     expect(get.headers.get("Content-Type")).toBe("image/webp");
+    // A storage id never changes content (new upload = new id), so browsers may keep it a year.
+    expect(get.headers.get("Cache-Control")).toBe("public,max-age=31536000,immutable");
   });
 
   it("rejects forged, expired, oversized and non-image uploads without writing", async () => {
@@ -85,5 +87,13 @@ describe("plp-media worker", () => {
     }));
     expect(res.status).toBe(502);
     expect(e.MEDIA.objects.size).toBe(0);
+  });
+
+  it("registers production uploads with the live Vercel runtime, not the retired Supabase one", async () => {
+    // Regression: after the 2026-12-06 Neon cutover every upload failed registration (Supabase 402).
+    const { readFileSync } = await import("node:fs");
+    const toml = readFileSync(new URL("./wrangler.toml", import.meta.url), "utf8");
+    const production = toml.slice(toml.indexOf("[env.production]"));
+    expect(production).toContain('RUNTIME_URL = "https://pakloginpak.web.id/api/plp-runtime"');
   });
 });
