@@ -87,9 +87,10 @@ const UNFINGERPRINTED_TABLES = new Set(["*", "admins", "adminAccess", "adminSess
  * The fingerprint is taken before each reload, so a write that races a read
  * causes one extra reload, never a stale hit. Per-instance memory only.
  */
-export function createVersionedQueryCache(
+export function createVersionedQueryCache<S extends { tablesRead?: Set<string> }>(
   paths: Set<string>,
-  fingerprint: (tables: string[]) => Promise<string>,
+  // Runs on the request's store: inside a read transaction the pool has no free connection.
+  fingerprint: (tables: string[], store: S) => Promise<string>,
   regional?: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void> },
 ) {
   type Entry = { tables: string[]; version?: string; value: unknown };
@@ -97,14 +98,14 @@ export function createVersionedQueryCache(
   return async (
     path: string,
     args: Record<string, unknown>,
-    store: { tablesRead?: Set<string> },
+    store: S,
     load: () => Promise<unknown>,
   ): Promise<unknown> => {
     if (!paths.has(path) || !store.tablesRead) return load();
     const key = `${path}:${JSON.stringify(args)}`;
     // A cold instance starts from the regional copy; it is trusted only if the version still matches.
     const entry = entries.get(key) ?? ((await regional?.get(`query:${key}`)) as Entry | undefined);
-    const before = entry ? await fingerprint(entry.tables) : undefined;
+    const before = entry ? await fingerprint(entry.tables, store) : undefined;
     if (entry?.version !== undefined && before === entry.version) {
       entries.set(key, entry);
       for (const table of entry.tables) store.tablesRead.add(table);

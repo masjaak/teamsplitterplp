@@ -90,6 +90,11 @@ export class PostgresStore implements Store {
   constructor(sql: Sql, private writableAdminAuth = false) {
     this.sql = sql;
   }
+  /** Version of these collections, read on this store's own connection or transaction. */
+  documentsVersion(tables: string[]): Promise<string> {
+    return documentsVersion(this.sql, tables);
+  }
+
   private loaded = new Map<string, Map<string, Doc>>();
   private loading = new Map<string, Promise<Map<string, Doc>>>();
   private queryCache = new Map<string, Promise<unknown>>();

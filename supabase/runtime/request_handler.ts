@@ -3,7 +3,7 @@ import schema from "../../convex/schema.ts";
 import crons from "../../convex/crons.ts";
 import { MODULES } from "./modules.ts";
 import { buildRegistry, invoke, type Kind } from "./invoke.ts";
-import { PostgresStore, documentsVersion, regionalGet, regionalSet, storeStats } from "./postgres_store.ts";
+import { PostgresStore, regionalGet, regionalSet, storeStats } from "./postgres_store.ts";
 import { verifyIdentity } from "./auth.ts";
 import { runSerializable } from "./transaction.ts";
 import { createStorage, registerUpload } from "./storage.ts";
@@ -39,7 +39,7 @@ export function createRuntimeHttpHandler(config: RuntimeHandlerConfig) {
   // Their source rows change far less often than they are read.
   const queryCache = createVersionedQueryCache(
     VERSIONED_QUERY_PATHS,
-    (tables) => documentsVersion(sql, tables),
+    (tables, store: PostgresStore) => store.documentsVersion(tables),
     { get: regionalGet, set: regionalSet },
   );
   const allowedOrigin = (origin: string | null) =>

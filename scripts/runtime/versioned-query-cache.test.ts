@@ -27,7 +27,7 @@ describe("versioned query cache", () => {
     expect(await read()).toEqual({ loads: 2 });
     expect(await read()).toEqual({ loads: 2 });
     expect(s.loads()).toBe(2);
-    expect(s.fingerprint).toHaveBeenLastCalledWith(["rooms", "tournaments"]);
+    expect(s.fingerprint).toHaveBeenLastCalledWith(["rooms", "tournaments"], s.store);
 
     s.setVersion("v2"); // an admin edit
     expect(await read()).toEqual({ loads: 3 });
@@ -110,5 +110,22 @@ describe("cached query list", () => {
     }
     // getLandingStats returns updatedAt: Date.now(); a cache hit would freeze it.
     expect(VERSIONED_QUERY_PATHS.has("landingStats:getLandingStats")).toBe(false);
+  });
+});
+
+describe("version check connection", () => {
+  // Regression 2026-12-12: public queries run inside sql.begin(), which holds the only pooled
+  // connection (max: 1). A version check on the pool then waited forever (30 s function timeout).
+  it("checks the version through the request's own store", async () => {
+    const fingerprint = vi.fn(async (_tables: string[], _store: unknown) => "v1");
+    const cache = createVersionedQueryCache(new Set([PATH]), fingerprint);
+    const store = { tablesRead: new Set<string>() };
+    const load = async () => {
+      store.tablesRead.add("rooms");
+      return 1;
+    };
+    await cache(PATH, {}, store, load);
+    await cache(PATH, {}, store, load);
+    expect(fingerprint).toHaveBeenCalledWith(["rooms"], store);
   });
 });
