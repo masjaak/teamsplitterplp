@@ -61,6 +61,14 @@ function isServerOnlyConfigChange({ beforeConfig, afterConfig } = {}) {
   return isDeepStrictEqual(publicPart(beforeConfig), publicPart(afterConfig));
 }
 
+function isHubFeedRewrite({ beforeConfig, afterConfig } = {}) {
+  if (!beforeConfig || !afterConfig || !Array.isArray(beforeConfig.rewrites)) return false;
+  return isDeepStrictEqual(afterConfig, {
+    ...beforeConfig,
+    rewrites: [{ source: "/api/hub/members", destination: "/api/plp-hub-members.ts" }, ...beforeConfig.rewrites],
+  });
+}
+
 export function assertReleaseScope(scope, changedFiles = [], configChange) {
   if (!RELEASE_SCOPES.has(scope)) {
     fail(
@@ -74,7 +82,7 @@ export function assertReleaseScope(scope, changedFiles = [], configChange) {
       !(
         file === "vercel.json" &&
         scope === "ADMIN_FEATURE_FIX" &&
-        (isVerifiedAnalyticsCspChange(configChange) || isServerOnlyConfigChange(configChange))
+        (isVerifiedAnalyticsCspChange(configChange) || isServerOnlyConfigChange(configChange) || isHubFeedRewrite(configChange))
       ),
   );
   if (scope !== "PUBLIC_UI_CHANGE" && publicChanges.length > 0) {

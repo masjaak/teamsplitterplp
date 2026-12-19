@@ -123,6 +123,18 @@ describe("PLP release guard", () => {
     },
   );
 
+  it("permits only the verified Hub feed rewrite before the existing public routes", () => {
+    const afterConfig = {
+      ...structuredClone(beforeConfig),
+      rewrites: [{ source: "/api/hub/members", destination: "/api/plp-hub-members.ts" }, ...beforeConfig.rewrites],
+    };
+    expect(() => assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig })).not.toThrow();
+    const altered = structuredClone(afterConfig);
+    altered.rewrites[1].destination = "/different.html";
+    expect(() => assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig: altered })).toThrow();
+    expect(() => assertReleaseScope("HERMES_ONLY", ["vercel.json"], { beforeConfig, afterConfig })).toThrow();
+  });
+
   it("A: permits exactly one generated root route", () => {
     expect(() =>
       assertSingleRootRoute({
