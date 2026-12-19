@@ -33,6 +33,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/hub/members",
+      "destination": "/api/plp-hub-members.ts"
+    },
+    {
       "source": "/api/plp-runtime",
       "destination": "/api/plp-runtime.ts"
     },
