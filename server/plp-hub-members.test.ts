@@ -17,7 +17,9 @@ async function handler() {
   connect.mockReturnValue(query);
   vi.stubEnv("PLP_HUB_PLAYERS_TOKEN", testToken);
   vi.stubEnv("RUNTIME_DATABASE_URL", "postgres://fixture:fixture@fixture-pooler.test/db");
-  return (await import("../api/plp-hub-members.ts")).default as unknown as (request: Request) => Promise<Response>;
+  return (await import("../api/plp-hub-members.ts")).default as unknown as (
+    request: Request,
+  ) => Promise<Response>;
 }
 
 afterEach(() => {
@@ -29,16 +31,20 @@ describe("verified PLP Hub player feed", () => {
   it("rejects missing and wrong credentials before opening a connection", async () => {
     const run = await handler();
     expect((await run(new Request(testUrl))).status).toBe(401);
-    expect((await run(new Request(testUrl, { headers: { Authorization: "Bearer wrong" } }))).status).toBe(401);
+    expect(
+      (await run(new Request(testUrl, { headers: { Authorization: "Bearer wrong" } }))).status,
+    ).toBe(401);
     expect(connect).not.toHaveBeenCalled();
   });
 
   it("limits each response, returns a continuation and queries verified active profiles only", async () => {
     const run = await handler();
-    query.mockResolvedValueOnce([
-      { member_id: "profile-a", nickname: "A" },
-      { member_id: "profile-b", nickname: "B" },
-    ]).mockResolvedValueOnce([{ member_id: "profile-b", nickname: "B" }]);
+    query
+      .mockResolvedValueOnce([
+        { member_id: "profile-a", nickname: "A" },
+        { member_id: "profile-b", nickname: "B" },
+      ])
+      .mockResolvedValueOnce([{ member_id: "profile-b", nickname: "B" }]);
     const headers = { Authorization: `Bearer ${testToken}` };
     const first = await run(new Request(`${testUrl}?limit=1`, { headers }));
     expect(first.headers.get("Cache-Control")).toBe("no-store");
@@ -46,7 +52,9 @@ describe("verified PLP Hub player feed", () => {
       data: [{ member_id: "profile-a", nickname: "A", eligible: true }],
       next_cursor: "profile-a",
     });
-    expect(query.mock.calls[0][0].join(" ")).toMatch(/verified_member[\s\S]+blocked[\s\S]+membershipDeactivatedAt/);
+    expect(query.mock.calls[0][0].join(" ")).toMatch(
+      /verified_member[\s\S]+blocked[\s\S]+membershipDeactivatedAt/,
+    );
     const next = await run(new Request(`${testUrl}?limit=1&cursor=profile-a`, { headers }));
     expect(query.mock.calls[1].slice(1)).toEqual(["profile-a", 2]);
     expect(await next.json()).toEqual({
@@ -61,6 +69,74 @@ describe("verified PLP Hub player feed", () => {
     expect((await run(new Request(`${testUrl}?limit=201`, { headers }))).status).toBe(400);
     expect(query).not.toHaveBeenCalled();
     query.mockResolvedValueOnce([]);
-    expect(await (await run(new Request(testUrl, { headers }))).json()).toEqual({ data: [], next_cursor: null });
+    expect(await (await run(new Request(testUrl, { headers }))).json()).toEqual({
+      data: [],
+      next_cursor: null,
+    });
+  });
+
+  it("adds email_hash only for verified primary Clerk emails and never exposes the Clerk id", async () => {
+    const run = await handler();
+    vi.stubEnv("PLP_SHARED_SECRET", "fixture-secret-that-is-at-least-32-chars");
+    vi.stubEnv("CLERK_SECRET_KEY", "sk_test_fixture");
+    const clerk = vi.fn(async () =>
+      Response.json([
+        {
+          id: "user_a",
+          primary_email_address_id: "e1",
+          email_addresses: [
+            { id: "e1", email_address: " A@Contoh.id ", verification: { status: "verified" } },
+          ],
+        },
+        {
+          id: "user_b",
+          primary_email_address_id: "e2",
+          email_addresses: [
+            { id: "e2", email_address: "b@contoh.id", verification: { status: "unverified" } },
+          ],
+        },
+      ]),
+    );
+    vi.stubGlobal("fetch", clerk);
+    query.mockResolvedValueOnce([
+      { member_id: "profile-a", nickname: "A", clerk_user_id: "user_a" },
+      { member_id: "profile-b", nickname: "B", clerk_user_id: "user_b" },
+      { member_id: "profile-c", nickname: "C", clerk_user_id: "" },
+    ]);
+    const body = await (
+      await run(new Request(testUrl, { headers: { Authorization: `Bearer ${testToken}` } }))
+    ).json();
+    const { createHmac } = await import("node:crypto");
+    const expected = createHmac("sha256", "fixture-secret-that-is-at-least-32-chars")
+      .update("email:a@contoh.id")
+      .digest("hex");
+    expect(body.data).toEqual([
+      { member_id: "profile-a", nickname: "A", eligible: true, email_hash: expected },
+      { member_id: "profile-b", nickname: "B", eligible: true },
+      { member_id: "profile-c", nickname: "C", eligible: true },
+    ]);
+    const [url, init] = clerk.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.clerk.com/v1/users?limit=500&user_id=user_a&user_id=user_b");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer sk_test_fixture");
+    vi.unstubAllGlobals();
+  });
+
+  it("still serves the feed without hashes when Clerk is unavailable", async () => {
+    const run = await handler();
+    vi.stubEnv("PLP_SHARED_SECRET", "fixture-secret-that-is-at-least-32-chars");
+    vi.stubEnv("CLERK_SECRET_KEY", "sk_test_fixture");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("down", { status: 503 })),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    query.mockResolvedValueOnce([
+      { member_id: "profile-a", nickname: "A", clerk_user_id: "user_a" },
+    ]);
+    const body = await (
+      await run(new Request(testUrl, { headers: { Authorization: `Bearer ${testToken}` } }))
+    ).json();
+    expect(body.data).toEqual([{ member_id: "profile-a", nickname: "A", eligible: true }]);
+    vi.unstubAllGlobals();
   });
 });

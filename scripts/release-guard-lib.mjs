@@ -61,12 +61,27 @@ function isServerOnlyConfigChange({ beforeConfig, afterConfig } = {}) {
   return isDeepStrictEqual(publicPart(beforeConfig), publicPart(afterConfig));
 }
 
+// Server-only Hub API rewrites, in this order, may lead the rewrite list; nothing else may change.
+const HUB_REWRITES = [
+  { source: "/api/hub/members", destination: "/api/plp-hub-members.ts" },
+  { source: "/api/hub/profile", destination: "/api/plp-hub-profile.ts" },
+  { source: "/api/hub/link", destination: "/api/plp-hub-link.ts" },
+];
+const withoutHubRewrites = (config) => {
+  const rewrites = [...config.rewrites];
+  for (const hub of HUB_REWRITES) if (isDeepStrictEqual(rewrites[0], hub)) rewrites.shift();
+  return { ...config, rewrites };
+};
+
 function isHubFeedRewrite({ beforeConfig, afterConfig } = {}) {
-  if (!beforeConfig || !afterConfig || !Array.isArray(beforeConfig.rewrites)) return false;
-  return isDeepStrictEqual(afterConfig, {
-    ...beforeConfig,
-    rewrites: [{ source: "/api/hub/members", destination: "/api/plp-hub-members.ts" }, ...beforeConfig.rewrites],
-  });
+  if (
+    !beforeConfig ||
+    !afterConfig ||
+    !Array.isArray(beforeConfig.rewrites) ||
+    !Array.isArray(afterConfig.rewrites)
+  )
+    return false;
+  return isDeepStrictEqual(withoutHubRewrites(afterConfig), withoutHubRewrites(beforeConfig));
 }
 
 export function assertReleaseScope(scope, changedFiles = [], configChange) {
@@ -82,7 +97,9 @@ export function assertReleaseScope(scope, changedFiles = [], configChange) {
       !(
         file === "vercel.json" &&
         scope === "ADMIN_FEATURE_FIX" &&
-        (isVerifiedAnalyticsCspChange(configChange) || isServerOnlyConfigChange(configChange) || isHubFeedRewrite(configChange))
+        (isVerifiedAnalyticsCspChange(configChange) ||
+          isServerOnlyConfigChange(configChange) ||
+          isHubFeedRewrite(configChange))
       ),
   );
   if (scope !== "PUBLIC_UI_CHANGE" && publicChanges.length > 0) {

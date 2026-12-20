@@ -9,6 +9,7 @@ import { ProfileForm } from "@/components/ProfileForm";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { ProfileActiveTournaments } from "@/features/tournament-participation/ProfileActiveTournaments";
 import { MemberLinkCard, ProfileBadgesSection } from "./ProfileAccountSections";
+import { HubLinkButton } from "./HubLinkButton";
 import { ProfileReviewCard } from "./ProfileReviewCard";
 import { ProfileEditView } from "./ProfileEditView";
 import {
@@ -393,6 +394,7 @@ export function ProfilePage() {
               value={profile.allowNotifications ? "Diizinkan di profil" : "Dimatikan"}
             />
           </dl>
+          {memberStatus === "verified_member" ? <HubLinkButton /> : null}
           <button
             type="button"
             onClick={() => clerk.openUserProfile()}

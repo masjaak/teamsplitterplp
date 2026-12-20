@@ -106,7 +106,10 @@ describe("PLP release guard", () => {
       schedules: { tick: { schedule: "*/15 * * * *", function: "api/x" } },
     };
     expect(() =>
-      assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig: serverOnly }),
+      assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], {
+        beforeConfig,
+        afterConfig: serverOnly,
+      }),
     ).not.toThrow();
     expect(() =>
       assertReleaseScope("HERMES_ONLY", ["vercel.json"], { beforeConfig, afterConfig: serverOnly }),
@@ -118,7 +121,10 @@ describe("PLP release guard", () => {
     (key) => {
       const altered = { ...structuredClone(beforeConfig), regions: ["sin1"], [key]: "changed" };
       expect(() =>
-        assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig: altered }),
+        assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], {
+          beforeConfig,
+          afterConfig: altered,
+        }),
       ).toThrow();
     },
   );
@@ -126,13 +132,50 @@ describe("PLP release guard", () => {
   it("permits only the verified Hub feed rewrite before the existing public routes", () => {
     const afterConfig = {
       ...structuredClone(beforeConfig),
-      rewrites: [{ source: "/api/hub/members", destination: "/api/plp-hub-members.ts" }, ...beforeConfig.rewrites],
+      rewrites: [
+        { source: "/api/hub/members", destination: "/api/plp-hub-members.ts" },
+        ...beforeConfig.rewrites,
+      ],
     };
-    expect(() => assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig })).not.toThrow();
+    expect(() =>
+      assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig }),
+    ).not.toThrow();
     const altered = structuredClone(afterConfig);
     altered.rewrites[1].destination = "/different.html";
-    expect(() => assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig, afterConfig: altered })).toThrow();
-    expect(() => assertReleaseScope("HERMES_ONLY", ["vercel.json"], { beforeConfig, afterConfig })).toThrow();
+    expect(() =>
+      assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], {
+        beforeConfig,
+        afterConfig: altered,
+      }),
+    ).toThrow();
+    expect(() =>
+      assertReleaseScope("HERMES_ONLY", ["vercel.json"], { beforeConfig, afterConfig }),
+    ).toThrow();
+  });
+
+  it("permits the Hub profile and link rewrites on top of the live feed rewrite", () => {
+    const feed = { source: "/api/hub/members", destination: "/api/plp-hub-members.ts" };
+    const live = { ...structuredClone(beforeConfig), rewrites: [feed, ...beforeConfig.rewrites] };
+    const afterConfig = {
+      ...structuredClone(live),
+      rewrites: [
+        feed,
+        { source: "/api/hub/profile", destination: "/api/plp-hub-profile.ts" },
+        { source: "/api/hub/link", destination: "/api/plp-hub-link.ts" },
+        ...beforeConfig.rewrites,
+      ],
+    };
+    expect(() =>
+      assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], { beforeConfig: live, afterConfig }),
+    ).not.toThrow();
+    const sneaky = structuredClone(afterConfig);
+    sneaky.rewrites[1].destination = "/index.html";
+    expect(() =>
+      assertReleaseScope("ADMIN_FEATURE_FIX", ["vercel.json"], {
+        beforeConfig: live,
+        afterConfig: sneaky,
+      }),
+    ).toThrow();
   });
 
   it("A: permits exactly one generated root route", () => {

@@ -38,6 +38,14 @@
       "destination": "/api/plp-hub-members.ts"
     },
     {
+      "source": "/api/hub/profile",
+      "destination": "/api/plp-hub-profile.ts"
+    },
+    {
+      "source": "/api/hub/link",
+      "destination": "/api/plp-hub-link.ts"
+    },
+    {
       "source": "/api/plp-runtime",
       "destination": "/api/plp-runtime.ts"
     },
