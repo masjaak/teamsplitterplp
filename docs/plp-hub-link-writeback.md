@@ -12,7 +12,7 @@ Kontrak acuan: `matimaneh/plp-hub` `docs/integrasi-web-lama.md` bagian "Menghubu
 ## Yang dibuat di branch ini
 | Bagian | File | Catatan |
 |---|---|---|
-| `email_hash` di feed | `api/plp-hub-members.ts` | Email primer Clerk yang `verified` saja, lewat Clerk Backend API (`CLERK_SECRET_KEY`). Clerk gagal → feed tetap jalan tanpa hash. `clerk_user_id` tidak dikirim. |
+| `email_hash` di feed | `api/plp-hub-members.ts` | Satu akun Google eksternal terverifikasi dari Clerk, lewat Clerk Backend API (`CLERK_SECRET_KEY`). Feed default tetap kompatibel. Mode identity=google menyertakan pending dengan eligible=false, ID MLBB dan penanda verified_google. Jika Clerk gagal mode ini membalas 503. `clerk_user_id` tidak dikirim. |
 | `POST /api/hub/link` | `api/plp-hub-link.ts` | JWT Clerk template `convex` diverifikasi (`verifyIdentity`), profil dicari lewat `clerkUserId` + filter eligible yang sama dengan feed. Dua profil pada satu login → tolak. Link 10 menit, nonce `randomUUID`. |
 | Tombol | `src/features/profile/HubLinkButton.tsx` | Di Player Passport, bagian "Hanya untuk akunmu", hanya untuk `verified_member`. Hanya membuka origin Hub. |
 | `POST /api/hub/profile` | `api/plp-hub-profile.ts`, `server/plp-hub-endpoints.ts`, `server/plp-hub-integration.ts` | Body mentah dibaca sendiri (bukan `req.body`), HMAC waktu-konstan, ±5 menit, maks 4 KB, transaksi `SELECT … FOR UPDATE`. |

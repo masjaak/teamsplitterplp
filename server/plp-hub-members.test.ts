@@ -56,7 +56,7 @@ describe("verified PLP Hub player feed", () => {
       /verified_member[\s\S]+blocked[\s\S]+membershipDeactivatedAt/,
     );
     const next = await run(new Request(`${testUrl}?limit=1&cursor=profile-a`, { headers }));
-    expect(query.mock.calls[1].slice(1)).toEqual(["profile-a", 2]);
+    expect(query.mock.calls[1].slice(1)).toEqual(["profile-a", false, 2]);
     expect(await next.json()).toEqual({
       data: [{ member_id: "profile-b", nickname: "B", eligible: true }],
       next_cursor: null,
@@ -75,7 +75,7 @@ describe("verified PLP Hub player feed", () => {
     });
   });
 
-  it("adds email_hash only for verified primary Clerk emails and never exposes the Clerk id", async () => {
+  it("adds email_hash only for verified Google accounts and never exposes the Clerk id", async () => {
     const run = await handler();
     vi.stubEnv("PLP_SHARED_SECRET", "fixture-secret-that-is-at-least-32-chars");
     vi.stubEnv("CLERK_SECRET_KEY", "sk_test_fixture");
@@ -83,7 +83,13 @@ describe("verified PLP Hub player feed", () => {
       Response.json([
         {
           id: "user_a",
-          primary_email_address_id: "e1",
+          external_accounts: [
+            {
+              provider: "oauth_google",
+              email_address: " A@Contoh.id ",
+              verification: { status: "verified" },
+            },
+          ],
           email_addresses: [
             { id: "e1", email_address: " A@Contoh.id ", verification: { status: "verified" } },
           ],
@@ -91,8 +97,15 @@ describe("verified PLP Hub player feed", () => {
         {
           id: "user_b",
           primary_email_address_id: "e2",
+          external_accounts: [
+            {
+              provider: "oauth_google",
+              email_address: "b@contoh.id",
+              verification: { status: "unverified" },
+            },
+          ],
           email_addresses: [
-            { id: "e2", email_address: "b@contoh.id", verification: { status: "unverified" } },
+            { id: "e2", email_address: "b@contoh.id", verification: { status: "verified" } },
           ],
         },
       ]),
@@ -138,5 +151,32 @@ describe("verified PLP Hub player feed", () => {
     ).json();
     expect(body.data).toEqual([{ member_id: "profile-a", nickname: "A", eligible: true }]);
     vi.unstubAllGlobals();
+  });
+});
+
+it("includes pending profiles only for Google sync and fails closed without Clerk", async () => {
+  const run = await handler();
+  const headers = { Authorization: `Bearer ${testToken}` };
+  const request = new Request(testUrl + "?identity=google", { headers });
+  vi.stubEnv("PLP_SHARED_SECRET", "a".repeat(32));
+  vi.stubEnv("CLERK_SECRET_KEY", "");
+  expect((await run(request)).status).toBe(503);
+  vi.stubEnv("CLERK_SECRET_KEY", "fixture");
+  query.mockResolvedValueOnce([
+    {
+      member_id: "m",
+      nickname: "Pending",
+      eligible: false,
+      game_id: "12345",
+      server_id: "1",
+      email: "private",
+    },
+  ]);
+  expect(await (await run(request)).json()).toEqual({
+    identity: "verified_google",
+    data: [
+      { member_id: "m", nickname: "Pending", eligible: false, game_id: "12345", server_id: "1" },
+    ],
+    next_cursor: null,
   });
 });

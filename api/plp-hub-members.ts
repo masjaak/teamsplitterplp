@@ -9,16 +9,18 @@ const headers = { "Cache-Control": "no-store" };
 
 type ClerkUser = {
   id: string;
-  primary_email_address_id?: string | null;
-  email_addresses?: {
+  banned?: boolean;
+  locked?: boolean;
+  external_accounts?: {
+    provider: string;
     id: string;
     email_address: string;
     verification?: { status?: string } | null;
   }[];
 };
 
-/** Verified primary email per Clerk user. Optional: without Clerk the feed still serves rows. */
-async function verifiedEmails(clerkUserIds: string[]): Promise<Map<string, string>> {
+/** Verified Google email per Clerk user. Optional: without Clerk the feed still serves rows. */
+async function verifiedEmails(clerkUserIds: string[]): Promise<Map<string, string> | null> {
   const key = process.env.CLERK_SECRET_KEY;
   const emails = new Map<string, string>();
   if (!key || clerkUserIds.length === 0) return emails;
@@ -31,14 +33,20 @@ async function verifiedEmails(clerkUserIds: string[]): Promise<Map<string, strin
     });
     if (!response.ok) throw new Error(`Clerk ${response.status}`);
     for (const user of (await response.json()) as ClerkUser[]) {
-      const primary = user.email_addresses?.find((e) => e.id === user.primary_email_address_id);
-      if (primary?.verification?.status === "verified") emails.set(user.id, primary.email_address);
+      if (user.banned || user.locked) continue;
+      const google = user.external_accounts?.filter(
+        (a) => a.provider === "oauth_google" || a.provider === "google",
+      );
+      if (
+        google?.length === 1 &&
+        google[0].verification?.status === "verified" &&
+        google[0].email_address?.trim()
+      ) {
+        emails.set(user.id, google[0].email_address);
+      }
     }
-  } catch (error) {
-    console.error(
-      "hub feed: email lookup skipped",
-      error instanceof Error ? error.message : "unknown",
-    );
+  } catch {
+    return null;
   }
   return emails;
 }
@@ -83,35 +91,61 @@ export default createRuntimeNodeAdapter({
       max_lifetime: 60,
       ssl: "require",
     });
-    const rows = await sql<{ member_id: string; nickname: string; clerk_user_id?: string }[]>`
+    const identity = params.get("identity") === "google";
+    const shared = process.env.PLP_SHARED_SECRET;
+    const configured =
+      shared && shared.length >= 32 && shared !== secret && process.env.CLERK_SECRET_KEY;
+    if (identity && !configured) {
+      return Response.json({ error: "Identity unavailable" }, { status: 503, headers });
+    }
+    const rows = await sql<
+      {
+        member_id: string;
+        nickname: string;
+        clerk_user_id?: string;
+        game_id?: string;
+        server_id?: string;
+        eligible: boolean;
+      }[]
+    >`
       SELECT convex_id AS member_id, COALESCE(payload->>'clerkUserId', '') AS clerk_user_id,
+        payload->>'memberStatus' = 'verified_member' AS eligible,
+        payload->>'mlbbId' AS game_id, payload->>'mlbbServerId' AS server_id,
         COALESCE(NULLIF(btrim(payload->>'ingameNickname'), ''),
                  NULLIF(btrim(payload->>'displayName'), ''), 'Member PLP') AS nickname
       FROM plp_runtime.documents
       WHERE collection_name = 'profiles'
         AND convex_id > ${cursor}
-        AND payload->>'memberStatus' = 'verified_member'
+        AND (payload->>'memberStatus' = 'verified_member'
+          OR (${identity} AND payload->>'memberStatus' IN ('pending_review','needs_review')))
         AND COALESCE(payload->>'moderationStatus', '') <> 'blocked'
         AND payload->>'membershipDeactivatedAt' IS NULL
       ORDER BY convex_id
       LIMIT ${limit + 1}
     `;
     const page = rows.slice(0, limit);
-    const shared = process.env.PLP_SHARED_SECRET;
-    const emails =
-      shared && shared.length >= 32
-        ? await verifiedEmails(page.map((row) => row.clerk_user_id ?? "").filter(Boolean))
-        : new Map<string, string>();
-    const data = page.map(({ clerk_user_id, ...row }) => {
-      const email = clerk_user_id ? emails.get(clerk_user_id) : undefined;
-      return {
-        ...row,
-        eligible: true,
-        ...(email && shared ? { email_hash: emailHash(shared, email) } : {}),
-      };
-    });
+    const emails = configured
+      ? await verifiedEmails(page.map((row) => row.clerk_user_id ?? "").filter(Boolean))
+      : new Map<string, string>();
+    if (identity && !emails) {
+      return Response.json({ error: "Identity unavailable" }, { status: 503, headers });
+    }
+    const data = page.map(
+      ({ member_id, nickname, eligible, clerk_user_id, game_id, server_id }) => {
+        const email = clerk_user_id && emails?.get(clerk_user_id);
+        return {
+          member_id,
+          nickname,
+          eligible: identity ? eligible === true : true,
+          ...(identity && game_id && /^\d{1,15}$/.test(game_id) ? { game_id } : {}),
+          ...(identity && server_id && /^\d{1,15}$/.test(server_id) ? { server_id } : {}),
+          ...(email && shared ? { email_hash: emailHash(shared, email) } : {}),
+        };
+      },
+    );
     return Response.json(
       {
+        ...(identity ? { identity: "verified_google" } : {}),
         data,
         next_cursor: rows.length > limit ? data[data.length - 1].member_id : null,
       },
