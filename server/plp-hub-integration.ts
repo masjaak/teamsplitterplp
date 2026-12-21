@@ -42,11 +42,11 @@ export function verifyProfileSignature(
 
 export type HubProfile = {
   memberId: string;
-  nickname: string;
-  gameId: string;
-  serverId: string;
+  nickname?: string;
+  gameId?: string;
+  serverId?: string;
   roles: [string, string];
-  heroes: string[];
+  heroes?: string[];
   updatedAt: number;
 };
 
@@ -67,11 +67,15 @@ export function parseHubProfile(body: unknown): HubProfile | null {
   const serverId = digits(b.server_id, 8);
   const updatedAt = typeof b.updated_at === "string" ? Date.parse(b.updated_at) : Number.NaN;
   const roles = Array.isArray(b.roles)
-    ? b.roles.map((r) => (typeof r === "string" ? ROLE_FROM_HUB[r] : undefined))
+    ? b.roles.map((r) =>
+        typeof r === "string" && Object.hasOwn(ROLE_FROM_HUB, r) ? ROLE_FROM_HUB[r] : undefined,
+      )
     : [];
   const heroes = Array.isArray(b.heroes) ? b.heroes : [];
-  if (!memberId || !nickname || !gameId || !serverId || !Number.isFinite(updatedAt)) return null;
+  if (!memberId || !Number.isFinite(updatedAt)) return null;
   if (roles.length !== 2 || !roles[0] || !roles[1] || roles[0] === roles[1]) return null;
+  if (b.operation === "roles") return { memberId, roles: [roles[0], roles[1]], updatedAt };
+  if (b.operation !== undefined || !nickname || !gameId || !serverId) return null;
   if (heroes.length > 3 || heroes.some((h) => !text(h, 32))) return null;
   return {
     memberId,
@@ -112,7 +116,7 @@ export function decideProfileWriteback(current: ProfilePayload, incoming: HubPro
           updatedAt: incoming.updatedAt,
         }
       : {}),
-    hubProfile: { ...snapshot, receivedAt: now },
+    hubProfile: { ...(incoming.gameId ? {} : current.hubProfile), ...snapshot, receivedAt: now },
   };
   return { state: "saved" as const, rolesApplied, next };
 }

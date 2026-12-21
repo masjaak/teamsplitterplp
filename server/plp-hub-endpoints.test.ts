@@ -209,3 +209,62 @@ describe("nodeHandler", () => {
     expect(sent).toMatchObject({ status: 201, body: `1|${raw}` });
   });
 });
+
+describe("private owner profile operations", () => {
+  const read = JSON.stringify({ operation: "read", member_id: "profile-a" });
+  const run = (request: Request, store: ProfileStore) =>
+    handleHubProfile(request, { store, secret, now: () => now });
+  it("authenticates the signed member before returning only owner fields", async () => {
+    const { store, saved } = memoryStore({
+      "profile-a": {
+        ...profile(),
+        whatsappName: "081234567890",
+        mlbbServer: "12",
+        ingameNickname: "Galon",
+        mainRole: "Gold",
+        secret: "hidden",
+      },
+    });
+    expect((await run(signed(read, String(now), "0".repeat(64)), store)).status).toBe(401);
+    expect((await run(signed(read.replace("profile-a", "other")), store)).status).toBe(404);
+    const r = await run(signed(read), store);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(await r.json()).toEqual({
+      member_id: "profile-a",
+      nickname: "Galon",
+      game_id: "11112222",
+      server_id: "12",
+      wa: "6281234567890",
+      role: "Gold Lane",
+      cad: "Roam",
+      heroes: [],
+    });
+    expect(saved).toEqual([]);
+  });
+  it("allows role-only updates without inventing missing IDs or replacing protected fields", async () => {
+    const original = {
+      ...profile(),
+      whatsappName: "private",
+      hubProfile: { heroes: ["Ling"], updatedAt: 1 },
+    };
+    const { store, saved } = memoryStore({ "profile-a": original });
+    const raw = JSON.stringify({
+      ...body,
+      operation: "roles",
+      game_id: "",
+      server_id: "",
+      nickname: "",
+      heroes: [],
+    });
+    expect((await run(signed(raw), store)).status).toBe(200);
+    expect(saved[0]).toMatchObject({
+      whatsappName: "private",
+      mainRole: "Jungle",
+      secondaryRole: "EXP",
+      mobileLegendId: "11112222",
+      hubProfile: { heroes: ["Ling"], roles: ["Jungle", "EXP"] },
+    });
+    expect((await run(signed(raw), store)).status).toBe(200);
+    expect(saved.length).toBe(1);
+  });
+});

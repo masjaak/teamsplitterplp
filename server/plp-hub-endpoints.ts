@@ -1,5 +1,7 @@
 // Request handlers for the Hub endpoints. DB and auth are injected so the HTTP contract is testable;
 // the Postgres and Clerk wiring lives in api/plp-hub-profile.ts and api/plp-hub-link.ts.
+import { normalizePlpPhone } from "../convex/lib/phoneIdentity.ts";
+import { resolveMlbbIdentity } from "../src/lib/mlbb-identity.ts";
 import {
   buildHubLinkUrl,
   decideProfileWriteback,
@@ -51,6 +53,30 @@ export async function handleHubProfile(
   } catch {
     return reply(400, { error: "Invalid JSON" });
   }
+  const action = parsed as { operation?: unknown; member_id?: unknown } | null;
+  if (action?.operation === "read") {
+    const mid = action.member_id;
+    if (typeof mid !== "string" || !mid.trim() || mid.length > 64) return reply(400);
+    return deps.store.transaction(async (tx) => {
+      const p = await tx.load(mid);
+      if (!p) return reply(404);
+      const { mlbbId, mlbbServerId } = resolveMlbbIdentity(p);
+      const role = (v: unknown) => (v === "Gold" ? "Gold Lane" : v);
+      const heroes = (p.hubProfile as { heroes?: unknown })?.heroes;
+      return reply(200, {
+        member_id: mid,
+        nickname: p.ingameNicknameDisplay || p.ingameNickname || p.displayName || null,
+        game_id: mlbbId && /^\d{1,16}$/.test(mlbbId) ? mlbbId : null,
+        server_id: mlbbServerId && /^\d{1,8}$/.test(mlbbServerId) ? mlbbServerId : null,
+        wa: normalizePlpPhone(p.whatsappPhoneNormalized) ?? normalizePlpPhone(p.whatsappName),
+        role: role(p.mainRole),
+        cad: role(p.secondaryRole),
+        heroes: Array.isArray(heroes)
+          ? heroes.filter((h) => typeof h === "string").slice(0, 3)
+          : [],
+      });
+    });
+  }
   const incoming = parseHubProfile(parsed);
   if (!incoming) return reply(400, { error: "Invalid profile" });
 
@@ -59,6 +85,7 @@ export async function handleHubProfile(
     if (!current) return reply(404, { error: "Unknown member" });
     const ownIds = [current.mlbbId, current.mobileLegendId];
     if (
+      incoming.gameId &&
       !ownIds.includes(incoming.gameId) &&
       (await tx.mlbbIdTakenByOther(incoming.memberId, incoming.gameId))
     )
