@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import postgres from "postgres";
+import { resolveMlbbIdentity } from "../src/lib/mlbb-identity.ts";
 import { createRuntimeNodeAdapter } from "../server/runtime_adapter.ts";
 import { emailHash } from "../server/plp-hub-integration.ts";
 import { runtimeDatabaseConfiguration } from "../server/runtime_config.ts";
@@ -105,12 +106,15 @@ export default createRuntimeNodeAdapter({
         clerk_user_id?: string;
         game_id?: string;
         server_id?: string;
+        mobileLegendId?: string;
+        mlbbServer?: string;
         eligible: boolean;
       }[]
     >`
       SELECT convex_id AS member_id, COALESCE(payload->>'clerkUserId', '') AS clerk_user_id,
         payload->>'memberStatus' = 'verified_member' AS eligible,
         payload->>'mlbbId' AS game_id, payload->>'mlbbServerId' AS server_id,
+        payload->>'mobileLegendId' AS "mobileLegendId", payload->>'mlbbServer' AS "mlbbServer",
         COALESCE(NULLIF(btrim(payload->>'ingameNickname'), ''),
                  NULLIF(btrim(payload->>'displayName'), ''), 'Member PLP') AS nickname
       FROM plp_runtime.documents
@@ -131,7 +135,22 @@ export default createRuntimeNodeAdapter({
       return Response.json({ error: "Identity unavailable" }, { status: 503, headers });
     }
     const data = page.map(
-      ({ member_id, nickname, eligible, clerk_user_id, game_id, server_id }) => {
+      ({
+        member_id,
+        nickname,
+        eligible,
+        clerk_user_id,
+        game_id: mlbbId,
+        server_id: mlbbServerId,
+        mobileLegendId,
+        mlbbServer,
+      }) => {
+        const { mlbbId: game_id, mlbbServerId: server_id } = resolveMlbbIdentity({
+          mlbbId,
+          mlbbServerId,
+          mobileLegendId,
+          mlbbServer,
+        });
         const email = clerk_user_id && emails?.get(clerk_user_id);
         return {
           member_id,

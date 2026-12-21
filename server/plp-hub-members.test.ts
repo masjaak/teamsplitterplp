@@ -180,3 +180,33 @@ it("includes pending profiles only for Google sync and fails closed without Cler
     next_cursor: null,
   });
 });
+
+it("matches the profile resolver for legacy and canonical IDs without exposing aliases", async () => {
+  const run = await handler();
+  const headers = { Authorization: `Bearer ${testToken}` };
+  vi.stubEnv("PLP_SHARED_SECRET", "k".repeat(32));
+  vi.stubEnv("CLERK_SECRET_KEY", "fixture");
+  const legacy = {
+    member_id: "a",
+    nickname: "A",
+    eligible: true,
+    mobileLegendId: "12345678",
+    mlbbServer: "123",
+  };
+  query.mockResolvedValueOnce([
+    legacy,
+    { ...legacy, member_id: "b", game_id: "87654321", server_id: "456" },
+    { ...legacy, member_id: "c", mobileLegendId: "12345678 (321)", mlbbServer: null },
+    { ...legacy, member_id: "d", mlbbServer: "Indonesia" },
+  ]);
+  const response = await run(new Request(testUrl + "?identity=google", { headers }));
+  expect((await response.json()).data).toEqual([
+    { member_id: "a", nickname: "A", eligible: true, game_id: "12345678", server_id: "123" },
+    { member_id: "b", nickname: "A", eligible: true, game_id: "87654321", server_id: "456" },
+    { member_id: "c", nickname: "A", eligible: true, game_id: "12345678", server_id: "321" },
+    { member_id: "d", nickname: "A", eligible: true, game_id: "12345678" },
+  ]);
+  const sql = query.mock.calls[0][0].join(" ");
+  expect(sql).toContain("mobileLegendId");
+  expect(sql).toContain("mlbbServer'");
+});
