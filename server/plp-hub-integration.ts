@@ -2,6 +2,7 @@
 // PLP_SHARED_SECRET, signs all three: email_hash in the member feed, the "Hubungkan ke PLP HUB"
 // link, and profile writes from Hub. TeamSplitter owns identity; Hub only adds a profile snapshot.
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { resolveMlbbIdentity } from "../src/lib/mlbb-identity.ts";
 
 export const HUB_ORIGIN = "https://plp-hub.pakloginpak.workers.dev";
 const MAX_CLOCK_SKEW_MS = 5 * 60_000;
@@ -98,7 +99,8 @@ type ProfilePayload = Record<string, unknown> & {
  *   invalid  - version timestamp in the future beyond clock skew (400)
  *   outdated - incoming version <= stored Hub version: duplicate or late retry, no write (200)
  *   saved    - Hub snapshot stored; roles applied only when newer than the last local edit (200)
- * Identity (nickname, MLBB ID, server, WhatsApp) is never overwritten from Hub.
+ * Identity (nickname, MLBB ID, server, WhatsApp) is never overwritten from Hub. Nickname, MLBB ID
+ * and server changes go to the admin review queue instead, see proposeIdentityUpdate.
  */
 export function decideProfileWriteback(current: ProfilePayload, incoming: HubProfile, now: number) {
   if (incoming.updatedAt > now + MAX_CLOCK_SKEW_MS) return { state: "invalid" as const };
@@ -119,4 +121,118 @@ export function decideProfileWriteback(current: ProfilePayload, incoming: HubPro
     hubProfile: { ...(incoming.gameId ? {} : current.hubProfile), ...snapshot, receivedAt: now },
   };
   return { state: "saved" as const, rolesApplied, next };
+}
+
+/** The profile fields a Hub save may propose. Written in the same pairs as updateProfileImpl. */
+const IDENTITY_FIELDS = [
+  "ingameNickname",
+  "ingameNicknameDisplay",
+  "mobileLegendId",
+  "mlbbId",
+  "mlbbServer",
+  "mlbbServerId",
+] as const;
+// Same limits as convex/profileValidation.ts, which this module cannot reach through a mutation.
+const MLBB_ID = /^\d{4,16}$/;
+const MLBB_SERVER = /^\d{1,6}$/;
+
+export type UpdateRequest = Record<string, unknown> & {
+  currentSnapshot: Record<string, unknown>;
+  proposedChanges: Record<string, unknown>;
+  changedFields: string[];
+  status: "pending" | "approved" | "rejected";
+};
+
+const str = (value: unknown) => (typeof value === "string" ? value : null);
+
+function identityChanges(
+  current: Record<string, unknown>,
+  incoming: HubProfile,
+  nicknameTaken: boolean,
+) {
+  const next: Record<string, unknown> = {};
+  const display = str(current.ingameNicknameDisplay) ?? str(current.ingameNickname);
+  if (incoming.nickname && incoming.nickname !== display && !nicknameTaken) {
+    next.ingameNickname = incoming.nickname.toLowerCase();
+    next.ingameNicknameDisplay = incoming.nickname;
+  }
+  const { gameId, serverId } = incoming;
+  const own = resolveMlbbIdentity({
+    mlbbId: str(current.mlbbId),
+    mlbbServerId: str(current.mlbbServerId),
+    mobileLegendId: str(current.mobileLegendId),
+    mlbbServer: str(current.mlbbServer),
+  });
+  if (
+    gameId &&
+    serverId &&
+    MLBB_ID.test(gameId) &&
+    MLBB_SERVER.test(serverId) &&
+    (own.mlbbId !== gameId || own.mlbbServerId !== serverId)
+  ) {
+    next.mobileLegendId = next.mlbbId = gameId;
+    next.mlbbServer = next.mlbbServerId = serverId;
+  }
+  return Object.fromEntries(Object.entries(next).filter(([k, v]) => current[k] !== v));
+}
+
+/**
+ * Turns the identity part of a saved Hub version into a profileUpdateRequests row, so it waits in
+ * the same admin review queue as an edit made in TeamSplitter. The profile itself is not touched.
+ *   none      - nothing to review: roles-only save, newer local edit, same identity as the last Hub
+ *               version (already queued, approved or rejected), or already equal to the profile
+ *   pending   - request created, or merged into the member's open request
+ *   withdrawn - Hub went back to the current values, so its fields leave the open request;
+ *               a request left with no fields is closed
+ */
+export function proposeIdentityUpdate(
+  current: ProfilePayload,
+  incoming: HubProfile,
+  open: UpdateRequest | null,
+  nicknameTaken: boolean,
+  now: number,
+): { state: "none" } | { state: "pending" | "withdrawn"; request: UpdateRequest } {
+  if (!incoming.gameId || incoming.updatedAt <= Number(current.updatedAt ?? 0))
+    return { state: "none" };
+  const last = current.hubProfile as Partial<HubProfile> | undefined;
+  if (
+    last &&
+    last.nickname === incoming.nickname &&
+    last.gameId === incoming.gameId &&
+    last.serverId === incoming.serverId
+  )
+    return { state: "none" };
+
+  const changes = identityChanges(current, incoming, nicknameTaken);
+  const had = IDENTITY_FIELDS.some((k) => k in (open?.proposedChanges ?? {}));
+  const changed = Object.keys(changes).length > 0;
+  if (!changed && !had) return { state: "none" };
+
+  const proposedChanges = { ...open?.proposedChanges };
+  for (const k of IDENTITY_FIELDS) delete proposedChanges[k];
+  Object.assign(proposedChanges, changes);
+  const currentSnapshot = { ...open?.currentSnapshot };
+  for (const k of IDENTITY_FIELDS) currentSnapshot[k] = current[k];
+  const changedFields = Object.keys(proposedChanges);
+  const request: UpdateRequest = {
+    profileId: incoming.memberId,
+    requestedByProfileId: incoming.memberId,
+    createdAt: now,
+    ...open,
+    currentSnapshot,
+    proposedChanges,
+    changedFields,
+    status: "pending",
+    submittedAt: now,
+    updatedAt: now,
+    ...(changedFields.length
+      ? {}
+      : {
+          status: "rejected" as const,
+          reviewedAt: now,
+          reviewedBy: "PLP HUB",
+          rejectionReason: "Dibatalkan member lewat PLP HUB.",
+        }),
+  };
+  return { state: changed ? "pending" : "withdrawn", request };
 }

@@ -19,13 +19,18 @@ Kontrak acuan: `matimaneh/plp-hub` `docs/integrasi-web-lama.md` bagian "Menghubu
 | Release guard | `scripts/release-guard-lib.mjs` | Tiga rewrite Hub boleh mendahului daftar rewrite; perubahan lain di `vercel.json` tetap ditolak. |
 
 ### Pemilik field (keputusan teknis, minta konfirmasi Reza)
-- TeamSplitter memegang identitas: nickname, ID MLBB, server, WhatsApp **tidak pernah ditimpa** dari Hub. Nilai Hub (kecuali WA) disimpan di `profiles.payload.hubProfile` untuk ditinjau admin.
+- TeamSplitter memegang identitas: nickname, ID MLBB, server, WhatsApp **tidak pernah ditimpa** dari Hub. Nilai Hub (kecuali WA) disimpan di `profiles.payload.hubProfile`.
+- Usulan 22 Des 2026: nickname, ID MLBB, dan server dari Hub masuk ke antrean `profileUpdateRequests` yang sama dengan edit profil di TeamSplitter (`proposeIdentityUpdate`). Profil baru berubah setelah admin menyetujui di `/admin/member-verification?section=updates`. Tidak membuat notifikasi admin atau event Hermes.
+  - `none`: simpan role saja, edit lokal lebih baru, identitas sama dengan versi Hub terakhir (sudah pernah diajukan), atau sudah sama dengan profil.
+  - `pending`: permintaan dibuat, atau digabung ke permintaan member yang masih terbuka. Field lain di permintaan itu tidak hilang.
+  - `withdrawn`: member kembali ke nilai semula di Hub. Field Hub ditarik; permintaan yang jadi kosong ditutup.
+  - Nickname yang dipakai profil lain dan server lebih dari 6 angka tidak ikut diajukan.
 - WhatsApp dari Hub diabaikan dan tidak disimpan: nomor WA TeamSplitter dipakai verifikasi grup Hermes.
 - Role utama/kedua diterapkan kalau versi Hub lebih baru dari edit lokal terakhir (`payload.updatedAt`). Hero hanya di `hubProfile` (TeamSplitter tidak punya field hero).
 - Tier, rating, statistik tidak dibaca dari body (key tak dikenal diabaikan, tidak ditolak, supaya Hub bisa menambah field opsional).
 
 ### State penerima profil
-`401` tanda tangan/waktu salah → `413` body > 4 KB → `400` JSON/field tidak valid atau versi > 5 menit di masa depan → `404` member_id bukan profil eligible → `409` ID MLBB milik profil lain (dicek hanya kalau berbeda dari ID profil sendiri) → `200 {status:"outdated"}` versi ≤ `hubProfile.updatedAt` (duplikat atau batch lama, tanpa tulis) → `200 {status:"saved", rolesApplied}`.
+`401` tanda tangan/waktu salah → `413` body > 4 KB → `400` JSON/field tidak valid atau versi > 5 menit di masa depan → `404` member_id bukan profil eligible → `409` ID MLBB milik profil lain (dicek hanya kalau berbeda dari ID profil sendiri) → `200 {status:"outdated"}` versi ≤ `hubProfile.updatedAt` (duplikat atau batch lama, tanpa tulis) → `200 {status:"saved", rolesApplied, identity}`.
 Catatan retry: Hub mengulang semua balasan non-2xx, jadi `404`/`409` akan dicoba lagi tiap 30 menit sampai profil diperbaiki. Terlihat di Profil saya Hub sebagai galat.
 
 ## Tes
