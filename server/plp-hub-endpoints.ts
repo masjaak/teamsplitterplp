@@ -6,6 +6,8 @@ import {
   buildHubLinkUrl,
   decideProfileWriteback,
   parseHubProfile,
+  proposeIdentityUpdate,
+  type UpdateRequest,
   verifyProfileSignature,
 } from "./plp-hub-integration.ts";
 
@@ -16,7 +18,12 @@ export type ProfileStore = {
       /** eligible (verified, not blocked, not deactivated) profile payload, row-locked; null otherwise */
       load(memberId: string): Promise<Payload | null>;
       mlbbIdTakenByOther(memberId: string, gameId: string): Promise<boolean>;
+      nicknameTakenByOther(memberId: string, nickname: string): Promise<boolean>;
       save(memberId: string, payload: Payload): Promise<void>;
+      /** the member's open profileUpdateRequests row, row-locked; null when there is none */
+      openUpdateRequest(memberId: string): Promise<UpdateRequest | null>;
+      /** inserts when the row has no _id yet, replaces it otherwise */
+      saveUpdateRequest(request: UpdateRequest): Promise<void>;
     }) => Promise<T>,
   ): Promise<T>;
 };
@@ -93,8 +100,20 @@ export async function handleHubProfile(
     const decision = decideProfileWriteback(current, incoming, now);
     if (decision.state === "invalid") return reply(400, { error: "Version is in the future" });
     if (decision.state === "outdated") return reply(200, { status: "outdated" });
+    const identity = proposeIdentityUpdate(
+      current,
+      incoming,
+      await tx.openUpdateRequest(incoming.memberId),
+      !!incoming.nickname && (await tx.nicknameTakenByOther(incoming.memberId, incoming.nickname)),
+      now,
+    );
     await tx.save(incoming.memberId, decision.next);
-    return reply(200, { status: "saved", rolesApplied: decision.rolesApplied });
+    if (identity.state !== "none") await tx.saveUpdateRequest(identity.request);
+    return reply(200, {
+      status: "saved",
+      rolesApplied: decision.rolesApplied,
+      identity: identity.state,
+    });
   });
 }
 
