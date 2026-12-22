@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import postgres from "postgres";
+import { hubRank } from "../server/plp-hub-rank.ts";
 import { resolveMlbbIdentity } from "../src/lib/mlbb-identity.ts";
 import { createRuntimeNodeAdapter } from "../server/runtime_adapter.ts";
 import { emailHash } from "../server/plp-hub-integration.ts";
@@ -108,6 +109,8 @@ export default createRuntimeNodeAdapter({
         server_id?: string;
         mobileLegendId?: string;
         mlbbServer?: string;
+        rank?: string | null;
+        rank_stars?: string | null;
         eligible: boolean;
       }[]
     >`
@@ -115,6 +118,7 @@ export default createRuntimeNodeAdapter({
         payload->>'memberStatus' = 'verified_member' AS eligible,
         payload->>'mlbbId' AS game_id, payload->>'mlbbServerId' AS server_id,
         payload->>'mobileLegendId' AS "mobileLegendId", payload->>'mlbbServer' AS "mlbbServer",
+        payload->>'currentRank' AS rank, payload->>'currentRankStars' AS rank_stars,
         COALESCE(NULLIF(btrim(payload->>'ingameNickname'), ''),
                  NULLIF(btrim(payload->>'displayName'), ''), 'Member PLP') AS nickname
       FROM plp_runtime.documents
@@ -144,6 +148,8 @@ export default createRuntimeNodeAdapter({
         server_id: mlbbServerId,
         mobileLegendId,
         mlbbServer,
+        rank,
+        rank_stars,
       }) => {
         const { mlbbId: game_id, mlbbServerId: server_id } = resolveMlbbIdentity({
           mlbbId,
@@ -158,6 +164,7 @@ export default createRuntimeNodeAdapter({
           eligible: identity ? eligible === true : true,
           ...(identity && game_id && /^\d{1,15}$/.test(game_id) ? { game_id } : {}),
           ...(identity && server_id && /^\d{1,15}$/.test(server_id) ? { server_id } : {}),
+          ...(identity ? hubRank(rank, rank_stars) : {}),
           ...(email && shared ? { email_hash: emailHash(shared, email) } : {}),
         };
       },

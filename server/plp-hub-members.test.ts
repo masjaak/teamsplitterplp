@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isMythicRank, PROFILE_RANKS } from "../convex/profileValidation.ts";
+import { HUB_RANKS, hubRank } from "./plp-hub-rank.ts";
 
 const { query, wrap, connect } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -209,4 +211,33 @@ it("matches the profile resolver for legacy and canonical IDs without exposing a
   const sql = query.mock.calls[0][0].join(" ");
   expect(sql).toContain("mobileLegendId");
   expect(sql).toContain("mlbbServer'");
+});
+
+it("sends the latest rank to Hub, with stars only from Mythic up", async () => {
+  expect(HUB_RANKS).toEqual([...PROFILE_RANKS]);
+  for (const rank of PROFILE_RANKS)
+    expect(hubRank(rank, "7")).toEqual(isMythicRank(rank) ? { rank, rank_stars: 7 } : { rank });
+  const run = await handler();
+  const headers = { Authorization: `Bearer ${testToken}` };
+  vi.stubEnv("PLP_SHARED_SECRET", "k".repeat(32));
+  vi.stubEnv("CLERK_SECRET_KEY", "fixture");
+  const row = (member_id: string, rank: string | null, rank_stars: string | null) => ({
+    member_id,
+    nickname: "A",
+    eligible: true,
+    rank,
+    rank_stars,
+  });
+  const rows = [row("a", "Mythical Glory", "72"), row("b", "Epic", "3"), row("c", "Palsu", null)];
+  query.mockResolvedValueOnce([...rows, row("d", null, null)]).mockResolvedValueOnce(rows);
+  const google = await (await run(new Request(testUrl + "?identity=google", { headers }))).json();
+  expect(google.data).toEqual([
+    { member_id: "a", nickname: "A", eligible: true, rank: "Mythical Glory", rank_stars: 72 },
+    { member_id: "b", nickname: "A", eligible: true, rank: "Epic" },
+    { member_id: "c", nickname: "A", eligible: true },
+    { member_id: "d", nickname: "A", eligible: true },
+  ]);
+  expect(query.mock.calls[0][0].join(" ")).toContain("payload->>'currentRank' AS rank");
+  const old = await (await run(new Request(testUrl, { headers }))).json();
+  expect(JSON.stringify(old.data)).not.toContain("rank");
 });

@@ -27,6 +27,7 @@ Kontrak acuan: `matimaneh/plp-hub` `docs/integrasi-web-lama.md` bagian "Menghubu
   - Nickname yang dipakai profil lain dan server lebih dari 6 angka tidak ikut diajukan.
 - WhatsApp dari Hub diabaikan dan tidak disimpan: nomor WA TeamSplitter dipakai verifikasi grup Hermes.
 - Role utama/kedua diterapkan kalau versi Hub lebih baru dari edit lokal terakhir (`payload.updatedAt`). Hero hanya di `hubProfile` (TeamSplitter tidak punya field hero).
+- Usulan 22 Des 2026: feed `identity=google` membawa `rank` (`currentRank`) dan `rank_stars` (`currentRankStars`, hanya Mythic ke atas) supaya kartu di Hub menampilkan rank terakhir. Feed lama tanpa `identity` tidak berubah.
 - Tier, rating, statistik tidak dibaca dari body (key tak dikenal diabaikan, tidak ditolak, supaya Hub bisa menambah field opsional).
 
 ### State penerima profil
