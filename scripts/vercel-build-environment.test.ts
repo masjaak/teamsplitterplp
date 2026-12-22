@@ -45,6 +45,13 @@ describe("Vercel build environment contract", () => {
     expect(() => validateVercelBuildEnvironment({ ...stagingBuild, ...overrides })).toThrow();
   });
 
+  it("names every missing Preview variable and the lasting fix in one error", () => {
+    const { VITE_SUPABASE_URL: _url, VITE_CONVEX_URL: _convex, ...partial } = stagingBuild;
+    expect(() => validateVercelBuildEnvironment(partial)).toThrow(
+      /missing: VITE_SUPABASE_URL, VITE_CONVEX_URL\..*all branches/,
+    );
+  });
+
   it("rejects production builds without the explicit Supabase core binding", () => {
     expect(() =>
       validateVercelBuildEnvironment({

@@ -17,6 +17,19 @@ land on staging first, get tested, then merge to main.
 
 ---
 
+## Preview build fails with "Vercel Preview build is missing: ..."
+
+The staging `VITE_*` variables are scoped to one branch in Vercel, so every new
+branch fails. In **Settings → Environment Variables**, set them to **Preview** with
+**all Preview branches** once. Keep the Production values unchanged, and do not
+copy them per branch.
+
+Contributors: clone this repository and push a branch to it. Pull requests from
+a fork stop at "Authorization required to deploy" until a Vercel team member
+approves each one.
+
+---
+
 ## Quick reference
 
 | Env     | Branch    | Vercel URL                                  | Convex URL                               | Convex deployment id |

@@ -32,7 +32,24 @@ function exactHttpsOrigin(value, name) {
   return url;
 }
 
+const PREVIEW_VARIABLES = [
+  "VITE_PLP_RUNTIME_ENVIRONMENT",
+  "VITE_PLP_BACKEND_SOURCE",
+  "VITE_SUPABASE_URL",
+  "VITE_SUPABASE_PUBLISHABLE_KEY",
+  "VITE_CONVEX_URL",
+  "VITE_CONVEX_SITE_URL",
+  "VITE_CLERK_PUBLISHABLE_KEY",
+  "VITE_EXPECTED_CLERK_JWT_ISSUER_DOMAIN",
+];
+
 function requireStagingBinding(env) {
+  const missing = PREVIEW_VARIABLES.filter((name) => !env[name]);
+  if (missing.length > 0) {
+    throw new Error(
+      `Vercel Preview build is missing: ${missing.join(", ")}. In Vercel > Settings > Environment Variables, set the staging values for Preview on all branches, not one branch. See STAGING.md.`,
+    );
+  }
   if (env.VITE_PLP_RUNTIME_ENVIRONMENT !== "staging") {
     throw new Error("Vercel Preview builds must declare VITE_PLP_RUNTIME_ENVIRONMENT=staging");
   }
