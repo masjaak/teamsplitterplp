@@ -41,3 +41,20 @@ Profile responsive fixture, and Hermes build/visual isolation. Route smoke is ru
 for all covered routes except the four auth callback/app-launch variants where the deployed
 Clerk key rejects localhost origins with HTTP 400. No route, schema, API, or lifecycle rule
 changed.
+
+## Registration loop and loading states — 2026-12-23
+
+- `/complete-profile` has three answers, not two: `allowed`, `redirect` and `wait`. An unresolved
+  profile waits in place. Treating "loading" as "redirect" sent every new member to `/home`, whose
+  confirmed `null` profile sent them back, forever.
+- A member admitted to `/complete-profile` on this visit stays there after submitting; the page owns
+  the success screen and the navigation that follows it.
+- `PlpRuntimeClient` never leaves a failed read looking like a loading one: requests time out,
+  connection failures retry with backoff while somebody watches the query, HTTP 400 surfaces as an
+  error, and `RuntimeConnectionBanner` renders above the loading overlay.
+- A mutation resolves after the queries it changed have refreshed, as in Convex; callers navigate on it.
+- While signed in, a missing Clerk token is a connection problem, never an anonymous request. The
+  runtime marks a refused token with `authError` (the client refreshes it once) and answers 5xx when
+  the Clerk key server is unreachable.
+- A route file nests under its dotted parent. If the parent renders no `<Outlet />`, un-nest the child
+  with a trailing underscore (`merch_.checkout.tsx`); `src/lib/route-nesting.test.ts` enforces it.

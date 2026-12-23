@@ -1,5 +1,17 @@
 # HANDOFF_CURRENT.md
 
+## Member registration loop fixed (2026-12-23) — branch only, NOT DEPLOYED
+
+- Root cause of "daftar tapi muter-muter": `/complete-profile` treated a loading profile as "redirect" and
+  bounced every new member to `/home` and back. Confirmed in the live bundle and reproduced against the
+  real runtime handler on a local Postgres (1,351 navigations in 12 s; 4 after the fix).
+- Second cause: failed or hung first reads never left the loading screen. See "Registration loop and
+  loading states" in `docs/architecture/application-shell.md`.
+- Also fixed: unreachable merch detail/checkout/order pages, `needs_review` home, solo registration
+  blocker shown up front, deadlines without a timezone.
+- Frontend and Vercel runtime (`supabase/runtime`, `convex/`) changed together; no schema or data change.
+- Not verified here: real Clerk sign-up, macOS-only route smoke, public visual check, production deploy.
+
 ## P0 recovery implementation status (2026-12-06)
 
 Status: candidate code is ready for review. The live Neon cutover remains blocked until production data is imported and the pooled Neon URL is available.

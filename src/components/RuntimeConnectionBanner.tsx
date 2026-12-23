@@ -24,7 +24,9 @@ export function RuntimeConnectionBanner() {
     <aside
       role="status"
       aria-live="polite"
-      className="border-b border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--ink-secondary)]"
+      // Above the full-screen loading and splash overlays (z-60/70): that is exactly when a failing
+      // connection must be visible, otherwise the member only sees an endless loading screen.
+      className="relative z-[80] border-b border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--ink-secondary)]"
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
         <p>

@@ -392,3 +392,212 @@ describe("runtime connection status", () => {
     expect(fetcher).toHaveBeenCalledTimes(callsAtOpen);
   });
 });
+
+// Regression 2026-12-23: a failed or hung first read was indistinguishable from "still loading",
+// so sign-up and login sat on the loading screen until a manual reload or the 30s poll.
+describe("self-healing reads", () => {
+  const ok = (value: unknown, extra = {}) =>
+    new Response(JSON.stringify({ status: "success", value, ...extra }));
+  const make = (fetcher: unknown, options = {}) =>
+    new PlpRuntimeClient("https://rt.test", "pk", {
+      fetcher: fetcher as typeof fetch,
+      retryDelayMs: 1,
+      ...options,
+    });
+
+  it("retries a first read that failed until it succeeds, without a poll", async () => {
+    let calls = 0;
+    const client = make(async () =>
+      ++calls < 4 ? new Response("{}", { status: 500 }) : ok("profil"),
+    );
+    const watch = client.watchQuery(anyApi.a.mine as never, {});
+    watch.onUpdate(() => {});
+    await vi.waitFor(() => expect(watch.localQueryResult()).toBe("profil"));
+    expect(client.runtimeStatus()).toBe("healthy");
+  });
+
+  it("stops retrying once nobody watches the query", async () => {
+    const fetcher = vi.fn(async () => new Response("{}", { status: 500 }));
+    const client = make(fetcher);
+    const stop = client.watchQuery(anyApi.a.mine as never, {}).onUpdate(() => {});
+    await vi.waitFor(() => expect(fetcher.mock.calls.length).toBeGreaterThan(1));
+    stop();
+    await new Promise((r) => setTimeout(r, 5));
+    const settled = fetcher.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 40));
+    expect(fetcher.mock.calls.length).toBe(settled);
+  });
+
+  it("aborts a request that never answers and recovers", async () => {
+    let calls = 0;
+    const client = make(
+      (_url: string, init: RequestInit) =>
+        ++calls === 1
+          ? new Promise((_resolve, reject) =>
+              init.signal!.addEventListener("abort", () => reject(new Error("aborted"))),
+            )
+          : Promise.resolve(ok(1)),
+      { queryTimeoutMs: 10 },
+    );
+    const watch = client.watchQuery(anyApi.a.mine as never, {});
+    watch.onUpdate(() => {});
+    await vi.waitFor(() => expect(watch.localQueryResult()).toBe(1));
+  });
+
+  it("surfaces a rejected request (HTTP 400) instead of loading forever", async () => {
+    const client = make(
+      async () =>
+        new Response(
+          JSON.stringify({ status: "error", errorMessage: "ArgumentValidationError: x" }),
+          { status: 400 },
+        ),
+    );
+    const watch = client.watchQuery(anyApi.a.mine as never, {});
+    watch.onUpdate(() => {});
+    await flush();
+    expect(() => watch.localQueryResult()).toThrow(/ArgumentValidationError/);
+  });
+
+  it("stays degraded while one watched read keeps failing, even if others succeed", async () => {
+    const client = make(async (_url: string, init: RequestInit) =>
+      JSON.parse(init.body as string).path === "a:bad"
+        ? new Response("{}", { status: 500 })
+        : ok(1),
+    );
+    const stop = client.watchQuery(anyApi.a.bad as never, {}).onUpdate(() => {});
+    await flush();
+    await client.query(anyApi.a.good as never, {});
+    expect(client.runtimeStatus()).toBe("degraded");
+    stop();
+    await flush();
+    expect(client.runtimeStatus()).toBe("healthy");
+  });
+});
+
+describe("reads across a route change", () => {
+  it("keeps the value when a page unmounts and the next one reads the same query", async () => {
+    const fetcher = server(() => ({ status: "success", value: 7 }));
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.a.mine as never, {});
+    const stop = watch.onUpdate(() => {});
+    await flush();
+    stop();
+    watch.onUpdate(() => {});
+    expect(watch.localQueryResult()).toBe(7);
+    await flush();
+    expect(watch.localQueryResult()).toBe(7);
+    expect((fetcher as any).mock.calls).toHaveLength(1);
+  });
+
+  it("does not hand a cached error to the next reader", async () => {
+    let fail = true;
+    const fetcher = server(() =>
+      fail ? { status: "error", errorData: "Unauthorized" } : { status: "success", value: 7 },
+    );
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.a.mine as never, {});
+    const stop = watch.onUpdate(() => {});
+    await flush();
+    expect(() => watch.localQueryResult()).toThrow();
+    fail = false;
+    stop();
+    watch.onUpdate(() => {});
+    expect(watch.localQueryResult()).toBeUndefined();
+    await flush();
+    expect(watch.localQueryResult()).toBe(7);
+  });
+});
+
+describe("mutations and the reads they change", () => {
+  it("resolves only after affected queries show the write, like Convex", async () => {
+    let profile: string | null = null;
+    const fetcher = server((b) => {
+      if (b.kind === "mutation") {
+        profile = "pending_review";
+        return { status: "success", value: true, writtenTables: ["profiles"] };
+      }
+      return { status: "success", value: profile, tables: ["profiles"] };
+    });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.a.profile as never, {});
+    watch.onUpdate(() => {});
+    await flush();
+    expect(watch.localQueryResult()).toBeNull();
+    await client.mutation(anyApi.a.submit, {});
+    expect(watch.localQueryResult()).toBe("pending_review");
+  });
+
+  it("keeps an in-flight read when a finished write touched unrelated tables", async () => {
+    const calls: string[] = [];
+    let release = () => {};
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string);
+      calls.push(body.path);
+      if (body.kind === "query") await new Promise<void>((r) => (release = r));
+      return new Response(
+        JSON.stringify(
+          body.kind === "query"
+            ? { status: "success", value: 1, tables: ["profiles"] }
+            : { status: "success", value: 1, writtenTables: ["signedUsers"] },
+        ),
+      );
+    }) as unknown as typeof fetch;
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.a.profile as never, {});
+    watch.onUpdate(() => {});
+    const write = client.mutation(anyApi.a.seen, {});
+    await flush();
+    release();
+    await write;
+    await flush();
+    expect(watch.localQueryResult()).toBe(1);
+    expect(calls).toEqual(["a:profile", "a:seen"]);
+  });
+});
+
+describe("Clerk token hand-off", () => {
+  it("never sends a signed-in request without a token, and reports auth once it arrives", async () => {
+    // ConvexProviderWithClerk turns a failed getToken() into null while the member is signed in.
+    let tokens = 0;
+    const seen: Array<string | null> = [];
+    const fetcher = server((_b, auth) => {
+      seen.push(auth);
+      return { status: "success", value: 7 };
+    });
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher, retryDelayMs: 1 });
+    const onChange = vi.fn();
+    client.setAuth(async () => (++tokens < 5 ? null : "jwt"), onChange);
+    const watch = client.watchQuery(anyApi.a.mine as never, {});
+    watch.onUpdate(() => {});
+    await vi.waitFor(() => expect(watch.localQueryResult()).toBe(7));
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith(true));
+    expect(seen.every((auth) => auth === "Bearer jwt")).toBe(true);
+  });
+
+  it("refreshes a token the server rejected and repeats the request once", async () => {
+    const forced: boolean[] = [];
+    const fetcher = server((_b, auth) =>
+      auth === "Bearer fresh"
+        ? { status: "success", value: "ok" }
+        : { status: "error", errorData: "Sesi login tidak valid.", authError: true },
+    );
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    client.setAuth(async ({ forceRefreshToken }) => {
+      forced.push(forceRefreshToken);
+      return forceRefreshToken ? "fresh" : "expired";
+    });
+    await expect(client.mutation(anyApi.a.submit as never, {})).resolves.toBe("ok");
+    expect(forced.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("surfaces the rejection when a fresh token is refused too", async () => {
+    const fetcher = server(() => ({
+      status: "error",
+      errorData: "Sesi login tidak valid.",
+      authError: true,
+    }));
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    client.setAuth(async () => "bad");
+    await expect(client.query(anyApi.a.mine as never, {})).rejects.toThrow(ConvexError);
+  });
+});
