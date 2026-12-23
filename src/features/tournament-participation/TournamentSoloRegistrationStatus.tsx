@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { CheckCircle } from "@phosphor-icons/react/ssr";
 import { RoomTournamentSummaryCard } from "./RoomTournamentSummaryCard";
 import type { RoomTournamentSummary, TournamentParticipationView } from "./types";
@@ -20,6 +21,7 @@ export function TournamentSoloRegistrationStatus({
   const waiting = participation.status === "waitlisted";
   const joined = participation.status === "joined";
   const locked = participation.rosterStatus === "locked";
+  const canRegister = !waiting && !joined && participation.canEdit && !locked;
   const profile = participation.memberProfile;
   return (
     <section className="plp-m-reg-panel" aria-label="Status pendaftaran tournament">
@@ -69,8 +71,22 @@ export function TournamentSoloRegistrationStatus({
           </p>
         </div>
       )}
+      {canRegister && participation.registrationBlocker && (
+        <div className="plp-m-feedback plp-m-feedback--warning" role="alert">
+          <p className="plp-m-feedback-title">{participation.registrationBlocker}</p>
+          <p className="plp-m-body-secondary">
+            Isi lewat Edit Profil. Perubahan aktif setelah disetujui admin, lalu balik ke sini buat
+            daftar.
+          </p>
+        </div>
+      )}
       <div className="plp-m-reg-actions">
-        {!waiting && !joined && participation.canEdit && !locked && (
+        {canRegister && participation.registrationBlocker && (
+          <Link to="/profile" className="plp-m-btn">
+            Lengkapi Profil
+          </Link>
+        )}
+        {canRegister && !participation.registrationBlocker && (
           <button
             type="button"
             className="plp-m-btn"

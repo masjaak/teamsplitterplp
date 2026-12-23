@@ -55,8 +55,9 @@ describe("root public route error boundaries", () => {
 
   it("uses the plain Convex provider only for public/admin/auth-card routes", () => {
     expect(rootRouteSource).toContain("const usePublicConvexProvider =");
-    expect(rootRouteSource).toContain(
-      "isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute)",
+    // Public pages that read the member session (merch checkout) keep the Clerk-aware provider.
+    expect(rootRouteSource).toMatch(
+      /\(isPublicMarketingRoute && !needsMemberSession\(pathname\)\) \|\|\s+isAdminRoute \|\|\s+\(isAuthPath\(pathname\) && !isAuthCallbackRoute\)/,
     );
     expect(rootRouteSource).toContain(
       "<ConvexProvider client={convex}>{appContent}</ConvexProvider>",

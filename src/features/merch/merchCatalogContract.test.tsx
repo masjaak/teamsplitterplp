@@ -11,7 +11,7 @@ const MERCH_PAGE_PATH = resolve(HERE, "./MerchPage.tsx");
 const MODAL_PATH = resolve(HERE, "./MerchQuickViewModal.tsx");
 const CONTENT_PATH = resolve(HERE, "./MerchQuickViewContent.tsx");
 const ROUTE_MERCH_PATH = resolve(HERE, "../../../src/routes/merch.tsx");
-const ROUTE_SLUG_PATH = resolve(HERE, "../../../src/routes/merch.$slug.tsx");
+const ROUTE_SLUG_PATH = resolve(HERE, "../../../src/routes/merch_.$slug.tsx");
 const STYLES_PATH = resolve(HERE, "../../../src/styles.css");
 
 const merchPageSource = readFileSync(MERCH_PAGE_PATH, "utf-8");
@@ -175,7 +175,7 @@ describe("Quick View modal contract", () => {
 
   it("detail route renders ProductDetail", () => {
     expect(routeSlugSource).toContain("ProductDetail");
-    expect(routeSlugSource).toContain('createFileRoute("/merch/$slug")');
+    expect(routeSlugSource).toContain('createFileRoute("/merch_/$slug")');
   });
 
   it("detail route handles product not found", () => {

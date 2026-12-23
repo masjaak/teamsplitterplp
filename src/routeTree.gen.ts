@@ -61,9 +61,8 @@ import { Route as AdminTeamsRouteImport } from './routes/admin_.teams'
 import { Route as AdminTournamentsRouteImport } from './routes/admin_.tournaments'
 import { Route as CommunityInviteNotificationIdRouteImport } from './routes/community-invite.$notificationId'
 import { Route as InboxNotificationIdRouteImport } from './routes/inbox_.$notificationId'
-import { Route as MerchSlugRouteImport } from './routes/merch.$slug'
-import { Route as MerchCheckoutRouteImport } from './routes/merch.checkout'
-import { Route as MerchOrderSuccessRouteImport } from './routes/merch.order-success'
+import { Route as MerchSlugRouteImport } from './routes/merch_.$slug'
+import { Route as MerchCheckoutRouteImport } from './routes/merch_.checkout'
 import { Route as RoomRoomCodeRouteImport } from './routes/room.$roomCode'
 import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
 import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
@@ -75,10 +74,11 @@ import { Route as AdminTournamentsLegacyRouteImport } from './routes/admin_.tour
 import { Route as AdminTournamentsLegacyToolsRouteImport } from './routes/admin_.tournaments.legacy-tools'
 import { Route as AdminTournamentsNewRouteImport } from './routes/admin_.tournaments.new'
 import { Route as AdminTournamentsRoomsRouteImport } from './routes/admin_.tournaments.rooms'
-import { Route as MerchOrderSuccessOrderNumberRouteImport } from './routes/merch.order-success.$orderNumber'
-import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode.bracket'
+import { Route as MerchOrderSuccessIndexRouteImport } from './routes/merch_.order-success.index'
+import { Route as MerchOrderSuccessOrderNumberRouteImport } from './routes/merch_.order-success.$orderNumber'
+import { Route as RoomRoomCodeBracketRouteImport } from './routes/room.$roomCode_.bracket'
 import { Route as TeamRoomCodeTeamSlugRouteImport } from './routes/team.$roomCode.$teamSlug'
-import { Route as TournamentTournamentIdPlayerParticipantIdRouteImport } from './routes/tournament.$tournamentId.player.$participantId'
+import { Route as TournamentTournamentIdPlayerParticipantIdRouteImport } from './routes/tournament.$tournamentId_.player.$participantId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -343,19 +343,14 @@ const InboxNotificationIdRoute = InboxNotificationIdRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const MerchSlugRoute = MerchSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => MerchRoute,
+  id: '/merch_/$slug',
+  path: '/merch/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const MerchCheckoutRoute = MerchCheckoutRouteImport.update({
-  id: '/checkout',
-  path: '/checkout',
-  getParentRoute: () => MerchRoute,
-} as any)
-const MerchOrderSuccessRoute = MerchOrderSuccessRouteImport.update({
-  id: '/order-success',
-  path: '/order-success',
-  getParentRoute: () => MerchRoute,
+  id: '/merch_/checkout',
+  path: '/merch/checkout',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const RoomRoomCodeRoute = RoomRoomCodeRouteImport.update({
   id: '/room/$roomCode',
@@ -414,16 +409,21 @@ const AdminTournamentsRoomsRoute = AdminTournamentsRoomsRouteImport.update({
   path: '/rooms',
   getParentRoute: () => AdminTournamentsRoute,
 } as any)
+const MerchOrderSuccessIndexRoute = MerchOrderSuccessIndexRouteImport.update({
+  id: '/merch_/order-success/',
+  path: '/merch/order-success/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MerchOrderSuccessOrderNumberRoute =
   MerchOrderSuccessOrderNumberRouteImport.update({
-    id: '/$orderNumber',
-    path: '/$orderNumber',
-    getParentRoute: () => MerchOrderSuccessRoute,
+    id: '/merch_/order-success/$orderNumber',
+    path: '/merch/order-success/$orderNumber',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const RoomRoomCodeBracketRoute = RoomRoomCodeBracketRouteImport.update({
-  id: '/bracket',
-  path: '/bracket',
-  getParentRoute: () => RoomRoomCodeRoute,
+  id: '/room/$roomCode_/bracket',
+  path: '/room/$roomCode/bracket',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const TeamRoomCodeTeamSlugRoute = TeamRoomCodeTeamSlugRouteImport.update({
   id: '/team/$roomCode/$teamSlug',
@@ -432,9 +432,9 @@ const TeamRoomCodeTeamSlugRoute = TeamRoomCodeTeamSlugRouteImport.update({
 } as any)
 const TournamentTournamentIdPlayerParticipantIdRoute =
   TournamentTournamentIdPlayerParticipantIdRouteImport.update({
-    id: '/player/$participantId',
-    path: '/player/$participantId',
-    getParentRoute: () => TournamentTournamentIdRoute,
+    id: '/tournament/$tournamentId_/player/$participantId',
+    path: '/tournament/$tournamentId/player/$participantId',
+    getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -456,7 +456,7 @@ export interface FileRoutesByFullPath {
   '/mabar-mlbb-malam': typeof MabarMlbbMalamRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
-  '/merch': typeof MerchRouteWithChildren
+  '/merch': typeof MerchRoute
   '/profile': typeof ProfileRoute
   '/room': typeof RoomRoute
   '/sign-in': typeof SignInRouteWithChildren
@@ -492,11 +492,10 @@ export interface FileRoutesByFullPath {
   '/inbox/$notificationId': typeof InboxNotificationIdRoute
   '/merch/$slug': typeof MerchSlugRoute
   '/merch/checkout': typeof MerchCheckoutRoute
-  '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
-  '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/room/$roomCode': typeof RoomRoomCodeRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
-  '/tournament/$tournamentId': typeof TournamentTournamentIdRouteWithChildren
+  '/tournament/$tournamentId': typeof TournamentTournamentIdRoute
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
   '/admin/tournaments/legacy': typeof AdminTournamentsLegacyRoute
@@ -507,6 +506,7 @@ export interface FileRoutesByFullPath {
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
   '/admin/tournaments/': typeof AdminTournamentsIndexRoute
+  '/merch/order-success/': typeof MerchOrderSuccessIndexRoute
   '/tournament/$tournamentId/player/$participantId': typeof TournamentTournamentIdPlayerParticipantIdRoute
 }
 export interface FileRoutesByTo {
@@ -528,7 +528,7 @@ export interface FileRoutesByTo {
   '/mabar-mlbb-malam': typeof MabarMlbbMalamRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
-  '/merch': typeof MerchRouteWithChildren
+  '/merch': typeof MerchRoute
   '/profile': typeof ProfileRoute
   '/room': typeof RoomRoute
   '/sign-in': typeof SignInRouteWithChildren
@@ -563,11 +563,10 @@ export interface FileRoutesByTo {
   '/inbox/$notificationId': typeof InboxNotificationIdRoute
   '/merch/$slug': typeof MerchSlugRoute
   '/merch/checkout': typeof MerchCheckoutRoute
-  '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
-  '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/room/$roomCode': typeof RoomRoomCodeRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
-  '/tournament/$tournamentId': typeof TournamentTournamentIdRouteWithChildren
+  '/tournament/$tournamentId': typeof TournamentTournamentIdRoute
   '/admin/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
   '/admin/tournaments/legacy': typeof AdminTournamentsLegacyRoute
@@ -578,6 +577,7 @@ export interface FileRoutesByTo {
   '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
   '/admin/tournaments': typeof AdminTournamentsIndexRoute
+  '/merch/order-success': typeof MerchOrderSuccessIndexRoute
   '/tournament/$tournamentId/player/$participantId': typeof TournamentTournamentIdPlayerParticipantIdRoute
 }
 export interface FileRoutesById {
@@ -600,7 +600,7 @@ export interface FileRoutesById {
   '/mabar-mlbb-malam': typeof MabarMlbbMalamRoute
   '/map': typeof MapRoute
   '/members': typeof MembersRoute
-  '/merch': typeof MerchRouteWithChildren
+  '/merch': typeof MerchRoute
   '/profile': typeof ProfileRoute
   '/room_': typeof RoomRoute
   '/sign-in': typeof SignInRouteWithChildren
@@ -634,24 +634,24 @@ export interface FileRoutesById {
   '/admin_/tournaments': typeof AdminTournamentsRouteWithChildren
   '/community-invite/$notificationId': typeof CommunityInviteNotificationIdRoute
   '/inbox_/$notificationId': typeof InboxNotificationIdRoute
-  '/merch/$slug': typeof MerchSlugRoute
-  '/merch/checkout': typeof MerchCheckoutRoute
-  '/merch/order-success': typeof MerchOrderSuccessRouteWithChildren
-  '/room/$roomCode': typeof RoomRoomCodeRouteWithChildren
+  '/merch_/$slug': typeof MerchSlugRoute
+  '/merch_/checkout': typeof MerchCheckoutRoute
+  '/room/$roomCode': typeof RoomRoomCodeRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
-  '/tournament/$tournamentId': typeof TournamentTournamentIdRouteWithChildren
+  '/tournament/$tournamentId': typeof TournamentTournamentIdRoute
   '/admin_/bracket/$roomCode': typeof AdminBracketRoomCodeRoute
   '/admin_/tournaments/$tournamentId': typeof AdminTournamentsTournamentIdRoute
   '/admin_/tournaments/legacy': typeof AdminTournamentsLegacyRoute
   '/admin_/tournaments/legacy-tools': typeof AdminTournamentsLegacyToolsRoute
   '/admin_/tournaments/new': typeof AdminTournamentsNewRoute
   '/admin_/tournaments/rooms': typeof AdminTournamentsRoomsRoute
-  '/merch/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
-  '/room/$roomCode/bracket': typeof RoomRoomCodeBracketRoute
+  '/merch_/order-success/$orderNumber': typeof MerchOrderSuccessOrderNumberRoute
+  '/room/$roomCode_/bracket': typeof RoomRoomCodeBracketRoute
   '/team/$roomCode/$teamSlug': typeof TeamRoomCodeTeamSlugRoute
   '/admin_/tournaments/': typeof AdminTournamentsIndexRoute
-  '/tournament/$tournamentId/player/$participantId': typeof TournamentTournamentIdPlayerParticipantIdRoute
+  '/merch_/order-success/': typeof MerchOrderSuccessIndexRoute
+  '/tournament/$tournamentId_/player/$participantId': typeof TournamentTournamentIdPlayerParticipantIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -710,7 +710,6 @@ export interface FileRouteTypes {
     | '/inbox/$notificationId'
     | '/merch/$slug'
     | '/merch/checkout'
-    | '/merch/order-success'
     | '/room/$roomCode'
     | '/sign-in/$'
     | '/sign-up/$'
@@ -725,6 +724,7 @@ export interface FileRouteTypes {
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
     | '/admin/tournaments/'
+    | '/merch/order-success/'
     | '/tournament/$tournamentId/player/$participantId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -781,7 +781,6 @@ export interface FileRouteTypes {
     | '/inbox/$notificationId'
     | '/merch/$slug'
     | '/merch/checkout'
-    | '/merch/order-success'
     | '/room/$roomCode'
     | '/sign-in/$'
     | '/sign-up/$'
@@ -796,6 +795,7 @@ export interface FileRouteTypes {
     | '/room/$roomCode/bracket'
     | '/team/$roomCode/$teamSlug'
     | '/admin/tournaments'
+    | '/merch/order-success'
     | '/tournament/$tournamentId/player/$participantId'
   id:
     | '__root__'
@@ -851,9 +851,8 @@ export interface FileRouteTypes {
     | '/admin_/tournaments'
     | '/community-invite/$notificationId'
     | '/inbox_/$notificationId'
-    | '/merch/$slug'
-    | '/merch/checkout'
-    | '/merch/order-success'
+    | '/merch_/$slug'
+    | '/merch_/checkout'
     | '/room/$roomCode'
     | '/sign-in/$'
     | '/sign-up/$'
@@ -864,11 +863,12 @@ export interface FileRouteTypes {
     | '/admin_/tournaments/legacy-tools'
     | '/admin_/tournaments/new'
     | '/admin_/tournaments/rooms'
-    | '/merch/order-success/$orderNumber'
-    | '/room/$roomCode/bracket'
+    | '/merch_/order-success/$orderNumber'
+    | '/room/$roomCode_/bracket'
     | '/team/$roomCode/$teamSlug'
     | '/admin_/tournaments/'
-    | '/tournament/$tournamentId/player/$participantId'
+    | '/merch_/order-success/'
+    | '/tournament/$tournamentId_/player/$participantId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -890,7 +890,7 @@ export interface RootRouteChildren {
   MabarMlbbMalamRoute: typeof MabarMlbbMalamRoute
   MapRoute: typeof MapRoute
   MembersRoute: typeof MembersRoute
-  MerchRoute: typeof MerchRouteWithChildren
+  MerchRoute: typeof MerchRoute
   ProfileRoute: typeof ProfileRoute
   RoomRoute: typeof RoomRoute
   SignInRoute: typeof SignInRouteWithChildren
@@ -924,10 +924,16 @@ export interface RootRouteChildren {
   AdminTournamentsRoute: typeof AdminTournamentsRouteWithChildren
   CommunityInviteNotificationIdRoute: typeof CommunityInviteNotificationIdRoute
   InboxNotificationIdRoute: typeof InboxNotificationIdRoute
-  RoomRoomCodeRoute: typeof RoomRoomCodeRouteWithChildren
-  TournamentTournamentIdRoute: typeof TournamentTournamentIdRouteWithChildren
+  MerchSlugRoute: typeof MerchSlugRoute
+  MerchCheckoutRoute: typeof MerchCheckoutRoute
+  RoomRoomCodeRoute: typeof RoomRoomCodeRoute
+  TournamentTournamentIdRoute: typeof TournamentTournamentIdRoute
   AdminBracketRoomCodeRoute: typeof AdminBracketRoomCodeRoute
+  MerchOrderSuccessOrderNumberRoute: typeof MerchOrderSuccessOrderNumberRoute
+  RoomRoomCodeBracketRoute: typeof RoomRoomCodeBracketRoute
   TeamRoomCodeTeamSlugRoute: typeof TeamRoomCodeTeamSlugRoute
+  MerchOrderSuccessIndexRoute: typeof MerchOrderSuccessIndexRoute
+  TournamentTournamentIdPlayerParticipantIdRoute: typeof TournamentTournamentIdPlayerParticipantIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1296,26 +1302,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InboxNotificationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/merch/$slug': {
-      id: '/merch/$slug'
-      path: '/$slug'
+    '/merch_/$slug': {
+      id: '/merch_/$slug'
+      path: '/merch/$slug'
       fullPath: '/merch/$slug'
       preLoaderRoute: typeof MerchSlugRouteImport
-      parentRoute: typeof MerchRoute
+      parentRoute: typeof rootRouteImport
     }
-    '/merch/checkout': {
-      id: '/merch/checkout'
-      path: '/checkout'
+    '/merch_/checkout': {
+      id: '/merch_/checkout'
+      path: '/merch/checkout'
       fullPath: '/merch/checkout'
       preLoaderRoute: typeof MerchCheckoutRouteImport
-      parentRoute: typeof MerchRoute
-    }
-    '/merch/order-success': {
-      id: '/merch/order-success'
-      path: '/order-success'
-      fullPath: '/merch/order-success'
-      preLoaderRoute: typeof MerchOrderSuccessRouteImport
-      parentRoute: typeof MerchRoute
+      parentRoute: typeof rootRouteImport
     }
     '/room/$roomCode': {
       id: '/room/$roomCode'
@@ -1394,19 +1393,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTournamentsRoomsRouteImport
       parentRoute: typeof AdminTournamentsRoute
     }
-    '/merch/order-success/$orderNumber': {
-      id: '/merch/order-success/$orderNumber'
-      path: '/$orderNumber'
+    '/merch_/order-success/': {
+      id: '/merch_/order-success/'
+      path: '/merch/order-success'
+      fullPath: '/merch/order-success/'
+      preLoaderRoute: typeof MerchOrderSuccessIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/merch_/order-success/$orderNumber': {
+      id: '/merch_/order-success/$orderNumber'
+      path: '/merch/order-success/$orderNumber'
       fullPath: '/merch/order-success/$orderNumber'
       preLoaderRoute: typeof MerchOrderSuccessOrderNumberRouteImport
-      parentRoute: typeof MerchOrderSuccessRoute
+      parentRoute: typeof rootRouteImport
     }
-    '/room/$roomCode/bracket': {
-      id: '/room/$roomCode/bracket'
-      path: '/bracket'
+    '/room/$roomCode_/bracket': {
+      id: '/room/$roomCode_/bracket'
+      path: '/room/$roomCode/bracket'
       fullPath: '/room/$roomCode/bracket'
       preLoaderRoute: typeof RoomRoomCodeBracketRouteImport
-      parentRoute: typeof RoomRoomCodeRoute
+      parentRoute: typeof rootRouteImport
     }
     '/team/$roomCode/$teamSlug': {
       id: '/team/$roomCode/$teamSlug'
@@ -1415,40 +1421,15 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamRoomCodeTeamSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tournament/$tournamentId/player/$participantId': {
-      id: '/tournament/$tournamentId/player/$participantId'
-      path: '/player/$participantId'
+    '/tournament/$tournamentId_/player/$participantId': {
+      id: '/tournament/$tournamentId_/player/$participantId'
+      path: '/tournament/$tournamentId/player/$participantId'
       fullPath: '/tournament/$tournamentId/player/$participantId'
       preLoaderRoute: typeof TournamentTournamentIdPlayerParticipantIdRouteImport
-      parentRoute: typeof TournamentTournamentIdRoute
+      parentRoute: typeof rootRouteImport
     }
   }
 }
-
-interface MerchOrderSuccessRouteChildren {
-  MerchOrderSuccessOrderNumberRoute: typeof MerchOrderSuccessOrderNumberRoute
-}
-
-const MerchOrderSuccessRouteChildren: MerchOrderSuccessRouteChildren = {
-  MerchOrderSuccessOrderNumberRoute: MerchOrderSuccessOrderNumberRoute,
-}
-
-const MerchOrderSuccessRouteWithChildren =
-  MerchOrderSuccessRoute._addFileChildren(MerchOrderSuccessRouteChildren)
-
-interface MerchRouteChildren {
-  MerchSlugRoute: typeof MerchSlugRoute
-  MerchCheckoutRoute: typeof MerchCheckoutRoute
-  MerchOrderSuccessRoute: typeof MerchOrderSuccessRouteWithChildren
-}
-
-const MerchRouteChildren: MerchRouteChildren = {
-  MerchSlugRoute: MerchSlugRoute,
-  MerchCheckoutRoute: MerchCheckoutRoute,
-  MerchOrderSuccessRoute: MerchOrderSuccessRouteWithChildren,
-}
-
-const MerchRouteWithChildren = MerchRoute._addFileChildren(MerchRouteChildren)
 
 interface SignInRouteChildren {
   SignInSplatRoute: typeof SignInSplatRoute
@@ -1493,33 +1474,6 @@ const AdminTournamentsRouteChildren: AdminTournamentsRouteChildren = {
 const AdminTournamentsRouteWithChildren =
   AdminTournamentsRoute._addFileChildren(AdminTournamentsRouteChildren)
 
-interface RoomRoomCodeRouteChildren {
-  RoomRoomCodeBracketRoute: typeof RoomRoomCodeBracketRoute
-}
-
-const RoomRoomCodeRouteChildren: RoomRoomCodeRouteChildren = {
-  RoomRoomCodeBracketRoute: RoomRoomCodeBracketRoute,
-}
-
-const RoomRoomCodeRouteWithChildren = RoomRoomCodeRoute._addFileChildren(
-  RoomRoomCodeRouteChildren,
-)
-
-interface TournamentTournamentIdRouteChildren {
-  TournamentTournamentIdPlayerParticipantIdRoute: typeof TournamentTournamentIdPlayerParticipantIdRoute
-}
-
-const TournamentTournamentIdRouteChildren: TournamentTournamentIdRouteChildren =
-  {
-    TournamentTournamentIdPlayerParticipantIdRoute:
-      TournamentTournamentIdPlayerParticipantIdRoute,
-  }
-
-const TournamentTournamentIdRouteWithChildren =
-  TournamentTournamentIdRoute._addFileChildren(
-    TournamentTournamentIdRouteChildren,
-  )
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -1539,7 +1493,7 @@ const rootRouteChildren: RootRouteChildren = {
   MabarMlbbMalamRoute: MabarMlbbMalamRoute,
   MapRoute: MapRoute,
   MembersRoute: MembersRoute,
-  MerchRoute: MerchRouteWithChildren,
+  MerchRoute: MerchRoute,
   ProfileRoute: ProfileRoute,
   RoomRoute: RoomRoute,
   SignInRoute: SignInRouteWithChildren,
@@ -1573,10 +1527,17 @@ const rootRouteChildren: RootRouteChildren = {
   AdminTournamentsRoute: AdminTournamentsRouteWithChildren,
   CommunityInviteNotificationIdRoute: CommunityInviteNotificationIdRoute,
   InboxNotificationIdRoute: InboxNotificationIdRoute,
-  RoomRoomCodeRoute: RoomRoomCodeRouteWithChildren,
-  TournamentTournamentIdRoute: TournamentTournamentIdRouteWithChildren,
+  MerchSlugRoute: MerchSlugRoute,
+  MerchCheckoutRoute: MerchCheckoutRoute,
+  RoomRoomCodeRoute: RoomRoomCodeRoute,
+  TournamentTournamentIdRoute: TournamentTournamentIdRoute,
   AdminBracketRoomCodeRoute: AdminBracketRoomCodeRoute,
+  MerchOrderSuccessOrderNumberRoute: MerchOrderSuccessOrderNumberRoute,
+  RoomRoomCodeBracketRoute: RoomRoomCodeBracketRoute,
   TeamRoomCodeTeamSlugRoute: TeamRoomCodeTeamSlugRoute,
+  MerchOrderSuccessIndexRoute: MerchOrderSuccessIndexRoute,
+  TournamentTournamentIdPlayerParticipantIdRoute:
+    TournamentTournamentIdPlayerParticipantIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

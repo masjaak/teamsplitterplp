@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { detectViewerTz } from "./viewer-tz";
+import { detectViewerTz, formatDeviceDateTime } from "./viewer-tz";
 
 // Maps the browser's IANA timezone name to one of Indonesia's three
 // regional labels (WIB / WITA / WIT). Returns null for any other zone
@@ -74,5 +74,18 @@ describe("detectViewerTz", () => {
       },
     });
     expect(detectViewerTz()).toBeNull();
+  });
+});
+
+describe("formatDeviceDateTime", () => {
+  // Regression 2026-12-23: the room page showed one deadline as "08.16 WIB" in its header and
+  // "09.16" without a zone in the registration card.
+  it("always names the zone it is written in", () => {
+    const text = formatDeviceDateTime("2026-12-25T01:16:00Z");
+    expect(text).toMatch(/^2[45] Des 2026/);
+    expect(text).toMatch(/\d{2}\.\d{2} \S+$/);
+  });
+  it("returns unreadable input unchanged", () => {
+    expect(formatDeviceDateTime("besok malam")).toBe("besok malam");
   });
 });

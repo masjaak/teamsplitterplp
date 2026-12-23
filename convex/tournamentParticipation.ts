@@ -30,6 +30,7 @@ import {
   hydratePreferredTeammates,
   latestTournamentForRoom,
   memberProfileProjection,
+  soloRegistrationBlocker,
   normalizeTournamentMemberValue,
   partyAllowed,
   playerPatchFromProfile,
@@ -57,6 +58,8 @@ export const getMyTournamentParticipation = query({
         : null;
     const rosterLocked =
       tournament?.registrationPolicy === "solo_v2" && tournament.rosterStatus === "locked";
+    const registrationBlocker =
+      tournament?.registrationPolicy === "solo_v2" ? soloRegistrationBlocker(profile) : null;
     const canRegister = !rosterLocked && tournamentRegistrationOpen(tournament, room);
 
     const participant = await findOwnedPlayer(ctx, roomId, profile.clerkUserId, profile._id);
@@ -74,6 +77,7 @@ export const getMyTournamentParticipation = query({
         participationMode: null,
         status: "not_joined",
         registrationPolicy: tournament?.registrationPolicy,
+        registrationBlocker,
         rosterStatus: tournament?.rosterStatus,
         registrationState: "none",
         queueOrder: undefined,
@@ -126,6 +130,7 @@ export const getMyTournamentParticipation = query({
             ? "joined"
             : "cancelled",
       registrationPolicy: tournament?.registrationPolicy,
+      registrationBlocker,
       rosterStatus: tournament?.rosterStatus,
       registrationState,
       queueOrder: participant.tournamentQueueOrder,

@@ -1,3 +1,4 @@
+import { formatDeviceDateTime } from "@/lib/viewer-tz";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
@@ -29,12 +30,7 @@ export function HomeSquadInvitations() {
             >
               <span className="plp-m-list-meta">
                 {invite.role === "substitute" ? "Pemain Cadangan" : "Pemain Utama"} · berlaku sampai{" "}
-                {new Date(invite.expiresAt).toLocaleString("id-ID", {
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+                {formatDeviceDateTime(invite.expiresAt)}
               </span>
               <span className="plp-m-subheading">{invite.squadName}</span>
               <span className="plp-m-body-secondary">{invite.eventName} · Terima atau tolak</span>

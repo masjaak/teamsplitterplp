@@ -1,3 +1,4 @@
+import { formatDeviceDateTime } from "@/lib/viewer-tz";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
@@ -42,13 +43,6 @@ const TOURNAMENT_STATUS_LABEL: Record<ActiveTournament["tournamentStatus"], stri
   ongoing: "Sedang berlangsung",
 };
 
-function formatDeadline(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
-}
-
 export function ProfileActiveTournaments() {
   const { user, isLoaded } = useUser();
   const tournaments = useQuery(
@@ -82,7 +76,7 @@ export function ProfileActiveTournaments() {
               <span className="plp-m-slide-meta">
                 Pendaftaran: {tournament.registrationStatus === "open" ? "Dibuka" : "Ditutup"}
                 {tournament.registrationStatus === "open" && tournament.registrationDeadline
-                  ? ` · Batas pendaftaran: ${formatDeadline(tournament.registrationDeadline)}`
+                  ? ` · Batas pendaftaran: ${formatDeviceDateTime(tournament.registrationDeadline)}`
                   : null}
               </span>
               {tournament.status === "waitlisted" ? (

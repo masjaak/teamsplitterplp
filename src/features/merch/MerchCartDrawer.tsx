@@ -237,7 +237,7 @@ export function MerchCartDrawer({
                       {!isSignedIn ? (
                         <Link
                           to="/sign-in"
-                          search={{ redirect_url: "/merch/checkout" } as any}
+                          search={{ redirectTo: "/merch/checkout" } as any}
                           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--landing-blue)] text-sm font-bold text-[var(--landing-dark)]"
                         >
                           <LogIn className="h-4 w-4" />

@@ -13,6 +13,7 @@ import {
   isAppLaunchPath,
   isAuthPath,
   isPublicMarketingPath,
+  needsMemberSession,
   isConvexFreeRoute,
   sanitizeAuthDestination,
   resolveAuthenticatedAppRedirect,
@@ -481,6 +482,16 @@ describe("isAppLaunchPath", () => {
     expect(isAppLaunchPath("/home")).toBe(false);
     expect(isAppLaunchPath("/sign-in")).toBe(false);
     expect(isAppLaunchPath("/profile")).toBe(false);
+  });
+});
+
+describe("needsMemberSession", () => {
+  // Regression 2026-12-23: both pages call useConvexAuth(), which throws under the plain provider.
+  it("covers the merch pages that read the member session, and nothing else public", () => {
+    expect(needsMemberSession("/merch/checkout")).toBe(true);
+    expect(needsMemberSession("/merch/order-success/PLP-1")).toBe(true);
+    for (const path of ["/merch", "/merch/kaos", "/about", "/", "/turnamen"])
+      expect(needsMemberSession(path)).toBe(false);
   });
 });
 

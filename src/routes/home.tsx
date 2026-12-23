@@ -31,7 +31,14 @@ function HomeRoute() {
   const profile = useQuery(
     anyApi.profiles.getMyProfile,
     isLoaded && user ? { clerkUserId: user.id } : "skip",
-  ) as { memberStatus?: string | null; moderationStatus?: string | null } | null | undefined;
+  ) as
+    | {
+        memberStatus?: string | null;
+        moderationStatus?: string | null;
+        needsReviewReason?: string | null;
+      }
+    | null
+    | undefined;
   const recordEvent = useMutation(anyApi.analytics.recordEvent);
 
   useEffect(() => {
@@ -58,9 +65,41 @@ function HomeRoute() {
   }
 
   if (profile && getEffectiveAccessTier(profile) === "pending_review") {
-    return <PendingReviewHome />;
+    return profile.memberStatus === "needs_review" ? (
+      <NeedsReviewHome reason={profile.needsReviewReason} />
+    ) : (
+      <PendingReviewHome />
+    );
   }
   return <HomeTab />;
+}
+
+/** The admin is waiting for this member, not the other way around. */
+function NeedsReviewHome({ reason }: { reason?: string | null }) {
+  return (
+    <main className="page-shell calm overflow-x-hidden">
+      <div className="page-frame mx-auto max-w-2xl py-8">
+        <section className="soft-card p-6 sm:p-8">
+          <p className="eyebrow">Verifikasi Member</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--ink)]">
+            Data Kamu Perlu Dicek Lagi
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+            {reason ||
+              "Admin butuh data tambahan sebelum akses member dibuka. Cek dan submit ulang data lu."}
+          </p>
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Link to="/complete-profile" className="soft-button-primary pending-review-cta">
+              Lengkapi Data
+            </Link>
+            <Link to="/inbox" className="soft-button-secondary pending-review-cta">
+              Buka Inbox
+            </Link>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
 }
 
 function PendingReviewHome() {

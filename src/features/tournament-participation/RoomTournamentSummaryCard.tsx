@@ -1,3 +1,4 @@
+import { formatDeviceDateTime } from "@/lib/viewer-tz";
 import type { RoomTournamentSummary } from "./types";
 
 const TOURNAMENT_STATUS_LABEL: Record<string, string> = {
@@ -7,13 +8,6 @@ const TOURNAMENT_STATUS_LABEL: Record<string, string> = {
   ongoing: "Sedang berlangsung",
   completed: "Selesai",
 };
-
-function formatDeadline(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
-}
 
 export function RoomTournamentSummaryCard({
   summary,
@@ -50,7 +44,7 @@ export function RoomTournamentSummaryCard({
         {summary.registrationDeadline ? (
           <div className="plp-m-field">
             <dt>Batas pendaftaran</dt>
-            <dd>{formatDeadline(summary.registrationDeadline)}</dd>
+            <dd>{formatDeviceDateTime(summary.registrationDeadline)}</dd>
           </div>
         ) : null}
       </dl>

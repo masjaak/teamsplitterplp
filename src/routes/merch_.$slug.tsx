@@ -4,7 +4,7 @@ import { useMerchProductBySlug } from "@/lib/use-merch";
 import { ProductDetail } from "@/features/merch/ProductDetail";
 import { ProductNotFound } from "@/features/merch/ProductNotFound";
 
-export const Route = createFileRoute("/merch/$slug")({
+export const Route = createFileRoute("/merch_/$slug")({
   head: ({ params }) => {
     const product = getProductBySlug(params.slug);
     if (!product) {

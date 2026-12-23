@@ -1,12 +1,11 @@
-import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useConvexAuth } from "convex/react";
-import { useState, useEffect } from "react";
-import { CheckCircle, ArrowLeft, ShoppingCart, Loader2, AlertTriangle } from "lucide-react";
+import { CheckCircle, ArrowLeft, ShoppingCart, AlertTriangle } from "lucide-react";
 import { formatCurrency } from "@/lib/use-merch-cart";
 
-export const Route = createFileRoute("/merch/order-success/$orderNumber")({
+export const Route = createFileRoute("/merch_/order-success/$orderNumber")({
   head: ({ params }) => ({
     meta: [
       { title: `Permintaan ${params.orderNumber} — Merch Pak Login Pak` },
@@ -39,7 +38,7 @@ function MerchOrderSuccessPage() {
           <p className="text-base font-bold text-[var(--ink)]">Masuk untuk melihat detail pesanan</p>
           <button
             type="button"
-            onClick={() => navigate({ to: "/sign-in", search: { redirect_url: `/merch/order-success/${orderNumber}` } as any })}
+            onClick={() => navigate({ to: "/sign-in", search: { redirectTo: `/merch/order-success/${orderNumber}` } as any })}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--landing-blue)] px-6 py-2 text-sm font-bold text-[var(--landing-dark)]"
           >
             Masuk

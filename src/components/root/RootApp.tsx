@@ -15,8 +15,8 @@ import {
   isAuthPath,
   isPublicMarketingPath,
   isConvexFreeRoute,
+  needsMemberSession,
   captureRedirectTarget,
-  buildOnboardingPath,
   getAuthRedirectUrls,
   getClerkAuthPathProps,
   getSignedOutAuthHref,
@@ -231,7 +231,9 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
     isAppLaunchRoute || isPublicMarketingRoute || isPublicRoomRoute || isAdminRoute;
   const renderPublicImmediately = pathname === "/";
   const usePublicConvexProvider =
-    isPublicMarketingRoute || isAdminRoute || (isAuthPath(pathname) && !isAuthCallbackRoute);
+    (isPublicMarketingRoute && !needsMemberSession(pathname)) ||
+    isAdminRoute ||
+    (isAuthPath(pathname) && !isAuthCallbackRoute);
   const hydrationPhase = getRootHydrationPhase({
     clientMounted,
     clerkLoaded,

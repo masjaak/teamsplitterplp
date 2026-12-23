@@ -47,7 +47,7 @@ describe("Phase 2C — public and player realtime bracket experience", () => {
   });
 
   describe("player route", () => {
-    const playerRoute = read("src/routes/tournament.$tournamentId.player.$participantId.tsx");
+    const playerRoute = read("src/routes/tournament.$tournamentId_.player.$participantId.tsx");
     it("exists and exports Route", () => {
       expect(playerRoute).toContain("createFileRoute");
     });

@@ -164,7 +164,11 @@ export function ProfileFormAboutFields({
             ))}
           </SoftSelect>
         </Field>
-        <Field id="pf-secondaryRole" label="Secondary role (opsional)">
+        <Field
+          id="pf-secondaryRole"
+          label="Secondary role (opsional)"
+          hint="Wajib diisi kalau mau daftar turnamen solo."
+        >
           <SoftSelect
             id="pf-secondaryRole"
             value={values.secondaryRole || NONE_VALUE}

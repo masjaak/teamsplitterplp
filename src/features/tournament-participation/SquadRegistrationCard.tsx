@@ -1,3 +1,4 @@
+import { formatDeviceDateTime } from "@/lib/viewer-tz";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { anyApi } from "convex/server";
@@ -28,9 +29,6 @@ const INVITE_LABEL: Record<InviteStatus, string> = {
   revoked: "Dibatalkan",
   expired: "Kedaluwarsa",
 };
-
-const formatDeadline = (ms: number) =>
-  new Date(ms).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
 
 async function run(action: () => Promise<unknown>, success: string) {
   try {
@@ -68,12 +66,12 @@ export function SquadInvitationCard({ invitation }: { invitation: IncomingInvita
         sebagai {ROLE_LABEL[invitation.role]} di {invitation.eventName}.
       </p>
       {invitation.matchAt && (
-        <p className="plp-m-slide-meta">Jadwal: {formatDeadline(Date.parse(invitation.matchAt))}</p>
+        <p className="plp-m-slide-meta">Jadwal: {formatDeviceDateTime(Date.parse(invitation.matchAt))}</p>
       )}
       <p className="plp-m-slide-meta">
         {expired
           ? "Undangan kedaluwarsa. Minta PIC mengirim ulang."
-          : `Jawab sebelum ${formatDeadline(invitation.expiresAt)}`}
+          : `Jawab sebelum ${formatDeviceDateTime(invitation.expiresAt)}`}
       </p>
       {!expired && (
         <div className="plp-m-reg-actions">
