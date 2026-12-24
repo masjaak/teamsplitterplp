@@ -215,6 +215,10 @@ export function RootApp({ queryClient }: { queryClient: QueryClient }) {
   // elapsed, the inner unmounted+remounted causing the pop to
   // restart, looking like "two splashes".
   const { isLoaded: clerkLoaded, isSignedIn } = useAuth();
+  // The session hint was out of date (expired session): read as a guest right away.
+  useEffect(() => {
+    if (clerkLoaded && !isSignedIn) getRuntimeClient()?.stopHoldingReads();
+  }, [clerkLoaded, isSignedIn]);
   const showPublicRoomShell = isSignedIn && pathname.startsWith("/room/");
   useEffect(() => {
     if (!clientMounted) return;

@@ -519,6 +519,7 @@ export const archive = mutation({
   args: { adminToken: v.string(), id: v.id("distributionSnapshots") },
   handler: async (ctx, { adminToken, id }) => {
     await requireAdminCapability(ctx, adminToken, "analytics");
+    if (!(await ctx.db.get(id))) throw new ConvexError("Snapshot sudah tidak ada.");
     await ctx.db.patch(id, { status: "archived" });
     return null;
   },

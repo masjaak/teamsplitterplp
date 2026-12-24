@@ -7,6 +7,7 @@
 //    blowing up the whole React tree.
 import { ConvexReactClient } from "convex/react";
 import { ConvexHttpClient } from "convex/browser";
+import { hasClerkSessionHint } from "./clerk-session-hint";
 import { PlpRuntimeClient } from "./plp-runtime-client";
 
 const SUPABASE_PROJECTS = new Set([
@@ -26,6 +27,7 @@ export function getRuntimeClient(): PlpRuntimeClient | null {
       supabaseRuntime ? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined : undefined,
     );
     if (typeof window !== "undefined") {
+      if (hasClerkSessionHint(document.cookie)) client.holdReadsForAuth(3_000);
       window.setInterval(() => {
         if (document.visibilityState === "visible") client.invalidate();
       }, 30_000);

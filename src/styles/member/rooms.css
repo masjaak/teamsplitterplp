@@ -163,11 +163,6 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-cover {
   object-fit: cover;
   background: var(--m-surface-subtle);
 }
-body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-status {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
 body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-sections {
   display: flex;
   min-width: 0;
@@ -213,10 +208,6 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-panel {
   body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-docket-action .plp-m-room-actions > .plp-m-btn {
     flex: 0 0 auto;
     width: 180px;
-  }
-  body :is(.plp-app-shell, .plp-m-scope) .plp-m-room-status {
-    flex-direction: row;
-    align-items: center;
   }
 }
 @media (min-width: 1024px) {

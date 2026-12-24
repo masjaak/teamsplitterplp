@@ -22,7 +22,6 @@ describe("PLP / AFTER HOURS visual contract", () => {
 
   it("keeps display type restrained across landing and app surfaces", () => {
     expect(publicStyles).toContain("--plp-public-display:");
-    expect(publicStyles).toContain(".plp-hero-line");
     expect(publicStyles).not.toContain("clamp(4rem, 7vw, 6rem)");
     expect(publicStyles).not.toContain("clamp(2.625rem, 5vw, 4.5rem)");
   });

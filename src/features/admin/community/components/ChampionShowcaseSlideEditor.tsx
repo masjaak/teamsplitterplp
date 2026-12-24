@@ -70,15 +70,9 @@ export function ChampionShowcaseSlideEditor({
   const readbackBaseline = useRef(slide.updatedAt);
   const [readbackTarget, setReadbackTarget] = useState<"desktop" | "mobile" | null>(null);
 
-  useEffect(() => {
-    setSeasonLabel(slide.seasonLabel);
-    setChampionTeamName(slide.championTeamName);
-    setTitle(slide.title);
-    setSubtitle(slide.subtitle ?? "");
-    setCtaLabel(slide.ctaLabel ?? "");
-    setCtaHref(slide.ctaHref ?? "");
-    setSortOrder(String(slide.sortOrder));
-  }, [slide]);
+  // Text fields are seeded once: the parent keys this editor by slide id, and re-seeding on
+  // refetch erased unsaved typing. Only the order also changes from outside (move buttons).
+  useEffect(() => setSortOrder(String(slide.sortOrder)), [slide.sortOrder]);
 
   useEffect(() => {
     if (

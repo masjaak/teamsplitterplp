@@ -600,4 +600,79 @@ describe("Clerk token hand-off", () => {
     client.setAuth(async () => "bad");
     await expect(client.query(anyApi.a.mine as never, {})).rejects.toThrow(ConvexError);
   });
+
+  it("keeps the same result object when a refetch returns the same data", async () => {
+    let rows = [{ id: 1, name: "A" }];
+    const fetcher = server(() => ({ status: "success", value: rows, tables: ["rooms"] }));
+    const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+    const watch = client.watchQuery(anyApi.a.list);
+    const listener = vi.fn();
+    watch.onUpdate(listener);
+    await flush();
+    const first = watch.localQueryResult();
+    client.invalidate();
+    await flush();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    // A new object here re-renders every reader and re-seeds forms every 30 seconds.
+    expect(watch.localQueryResult()).toBe(first);
+    expect(listener).toHaveBeenCalledTimes(1);
+    rows = [{ id: 1, name: "B" }];
+    client.invalidate();
+    await flush();
+    expect(watch.localQueryResult()).toEqual(rows);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  // Reads for a returning member: held -> auth arrives | signed out | wait expires.
+  describe("holding reads for a known session", () => {
+    const setup = () => {
+      const seen: (string | null)[] = [];
+      const fetcher = server((_b, auth) => {
+        seen.push(auth);
+        return { status: "success", value: auth };
+      });
+      const client = new PlpRuntimeClient("https://rt.test", "pk", { fetcher });
+      return { client, seen };
+    };
+
+    it("sends each read once, signed in, when auth arrives", async () => {
+      const { client, seen } = setup();
+      client.holdReadsForAuth(1_000);
+      const watch = client.watchQuery(anyApi.a.mine);
+      watch.onUpdate(() => {});
+      client.invalidate();
+      await flush();
+      expect(seen).toEqual([]);
+      client.setAuth(async () => "jwt");
+      await flush();
+      expect(seen).toEqual(["Bearer jwt"]);
+      expect(watch.localQueryResult()).toBe("Bearer jwt");
+    });
+
+    it("reads as a guest when the wait expires or the session turns out to be signed out", async () => {
+      const expired = setup();
+      expired.client.holdReadsForAuth(5);
+      expired.client.watchQuery(anyApi.a.mine).onUpdate(() => {});
+      await new Promise((r) => setTimeout(r, 20));
+      expect(expired.seen).toEqual([null]);
+
+      const signedOut = setup();
+      signedOut.client.holdReadsForAuth(1_000);
+      signedOut.client.watchQuery(anyApi.a.mine).onUpdate(() => {});
+      signedOut.client.stopHoldingReads();
+      await flush();
+      expect(signedOut.seen).toEqual([null]);
+      // Nothing held any more, so repeating it must not refetch.
+      signedOut.client.stopHoldingReads();
+      await flush();
+      expect(signedOut.seen).toEqual([null]);
+    });
+
+    it("never holds a write", async () => {
+      const { client, seen } = setup();
+      client.holdReadsForAuth(1_000);
+      await client.mutation(anyApi.a.write);
+      expect(seen).toHaveLength(1);
+    });
+  });
 });

@@ -206,7 +206,7 @@ export function getSizeAuditExclusion(filePath) {
   const baseName = path.posix.basename(normalizedPath);
   if (normalizedPath.includes("/node_modules/") || normalizedPath.startsWith("node_modules/")) return "vendor";
   if (normalizedPath === "src/routeTree.gen.ts" || normalizedPath.startsWith("convex/_generated/")) return "generated";
-  if (normalizedPath === "convex/seedData.ts" || normalizedPath === "src/services/indonesia-regencies.ts") return "generated-dataset";
+  if (normalizedPath === "convex/seedData.ts") return "generated-dataset";
   if (normalizedPath === "convex/schema.ts") return "schema";
   if (normalizedPath === "src/lib/admin-database-member.test-support.ts") return "test-support";
   if (

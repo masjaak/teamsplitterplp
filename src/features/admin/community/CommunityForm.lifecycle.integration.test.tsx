@@ -205,4 +205,21 @@ describe("Community creation and upload through the admin shell", () => {
     expect(persisted[0]).toMatchObject({ id: protectedId, imageStorageId: protectedImage });
     expect(persisted[1].imageStorageId).toBeUndefined();
   });
+
+  it("keeps unsaved text when any showcase changes in the database", async () => {
+    const view = render(app());
+    const winner = () =>
+      within(view.container.querySelector("article")!).getByLabelText(
+        "Champion Team",
+      ) as HTMLInputElement;
+    fireEvent.change(winner(), { target: { value: "Belum disimpan" } });
+    await t.mutation(anyApi.community.createChampionShowcaseSlide, {
+      adminToken: harness.token,
+      seasonLabel: "Season 4",
+      championTeamName: "Pemenang Lain",
+    });
+    await act(publishReadback);
+    expect(view.container.querySelectorAll("article")).toHaveLength(2);
+    expect(winner().value).toBe("Belum disimpan");
+  });
 });

@@ -333,11 +333,6 @@ body :is(.plp-app-shell, .plp-m-scope) .plp-m-skeleton {
   border-radius: var(--m-radius-surface);
   background: var(--m-surface-subtle);
 }
-body :is(.plp-app-shell, .plp-m-scope) .plp-m-inline-links {
-  color: var(--m-text-secondary);
-  font-size: 14px;
-  line-height: 1.5;
-}
 body :is(.plp-app-shell, .plp-m-scope) .plp-m-inline-links a,
 body :is(.plp-app-shell, .plp-m-scope) .plp-m-text-link {
   color: var(--m-text-primary);
