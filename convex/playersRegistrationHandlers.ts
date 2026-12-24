@@ -5,7 +5,10 @@ import { isValidMood } from "./mood";
 import { TEAM_REGISTRATION_MAX } from "../src/lib/team-registration-quota";
 import { isPortalMaintenance } from "../src/lib/portal-gate";
 import { requireAdminCapability } from "./admin_auth";
-import { rejectDeactivatedMemberIfAuthenticated } from "./authz";
+import {
+  rejectDeactivatedMemberIfAuthenticated,
+  requireRoomEligibleMemberProfile,
+} from "./authz";
 import { resolvePublicDisplayName } from "./dataStrip";
 import { assertRoomRegistrationAllowed, registrationError } from "./room_registration";
 import { cleanRankStars } from "./playersInput";
@@ -38,19 +41,22 @@ type NormalizedTeamMember = {
   rankStars: number | undefined;
 };
 
+/** Rooms without a tournament policy still take the room form, from signed-in active members only. */
 async function assertLegacyRoomFormAllowed(ctx: MutationCtx, roomCode: string) {
   const room = await ctx.db
     .query("rooms")
     .withIndex("by_roomCode", (q) => q.eq("roomCode", roomCode.trim()))
     .unique();
-  if (!room) return;
-  const tournaments = await ctx.db
-    .query("tournaments")
-    .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
-    .take(100);
+  const tournaments = room
+    ? await ctx.db
+        .query("tournaments")
+        .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
+        .take(100)
+    : [];
   if (tournaments.some((tournament) => tournament.registrationPolicy !== undefined)) {
     throw new ConvexError("Event ini hanya menerima pendaftaran member melalui akun.");
   }
+  await requireRoomEligibleMemberProfile(ctx);
 }
 
 export const submitPlayerHandler = async (ctx: MutationCtx, args: SubmitPlayerArgs) => {

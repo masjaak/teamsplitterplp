@@ -272,8 +272,10 @@ describe("teamJoinEnabled — registration enforcement", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("rejects public team form submission (submitTeamToRoom) when OFF", async () => {
+  it("rejects member team form submission (submitTeamToRoom) when OFF", async () => {
     const t = createTest();
+    await seedProfile(t, "form-member");
+    const caller = t.withIdentity({ subject: "form-member", issuer: "https://clerk.test" });
     const room = await seedRoom(t, "public-team-off", { teamJoinEnabled: false });
     const mains = Array.from({ length: 5 }, (_, i) => ({
       name: `Pemain ${i}`,
@@ -283,7 +285,7 @@ describe("teamJoinEnabled — registration enforcement", () => {
       isCaptain: i === 0,
     }));
     await expect(
-      t.mutation(api.players.submitTeamToRoom, {
+      caller.mutation(api.players.submitTeamToRoom, {
         roomCode: room.roomCode,
         teamName: "Tim Solo Off",
         mains,
@@ -294,8 +296,10 @@ describe("teamJoinEnabled — registration enforcement", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("accepts public team form submission when ON (regression)", async () => {
+  it("accepts member team form submission when ON (regression)", async () => {
     const t = createTest();
+    await seedProfile(t, "form-member");
+    const caller = t.withIdentity({ subject: "form-member", issuer: "https://clerk.test" });
     const room = await seedRoom(t, "public-team-on");
     const mains = Array.from({ length: 5 }, (_, i) => ({
       name: `Pemain ${i}`,
@@ -304,7 +308,7 @@ describe("teamJoinEnabled — registration enforcement", () => {
       rank: "Mythic",
       isCaptain: i === 0,
     }));
-    const res = await t.mutation(api.players.submitTeamToRoom, {
+    const res = await caller.mutation(api.players.submitTeamToRoom, {
       roomCode: room.roomCode,
       teamName: "Tim Solo On",
       mains,

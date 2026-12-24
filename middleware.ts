@@ -21,9 +21,7 @@
 //   runtime       : Edge (V8 isolate, fetch-only)
 //   side effects  : 1 internal fetch of /_shell.html, 1-3 Convex
 //                   queries (cached on Vercel's Edge for 60s).
-//   data sources  : Convex via ConvexHttpClient, server-side env
-//                   var CONVEX_URL (NOT VITE_CONVEX_URL — that
-//                   only exists in the browser bundle).
+//   data sources  : this deployment's own /api/plp-runtime.
 //   failure mode  : on ANY error, returns the unmodified
 //                   SPA shell. Never blocks the user.
 //
@@ -299,34 +297,31 @@ export default async function middleware(request: Request) {
   // over the hardcoded ROOM_OG_OVERRIDES fallback.
   let room: RoomLike | null = null;
   try {
-    // Room metadata comes from the Supabase runtime (Convex is retired).
-    const supabaseUrl = process.env.VITE_SUPABASE_URL?.replace(/\/$/, "");
-    const publishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-    if (!supabaseUrl || !publishableKey) {
-      ogReason = "missing-env";
+    // Same runtime as the app itself, so the preview cannot point at a retired backend.
+    // The page waits for this lookup, so give up early rather than hold it for the default 15s.
+    const runtime = new PlpRuntimeClient(`${url.origin}/api/plp-runtime`, undefined, {
+      queryTimeoutMs: 4_000,
+    });
+    const [roomRow, bracketBoard, validCount] = await Promise.all([
+      runtime.query(api.rooms.getRoomByCode, { roomCode }),
+      runtime
+        .query(api.brackets.getBracketByRoom, { roomCode })
+        .catch(() => null),
+      runtime
+        .query(api.players.getValidPlayerCountByRoom, { roomCode })
+        .catch(() => 0),
+    ]);
+    room = (roomRow as RoomLike | null) ?? null;
+    if (!room) {
+      ogReason = "room-not-found";
     } else {
-      const convex = new PlpRuntimeClient(`${supabaseUrl}/functions/v1/plp-runtime`, publishableKey);
-      const [roomRow, bracketBoard, validCount] = await Promise.all([
-        convex.query(api.rooms.getRoomByCode, { roomCode }),
-        convex
-          .query(api.brackets.getBracketByRoom, { roomCode })
-          .catch(() => null),
-        convex
-          .query(api.players.getValidPlayerCountByRoom, { roomCode })
-          .catch(() => 0),
-      ]);
-      room = (roomRow as RoomLike | null) ?? null;
-      if (!room) {
-        ogReason = "room-not-found";
-      } else {
-        ogResolution = "room";
-      }
-      og = deriveOg(
-        room,
-        (bracketBoard as BracketLike) ?? null,
-        Number(validCount) || 0,
-      );
+      ogResolution = "room";
     }
+    og = deriveOg(
+      room,
+      (bracketBoard as BracketLike) ?? null,
+      Number(validCount) || 0,
+    );
   } catch {
     ogReason = "runtime-error";
   }

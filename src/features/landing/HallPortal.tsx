@@ -401,7 +401,7 @@ export function HallPortal({
               <img
                 ref={cardsRef}
                 className="plp-hall-hero-cards"
-                src="/assets/plp-hall/hero/cards.png"
+                src="/assets/plp-hall/hero/cards.webp"
                 width={404}
                 height={888}
                 decoding="async"
@@ -410,7 +410,7 @@ export function HallPortal({
               <img
                 ref={ranksRef}
                 className="plp-hall-hero-ranks"
-                src="/assets/plp-hall/hero/ranks.png"
+                src="/assets/plp-hall/hero/ranks.webp"
                 width={380}
                 height={941}
                 decoding="async"

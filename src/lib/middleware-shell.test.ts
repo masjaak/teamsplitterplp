@@ -15,8 +15,6 @@ let requestedPaths: string[];
 
 beforeEach(() => {
   requestedPaths = [];
-  vi.stubEnv("VITE_SUPABASE_URL", "https://suvtgnqkjbafvaqcnpes.supabase.co");
-  vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_fixture");
   endpoints.length = 0;
   query.mockReset();
   query.mockResolvedValue(null);
@@ -25,7 +23,7 @@ beforeEach(() => {
     return new Response(url.pathname === "/_shell.html" ? shell : homepage);
   }));
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 // Direct navigation -> SPA startup -> client route hydration. OG enrichment
 // may change the head, but must retain the SPA startup body, never homepage DOM.
@@ -56,7 +54,7 @@ describe("Edge metadata preserves the route hydration shell", () => {
     const response = await middleware(new Request("https://pakloginpak.web.id/room/example"));
     expect(await response!.text()).toContain('data-spa-startup="true"');
     expect(response!.headers.get("x-plp-og-reason")).toBe("runtime-error");
-    expect(endpoints).toEqual(["https://suvtgnqkjbafvaqcnpes.supabase.co/functions/v1/plp-runtime"]);
+    expect(endpoints).toEqual(["https://pakloginpak.web.id/api/plp-runtime"]);
   });
 
   it("falls through to the platform rewrite if the shell is unavailable", async () => {

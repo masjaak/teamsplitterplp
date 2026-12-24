@@ -8,6 +8,17 @@ function createTest() {
   return convexTest(schema, convexModules);
 }
 
+/** The room-form endpoints accept signed-in, active members only. */
+async function createMemberTest() {
+  const t = createTest();
+  await seedProfile(t, "room-form-member", "room-form-member");
+  const { mutation } = t.withIdentity({
+    subject: "room-form-member",
+    issuer: "https://clerk.test",
+  });
+  return Object.assign(t, { submit: mutation });
+}
+
 let sequence = 0;
 
 async function seedRoom(
@@ -183,10 +194,10 @@ async function countRoomAuditLogs(t: ReturnType<typeof createTest>, roomId: any)
 
 describe("room registration invariants", () => {
   it("keeps the legacy endpoint as a no-write update-required compatibility shim", async () => {
-    const t = createTest();
+    const t = await createMemberTest();
 
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayer, solo("", "legacy-client-without-room")),
+      t.submit(api.players.submitPlayer, solo("", "legacy-client-without-room")),
       "CLIENT_UPDATE_REQUIRED",
     );
 
@@ -194,12 +205,35 @@ describe("room registration invariants", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("allows a valid solo registration and writes only its player row", async () => {
+  it("rejects every room-form write from a guest or an unapproved member", async () => {
     const t = createTest();
+    const room = await seedRoom(t, { maxPlayers: 10 });
+    await seedProfile(t, "pending", "pending", { memberStatus: "pending_review" });
+    const pending = t.withIdentity({ subject: "pending", issuer: "https://clerk.test" });
+
+    for (const [caller, message] of [
+      [t, "Unauthorized"],
+      [pending, "Akses member belum tersedia."],
+    ] as const) {
+      await expect(
+        caller.mutation(api.players.submitPlayer, solo(room.roomCode)),
+      ).rejects.toThrow(message);
+      await expect(
+        caller.mutation(api.players.submitPlayerToRoom, solo(room.roomCode)),
+      ).rejects.toThrow(message);
+      await expect(
+        caller.mutation(api.players.submitTeamToRoom, team(room.roomCode)),
+      ).rejects.toThrow(message);
+    }
+    expect(await countRoomPlayers(t, room.id)).toHaveLength(0);
+  });
+
+  it("allows a valid solo registration and writes only its player row", async () => {
+    const t = await createMemberTest();
     const room = await seedRoom(t);
 
     await expect(
-      t.mutation(api.players.submitPlayerToRoom, solo(room.roomCode)),
+      t.submit(api.players.submitPlayerToRoom, solo(room.roomCode)),
     ).resolves.toBeTruthy();
 
     const rows = await countRoomPlayers(t, room.id);
@@ -208,16 +242,16 @@ describe("room registration invariants", () => {
   });
 
   it("rejects missing, closed, expired, full, and every non-Open persisted status before writes", async () => {
-    const t = createTest();
+    const t = await createMemberTest();
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayerToRoom, solo("missing-room")),
+      t.submit(api.players.submitPlayerToRoom, solo("missing-room")),
       "ROOM_NOT_FOUND",
     );
 
     for (const status of ["Closed", "Archived", "Finished", "Disabled", "Locked"]) {
       const room = await seedRoom(t, { status });
       await expectRegistrationError(
-        t.mutation(api.players.submitPlayerToRoom, solo(room.roomCode, `solo-${status}`)),
+        t.submit(api.players.submitPlayerToRoom, solo(room.roomCode, `solo-${status}`)),
         "REGISTRATION_CLOSED",
       );
       expect(await countRoomPlayers(t, room.id)).toHaveLength(0);
@@ -227,7 +261,7 @@ describe("room registration invariants", () => {
       registrationDeadlineAt: new Date(Date.now() - 1).toISOString(),
     });
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayerToRoom, solo(expired.roomCode, "expired")),
+      t.submit(api.players.submitPlayerToRoom, solo(expired.roomCode, "expired")),
       "REGISTRATION_EXPIRED",
     );
     expect(await countRoomPlayers(t, expired.id)).toHaveLength(0);
@@ -235,28 +269,28 @@ describe("room registration invariants", () => {
     const full = await seedRoom(t, { maxPlayers: 5 });
     for (let i = 0; i < 5; i += 1) await seedPlayer(t, full, `full-${i}`);
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayerToRoom, solo(full.roomCode, "over-capacity")),
+      t.submit(api.players.submitPlayerToRoom, solo(full.roomCode, "over-capacity")),
       "ROOM_FULL",
     );
     expect(await countRoomPlayers(t, full.id)).toHaveLength(5);
   });
 
   it("rejects duplicate retries without adding a second player", async () => {
-    const t = createTest();
+    const t = await createMemberTest();
     const room = await seedRoom(t);
-    await t.mutation(api.players.submitPlayerToRoom, solo(room.roomCode, "same-nick"));
+    await t.submit(api.players.submitPlayerToRoom, solo(room.roomCode, "same-nick"));
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayerToRoom, solo(room.roomCode, "same-nick")),
+      t.submit(api.players.submitPlayerToRoom, solo(room.roomCode, "same-nick")),
       "DUPLICATE_REGISTRATION",
     );
     expect(await countRoomPlayers(t, room.id)).toHaveLength(1);
   });
 
   it("accepts a complete valid team but rejects overflow and duplicate members atomically", async () => {
-    const t = createTest();
+    const t = await createMemberTest();
     const open = await seedRoom(t, { maxPlayers: 5 });
     await expect(
-      t.mutation(api.players.submitTeamToRoom, team(open.roomCode, "open")),
+      t.submit(api.players.submitTeamToRoom, team(open.roomCode, "open")),
     ).resolves.toMatchObject({
       inserted: 5,
     });
@@ -265,7 +299,7 @@ describe("room registration invariants", () => {
     const overflow = await seedRoom(t, { maxPlayers: 5 });
     await seedPlayer(t, overflow, "already-here");
     await expectRegistrationError(
-      t.mutation(api.players.submitTeamToRoom, team(overflow.roomCode, "overflow")),
+      t.submit(api.players.submitTeamToRoom, team(overflow.roomCode, "overflow")),
       "ROOM_FULL",
     );
     expect(await countRoomPlayers(t, overflow.id)).toHaveLength(1);
@@ -275,7 +309,7 @@ describe("room registration invariants", () => {
     const invalidTeam = team(duplicate.roomCode, "duplicate");
     invalidTeam.mains[4].nickname = invalidTeam.mains[0].nickname;
     await expectRegistrationError(
-      t.mutation(api.players.submitTeamToRoom, invalidTeam),
+      t.submit(api.players.submitTeamToRoom, invalidTeam),
       "DUPLICATE_REGISTRATION",
     );
     expect(await countRoomPlayers(t, duplicate.id)).toHaveLength(0);
@@ -284,20 +318,20 @@ describe("room registration invariants", () => {
     const invalidSize = await seedRoom(t, { maxPlayers: 5 });
     const shortTeam = team(invalidSize.roomCode, "short");
     shortTeam.mains.pop();
-    await expect(t.mutation(api.players.submitTeamToRoom, shortTeam)).rejects.toThrow(
+    await expect(t.submit(api.players.submitTeamToRoom, shortTeam)).rejects.toThrow(
       "Tim harus tepat 5 pemain",
     );
     expect(await countRoomPlayers(t, invalidSize.id)).toHaveLength(0);
   });
 
   it("rejects a team member already registered solo instead of deleting or absorbing that row", async () => {
-    const t = createTest();
+    const t = await createMemberTest();
     const room = await seedRoom(t, { maxPlayers: 10 });
     await seedPlayer(t, room, "already-solo");
     const conflicting = team(room.roomCode, "conflict");
     conflicting.mains[0].nickname = "already-solo";
     await expectRegistrationError(
-      t.mutation(api.players.submitTeamToRoom, conflicting),
+      t.submit(api.players.submitTeamToRoom, conflicting),
       "DUPLICATE_REGISTRATION",
     );
     expect(await countRoomPlayers(t, room.id)).toHaveLength(1);
@@ -305,44 +339,44 @@ describe("room registration invariants", () => {
   });
 
   it("applies the canonical rules to the legacy endpoint, including final-slot sequencing", async () => {
-    const t = createTest();
+    const t = await createMemberTest();
     const room = await seedRoom(t, { maxPlayers: 5 });
     for (let i = 0; i < 4; i += 1) await seedPlayer(t, room, `legacy-existing-${i}`);
     await expect(
-      t.mutation(api.players.submitPlayer, solo(room.roomCode, "legacy-final")),
+      t.submit(api.players.submitPlayer, solo(room.roomCode, "legacy-final")),
     ).resolves.toBeTruthy();
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayer, solo(room.roomCode, "legacy-overflow")),
+      t.submit(api.players.submitPlayer, solo(room.roomCode, "legacy-overflow")),
       "ROOM_FULL",
     );
     expect(await countRoomPlayers(t, room.id)).toHaveLength(5);
 
     const closed = await seedRoom(t, { status: "Closed" });
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayer, solo(closed.roomCode, "legacy-closed")),
+      t.submit(api.players.submitPlayer, solo(closed.roomCode, "legacy-closed")),
       "REGISTRATION_CLOSED",
     );
     const expired = await seedRoom(t, {
       registrationDeadlineAt: new Date(Date.now() - 1).toISOString(),
     });
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayer, solo(expired.roomCode, "legacy-expired")),
+      t.submit(api.players.submitPlayer, solo(expired.roomCode, "legacy-expired")),
       "REGISTRATION_EXPIRED",
     );
   });
 
   it("treats the exact deadline as closed and rejects malformed room timing safely", async () => {
-    const t = createTest();
+    const t = await createMemberTest();
     const atDeadline = await seedRoom(t, {
       registrationDeadlineAt: new Date(Date.now()).toISOString(),
     });
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayerToRoom, solo(atDeadline.roomCode, "at-deadline")),
+      t.submit(api.players.submitPlayerToRoom, solo(atDeadline.roomCode, "at-deadline")),
       "REGISTRATION_EXPIRED",
     );
     const malformed = await seedRoom(t, { registrationDeadlineAt: "not-a-timestamp" });
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayerToRoom, solo(malformed.roomCode, "malformed")),
+      t.submit(api.players.submitPlayerToRoom, solo(malformed.roomCode, "malformed")),
       "INVALID_REGISTRATION_STATE",
     );
     const malformedLegacy = await seedRoom(t, {
@@ -350,7 +384,7 @@ describe("room registration invariants", () => {
       registrationDeadline: "not-a-time",
     });
     await expectRegistrationError(
-      t.mutation(api.players.submitPlayerToRoom, solo(malformedLegacy.roomCode, "bad-legacy-time")),
+      t.submit(api.players.submitPlayerToRoom, solo(malformedLegacy.roomCode, "bad-legacy-time")),
       "INVALID_REGISTRATION_STATE",
     );
   });

@@ -1,7 +1,7 @@
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { isAdminSessionValid } from "./admin_auth";
-import { PIN_RATE_LIMIT_WINDOW_MS } from "./pin_rate_limit";
+import { evaluatePinAttemptRateLimit, PIN_RATE_LIMIT_WINDOW_MS } from "./pin_rate_limit";
 
 export async function insertAdminSessionHandler(
   ctx: MutationCtx,
@@ -28,30 +28,35 @@ export async function revokeAdminSessionHandler(ctx: MutationCtx, { token }: { t
   return null;
 }
 
-export async function listRecentPinAttemptsHandler(
-  ctx: QueryCtx,
-  { key }: { key?: string },
-) {
-  const cutoff = Date.now() - PIN_RATE_LIMIT_WINDOW_MS - 5_000;
-  const rows = await ctx.db
+/**
+ * Counts the attempt as failed before the password is checked, in the same transaction that reads
+ * the limit, so parallel guesses cannot all pass on the same count. Reads this account only:
+ * failures for other usernames must never push its own out of view.
+ */
+export async function reserveLoginAttemptHandler(
+  ctx: MutationCtx,
+  { key }: { key: string },
+): Promise<
+  { allowed: true; attemptId: Id<"pinAttempts"> } | { allowed: false; retryAfterMs: number }
+> {
+  const now = Date.now();
+  const recent = await ctx.db
     .query("pinAttempts")
-    .withIndex("by_attemptedAt", (query) => query.gt("attemptedAt", cutoff))
-    .order("desc")
-    .take(200);
-  // Preserve the existing per-account scope and global 200-row cap.
-  const scoped = key === undefined ? rows : rows.filter((row) => row.key === key);
-  return scoped.map((row) => ({ success: row.success, attemptedAt: row.attemptedAt }));
+    .withIndex("by_key_attemptedAt", (query) =>
+      query.eq("key", key).gt("attemptedAt", now - PIN_RATE_LIMIT_WINDOW_MS),
+    )
+    .collect();
+  const decision = evaluatePinAttemptRateLimit(recent, now);
+  if (!decision.allowed) return decision;
+  const attemptId = await ctx.db.insert("pinAttempts", { success: false, attemptedAt: now, key });
+  return { allowed: true, attemptId };
 }
 
-export async function logPinAttemptHandler(
+export async function confirmLoginAttemptHandler(
   ctx: MutationCtx,
-  { success, key }: { success: boolean; key?: string },
+  { attemptId }: { attemptId: Id<"pinAttempts"> },
 ) {
-  await ctx.db.insert("pinAttempts", {
-    success,
-    attemptedAt: Date.now(),
-    key,
-  });
+  await ctx.db.patch(attemptId, { success: true });
   return null;
 }
 

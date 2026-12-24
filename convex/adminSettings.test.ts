@@ -145,4 +145,39 @@ describe("Admin self-service settings", () => {
       t.action(anyApi.auth.loginAdmin, { username: "owner", password: "old-password" }),
     ).rejects.toThrow("Username atau password salah.");
   }, 20_000);
+
+  it("keeps an account locked however many other usernames fail afterwards", async () => {
+    const t = createTest();
+    await seedAdmin(t, "owner", "owner-password");
+    await t.run(async (ctx) => {
+      const attemptedAt = Date.now() - 1_000;
+      for (let i = 0; i < 10; i += 1)
+        await ctx.db.insert("pinAttempts", { success: false, attemptedAt, key: "owner" });
+      for (let i = 0; i < 250; i += 1)
+        await ctx.db.insert("pinAttempts", {
+          success: false,
+          attemptedAt: attemptedAt + 1,
+          key: `noise-${i}`,
+        });
+    });
+    await expect(
+      t.action(anyApi.auth.loginAdmin, { username: "owner", password: "owner-password" }),
+    ).rejects.toThrow("Terlalu banyak percobaan login.");
+  });
+
+  it("counts each attempt before checking the password, so parallel guesses share one limit", async () => {
+    const t = createTest();
+    const reserve = () => t.mutation(anyApi.auth._reserveLoginAttempt, { key: "owner" });
+    const results = await Promise.all(Array.from({ length: 25 }, reserve));
+    expect(results.filter((result) => result.allowed)).toHaveLength(10);
+  });
+
+  it("does not count successful logins toward the limit", async () => {
+    const t = createTest();
+    await seedAdmin(t, "owner", "owner-password");
+    for (let i = 0; i < 11; i += 1)
+      await expect(
+        t.action(anyApi.auth.loginAdmin, { username: "owner", password: "owner-password" }),
+      ).resolves.toMatchObject({ label: "owner" });
+  }, 20_000);
 });

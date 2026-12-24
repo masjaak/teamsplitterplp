@@ -22,7 +22,6 @@ import {
   SESSION_TTL_MS,
   TOKEN_BYTES,
 } from "./authCrypto";
-import { evaluatePinAttemptRateLimit } from "./pin_rate_limit";
 
 export async function createAdminInviteHandler(
   ctx: ActionCtx,
@@ -93,10 +92,9 @@ export async function loginAdminHandler(
   { username, password }: { username: string; password: string },
 ): Promise<{ token: string; expiresAt: number; label: string }> {
   const usernameKey = normUsername(username);
-  const recent = await ctx.runQuery(internal.auth._listRecentPinAttempts, { key: usernameKey });
-  const decision = evaluatePinAttemptRateLimit(recent, Date.now());
-  if (!decision.allowed) {
-    const minutes = Math.max(1, Math.ceil(decision.retryAfterMs / 60_000));
+  const attempt = await ctx.runMutation(internal.auth._reserveLoginAttempt, { key: usernameKey });
+  if (!attempt.allowed) {
+    const minutes = Math.max(1, Math.ceil(attempt.retryAfterMs / 60_000));
     throw new ConvexError(`Terlalu banyak percobaan login. Coba lagi dalam ~${minutes} menit.`);
   }
 
@@ -107,8 +105,8 @@ export async function loginAdminHandler(
     admin ? admin.iterations : PBKDF2_ITERATIONS,
   );
   const ok = admin ? constantTimeEqual(candidate, admin.passwordHash) : false;
-  await ctx.runMutation(internal.auth._logPinAttempt, { success: ok, key: usernameKey });
   if (!ok || !admin) throw new ConvexError("Username atau password salah.");
+  await ctx.runMutation(internal.auth._confirmLoginAttempt, { attemptId: attempt.attemptId });
 
   const token = randomToken(TOKEN_BYTES);
   const expiresAt = Date.now() + SESSION_TTL_MS;

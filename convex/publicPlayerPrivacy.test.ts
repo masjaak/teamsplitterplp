@@ -126,11 +126,12 @@ describe("public player display privacy", () => {
     expect(JSON.stringify(publicRows)).not.toContain("081234567890");
   });
 
-  it("sanitizes anonymous registration writes and legacy public reads", async () => {
+  it("sanitizes room-form registration writes and legacy public reads", async () => {
     const t = createTest();
     const room = await seedRoom(t, "anonymous");
+    await seedProfile(t, "form-member");
 
-    await t.mutation(api.players.submitPlayerToRoom, {
+    await t.withIdentity({ subject: "form-member", issuer: "https://clerk.test" }).mutation(api.players.submitPlayerToRoom, {
       roomCode: room.roomCode,
       name: "+62 812-3456-7890",
       nickname: "GuestNick",
