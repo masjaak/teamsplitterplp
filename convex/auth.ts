@@ -31,8 +31,8 @@ import {
   getCurrentAdminAccessHandler,
   getCurrentAdminHandler,
   insertAdminSessionHandler,
-  listRecentPinAttemptsHandler,
-  logPinAttemptHandler,
+  reserveLoginAttemptHandler,
+  confirmLoginAttemptHandler,
   revokeAdminSessionHandler,
 } from "./authSessionHandlers";
 
@@ -53,14 +53,14 @@ export const revokeAdminSession = mutation({
   handler: revokeAdminSessionHandler,
 });
 
-export const _listRecentPinAttempts = internalQuery({
-  args: { key: v.optional(v.string()) },
-  handler: listRecentPinAttemptsHandler,
+export const _reserveLoginAttempt = internalMutation({
+  args: { key: v.string() },
+  handler: reserveLoginAttemptHandler,
 });
 
-export const _logPinAttempt = internalMutation({
-  args: { success: v.boolean(), key: v.optional(v.string()) },
-  handler: logPinAttemptHandler,
+export const _confirmLoginAttempt = internalMutation({
+  args: { attemptId: v.id("pinAttempts") },
+  handler: confirmLoginAttemptHandler,
 });
 
 export const createAdminInvite = action({

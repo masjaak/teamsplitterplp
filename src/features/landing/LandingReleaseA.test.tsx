@@ -299,6 +299,14 @@ describe("Release A editorial selection states", () => {
 });
 
 describe("Release A canonical content", () => {
+  it("leaves neighbouring champion artwork alone until the visible one has loaded", () => {
+    const { container } = render(<LandingChampions slides={[]} />);
+    const preloads = () => document.querySelectorAll('link[rel="preload"][href*="champion"]');
+    expect(preloads()).toHaveLength(0);
+    fireEvent.load(container.querySelector(".plp-champions-artwork img")!);
+    expect(preloads()).toHaveLength(1);
+  });
+
   it("keeps the same artwork structure for the verified fallback and published champions", () => {
     const { container, rerender } = render(<LandingChampions slides={[]} />);
     expect(container.querySelector(".plp-champions-artwork picture img")).not.toBeNull();

@@ -79,8 +79,8 @@ export function isAdminSessionValid(input: {
  * mutation handler.
  *
  * Public-callable mutations (`submitPlayerToRoom`,
- * `submitTeamToRoom`) MUST NOT call this — they're anonymous by
- * design.
+ * `submitTeamToRoom`) MUST NOT call this — they take a signed-in
+ * member (`requireRoomEligibleMemberProfile`), not an admin token.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function requireAdmin(

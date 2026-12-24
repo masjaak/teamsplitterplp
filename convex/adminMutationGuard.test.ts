@@ -23,13 +23,12 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   // internalQuery (NOT client-callable), so they no longer belong here.
   "auth.ts:revokeAdminSession": "Logout — caller already proves possession of token.",
 
-  // Public registration forms — anonymous players self-register from the
-  // /room page. Server-side validates length, dedupes nicknames, enforces
-  // quota (TEAM_REGISTRATION_MAX). DO NOT gate without redesigning the
-  // public registration flow.
-  "players.ts:submitPlayer": "Legacy public solo registration form.",
-  "players.ts:submitPlayerToRoom": "Public solo registration to a specific room.",
-  "players.ts:submitTeamToRoom": "Public team registration to a specific room.",
+  // Room-form registration — requireRoomEligibleMemberProfile binds the Clerk
+  // identity; no admin token. Server-side validates length, dedupes nicknames,
+  // enforces quota (TEAM_REGISTRATION_MAX).
+  "players.ts:submitPlayer": "Legacy member solo registration form.",
+  "players.ts:submitPlayerToRoom": "Member solo registration to a specific room.",
+  "players.ts:submitTeamToRoom": "Member team registration to a specific room.",
 
   // Idempotent bootstrap — runs on FIRST app load when no settings row
   // exists. Once the row exists this mutation is a no-op (returns the

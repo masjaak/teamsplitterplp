@@ -504,7 +504,9 @@ export default defineSchema({
     // Optional scope key (normalized username) so the limiter is
     // per-account, not global — one attacker can't lock out everyone.
     key: v.optional(v.string()),
-  }).index("by_attemptedAt", ["attemptedAt"]),
+  })
+    .index("by_attemptedAt", ["attemptedAt"])
+    .index("by_key_attemptedAt", ["key", "attemptedAt"]),
 
   // Hermes Ops control plane. Runtime rows are updated in place by the
   // server-owned heartbeat contract; no row is created per heartbeat.

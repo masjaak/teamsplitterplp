@@ -42,6 +42,7 @@ export function LandingChampions({
   const [selected, setSelected] = useState(0);
   const { track, stage, enhanced, select } = useStoryScroll(slides.length, setSelected);
   const [failed, setFailed] = useState<string>();
+  const [artworkLoaded, setArtworkLoaded] = useState(false);
   const slide = slides[selected] ?? slides[0];
   const mediaKey = `${slide.id}:${slide.imageUrl}:${slide.mobileImageUrl}`;
   return (
@@ -69,6 +70,7 @@ export function LandingChampions({
                     width={1400}
                     height={788}
                     loading="lazy"
+                    onLoad={() => setArtworkLoaded(true)}
                     onError={() => setFailed(mediaKey)}
                   />
                 </picture>
@@ -122,8 +124,9 @@ export function LandingChampions({
               </a>
             </div>
           </div>
+          {/* The visible artwork is lazy: until it loads, the visitor is not near this section. */}
           {slides
-            .filter((_, index) => Math.abs(index - slides.indexOf(slide)) === 1)
+            .filter((_, index) => artworkLoaded && Math.abs(index - slides.indexOf(slide)) === 1)
             .map((item) =>
               item.imageUrl ? (
                 <link

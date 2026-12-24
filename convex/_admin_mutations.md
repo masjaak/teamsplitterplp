@@ -64,8 +64,8 @@ Phase B/C** — drops the per-call boilerplate to one import.
 | ------------ | -------------------- | --------------------------------------------------------- |
 | `auth.ts`    | `revokeAdminSession` | Logout — caller already holds the token                   |
 | `players.ts` | `submitPlayer`       | Legacy compatibility shim (roomCode required for a write) |
-| `players.ts` | `submitPlayerToRoom` | Public registration (solo)                                |
-| `players.ts` | `submitTeamToRoom`   | Public registration (team)                                |
+| `players.ts` | `submitPlayerToRoom` | Signed-in member registration (solo)                      |
+| `players.ts` | `submitTeamToRoom`   | Signed-in member registration (team)                      |
 
 Every public participant-creation path (`submitPlayer`, `submitPlayerToRoom`,
 `submitTeamToRoom`, and the authenticated tournament joins) uses

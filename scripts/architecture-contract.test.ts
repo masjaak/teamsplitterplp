@@ -617,8 +617,8 @@ describe("repository architecture contract", () => {
     expect(registrations).toEqual([
       "_insertAdminSession:internalMutation",
       "revokeAdminSession:mutation",
-      "_listRecentPinAttempts:internalQuery",
-      "_logPinAttempt:internalMutation",
+      "_reserveLoginAttempt:internalMutation",
+      "_confirmLoginAttempt:internalMutation",
       "createAdminInvite:action",
       "registerAdminWithInvite:action",
       "loginAdmin:action",
