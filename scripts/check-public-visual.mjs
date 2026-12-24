@@ -175,6 +175,7 @@ async function checkResponsiveLayout(page, width) {
       "#gallery",
       "#map",
       ".plp-champions-section",
+      "#hub",
       "#merch",
       "#reviews",
       "#join",

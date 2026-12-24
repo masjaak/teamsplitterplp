@@ -229,10 +229,16 @@ export function toAdminAttendanceRow(row: AnyRow, profile: AnyRow | null | undef
   };
 }
 
+/** `ingameNickname` is the lowercase lookup key; members see the casing they typed. */
+export function memberNickname(row: AnyRow) {
+  const display = row.ingameNicknameDisplay;
+  return typeof display === "string" && display.trim() ? display.trim() : row.ingameNickname;
+}
+
 export function toSafeMemberPickerOption(row: AnyRow, joinedThisTournament: boolean) {
   return withDefined({
     _id: row._id,
-    ingameNickname: row.ingameNickname,
+    ingameNickname: memberNickname(row),
     avatar: row.avatar ?? null,
     mainRole: row.mainRole,
     currentRank: row.currentRank,
@@ -243,7 +249,7 @@ export function toSafeMemberPickerOption(row: AnyRow, joinedThisTournament: bool
 export function toPreferredTeammateRow(row: AnyRow) {
   return withDefined({
     _id: row._id,
-    ingameNickname: row.ingameNickname,
+    ingameNickname: memberNickname(row),
     avatar: row.avatar ?? null,
     mainRole: row.mainRole,
     currentRank: row.currentRank,

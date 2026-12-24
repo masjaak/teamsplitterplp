@@ -69,7 +69,7 @@ export function resolveMemberExperience(input: {
   }
 }
 
-export type RegistrationRouteAccess = "allowed" | "redirect";
+export type RegistrationRouteAccess = "allowed" | "redirect" | "wait";
 
 /**
  * Whether a signed-in member may sit on `/complete-profile`.
@@ -79,7 +79,8 @@ export type RegistrationRouteAccess = "allowed" | "redirect";
  * `pending_review` / `verified` / `blocked` state must never be handed a
  * (re-)registration form — route them to their canonical destination.
  *
- * `loading` / `error` / `sign_in` are not resolved into a blank form either.
+ * `loading` / `error` / `sign_in` are not decisions yet: wait in place. Answering them with
+ * "redirect" bounced every new member between `/complete-profile` and `/home` forever.
  */
 export function resolveCompleteProfileRouteAccess(
   experience: MemberExperience,
@@ -92,7 +93,9 @@ export function resolveCompleteProfileRouteAccess(
     case "verified_member":
     case "blocked":
       return "redirect";
-    default:
-      return "redirect";
+    case "loading":
+    case "error":
+    case "sign_in":
+      return "wait";
   }
 }

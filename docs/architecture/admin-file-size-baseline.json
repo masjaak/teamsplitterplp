@@ -2,11 +2,6 @@
   "files": [],
   "targetOverruns": [
     {
-      "path": "src/features/room/RoomRegistrationPage.tsx",
-      "maxLines": 685,
-      "targetLines": 500
-    },
-    {
       "path": "src/components/PushOptInBanner.tsx",
       "maxLines": 656,
       "targetLines": 500
@@ -77,13 +72,8 @@
       "targetLines": 250
     },
     {
-      "path": "src/routes/merch.checkout.tsx",
+      "path": "src/routes/merch_.checkout.tsx",
       "maxLines": 492,
-      "targetLines": 250
-    },
-    {
-      "path": "src/routes/room.$roomCode.bracket.tsx",
-      "maxLines": 390,
       "targetLines": 250
     },
     {

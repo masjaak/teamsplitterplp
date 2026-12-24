@@ -27,6 +27,21 @@ const IANA_TO_REGION: Record<string, TzLabel> = {
   "Asia/Jayapura": "WIT",
 };
 
+/** Device-local date and time with its zone ("25 Des 2026, 09.16 WITA"), so a deadline is never ambiguous. */
+export function formatDeviceDateTime(value: string | number): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : date.toLocaleString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZoneName: "short",
+      });
+}
+
 export function detectViewerTz(): TzLabel | null {
   try {
     if (typeof globalThis.Intl?.DateTimeFormat !== "function") return null;

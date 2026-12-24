@@ -5,13 +5,12 @@ import { anyApi } from "convex/server";
 import { useClerk, useUser } from "@clerk/tanstack-react-start";
 import { toast } from "sonner";
 import { ArrowsClockwise } from "@phosphor-icons/react/ssr";
-import { ProfileForm, type ProfileFormValues } from "@/components/ProfileForm";
-import { extractErrorMessage } from "@/lib/errors";
+import { ProfileForm } from "@/components/ProfileForm";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { getCompleteProfileMode } from "@/lib/complete-profile-mode";
 import { DEFAULT_AUTHENTICATED_APP_ROUTE, resolveAuthenticatedAppRedirect } from "@/lib/auth-view";
 import { OnboardingFlow } from "./OnboardingFlow";
-import { getSafeRedirectTo } from "./helpers";
+import { getSafeRedirectTo, toOnboardingPayload } from "./helpers";
 
 export function CompleteProfilePage() {
   const router = useRouter();
@@ -21,6 +20,7 @@ export function CompleteProfilePage() {
   const slowLoading = useSlowLoading(!isLoaded || !user);
   const redirectTo = getSafeRedirectTo();
   const attemptedDestination = useRef<string | null>(null);
+  const creatingHere = useRef(false);
   const [navigationFailed, setNavigationFailed] = useState(false);
   const navigateAfterOnboarding = useCallback(
     async (destination: string) => {
@@ -119,7 +119,10 @@ export function CompleteProfilePage() {
     );
   }
 
-  const mode = getCompleteProfileMode(existingProfile);
+  // A member who arrived without a profile stays in the create flow after submitting: their new
+  // profile showing up in the query must not swap the success screen for the update form.
+  if (existingProfile === null) creatingHere.current = true;
+  const mode = creatingHere.current ? "create" : getCompleteProfileMode(existingProfile);
 
   // Profile-table query still loading. Do not show the form or submit
   // until we know create vs update.
@@ -178,33 +181,9 @@ export function CompleteProfilePage() {
                 submitLabel="Simpan perubahan, masuk dashboard"
                 submittingLabel="Menyimpan..."
                 onSubmit={async (values) => {
-                  const result = (await submitOnboarding({
-                    clerkUserId: user.id,
-                    displayName: values.displayName,
-                    plpUsername: values.plpUsername || undefined,
-                    discordUsername: values.discordUsername || undefined,
-                    whatsappName: values.whatsappName,
-                    ingameNickname: values.ingameNickname,
-                    mobileLegendId: values.mobileLegendId,
-                    mlbbServer: values.mlbbServer || undefined,
-                    mlbbId: values.mlbbId,
-                    mlbbServerId: values.mlbbServerId || undefined,
-                    mainRole: values.mainRole,
-                    secondaryRole: values.secondaryRole || undefined,
-                    currentRank: values.currentRank,
-                    currentRankStars: values.currentRankStars,
-                    usualPlayTime: values.usualPlayTime,
-                    province: values.province,
-                    cityOrRegency: values.cityOrRegency,
-                    district: values.district || undefined,
-                    alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-                    referralName: values.referralName || undefined,
-                    reasonToJoin: values.reasonToJoin,
-                    cultureConsent: values.cultureConsent,
-                    notificationConsent: values.notificationConsent,
-                    registrationMode: values.registrationMode,
-                    allowNotifications: values.allowNotifications,
-                  })) as { profileUpdateStatus?: "pending" | null };
+                  const result = (await submitOnboarding(
+                    toOnboardingPayload(user.id, values),
+                  )) as { profileUpdateStatus?: "pending" | null };
                   toast.success(
                     result.profileUpdateStatus === "pending"
                       ? "Perubahan profile lu sudah dikirim dan menunggu review admin."
@@ -251,31 +230,7 @@ export function CompleteProfilePage() {
               avatar={user.imageUrl || undefined}
               onCreateProfile={async (values) => {
                 await submitOnboarding({
-                  clerkUserId: user.id,
-                  displayName: values.displayName,
-                  plpUsername: values.plpUsername || undefined,
-                  discordUsername: values.discordUsername || undefined,
-                  whatsappName: values.whatsappName,
-                  ingameNickname: values.ingameNickname,
-                  mobileLegendId: values.mobileLegendId,
-                  mlbbServer: values.mlbbServer || undefined,
-                  mlbbId: values.mlbbId,
-                  mlbbServerId: values.mlbbServerId || undefined,
-                  mainRole: values.mainRole,
-                  secondaryRole: values.secondaryRole || undefined,
-                  currentRank: values.currentRank,
-                  currentRankStars: values.currentRankStars,
-                  usualPlayTime: values.usualPlayTime,
-                  province: values.province,
-                  cityOrRegency: values.cityOrRegency,
-                  district: values.district || undefined,
-                  alreadyJoinedCommunityGroup: values.alreadyJoinedCommunityGroup,
-                  referralName: values.referralName || undefined,
-                  reasonToJoin: values.reasonToJoin,
-                  cultureConsent: values.cultureConsent,
-                  notificationConsent: values.notificationConsent,
-                  registrationMode: values.registrationMode,
-                  allowNotifications: values.allowNotifications,
+                  ...toOnboardingPayload(user.id, values),
                   avatar: user.imageUrl || undefined,
                   maritalStatus: values.maritalStatus,
                   eligibilityAttested: values.eligibilityAttested,

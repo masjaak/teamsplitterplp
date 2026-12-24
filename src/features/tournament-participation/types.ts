@@ -33,6 +33,8 @@ export type TournamentParticipationView = {
   status:
     "guest" | "missing_profile" | "not_joined" | "joined" | "waitlisted" | "assigned" | "cancelled";
   registrationPolicy?: "solo_v2" | "squad_v1";
+  /** What the profile still lacks for solo registration; null/undefined = nothing. */
+  registrationBlocker?: string | null;
   registrationState?: "none" | "main" | "waitlist" | "cancelled";
   queueOrder?: number;
   rosterStatus?: "pending" | "review" | "locked";

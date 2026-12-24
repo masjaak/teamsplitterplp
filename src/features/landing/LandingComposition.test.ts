@@ -21,6 +21,7 @@ describe("approved public landing order", () => {
       "<LandingPhotoStories",
       "<CommunityMap",
       "<LandingChampions",
+      "<LandingHub",
       "<MerchandiseEditorial",
       "<EditorialReviews",
       "<FinalCta",

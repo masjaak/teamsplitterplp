@@ -133,9 +133,12 @@ describe("resolveCompleteProfileRouteAccess — /complete-profile hardening (Tes
   it("a needs_update member may use the route to complete their form", () => {
     expect(resolveCompleteProfileRouteAccess("needs_update")).toBe("allowed");
   });
-  it("loading/error never crashes the route into a blank form", () => {
+  // Regression 2026-12-23: an unresolved profile was answered with "redirect", so
+  // /complete-profile sent every new member to /home, whose confirmed `null` profile sent
+  // them straight back — an endless loop during registration.
+  it("an unresolved profile waits in place: neither a blank form nor a redirect", () => {
     for (const exp of ["loading", "error", "sign_in"] as MemberExperience[]) {
-      expect(resolveCompleteProfileRouteAccess(exp)).not.toBe("allowed");
+      expect(resolveCompleteProfileRouteAccess(exp)).toBe("wait");
     }
   });
 });

@@ -6,6 +6,7 @@ import { LandingPhotoStories } from "@/features/landing/LandingPhotoStories";
 import { HallPortal } from "@/features/landing/HallPortal";
 import { EditorialReviews } from "./EditorialReviews";
 import { LandingChampions } from "./LandingChampions";
+import { LandingHub } from "./LandingHub";
 import { CommunityEditorial, CommunityMap, MerchandiseEditorial } from "./LandingReleaseA";
 import "./landingReleaseA.css";
 import "./landingEditorial.css";
@@ -110,6 +111,7 @@ export function PublicLandingContent({
         loading={championsLoading}
         unavailable={championsUnavailable}
       />
+      <LandingHub />
       <MerchandiseEditorial
         products={showcaseProducts}
         featured={featuredProduct}

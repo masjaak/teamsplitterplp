@@ -1495,6 +1495,39 @@
 .plp-home .plp-public-nav-links {
   gap: 28px;
 }
+.plp-home .plp-public-nav-hub {
+  display: inline-flex;
+  justify-self: end;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 14px;
+  background: #ffde50;
+  color: #171815;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.plp-home .plp-public-nav-hub:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .plp-home .plp-public-nav-hub:hover {
+    opacity: 0.8;
+  }
+}
+@media (max-width: 767px) {
+  .plp-home .plp-public-nav {
+    gap: 8px;
+  }
+  .plp-home .plp-public-brand {
+    margin-right: auto;
+  }
+  .plp-home .plp-public-nav-hub {
+    padding-inline: 12px;
+  }
+}
 .plp-home .plp-public-brand span {
   font-size: 14px;
   text-transform: lowercase;

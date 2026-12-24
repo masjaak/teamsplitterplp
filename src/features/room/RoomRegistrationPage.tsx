@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 import { api } from "../../../convex/_generated/api";
@@ -27,68 +26,30 @@ import {
   HUB_STATUS_LABEL,
   registrationModeLabel,
 } from "@/features/event-hub/eventHubViewModel";
-import {
-  insertPlayerToRoom,
-  countValidPlayersByRoom,
-  rowToPlayer,
-  type ConvexPlayerRow,
-  type Player,
-  type Role,
-  type Rank,
-  type Status,
-} from "@/lib/players";
-import { MOODS, type Mood } from "@/lib/mood";
-import { getRoomByCode, rowToRoom, type ConvexRoomRow, type Room } from "@/lib/rooms";
+import { rowToPlayer, type ConvexPlayerRow, type Player } from "@/lib/players";
+import { rowToRoom, type ConvexRoomRow } from "@/lib/rooms";
 import { formatRoomSchedule, formatTimeInTz, getRoomEffectiveStatus } from "@/lib/roomTime";
 import { detectViewerTz } from "@/lib/viewer-tz";
 import { type BracketRow, type BracketMatchRow, type RoundRobinStandingRow } from "@/lib/brackets";
 import {
   readSubmissionLock,
-  writeSubmissionLock,
   clearSubmissionLock,
   clearLegacySubmissionLock,
   type SubmissionLock,
 } from "@/lib/submissionLock";
 import { PlayerBadgesProvider } from "@/components/ui/player-badges-provider";
 import { deriveCardStatus } from "@/lib/room-card-status";
-import { extractErrorMessage, getDomainErrorCode } from "@/lib/errors";
 import { PortalGate } from "@/components/PortalGate";
 import { RoomAddToCalendarButton } from "@/components/RoomAddToCalendarButton";
 import { AttendanceCheckInCard } from "@/components/AttendanceCheckInCard";
 import { useSlowLoading } from "@/lib/use-slow-loading";
 import { canAccessMemberFeature, getCanonicalMemberStatus } from "@/lib/member-status";
 
-type FormState = {
-  name: string;
-  nickname: string;
-  main_role: Role | "";
-  secondary_role: Role | "";
-  rank: Rank | "";
-  status: Status | "";
-  /** Optional "Mood malam ini" — empty string = not selected. */
-  mood: Mood | "";
-};
-
-const initial: FormState = {
-  name: "",
-  nickname: "",
-  main_role: "",
-  secondary_role: "",
-  rank: "",
-  status: "Ready",
-  mood: "",
-};
-
-// Removed 30s polling — public route now uses reactive `useQuery`
-// from convex/react which pushes updates over the websocket the
-// moment any admin mutation lands. See `RoomForm` below.
-
 // Stable module-level empty fallbacks. Used as the default `matches`
 // prop for PublicParticipantList when bracket data hasn't arrived yet.
 // Without this, `bracket?.matches ?? []` would create a fresh array
 // literal on every render — defeating the React.memo() wrapper around
-// PublicParticipantList and causing the entire roster to re-render on
-// every keystroke in the public form.
+// PublicParticipantList and causing the entire roster to re-render.
 //
 // Guardrail: if you add another memoized public section, route any
 // nullable array props through a constant like this. Do not inline
@@ -118,9 +79,6 @@ export function RoomRegistrationPage({ roomCode }: { roomCode: string }) {
 
 function RoomFormInner({ roomCode }: { roomCode: string }) {
   const { user, isLoaded: userLoaded } = useUser();
-  const [form, setForm] = useState<FormState>(initial);
-  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
-  const [submitting, setSubmitting] = useState(false);
   const [submittedLock, setSubmittedLock] = useState<SubmissionLock | null>(null);
   // Reactive Convex queries replace 30s polling; "skip" avoids empty-key reads.
   // `useQuery` streams updates over the websocket after its initial undefined state.
@@ -209,36 +167,6 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
     if (playerRows === null) return EMPTY_PLAYERS;
     return playerRows.map(rowToPlayer);
   }, [playerRows]);
-  // Branded identities already claimed in this room (for picker lock-out).
-  const claimedTeamNames = useMemo(
-    () =>
-      Array.from(
-        new Set((players ?? []).map((p) => (p.registered_team_name ?? "").trim()).filter(Boolean)),
-      ),
-    [players],
-  );
-  // Solo registrants (not yet on a team) — offered as autocomplete when a
-  // captain fills the team form, so the SAME nickname is reused (no double).
-  const soloCandidates = useMemo(
-    () =>
-      (players ?? [])
-        .filter(
-          (p) =>
-            p.is_valid &&
-            !(p.registered_team_name ?? "").trim() &&
-            !(p.team_name ?? "").trim() &&
-            (p.nickname ?? "").trim(),
-        )
-        .map((p) => ({
-          name: p.name,
-          nickname: p.nickname,
-          mainRole: p.main_role,
-          secondaryRole: p.secondary_role ?? undefined,
-          rank: p.rank,
-          rankStars: p.rank_stars,
-        })),
-    [players],
-  );
   const bracket = bracketRaw ?? null;
 
   // Loading = the room query hasn't responded yet. Other data
@@ -285,15 +213,6 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
       setSubmittedLock(null);
     }
   }, [players, submittedLock, room, roomCode]);
-
-  // NOTE: `refresh()` and the 30s polling effect have been removed.
-  // Reactive `useQuery` hooks above keep room/players/bracket in
-  // sync over the websocket. Submission flow still calls
-  // `getRoomByCode` directly for last-second validation (below).
-  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm((f) => ({ ...f, [key]: value }));
-    setErrors((e) => ({ ...e, [key]: undefined }));
-  }
 
   const state = room ? getRoomEffectiveStatus(room, playerCount, now) : null;
   const formOpen = state?.effectiveStatus === "Open";
@@ -350,73 +269,6 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
         </section>
       </main>
     );
-  }
-
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!formOpen || !room) return;
-    const next: typeof errors = {};
-    if (!form.name.trim()) next.name = "Nama belum diisi.";
-    if (!form.nickname.trim()) next.nickname = "Nickname ML belum diisi.";
-    if (!form.main_role) next.main_role = "Pilih role utama dulu.";
-    if (!form.rank) next.rank = "Pilih rank dulu.";
-    if (!form.status) next.status = "Pilih status dulu.";
-    if (Object.keys(next).length > 0) {
-      setErrors(next);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      // Re-check before insert to reduce race / stale-tab cases.
-      const fresh = await getRoomByCode(roomCode);
-      if (!fresh) {
-        toast.error("Room mabar tidak ditemukan.");
-        setSubmitting(false);
-        return;
-      }
-      const cnt = await countValidPlayersByRoom(roomCode);
-      const freshState = getRoomEffectiveStatus(fresh, cnt, new Date());
-      if (freshState.effectiveStatus === "Closed") {
-        // Reactive useQuery already keeps `room` and `playerCount`
-        // fresh; just nudge `now` so the closing-time math
-        // re-evaluates synchronously here.
-        setNow(new Date());
-        toast.error(freshState.message);
-        setSubmitting(false);
-        return;
-      }
-      await insertPlayerToRoom(roomCode, {
-        name: form.name.trim(),
-        nickname: form.nickname.trim(),
-        main_role: form.main_role as Role,
-        secondary_role: (form.secondary_role || null) as Role | null,
-        rank: form.rank as Rank,
-        status: form.status as Status,
-        mood: form.mood ? (form.mood as Mood) : undefined,
-      });
-      const lock: SubmissionLock = {
-        roomId: fresh.id,
-        roomCode: fresh.roomCode,
-        roomCreatedAt: fresh.createdAt,
-        name: form.name.trim(),
-        nickname: form.nickname.trim(),
-        submittedAt: Date.now(),
-      };
-      if (typeof window !== "undefined") {
-        writeSubmissionLock(roomCode, fresh.id, lock, window.localStorage);
-      }
-      setForm(initial);
-      setSubmittedLock(lock);
-      // Reactive useQuery will deliver the post-insert player count
-      // and any room status update over the websocket; no manual
-      // setRoom/setPlayerCount needed.
-    } catch (err) {
-      const msg = extractErrorMessage(err, "Gagal kirim data.");
-      toast.error(msg);
-    } finally {
-      setSubmitting(false);
-    }
   }
 
   const statusKind =
@@ -611,47 +463,3 @@ function RoomFormInner({ roomCode }: { roomCode: string }) {
     </PlayerBadgesProvider>
   );
 }
-
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold" style={{ color: "var(--ink)" }}>
-        {label}
-      </span>
-      {children}
-      {error && <span className="mt-1 block text-xs text-destructive">{error}</span>}
-    </label>
-  );
-}
-
-// ============================================================================
-// Public-only display sections — participant list + matchup/bracket.
-//
-// Rendered on the public room page when:
-//   - registration is closed (any reason), OR
-//   - the current device has already submitted (user wants to see who else
-//     is in / which matchups are scheduled).
-//
-// Data shown is read straight from Convex — never invented. Sections hide
-// gracefully when the underlying data does not exist yet.
-//
-// What we intentionally DO NOT show: per-player team assignment / "Hasil
-// Split Team" rows. That mapping is computed client-side in the admin
-// dashboard and is not persisted. The bracket section below is the
-// authoritative public source for which teams will play, since
-// `bracketMatches` IS persisted in Convex.
-// ============================================================================
-
-// PERF: Wrap the public sections in React.memo so typing in the
-// RoomForm doesn't re-render the (large) bracket + Daftar Player
-// trees on every keystroke. Their props are stable references —
-// `players`, `bracket.matches`, `roomTitle`, `roomCode` — so the
-// default shallow-equality bail-out is safe and effective.

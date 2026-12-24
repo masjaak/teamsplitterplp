@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { resolvePublicDisplayName, toPreferredTeammateRow } from "./dataStrip";
+import { memberNickname, resolvePublicDisplayName, toPreferredTeammateRow } from "./dataStrip";
 import { registrationError } from "./room_registration";
 import { effectiveTeamJoinEnabled } from "./roomJoinPolicy";
 import { registrationProjection } from "./tournament_api_db";
@@ -18,10 +18,22 @@ export const ACTIVE_TOURNAMENT_ORDER = [
 export function memberProfileProjection(profile: any) {
   return {
     whatsappName: profile.whatsappName,
-    ingameNickname: profile.ingameNickname,
+    ingameNickname: memberNickname(profile),
     mainRole: profile.mainRole,
     currentRank: profile.currentRank,
   };
+}
+
+/** What this profile still lacks for solo tournament registration, or null when it can register. */
+export function soloRegistrationBlocker(profile: any): string | null {
+  if (!profile.secondaryRole?.trim()) {
+    return "Lengkapi secondary role sebelum mendaftar turnamen.";
+  }
+  const stars = profile.currentRankStars;
+  if (isMythicRank(profile.currentRank) && !(Number.isInteger(stars) && stars >= 0)) {
+    return "Lengkapi jumlah rank star sebelum mendaftar turnamen.";
+  }
+  return null;
 }
 
 export function normalizeTournamentMemberValue(value: string) {

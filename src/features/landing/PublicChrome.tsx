@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { PUBLIC_MARKETING_NAV_ITEMS } from "@/features/landing/publicNav";
 import { SocialBrandLink } from "@/components/SocialBrandIcon";
+import { PLP_HUB_HOME } from "@/lib/plp-hub";
 
 export type PublicSocialLink = {
   platform: string;
@@ -43,7 +44,12 @@ export function PublicNav({ active = "Home", showJoinCta = true }: PublicNavProp
             Gabung
           </Link>
         </div>
-      ) : null}
+      ) : (
+        <a className="plp-public-nav-hub" href={PLP_HUB_HOME} target="_blank" rel="noopener">
+          PLP HUB
+          <span className="sr-only"> (buka tab baru)</span>
+        </a>
+      )}
       <details className="plp-public-mobile-menu">
         <summary aria-label="Buka menu publik">Menu</summary>
         <nav aria-label="Navigasi mobile">

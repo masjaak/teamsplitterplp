@@ -13,7 +13,7 @@ import {
   findOwnedPlayer,
   getTournamentRoom,
   hasAmbiguousNicknameRow,
-  isMythicRank,
+  soloRegistrationBlocker,
   latestTournamentForRoom,
   normalizeTournamentMemberValue,
   playerPatchFromProfile,
@@ -40,17 +40,8 @@ export async function joinTournamentSoloHandler(
     throw new ConvexError("Turnamen ini didaftarkan per squad oleh kapten.");
   }
   if (tournament?.registrationPolicy === "solo_v2") {
-    if (!profile.secondaryRole?.trim()) {
-      throw new ConvexError("Lengkapi secondary role sebelum mendaftar turnamen.");
-    }
-    if (
-      isMythicRank(profile.currentRank) &&
-      (typeof profile.currentRankStars !== "number" ||
-        !Number.isInteger(profile.currentRankStars) ||
-        profile.currentRankStars < 0)
-    ) {
-      throw new ConvexError("Lengkapi jumlah rank star sebelum mendaftar turnamen.");
-    }
+    const blocker = soloRegistrationBlocker(profile);
+    if (blocker) throw new ConvexError(blocker);
   }
   const registration = await assertRoomRegistrationAllowed(ctx, {
     roomId,

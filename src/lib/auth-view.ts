@@ -102,6 +102,11 @@ export function isPublicMarketingPath(pathname: string): boolean {
   return publicRoots.some((root) => pathname === root || pathname.startsWith(root + "/"));
 }
 
+/** Public pages whose content depends on the member session, so they need the Clerk-aware provider. */
+export function needsMemberSession(pathname: string): boolean {
+  return pathname === "/merch/checkout" || pathname.startsWith("/merch/order-success/");
+}
+
 /** Routes with no data reads or writes can render without a Convex client. */
 export function isConvexFreeRoute(pathname: string): boolean {
   return ["/faq", "/upcoming-event", "/spa-shell", "/about", "/turnamen"].includes(pathname);

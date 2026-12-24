@@ -24,7 +24,7 @@ const STABLE_ROUTE_FILES = [
   "src/routes/map.tsx", // /map
   "src/routes/jadwal.tsx", // /jadwal
   "src/routes/merch.tsx", // /merch
-  "src/routes/merch.$slug.tsx", // /merch/:slug
+  "src/routes/merch_.$slug.tsx", // /merch/:slug
   "src/routes/room_.tsx", // /room -> /jadwal
   "src/routes/room.$roomCode.tsx", // /room/:code
   "src/routes/tournament.$tournamentId.tsx", // /tournament/:id

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { anyApi } from "convex/server";
 
-export const Route = createFileRoute("/tournament/$tournamentId/player/$participantId")({
+export const Route = createFileRoute("/tournament/$tournamentId_/player/$participantId")({
   head: ({ params }) => ({
     meta: [
       { title: `Player — Tournament — Pak Login Pak` },

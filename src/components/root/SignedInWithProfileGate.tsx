@@ -5,7 +5,6 @@ import { Outlet, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { MobileShell } from "../MobileShell";
 import { PlpLoadingScreen } from "../PlpLoadingScreen";
-import { GlobalPortalGate } from "../PortalGate";
 import { RouteErrorBoundary } from "../RouteErrorBoundary";
 import {
   canAccessMemberFeature,
@@ -35,6 +34,7 @@ export function SignedInWithProfileGate() {
   const { user, isLoaded: userLoaded } = useUser();
   const router = useRouter();
   const attemptedDestination = useRef<string | null>(null);
+  const registeringHere = useRef(false);
   const [navigationFailed, setNavigationFailed] = useState(false);
   const [retryCycle, setRetryCycle] = useState(0);
   const upsertSignedUserSeen = useMutation(anyApi.signedUsers.upsertCurrentUserSeen);
@@ -117,12 +117,13 @@ export function SignedInWithProfileGate() {
 
   // `/complete-profile` hardening: a member who already holds a canonical
   // pending/verified/blocked state must never be handed a (re-)registration
-  // form. Only genuinely-incomplete members may use the route.
+  // form. Only genuinely-incomplete members may use the route. A member admitted on this visit
+  // stays after submitting (their status flips to pending): the page owns the success screen and
+  // the navigation that follows it.
+  const registrationAccess = resolveCompleteProfileRouteAccess(experience);
+  if (onCompleteProfilePath && registrationAccess === "allowed") registeringHere.current = true;
   const mustRedirectRegistrationRoute =
-    onCompleteProfilePath &&
-    !onAdminPath &&
-    !onAuthCallbackPath &&
-    resolveCompleteProfileRouteAccess(experience) === "redirect";
+    onCompleteProfilePath && registrationAccess === "redirect" && !registeringHere.current;
 
   const canonicalDestinationForRegistered =
     experience === "pending_review"

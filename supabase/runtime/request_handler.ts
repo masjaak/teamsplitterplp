@@ -4,7 +4,7 @@ import crons from "../../convex/crons.ts";
 import { MODULES } from "./modules.ts";
 import { buildRegistry, invoke, type Kind } from "./invoke.ts";
 import { PostgresStore, regionalGet, regionalSet, storeStats } from "./postgres_store.ts";
-import { verifyIdentity } from "./auth.ts";
+import { isTokenRejected, verifyIdentity } from "./auth.ts";
 import { runSerializable } from "./transaction.ts";
 import { createStorage, registerUpload } from "./storage.ts";
 import { runTick, type CronSpec } from "./scheduler.ts";
@@ -105,8 +105,11 @@ export function createRuntimeHttpHandler(config: RuntimeHandlerConfig) {
       }));
       return new Response(serialized, { status, headers });
     };
+    let tokenRejected = false;
     try {
-      const identity = await verifyIdentity(request.headers.get("Authorization"), issuer).catch(() => {
+      const identity = await verifyIdentity(request.headers.get("Authorization"), issuer).catch((error) => {
+        if (!isTokenRejected(error)) throw error;
+        tokenRejected = true;
         throw new ConvexError("Sesi login tidak valid. Silakan login ulang.");
       });
       const deps = {
@@ -140,7 +143,7 @@ export function createRuntimeHttpHandler(config: RuntimeHandlerConfig) {
       }, 200);
     } catch (error) {
       if (error instanceof ConvexError)
-        return metricReply({ status: "error", errorMessage: String(error.message), errorData: error.data }, 200);
+        return metricReply({ status: "error", errorMessage: String(error.message), errorData: error.data, ...(tokenRejected ? { authError: true } : {}) }, 200);
       const message = error instanceof Error ? error.message : String(error);
       console.error(JSON.stringify({ correlationId, path, kind, message: message.slice(0, 500) }));
       return metricReply({ status: "error", errorMessage: publicErrorMessage(message, correlationId, production) },

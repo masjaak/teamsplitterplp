@@ -29,6 +29,7 @@ export function getRuntimeClient(): PlpRuntimeClient | null {
       window.setInterval(() => {
         if (document.visibilityState === "visible") client.invalidate();
       }, 30_000);
+      window.addEventListener("online", () => client.invalidate());
     }
     return (_runtime = client);
   }

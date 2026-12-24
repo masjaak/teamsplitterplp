@@ -1,18 +1,18 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useMerchCart } from "@/lib/use-merch-cart";
 import { useConvexAuth } from "convex/react";
 import { extractErrorMessage } from "@/lib/errors";
-import { ShoppingCart, AlertTriangle, Loader2, ArrowLeft, Check, X, ChevronRight, LogIn } from "lucide-react";
+import { ShoppingCart, AlertTriangle, Loader2, ArrowLeft, ChevronRight, LogIn } from "lucide-react";
 import { formatCurrency } from "@/lib/use-merch-cart";
 
 function generateIdempotencyKey(): string {
   return `ck-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
 }
 
-export const Route = createFileRoute("/merch/checkout")({
+export const Route = createFileRoute("/merch_/checkout")({
   head: () => ({
     meta: [
       { title: "Konfirmasi Permintaan Pesanan — Merch Pak Login Pak" },
@@ -103,8 +103,7 @@ function MerchCheckoutPage() {
           <button
             type="button"
             onClick={() => {
-              const callbackUrl = window.location.pathname;
-              navigate({ to: "/sign-in", search: { redirect_url: callbackUrl } as any });
+              navigate({ to: "/sign-in", search: { redirectTo: "/merch/checkout" } as any });
             }}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--landing-blue)] px-6 py-2 text-sm font-bold text-[var(--landing-dark)]"
           >

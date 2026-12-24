@@ -38,3 +38,12 @@ it("keeps every original marketing destination in the compact Landing Footer", (
   expect(within(nav).getByRole("link", { name: "History" }).getAttribute("href")).toBe("/history");
   expect(within(nav).getByRole("link", { name: "Apps" }).getAttribute("href")).toBe("/sign-in");
 });
+
+it("offers PLP HUB from the Landing header, reachable on every width", () => {
+  render(<PublicNav showJoinCta={false} />);
+  const header = screen.getByRole("banner");
+  const hub = within(header).getByRole("link", { name: /^PLP HUB/ });
+  expect(hub.getAttribute("href")).toBe("https://plp-hub.pakloginpak.workers.dev/#beranda");
+  // Outside .plp-public-nav-actions, which the mobile layout hides.
+  expect(hub.closest(".plp-public-nav-actions")).toBeNull();
+});

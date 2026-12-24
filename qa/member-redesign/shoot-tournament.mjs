@@ -5,7 +5,6 @@ const shots = [
   ["tournament-portal", "/t"],
   ["tournament-detail", "/tournament/t1"],
   ["tournament-player", "/tournament/t1/player/tp1"],
-  ["bracket-room", "/room/R1/bracket"],
 ];
 const browser = await chromium.launch();
 for (const w of widths.length ? widths : [320, 390, 768, 1024, 1440]) {
