@@ -17,11 +17,6 @@
       "targetLines": 500
     },
     {
-      "path": "src/components/ui/sidebar.tsx",
-      "maxLines": 745,
-      "targetLines": 500
-    },
-    {
       "path": "src/features/admin/bracket/BracketAdminSection.tsx",
       "maxLines": 574,
       "targetLines": 500

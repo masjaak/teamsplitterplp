@@ -117,6 +117,15 @@ describe("Merch editor and list lifetimes", () => {
     await waitFor(() => expect(harness.update).toHaveBeenCalledWith(expect.objectContaining({ id: "created-merch", name: "Updated New Jersey" })));
   });
 
+  it("keeps unsaved typing when the product is refetched", () => {
+    const view = render(<Page />);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Edit/ })[0]);
+    fireEvent.change(field("Nama Produk"), { target: { value: "Belum disimpan" } });
+    harness.product = { ...product(), imageCount: 1, updatedAt: 2 };
+    view.rerender(<Page />);
+    expect(field("Nama Produk").value).toBe("Belum disimpan");
+  });
+
   it("retains list search on readback and resets it when the list workflow remounts", () => {
     const view = render(<Page />);
     fireEvent.change(screen.getByPlaceholderText("Cari produk..."), { target: { value: "Saved" } });

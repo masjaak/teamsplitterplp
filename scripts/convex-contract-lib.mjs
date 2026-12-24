@@ -24,7 +24,6 @@ export const LANDING_ASSET_MIGRATED_FILES = [
   "src/features/admin/landing/components/UpcomingEventAdminSection.tsx",
   "src/features/admin/landing/components/UpcomingEventSlideEditor.tsx",
   "src/features/landing/LandingPage.tsx",
-  "src/features/upcoming-events/UpcomingEventPage.tsx",
 ];
 
 export function collectCriticalAnyApiReferences(source) {

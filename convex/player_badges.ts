@@ -49,7 +49,8 @@ export const removePlayerBadge = mutation({
   args: { adminToken: v.string(), id: v.id("playerBadges") },
   handler: async (ctx, { adminToken, id }) => {
     await requireAdminCapability(ctx, adminToken, "player_badges");
-    await ctx.db.delete(id);
+    // Already removed, e.g. by a second click or another admin.
+    if (await ctx.db.get(id)) await ctx.db.delete(id);
     return null;
   },
 });

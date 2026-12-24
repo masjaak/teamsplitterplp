@@ -45,6 +45,8 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 const readsAny = (tables: string[] | undefined, changed: Set<string>) =>
   !tables || changed.has("*") || tables.some((t) => t === "*" || changed.has(t));
 
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 const CONNECTED = {
   hasInflightRequests: false,
   isWebSocketConnected: true,
@@ -59,6 +61,7 @@ const CONNECTED = {
 export class PlpRuntimeClient {
   private watches = new Map<string, Watch>();
   private fetchToken: FetchToken | null = null;
+  private heldForAuth: ReturnType<typeof setTimeout> | null = null;
   private fetcher: typeof fetch;
   private retryDelayMs: number;
   private tableDelayMs: number;
@@ -224,6 +227,7 @@ export class PlpRuntimeClient {
       this.drop(watch);
       return Promise.resolve();
     }
+    if (this.heldForAuth) return Promise.resolve();
     if (watch.inFlight) {
       if (!changed) watch.stale = true;
       else if (watch.stale !== true) watch.stale = new Set([...(watch.stale ?? []), ...changed]);
@@ -250,6 +254,8 @@ export class PlpRuntimeClient {
         // its error boundary and wipe in-progress forms. Domain errors (ConvexError) still surface.
         const transient = !result.ok && !(result.error instanceof ConvexError);
         if (transient && watch.result?.ok) return;
+        // Same data, same object: a new one would re-render every reader and re-seed open forms.
+        if (result.ok && watch.result?.ok && sameJson(result.value, watch.result.value)) return;
         watch.result = result;
         for (const listener of [...watch.listeners]) listener();
       });
@@ -367,8 +373,29 @@ export class PlpRuntimeClient {
     }
   }
 
+  /**
+   * For a returning member: wait for their sign-in instead of reading every query as a guest and
+   * then again as them. Ends when auth is set or cleared, when the session turns out to be signed
+   * out (`stopHoldingReads`), or after `ms`, so it can never block.
+   */
+  holdReadsForAuth(ms: number) {
+    this.heldForAuth ??= setTimeout(() => this.stopHoldingReads(), ms);
+  }
+
+  stopHoldingReads() {
+    if (!this.heldForAuth) return;
+    this.releaseHeldReads();
+    this.invalidate();
+  }
+
+  private releaseHeldReads() {
+    if (this.heldForAuth) clearTimeout(this.heldForAuth);
+    this.heldForAuth = null;
+  }
+
   setAuth(fetchToken: FetchToken, onChange?: (isAuthenticated: boolean) => void) {
     this.fetchToken = fetchToken;
+    this.releaseHeldReads();
     this.clearWatchedResults();
     this.invalidate();
     void this.confirmAuth(fetchToken, onChange);
@@ -393,6 +420,7 @@ export class PlpRuntimeClient {
 
   clearAuth() {
     this.fetchToken = null;
+    this.releaseHeldReads();
     this.clearWatchedResults();
     this.invalidate();
   }

@@ -206,7 +206,6 @@ describe("architecture contract fixtures", () => {
     expect(getSizeAuditExclusion("src/routeTree.gen.ts")).toBe("generated");
     expect(getSizeAuditExclusion("convex/_generated/api.ts")).toBe("generated");
     expect(getSizeAuditExclusion("convex/seedData.ts")).toBe("generated-dataset");
-    expect(getSizeAuditExclusion("src/services/indonesia-regencies.ts")).toBe("generated-dataset");
     expect(getSizeAuditExclusion("src/lib/admin-database-member.test-support.ts")).toBe(
       "test-support",
     );

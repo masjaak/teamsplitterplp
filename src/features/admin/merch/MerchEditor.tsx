@@ -66,7 +66,8 @@ export function MerchEditor({
   const updateProduct = useMutation(api.merch.updateProduct);
 
   useEffect(() => {
-    if (existingProduct && productId && productId !== createdProductId.current) {
+    // Unsaved edits win over a refetch, e.g. after uploading media for this product.
+    if (!dirty && existingProduct && productId && productId !== createdProductId.current) {
       setDraft({
         slug: existingProduct.slug,
         name: existingProduct.name,
@@ -88,7 +89,7 @@ export function MerchEditor({
         archivedAt: existingProduct.archivedAt,
       });
     }
-  }, [existingProduct, productId]);
+  }, [dirty, existingProduct, productId]);
 
   const showToast = (msg: string) => {
     setToast(msg);

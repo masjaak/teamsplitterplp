@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSingleEliminationStructure } from "./single-elim-builder";
+import { buildSingleEliminationStructure } from "./single_elim_builder";
 
 // Pure helper that builds the FULL single-elimination bracket tree
 // upfront — every round, every match, with `nextMatchNumber` +

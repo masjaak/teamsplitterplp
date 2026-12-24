@@ -71,7 +71,6 @@ Which timestamp each source compares, and why:
 | CTA mark and logo (`LandingSections.tsx` `FinalCta`: `/assets/plp-hall/hero/mark-mono.png`, `/plp-logo.png`) | Bundled | — | STATIC BY DESIGN (brand) | — | — |
 | Nav and footer logo (`PublicChrome.tsx`) | Bundled `/plp-logo.png` | — | STATIC BY DESIGN (brand) | — | — |
 | OG image `og-pakloginpak-hero-v3.jpg` | Bundled | — | STATIC BY DESIGN (social caches key on a stable URL) | — | — |
-| `LandingReviews.tsx` (`ReviewRail`) | Review avatars + logo | — | DEAD CODE (no runtime import; replaced by `EditorialReviews`) | — | — |
 | `LandingLegacySections.tsx` (`LandingHero`, `TeamLogoStrip`, `ImagePanel`, legacy `FinalCta`, `AppCell`) | Landing asset URLs, team logos, bundled fallbacks | — | DEAD CODE (only re-exported from `LandingSections.tsx`; no route renders it) | — | — |
 | `LandingLegacyMerchShowcase.tsx` (`FeaturedMerchProduct`, `LandingMerchShowcase`) | Merch product covers | — | DEAD CODE (only re-exported) | — | — |
 
@@ -81,7 +80,7 @@ Which timestamp each source compares, and why:
 |---|---|---|---|---|
 | `HomeUpcomingEventCard.tsx` via `HomeCarouselMedia.tsx` | Member Home | `landingAssets:listUpcomingEventPublic` | Landing Assets → Upcoming Event | SYNCED (`landingAssetsUpcomingEventCrud.test.ts`) |
 | `HomeChampionShowcase.tsx` via `HomeCarouselMedia.tsx` | Member Home | `community:getCommunitySettings` | Community Settings → Champion Showcase | SYNCED (not re-verified this session) |
-| `UpcomingEventCarousel.tsx` | `/upcoming-event` (`UpcomingEventPage.tsx`) | `landingAssets:listUpcomingEventPublic` | Landing Assets → Upcoming Event | SYNCED |
+| `HomeTab.tsx` | `/home` | `landingAssets:listUpcomingEventPublic` | Landing Assets → Upcoming Event | SYNCED |
 | `RoomRegistrationPage.tsx`, `PublicRoomBracketSection.tsx` | Room pages | Room OG and winner photo storage fields | Admin room media fields | SYNCED (not re-verified this session) |
 | `features/merch/*`, `merch.checkout`, `merch.order-success` | `/merch` and its subpages | Merch records and cover snapshots | Admin → Merch | SYNCED (`merchRed.test.ts`) |
 | `inbox_.$notificationId.tsx` | Inbox detail | Notification `imageUrl` | Admin → Announcements | SYNCED (`docs/NOTIFICATION-FLOW.md`) |
@@ -89,7 +88,7 @@ Which timestamp each source compares, and why:
 | Bracket nodes and participants | Brackets and tournaments | squad `logoStorageId` → participant `avatarUrl` | Captain upload, admin review | SYNCED |
 | `ProfilePage.tsx` | Profile | Clerk `user.imageUrl` | Member | STATIC BY DESIGN (member-owned) |
 | `team-badge.tsx`, `PlayerShareCard.tsx` (`lib/branded-teams.ts`) | Teams and share card | Bundled `/team-logos/*` | Team Management (names and usage only) | STATIC BY DESIGN (fixed catalog tied to the name generator; `branded-teams.test.ts`) |
-| `MobileShell.tsx`, `PlpLoadingScreen.tsx`, `MemberAccessScreens.tsx`, `AuthFlowComponents.tsx`, `CompleteProfilePage.tsx`, `ProductNotFound.tsx`, `UpcomingEventPage.tsx` header, `MerchPage.tsx` / `ProductDetail.tsx` headers | Shell, loading, access, sign-in, onboarding, 404 | Bundled `/plp-logo.png` | — | STATIC BY DESIGN (brand logo) |
+| `MobileShell.tsx`, `PlpLoadingScreen.tsx`, `MemberAccessScreens.tsx`, `AuthFlowComponents.tsx`, `CompleteProfilePage.tsx`, `ProductNotFound.tsx`, `MerchPage.tsx` / `ProductDetail.tsx` headers | Shell, loading, access, sign-in, onboarding, 404 | Bundled `/plp-logo.png` | — | STATIC BY DESIGN (brand logo) |
 | `PortalClosedScreen.tsx` | Portal closed gate (`PortalGate`) | CSS radial-gradient dot pattern, not an image file | — | STATIC BY DESIGN (decoration) |
 | `src/styles.css` `background-image` (lines 476, 499, 526) | Select chevrons | Inline SVG data URIs | — | STATIC BY DESIGN (UI icon) |
 | PWA icons and manifest | Install | Bundled | — | STATIC BY DESIGN |
