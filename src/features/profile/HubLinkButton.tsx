@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@clerk/tanstack-react-start";
+import { PLP_HUB_ORIGIN } from "@/lib/plp-hub";
 
-const HUB_ORIGIN = "https://plp-hub.pakloginpak.workers.dev";
 const FALLBACK = "Belum bisa membuat link ke PLP HUB. Coba lagi sebentar.";
 
 /** Backup path when the Google email differs: a 10-minute signed link for this account's member_id. */
@@ -22,7 +22,7 @@ export function HubLinkButton() {
       });
       const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
       if (!response.ok) throw new Error(body.error || FALLBACK);
-      if (!body.url || new URL(body.url).origin !== HUB_ORIGIN) throw new Error(FALLBACK);
+      if (!body.url || new URL(body.url).origin !== PLP_HUB_ORIGIN) throw new Error(FALLBACK);
       window.location.assign(body.url);
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : FALLBACK);
