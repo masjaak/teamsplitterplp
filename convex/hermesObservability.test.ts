@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { convexTest } from "convex-test";
 import schema from "./schema";
@@ -316,6 +316,28 @@ describe("Hermes observability and supervised learning", () => {
       botReplySuppressed: true,
       outcomeSource: "human_reply",
     });
+  });
+
+  // Regression 2026-12-24: live windows ended at an exclusive `now`, so a conversation recorded in
+  // the same millisecond as the read was missing and the tests above failed at random.
+  it("counts a conversation recorded in the same millisecond as the read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T05:00:00Z") });
+    try {
+      const t = createTest();
+      await t.mutation(
+        internal.hermesOps._recordInteraction,
+        interaction("same-ms", { contactKey: "same-ms", intent: "JOIN_PLP", handledBy: "BOT" }),
+      );
+      await t.run((ctx) => createTestSuperadmin(ctx, ADMIN_TOKEN));
+      const { observability } = await t.query(api.hermesOps.getOps, {
+        adminToken: ADMIN_TOKEN,
+        refreshKey: 0,
+      });
+      for (const period of ["today", "days7", "days30"] as const)
+        expect(observability.periods[period].assistant.totalConversations, period).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

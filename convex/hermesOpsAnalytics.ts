@@ -292,11 +292,13 @@ export async function readOpsAnalytics(ctx: QueryCtx, agentId: string, now: numb
       .order("desc")
       .take(100),
   ]);
-  const ledgerWindow = await readHermesOperationalLedgerMetrics(ctx, thirtyDayStart, now);
+  // Window ends are exclusive; a live window must include rows written in the current millisecond.
+  const end = now + 1;
+  const ledgerWindow = await readHermesOperationalLedgerMetrics(ctx, thirtyDayStart, end);
   const windows = {
-    today: { start: todayStart, end: now },
-    days7: { start: todayStart - 7 * 24 * 60 * 60 * 1000, end: now },
-    days30: { start: thirtyDayStart, end: now },
+    today: { start: todayStart, end },
+    days7: { start: todayStart - 7 * 24 * 60 * 60 * 1000, end },
+    days30: { start: thirtyDayStart, end },
   };
   const period = (window: { start: number; end: number }) => ({
     assistant: interactionMetrics(
